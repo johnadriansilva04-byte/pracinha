@@ -2,19 +2,28 @@ import { Response, NextFunction } from 'express'
 import { AuthRequest } from '../middleware/auth'
 import { supabase } from '../db'
 import { createError } from '../middleware/errorHandler'
-import { evolutionApiService } from '../services/evolutionApi'
+import { instagramApiService } from '../services/instagramApi'
 
 export async function checkIntegrationHealth(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const { type } = req.params
     
-    const { data: integration, error } = await supabase
-      .from('integrations')
+    if (type !== 'instagram') {
+      return res.json({ 
+        success: true, 
+        data: { status: 'not_supported' } 
+      })
+    }
+    
+    const userId = req.user?.id
+    
+    const { data: connection, error } = await supabase
+      .from('instagram_connections')
       .select('*')
-      .eq('type', type)
+      .eq('user_id', userId)
       .single()
     
-    if (error || !integration) {
+    if (error || !connection) {
       return res.json({ 
         success: true, 
         data: { status: 'not_configured' } 
@@ -24,53 +33,34 @@ export async function checkIntegrationHealth(req: AuthRequest, res: Response, ne
     let healthStatus = 'offline'
     let errorMessage = null
     
-    switch (type) {
-      case 'whatsapp':
-        try {
-          if (integration.config && integration.config.apiUrl && integration.config.apiKey && integration.config.instanceName) {
-            evolutionApiService.configure({
-              apiUrl: integration.config.apiUrl,
-              apiKey: integration.config.apiKey,
-              instanceName: integration.config.instanceName
-            })
-            
-            const status = await evolutionApiService.getInstanceStatus()
-            healthStatus = status.state === 'open' ? 'online' : 'offline'
-          } else {
-            healthStatus = 'offline'
-            errorMessage = 'Configuração incompleta'
-          }
-        } catch (e: any) {
-          healthStatus = 'offline'
-          errorMessage = e.message || 'Erro ao conectar com Evolution API'
-        }
-        break
-      
-      case 'instagram':
-      case 'facebook':
-        healthStatus = integration.status === 'active' ? 'online' : 'offline'
-        break
-      
-      case 'telegram':
-        healthStatus = integration.status === 'active' ? 'online' : 'offline'
-        break
-      
-      case 'tiktok':
-        healthStatus = integration.status === 'active' ? 'online' : 'offline'
-        break
-      
-      default:
+    try {
+      if (connection.connection_status === 'connected' && connection.access_token) {
+        instagramApiService.configure({
+          appId: connection.app_id,
+          appSecret: connection.app_secret,
+          businessAccountId: connection.business_account_id,
+          accessToken: connection.access_token
+        })
+        
+        const isConnected = await instagramApiService.testConnection()
+        healthStatus = isConnected ? 'online' : 'offline'
+      } else {
         healthStatus = 'offline'
+        errorMessage = 'Conexão não ativa'
+      }
+    } catch (e: any) {
+      healthStatus = 'offline'
+      errorMessage = e.message || 'Erro ao conectar com Instagram'
     }
     
     await supabase
-      .from('integrations')
+      .from('instagram_connections')
       .update({
         connection_status: healthStatus,
         last_check: new Date().toISOString(),
-        error_message: errorMessage
+        last_error: errorMessage
       })
-      .eq('id', integration.id)
+      .eq('id', connection.id)
     
     res.json({ 
       success: true, 
@@ -87,26 +77,20 @@ export async function checkIntegrationHealth(req: AuthRequest, res: Response, ne
 
 export async function getAllHealthStatus(req: AuthRequest, res: Response, next: NextFunction) {
   try {
-    const { data: integrations } = await supabase
-      .from('integrations')
-      .select('type, connection_status, last_check, error_message')
+    const userId = req.user?.id
+    
+    const { data: connection } = await supabase
+      .from('instagram_connections')
+      .select('connection_status, last_check, last_error')
+      .eq('user_id', userId)
+      .single()
     
     const statusMap: Record<string, any> = {
-      whatsapp: { status: 'not_configured' },
-      instagram: { status: 'not_configured' },
-      facebook: { status: 'not_configured' },
-      telegram: { status: 'not_configured' },
-      tiktok: { status: 'not_configured' }
-    }
-    
-    if (integrations) {
-      integrations.forEach((integration: any) => {
-        statusMap[integration.type] = {
-          status: integration.connection_status || 'offline',
-          last_check: integration.last_check,
-          error: integration.error_message
-        }
-      })
+      instagram: { 
+        status: connection?.connection_status || 'not_configured',
+        last_check: connection?.last_check,
+        error: connection?.last_error
+      }
     }
     
     res.json({ 

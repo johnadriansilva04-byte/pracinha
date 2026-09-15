@@ -2,7 +2,7 @@ import { ReactNode } from 'react'
 import { cn } from '../../utils/cn'
 
 interface StatusBadgeProps {
-  tone?: 'green' | 'red' | 'yellow' | 'blue' | 'violet' | 'slate' | 'cyan' | 'pink' | 'sky'
+  tone?: 'green' | 'red' | 'yellow' | 'blue' | 'violet' | 'slate' | 'cyan' | 'pink' | 'sky' | 'gray'
   dot?: boolean
   children: ReactNode
   className?: string
@@ -18,6 +18,7 @@ const toneStyle: Record<string, string> = {
   cyan: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30',
   pink: 'bg-pink-500/10 text-pink-400 border-pink-500/30',
   sky: 'bg-sky-500/10 text-sky-400 border-sky-500/30',
+  gray: 'bg-gray-500/10 text-gray-400 border-gray-500/30',
 }
 
 export default function StatusBadge({ tone = 'green', dot = true, children, className }: StatusBadgeProps) {
