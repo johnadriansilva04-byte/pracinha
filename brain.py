@@ -10,6 +10,11 @@ from acervo import buscar as buscar_acervo
 from acervo import como_contexto
 
 DOSSIE = Path(__file__).with_name("dossie.md")
+PROMPT = Path(__file__).with_name("prompt.md")
+
+
+def _prompt_do_arquivo() -> str:
+    return PROMPT.read_text(encoding="utf-8").strip() if PROMPT.exists() else ""
 
 
 def _dossie() -> str:
@@ -133,7 +138,7 @@ async def generate_reply(
         return _fallback_reply(channel)
     client, model = configured
 
-    system = os.environ.get("BUSINESS_PROMPT", DEFAULT_PROMPT)
+    system = os.environ.get("BUSINESS_PROMPT") or _prompt_do_arquivo() or DEFAULT_PROMPT
     dossie = _dossie()
     if dossie:
         system = f"{system}\n\n{dossie}"

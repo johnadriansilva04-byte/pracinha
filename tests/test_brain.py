@@ -21,3 +21,10 @@ def test_sem_enrolacao_mantem_resposta_direta():
 def test_sem_pergunta_repetida_corta_terceira_pergunta():
     recent = ["Tudo certo?", "Quer o link?"]
     assert brain._sem_pergunta_repetida("Resposta. Quer saber mais?", recent) == "Resposta."
+
+
+def test_prompt_vem_do_arquivo_quando_nao_ha_variavel(monkeypatch):
+    monkeypatch.delenv("BUSINESS_PROMPT", raising=False)
+    prompt = brain._prompt_do_arquivo()
+    assert "John Adrian" in prompt
+    assert "Pracinha" in prompt
