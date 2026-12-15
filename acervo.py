@@ -67,7 +67,7 @@ def _pontuar(linhas: list[dict], palavras: list[str], limite: int) -> list[dict]
     return completos[:limite]
 
 
-async def buscar(termo: str, limite: int = 3, max_chars: int = 500) -> list[dict]:
+async def buscar(termo: str, limite: int = 2, max_chars: int = 280) -> list[dict]:
     url = os.environ.get("SUPABASE_URL")
     key = os.environ.get("SUPABASE_KEY")
     palavras = _limpar(termo).split()

@@ -1,11 +1,19 @@
 """Generates the reply text sent back to the customer."""
 
 import os
+from pathlib import Path
 
 from openai import AsyncOpenAI
 
 from acervo import buscar as buscar_acervo
 from acervo import como_contexto
+
+DOSSIE = Path(__file__).with_name("dossie.md")
+
+
+def _dossie() -> str:
+    return DOSSIE.read_text(encoding="utf-8").strip() if DOSSIE.exists() else ""
+
 
 DEFAULT_PROMPT = (
     "You are the assistant of a small business. Answer the customer in Brazilian "
@@ -56,8 +64,11 @@ async def generate_reply(
         return _fallback_reply(channel)
     client, model = configured
 
-    contexto = await _contexto_do_acervo(text)
     system = os.environ.get("BUSINESS_PROMPT", DEFAULT_PROMPT)
+    dossie = _dossie()
+    if dossie:
+        system = f"{system}\n\n{dossie}"
+    contexto = await _contexto_do_acervo(text)
     if contexto:
         system = f"{system}\n\n{contexto}"
 
