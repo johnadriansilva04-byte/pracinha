@@ -221,7 +221,8 @@ def _erro_passageiro(texto: str) -> bool:
     """Erro que costuma passar na segunda tentativa (mídia em processamento, rede, 502)."""
     baixo = (texto or "").lower()
     sinais = ("ainda estava processando", "not ready", "not available", "processing", "media id is not",
-              "timeout", "timed out", "temporarily", "502", "503", "504", "connection", "tente de novo")
+              "timeout", "timed out", "temporarily", "502", "503", "504", "connection", "tente de novo",
+              "cancelled", "canceled", "timeouterror", "readtimeout")
     return any(sinal in baixo for sinal in sinais)
 
 
@@ -405,7 +406,7 @@ async def _esperar_container(container: str, cabecalhos: dict, segundos: int = 9
     while time.time() < limite:
         try:
             consulta = await _http.get(
-                f"{GRAPH_URL}/{container}", headers=cabecalhos, params={"fields": "status_code,status"}
+                f"{GRAPH_URL}/{container}", headers=cabecalhos, params={"fields": "status_code,status"}, timeout=30
             )
             corpo = consulta.json() if consulta.status_code < 300 else {}
         except Exception:
@@ -447,6 +448,7 @@ async def _publicar_post(item: dict) -> str:
         f"{GRAPH_URL}/{conta}/media_publish",
         headers=cabecalhos,
         data={"creation_id": corpo["id"]},
+        timeout=180,
     )
     if publicacao.status_code >= 300:
         raise RuntimeError(f"publicação recusada {publicacao.status_code}: {publicacao.text[:200]}")
@@ -531,8 +533,9 @@ async def _processar_posts() -> None:
                 posts.marcar_canal(item["id"], sorted(feitos))
                 print(f"[posts] {canal} ok {item['id']} -> {marca}", flush=True)
             except Exception as exc:
-                erros.append(f"{canal}: {exc}")
-                print(f"[posts] {canal} falhou {item['id']}: {exc}", flush=True)
+                motivo = str(exc).strip() or type(exc).__name__
+                erros.append(f"{canal}: {motivo}")
+                print(f"[posts] {canal} falhou {item['id']}: {motivo}", flush=True)
         if erros:
             junto = "; ".join(erros)
             tentativas = int(item.get("tentativas") or 0) + 1
