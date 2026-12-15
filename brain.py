@@ -11,13 +11,25 @@ DEFAULT_PROMPT = (
 )
 
 
-def _client() -> AsyncOpenAI | None:
+CF_BASE = "https://api.cloudflare.com/client/v4/accounts/{}/ai/v1"
+CF_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+
+
+def _client() -> tuple[AsyncOpenAI, str] | None:
+    cf_token = os.environ.get("CF_API_TOKEN")
+    cf_account = os.environ.get("CF_ACCOUNT_ID")
+    if cf_token and cf_account:
+        return (
+            AsyncOpenAI(base_url=CF_BASE.format(cf_account), api_key=cf_token),
+            os.environ.get("LLM_MODEL", CF_DEFAULT_MODEL),
+        )
+
     key = os.environ.get("MODEL_API_KEY") or os.environ.get("OPENAI_API_KEY")
     if not key:
         return None
-    return AsyncOpenAI(
-        base_url=os.environ.get("LLM_BASE_URL", "https://api.meta.ai/v1"),
-        api_key=key,
+    return (
+        AsyncOpenAI(base_url=os.environ.get("LLM_BASE_URL", "https://api.meta.ai/v1"), api_key=key),
+        os.environ.get("LLM_MODEL", "muse-spark-1.3"),
     )
 
 
@@ -28,17 +40,20 @@ def _fallback_reply(channel: str) -> str:
 async def generate_reply(
     text: str, channel: str = "instagram", history: list[dict] | None = None
 ) -> str:
-    client = _client()
-    if client is None:
+    configured = _client()
+    if configured is None:
         return _fallback_reply(channel)
+    client, model = configured
 
     messages = [{"role": "system", "content": os.environ.get("BUSINESS_PROMPT", DEFAULT_PROMPT)}]
     messages.extend(history or [])
     messages.append({"role": "user", "content": text})
 
-    response = await client.chat.completions.create(
-        model=os.environ.get("LLM_MODEL", "muse-spark-1.3"),
-        messages=messages,
-    )
+    try:
+        response = await client.chat.completions.create(model=model, messages=messages)
+    except Exception as exc:  # a bad key or a provider hiccup must not drop the DM
+        print(f"[brain] falha no modelo: {exc}", flush=True)
+        return _fallback_reply(channel)
+
     reply = (response.choices[0].message.content or "").strip()
     return reply or _fallback_reply(channel)
