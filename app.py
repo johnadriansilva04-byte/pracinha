@@ -19,8 +19,10 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse
 
 import brio
+import conversas
 import contato
 import pagamento
+import painel
 import palavras
 import pesquisa
 import seguranca
@@ -88,6 +90,7 @@ def _verify(request: Request) -> Response:
 
 
 async def send_dm(account_id: str, igsid: str, text: str) -> httpx.Response | None:
+    conversas.anotar("instagram", igsid, "saida", text)
     if _dry_run():
         print(f"[DRY_RUN] DM -> {igsid}: {text}", flush=True)
         return None
@@ -99,6 +102,7 @@ async def send_dm(account_id: str, igsid: str, text: str) -> httpx.Response | No
 
 
 async def send_messenger(page_id: str, psid: str, text: str) -> httpx.Response | None:
+    conversas.anotar("messenger", psid, "saida", text)
     if _dry_run():
         print(f"[DRY_RUN] Messenger -> {psid}: {text}", flush=True)
         return None
@@ -138,6 +142,7 @@ async def send_botao(
             }
         },
     }
+    conversas.anotar(platform, sender, "saida", text)
     if _dry_run():
         print(f"[DRY_RUN] botao -> {sender}: {text} {validos}", flush=True)
         return None
@@ -197,6 +202,7 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         return
 
     print(f"[{platform}] {sender}: {text}", flush=True)
+    conversas.anotar(platform, sender, "entrada", text)
 
     pendente = pesquisa.pendente_valido(sender)
     if pendente is not None:
@@ -443,6 +449,14 @@ async def oauth_callback(request: Request) -> Response:
 
     Path(os.environ.get("TOKEN_FILE", ".token")).write_text(token)
     return HTMLResponse("<h1>Autorizado</h1><p>Token salvo. Pode fechar esta janela.</p>")
+
+
+@app.get("/painel")
+async def painel_view(request: Request) -> HTMLResponse:
+    esperada = (os.environ.get("ADMIN_KEY") or os.environ.get("META_VERIFY_TOKEN") or "").strip()
+    if not esperada or (request.query_params.get("chave") or "") != esperada:
+        raise HTTPException(status_code=403, detail="chave invalida")
+    return HTMLResponse(await painel.render())
 
 
 @app.get("/webhook")

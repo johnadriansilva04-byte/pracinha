@@ -17,6 +17,9 @@ def client(monkeypatch):
     monkeypatch.delenv("MODEL_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("FALLBACK_REPLY", raising=False)
+    monkeypatch.delenv("APP_SECRET", raising=False)
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
     monkeypatch.setattr(app_module, "_seen_mids", type(app_module._seen_mids)())
     monkeypatch.setattr(app_module, "_history", {})
     monkeypatch.setattr(app_module, "_rate", {})
@@ -336,3 +339,12 @@ def test_webhook_recusa_quem_nao_tem_a_assinatura_da_meta(client, graph_calls, m
     bom = "sha256=" + hmac.new(b"segredo-do-app", corpo, hashlib.sha256).hexdigest()
     assert client.post("/webhook", content=corpo, headers={"X-Hub-Signature-256": bom}).status_code == 200
     assert len(graph_calls) == 1
+
+
+def test_painel_exige_chave(client):
+    assert client.get("/painel").status_code == 403
+    assert client.get("/painel?chave=errada").status_code == 403
+    resposta = client.get("/painel?chave=tok")
+    assert resposta.status_code == 200
+    assert "Painel do Pracinha" in resposta.text
+    assert "pracinha-lab.vercel.app" in resposta.text
