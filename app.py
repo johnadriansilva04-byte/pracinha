@@ -780,7 +780,11 @@ def _entrar_de_vez(resposta: Response, seguro: bool = True) -> Response:
 
 @app.get("/entrar")
 async def entrar_form(erro: int = 0) -> HTMLResponse:
-    return HTMLResponse(painel.pagina_entrar(erro=bool(erro)), status_code=200 if not erro else 401)
+    return HTMLResponse(
+        painel.pagina_entrar(erro=bool(erro)),
+        status_code=200 if not erro else 401,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.post("/entrar")
@@ -809,7 +813,7 @@ async def painel_view(request: Request) -> Response:
     if request.query_params.get("chave"):
         # limpa a chave da barra de endereço depois do primeiro acesso
         return _entrar_de_vez(RedirectResponse("/painel", status_code=303), seguro=request.url.scheme == "https")
-    return HTMLResponse(painel.pagina())
+    return HTMLResponse(painel.pagina(), headers={"Cache-Control": "no-store"})
 
 
 @app.post("/painel/responder")
