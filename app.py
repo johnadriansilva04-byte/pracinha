@@ -8,9 +8,11 @@ Instagram Messaging API.
 import os
 from collections import deque
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse
 
 from brain import generate_reply
 
@@ -87,6 +89,32 @@ async def _handle_comment(value: dict) -> None:
         return
     reply = await generate_reply(text, channel="instagram")
     await reply_to_comment(value["id"], reply)
+
+
+@app.get("/auth/callback")
+async def oauth_callback(request: Request) -> Response:
+    """Catches the redirect of the Login URL and swaps the code for a token."""
+    code = request.query_params.get("code")
+    error = request.query_params.get("error_description")
+    if not code:
+        return HTMLResponse(f"<h1>Falhou</h1><p>{error or 'sem code'}</p>", status_code=400)
+
+    response = await _http.get(
+        f"{GRAPH_URL}/oauth/access_token",
+        params={
+            "client_id": os.environ["APP_ID"],
+            "client_secret": os.environ["APP_SECRET"],
+            "redirect_uri": os.environ.get("OAUTH_REDIRECT_URI", ""),
+            "code": code,
+        },
+    )
+    data = response.json()
+    token = data.get("access_token")
+    if not token:
+        return HTMLResponse(f"<h1>Falhou</h1><pre>{data}</pre>", status_code=400)
+
+    Path(os.environ.get("TOKEN_FILE", ".token")).write_text(token)
+    return HTMLResponse("<h1>Autorizado</h1><p>Token salvo. Pode fechar esta janela.</p>")
 
 
 @app.get("/webhook")

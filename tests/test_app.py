@@ -106,6 +106,26 @@ def test_comment_gets_replied(client, graph_calls):
     assert sent.content.decode().startswith("message=")
 
 
+def test_oauth_callback_stores_token(client, graph_calls, monkeypatch, tmp_path):
+    monkeypatch.setenv("APP_ID", "app-id")
+    monkeypatch.setenv("APP_SECRET", "app-secret")
+    token_file = tmp_path / ".token"
+    monkeypatch.setenv("TOKEN_FILE", str(token_file))
+
+    def handler(request):
+        return httpx.Response(200, json={"access_token": "tok-from-meta"})
+
+    monkeypatch.setattr(app_module, "_http", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+
+    r = client.get("/auth/callback", params={"code": "abc"})
+    assert r.status_code == 200
+    assert token_file.read_text() == "tok-from-meta"
+
+
+def test_oauth_callback_without_code_fails(client):
+    assert client.get("/auth/callback").status_code == 400
+
+
 def test_generate_reply_falls_back_without_key(monkeypatch):
     monkeypatch.delenv("MODEL_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
