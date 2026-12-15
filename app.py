@@ -511,20 +511,21 @@ async def _publicar_na_pagina(item: dict) -> str:
     return str(corpo["id"])
 
 
-async def _avisar_publicado(item: dict, canais: list[str]) -> None:
+async def _avisar_publicado(item: dict, canais: list[str]) -> str:
     """Publicou, apagou da fila e manda no zap do doutor o que foi ao ar."""
     legenda = (item.get("legenda") or "").strip()
     link = item.get("imagem") or ""
     tipo = "video" if link.lower().endswith((".mp4", ".mov")) else "image"
     if await alerta.mandar_midia(link, legenda, tipo):
-        return
+        return "midia"
     serie = series.dados(item.get("serie") or "questao")["kicker"]
-    await alerta.mandar(
+    enviado = await alerta.mandar(
         "Saiu na rua.",
         f"Onde: {', '.join(canais)}\nSérie: {serie}\n\n{legenda[:600]}",
         chave=f"publicado:{item.get('id')}",
         dica=f"O arquivo está aqui: {link}",
     )
+    return "texto" if enviado else "nada"
 
 
 def _limpo_legenda(texto: str) -> str:
@@ -1301,8 +1302,8 @@ async def painel_avisar(request: Request) -> dict:
     if not historico:
         return {"ok": False, "erro": "ainda não tem post publicado"}
     ultimo = historico[0]
-    await _avisar_publicado(ultimo, sorted(ultimo.get("canais_ok") or []))
-    return {"ok": True, "post": ultimo["id"], "imagem": ultimo.get("imagem")}
+    via = await _avisar_publicado(ultimo, sorted(ultimo.get("canais_ok") or []))
+    return {"ok": via != "nada", "via": via, "post": ultimo["id"], "imagem": ultimo.get("imagem")}
 
 
 @app.post("/painel/temporada")
