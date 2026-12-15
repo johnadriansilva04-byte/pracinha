@@ -439,18 +439,28 @@ async def _handle_message(event: dict, platform: str, send) -> None:
     if vendas.detecta_intencao(text):
         brio.encerrar(sender)
         extra.append(vendas.bloco_oferta())
+        extra.append(
+            "A pessoa está falando do manual. Fale do manual e do valor dele. "
+            "Não ofereça curso grátis, não mande link de curso e não diga que é de graça."
+        )
         vendas.registrar_lead(platform, sender, text, "intencao_compra")
 
     turns = _history.setdefault(f"{platform}:{sender}", deque(maxlen=10))
     recentes = _recent.setdefault(sender, deque(maxlen=3))
+    fluxo = palavras.fluxo(text)
+    if fluxo == "metodo" and vendas.detecta_intencao(text):
+        fluxo = None  # a venda com link de pagamento rende mais que o bloco estático
+    if fluxo == "curso" and palavras.menciona_manual(text):
+        fluxo = None  # não troca a venda do manual pelo curso grátis
+
     if contato.pergunta_se_e_bot(text):
         reply = contato.resposta_bot()
     elif contato.pergunta_quem_e(text):
         reply = contato.resposta_identidade()
     elif contato.saudacao(text):
         reply = contato.resposta_saudacao()
-    elif palavras.fluxo(text) and not (vendas.detecta_intencao(text) and "kit" in text.lower()):
-        await _abrir_fluxo(platform, sender, palavras.fluxo(text))
+    elif fluxo:
+        await _abrir_fluxo(platform, sender, fluxo)
         _seen_mids.append(key)
         return
     elif brio.ativo(sender):
@@ -566,7 +576,7 @@ async def _handle_comment(value: dict) -> None:
     text = value.get("text")
     if not text or not value.get("id"):
         return
-    escolhido = palavras.fluxo(text)
+    escolhido = palavras.fluxo(text, comentario=True)
     if escolhido:
         await reply_to_comment(value["id"], palavras.PUBLICO[escolhido])
         await send_private_reply(value["id"], palavras.PUBLICO[escolhido])

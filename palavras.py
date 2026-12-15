@@ -7,8 +7,8 @@ ZENODO = "https://zenodo.org/records/24577717"
 GATILHOS = (
     ("brio", ("brio", "brioooo", "brioo")),
     ("seguranca", ("seguranca", "raio x", "raio-x", "exposicao", "to vazando", "me testa")),
-    ("curso", ("curso", "quero", "hackers", "hackers do bem", "link")),
-    ("metodo", ("metodo", "kit")),
+    ("curso", ("curso", "hackers", "hackers do bem")),
+    ("metodo", ("metodo", "kit", "manual")),
     ("pesquisa", ("pesquisa", "artigo", "artigos", "dossie", "zenodo")),
 )
 
@@ -20,14 +20,25 @@ def _normaliza(texto: str) -> str:
     return " ".join(sem_acento.lower().replace("?", " ").replace("!", " ").split())
 
 
-def fluxo(texto: str) -> str | None:
+# "quero" e "link" só valem em comentário de post: no direct eles pegariam
+# qualquer pedido de preço e mandariam o curso grátis no lugar do manual.
+GATILHOS_COMENTARIO = (("curso", ("quero", "link")),)
+
+
+def fluxo(texto: str, comentario: bool = False) -> str | None:
     baixo = _normaliza(texto)
     if not baixo:
         return None
-    for nome, gatilhos in GATILHOS:
+    gatilhos_da_vez = GATILHOS + (GATILHOS_COMENTARIO if comentario else ())
+    for nome, gatilhos in gatilhos_da_vez:
         if any(gatilho == baixo or gatilho in baixo.split() or baixo.startswith(gatilho + " ") for gatilho in gatilhos):
             return nome
     return None
+
+
+def menciona_manual(texto: str) -> bool:
+    baixo = _normaliza(texto)
+    return any(palavra in baixo for palavra in ("manual", "metodo", "comprar"))
 
 
 PUBLICO = {

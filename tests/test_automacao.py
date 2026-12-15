@@ -293,3 +293,37 @@ def test_estado_do_whatsapp_sobrevive_ao_reinicio(client, monkeypatch, tmp_path)
     app_module._esperando_zap.update(app_module._ler_zap())
     app_module._parar_de_esperar("987")
     assert app_module._ler_zap() == {}
+
+
+def test_intencao_de_compra_proibe_curso_gratis(client, monkeypatch):
+    capturado = {}
+
+    async def fake_reply(texto, channel="instagram", history=None, recent=None, extra=""):
+        capturado["extra"] = extra
+        return "O manual sai por R$ 49,99."
+
+    monkeypatch.setattr(app_module, "generate_reply", fake_reply)
+    monkeypatch.setenv("KIT_PRECO_VALOR", "49,99")
+    client.post("/webhook", json=dm_payload(mid="mid.regra", text="quero saber do manual"))
+
+    assert "curso grátis" in capturado["extra"]
+    assert "R$ 49,99" in capturado["extra"]
+
+
+def test_pedido_do_manual_nao_abre_o_curso_gratis(client, monkeypatch):
+    enviados = []
+
+    async def fake_send_botao(platform, sender, texto, botoes, postback=False):
+        enviados.append((texto, botoes))
+
+    async def fake_reply(texto, channel="instagram", history=None, recent=None, extra=""):
+        return "O manual sai por R$ 49,99."
+
+    monkeypatch.setattr(app_module, "send_botao", fake_send_botao)
+    monkeypatch.setattr(app_module, "generate_reply", fake_reply)
+    client.post("/webhook", json=dm_payload(mid="mid.manual", text="quero saber do manual"))
+
+    assert enviados
+    for texto, botoes in enviados:
+        assert "curso" not in texto.lower()
+        assert all("hackersdobem" not in link for _, link in botoes)
