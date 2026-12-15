@@ -222,6 +222,52 @@ async def avisar_falha(titulo: str, detalhe: str = "", chave: str = "geral", dic
     await alerta.mandar(titulo, detalhe, chave=chave, dica=dica)
 
 
+_nomes: dict[str, str] = {}
+
+
+def _link_do_painel(sender: str) -> str:
+    base = (os.environ.get("PUBLIC_URL") or "https://pracinha.onrender.com").strip().rstrip("/")
+    return f"{base}/painel#conversa/{conversas.codigo(sender)}"
+
+
+async def _perfil(platform: str, sender: str) -> str:
+    """Nome de quem escreveu, para o Dr. John saber quem procurou."""
+    if sender in _nomes:
+        return _nomes[sender]
+    campos = "first_name,last_name" if platform == "messenger" else "name,username"
+    nome = ""
+    if _access_token():
+        try:
+            resposta = await _http.get(
+                f"{GRAPH_URL}/{sender}", params={"fields": campos, "access_token": _access_token()}
+            )
+            dados = resposta.json() if resposta.status_code < 300 else {}
+        except Exception as exc:
+            print(f"[perfil] não peguei o nome de {sender}: {exc}", flush=True)
+            dados = {}
+        nome = " ".join(p for p in (dados.get("first_name"), dados.get("last_name")) if p) or (dados.get("name") or "")
+        if dados.get("username"):
+            nome = f"{nome} (@{dados['username']})" if nome else f"@{dados['username']}"
+    _nomes[sender] = nome
+    return nome
+
+
+async def avisar_lead(platform: str, sender: str, motivo: str, texto: str = "", extra: str = "") -> None:
+    """Manda no WhatsApp do Dr. John quem procurou gente de verdade."""
+    nome = await _perfil(platform, sender)
+    linhas = [f"{nome or 'perfil sem nome'} — {platform}", f"motivo: {motivo}"]
+    if texto:
+        linhas.append(f'escreveu: "{texto.strip()[:200]}"')
+    if extra:
+        linhas.append(extra)
+    await alerta.mandar(
+        "Tem companheiro querendo falar com o senhor.",
+        "\n".join(linhas),
+        chave=f"lead:{sender}",
+        dica=f"Abra a conversa: {_link_do_painel(sender)}",
+    )
+
+
 def _so_digitos(texto: str) -> str:
     """Devolve o telefone se a mensagem tiver de 10 a 13 dígitos; senão, vazio."""
     digitos = "".join(c for c in (texto or "") if c.isdigit())
@@ -410,10 +456,14 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         zap = _so_digitos(text)
         if zap:
             vendas.registrar_lead(platform, sender, text, "whatsapp", whatsapp=zap)
+            await avisar_lead(platform, sender, "deixou o WhatsApp", text, extra=f"WhatsApp: {zap}")
             _parar_de_esperar(sender)
             await send(sender, "Anotado, companheiro. O Dr. John te chama se precisar.")
             _seen_mids.append(key)
             return
+
+    if palavras.quer_falar_com_o_doutor(text):
+        await avisar_lead(platform, sender, "pediu para falar com o senhor", text)
 
     pendente = pesquisa.pendente_valido(sender)
     if pendente is not None:
@@ -565,6 +615,7 @@ async def _handle_postback(event: dict, platform: str) -> None:
         await _abrir_fluxo(platform, sender, MENU[payload])
         return
     if payload == "MENU_FALAR":
+        await avisar_lead(platform, sender, "apertou \"Falar com o Dr. John\" no menu")
         await (send_messenger if platform == "messenger" else send_dm)(
             "", sender, "Anotado. O Dr. John responde por aqui mesmo, companheiro."
         )

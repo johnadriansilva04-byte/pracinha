@@ -22,8 +22,8 @@ def _supabase() -> tuple[str, dict] | None:
     }
 
 
-def _pessoa(sender: str) -> str:
-    """Guarda so um codigo da pessoa: nem nome, nem ID da conta."""
+def codigo(sender: str) -> str:
+    """Codigo publico da pessoa: nem nome, nem ID da conta."""
     return hashlib.sha256(sender.encode()).hexdigest()[:12]
 
 
@@ -35,7 +35,7 @@ async def registrar(plataforma: str, sender: str, direcao: str, texto: str) -> N
     linha = {
         "quando": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "plataforma": plataforma,
-        "pessoa": _pessoa(sender),
+        "pessoa": codigo(sender),
         "contato": sender,
         "direcao": direcao,
         "texto": texto.strip()[:LIMITE],

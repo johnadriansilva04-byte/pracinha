@@ -390,3 +390,86 @@ def test_aviso_chama_o_dono_de_doutor_e_explica_o_erro():
     assert texto.startswith("Doutor, aqui é o Pracinha.")
     assert "400 outside of allowed window" in texto
     assert texto.rstrip().endswith("Costuma ser token vencido.")
+
+
+def test_pedido_de_falar_com_o_doutor_avisa_no_whatsapp(client, monkeypatch):
+    avisos = []
+
+    async def fake_mandar(titulo, detalhe="", chave="geral", dica=""):
+        avisos.append({"titulo": titulo, "detalhe": detalhe, "dica": dica})
+        return True
+
+    async def fake_send(platform, sender, texto, botoes, postback=False):
+        return None
+
+    async def fake_perfil(platform, sender):
+        return "Maria Silva (@maria.silva)"
+
+    monkeypatch.setattr(alerta, "mandar", fake_mandar)
+    monkeypatch.setattr(app_module, "_perfil", fake_perfil)
+    monkeypatch.setattr(app_module, "send_botao", fake_send)
+
+    payload = {
+        "object": "instagram",
+        "entry": [
+            {
+                "id": "17841400000000000",
+                "messaging": [
+                    {
+                        "sender": {"id": "987654321"},
+                        "recipient": {"id": "17841400000000000"},
+                        "timestamp": 1,
+                        "message": {"mid": "mid.doutor", "text": "quero falar com o Dr. John"},
+                    }
+                ],
+            }
+        ],
+    }
+    assert client.post("/webhook", json=payload).status_code == 200
+
+    assert avisos
+    aviso = avisos[0]
+    assert aviso["titulo"].startswith("Tem companheiro querendo falar com o senhor.")
+    assert "Maria Silva (@maria.silva)" in aviso["detalhe"]
+    assert "pediu para falar com o senhor" in aviso["detalhe"]
+    assert "/painel#conversa/" in aviso["dica"]
+
+
+def test_whatsapp_deixado_chega_com_o_numero(client, monkeypatch):
+    avisos = []
+
+    async def fake_mandar(titulo, detalhe="", chave="geral", dica=""):
+        avisos.append(detalhe)
+        return True
+
+    async def fake_send(platform, sender, texto, botoes, postback=False):
+        return None
+
+    async def fake_perfil(platform, sender):
+        return "João"
+
+    monkeypatch.setattr(alerta, "mandar", fake_mandar)
+    monkeypatch.setattr(app_module, "_perfil", fake_perfil)
+    monkeypatch.setattr(app_module, "send_botao", fake_send)
+    app_module._esperar_zap("555000111", "instagram")
+
+    payload = {
+        "object": "instagram",
+        "entry": [
+            {
+                "id": "17841400000000000",
+                "messaging": [
+                    {
+                        "sender": {"id": "555000111"},
+                        "recipient": {"id": "17841400000000000"},
+                        "timestamp": 2,
+                        "message": {"mid": "mid.zap", "text": "48 99999-8888"},
+                    }
+                ],
+            }
+        ],
+    }
+    assert client.post("/webhook", json=payload).status_code == 200
+
+    assert avisos and "48999998888" in avisos[0]
+    assert "deixou o WhatsApp" in avisos[0]

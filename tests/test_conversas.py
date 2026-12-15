@@ -11,10 +11,10 @@ def test_sem_supabase_nao_grava_nada(monkeypatch):
 
 
 def test_pessoa_nao_guarda_o_id_da_conta():
-    codigo = conversas._pessoa("17841461368500523")
+    codigo = conversas.codigo("17841461368500523")
     assert "17841461368500523" not in codigo
     assert len(codigo) == 12
-    assert conversas._pessoa("17841461368500523") == codigo
+    assert conversas.codigo("17841461368500523") == codigo
 
 
 def test_texto_vazio_e_ignorado(monkeypatch):

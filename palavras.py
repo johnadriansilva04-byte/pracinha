@@ -36,6 +36,31 @@ def fluxo(texto: str, comentario: bool = False) -> str | None:
     return None
 
 
+PEDIDOS_DE_GENTE = (
+    "falar com o dr",
+    "falar com dr",
+    "falar com o doutor",
+    "falar com doutor",
+    "chamar o dr",
+    "chamar o doutor",
+    "falar com o john",
+    "chamar o john",
+    "atendente",
+    "humano",
+    "me liga",
+    "pode me ligar",
+    "ligar para mim",
+    "me chama no zap",
+    "me chama no whatsapp",
+)
+
+
+def quer_falar_com_o_doutor(texto: str) -> bool:
+    """O dono precisa saber na hora quando alguém pede gente de verdade."""
+    baixo = _normaliza(texto)
+    return any(pedido in baixo for pedido in PEDIDOS_DE_GENTE)
+
+
 def menciona_manual(texto: str) -> bool:
     baixo = _normaliza(texto)
     return any(palavra in baixo for palavra in ("manual", "metodo", "comprar"))
