@@ -277,3 +277,34 @@ def test_pesquisa_online_exige_chave(client, monkeypatch, tmp_path):
     ok = client.get("/pesquisa", params={"chave": "tok"})
     assert ok.status_code == 200
     assert "Termômetro do cidadão" in ok.text
+
+
+def test_comentario_com_brio_responde_e_chama_no_direct(client, monkeypatch):
+    chamadas = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        chamadas.append(request)
+        return httpx.Response(200, json={"id": "x"})
+
+    monkeypatch.setattr(app_module, "_http", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    payload = {
+        "object": "instagram",
+        "entry": [
+            {
+                "id": "17841400000000000",
+                "changes": [{"field": "comments", "value": {"id": "c1", "text": "BRIO TANTO FAZ"}}],
+            }
+        ],
+    }
+    assert client.post("/webhook", json=payload).status_code == 200
+
+    def corpo_json(request):
+        try:
+            return json.loads(request.content)
+        except json.JSONDecodeError:
+            return {}
+
+    publicos = [c for c in chamadas if c.url.path.endswith("/replies")]
+    privados = [c for c in chamadas if corpo_json(c).get("recipient", {}).get("comment_id") == "c1"]
+    assert publicos and "brio" in publicos[0].content.decode().lower()
+    assert privados, "o comentario tem que virar conversa no direct"

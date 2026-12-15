@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 import brio
 import contato
 import pagamento
+import palavras
 import pesquisa
 import seguranca
 import vendas
@@ -142,6 +143,26 @@ async def send_botao(
     return await (send_messenger if platform == "messenger" else send_dm)(conta, sender, f"{text} {link}")
 
 
+async def send_private_reply(comment_id: str, text: str) -> httpx.Response | None:
+    """Leva o comentario para o direct (recurso de resposta privada da Meta)."""
+    if _dry_run():
+        print(f"[DRY_RUN] direct privado -> {comment_id}: {text}", flush=True)
+        return None
+    conta = os.environ.get("IG_ID", "me")
+    try:
+        resposta = await _http.post(
+            f"{GRAPH_URL}/{conta}/messages",
+            headers={"Authorization": f"Bearer {_access_token()}"},
+            json={"recipient": {"comment_id": comment_id}, "message": {"text": text}},
+        )
+    except Exception as exc:
+        print(f"[instagram] private reply falhou: {exc}", flush=True)
+        return None
+    if not resposta.is_success:
+        print(f"[instagram] private reply recusado {resposta.status_code}: {resposta.text[:200]}", flush=True)
+    return resposta
+
+
 async def reply_to_comment(comment_id: str, text: str) -> httpx.Response | None:
     if _dry_run():
         print(f"[DRY_RUN] comment reply -> {comment_id}: {text}", flush=True)
@@ -175,7 +196,7 @@ async def _handle_message(event: dict, platform: str, send) -> None:
     if pendente is not None:
         resposta_binaria = seguranca.resposta_sim_nao(text)
         if resposta_binaria is not None:
-            pesquisa.registrar(platform, sender, pendente, resposta_binaria)
+            await pesquisa.gravar(platform, sender, pendente, resposta_binaria)
             pesquisa.limpar_pendente(sender)
             await _entregar_explicacao(platform, sender, pendente, resposta_binaria)
             _seen_mids.append(key)
@@ -214,25 +235,12 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         reply = contato.resposta_identidade()
     elif contato.saudacao(text):
         reply = contato.resposta_saudacao()
-    elif seguranca.pediu_link(text) and (os.environ.get("HACKERS_LINK") or "").strip():
-        reply = seguranca.convite_curso()
-        await send_botao(platform, sender, reply, [("Curso grátis", os.environ["HACKERS_LINK"])])
+    elif palavras.fluxo(text) and not (vendas.detecta_intencao(text) and "kit" in text.lower()):
+        await _abrir_fluxo(platform, sender, palavras.fluxo(text))
         _seen_mids.append(key)
         return
-    elif seguranca.pediu(text):
-        pergunta = seguranca.sortear(sender)
-        pesquisa.guardar_pendente(sender, pergunta)
-        await send_botao(
-            platform,
-            sender,
-            pergunta["pergunta"],
-            [("Sim", f"pesq:{pergunta['id']}:sim"), ("Não", f"pesq:{pergunta['id']}:nao")],
-            postback=True,
-        )
-        _seen_mids.append(key)
-        return
-    elif brio.pediu(text) or brio.ativo(sender):
-        reply = brio.responder(sender, None if brio.pediu(text) else text)
+    elif brio.ativo(sender):
+        reply = brio.responder(sender, text)
     else:
         reply = await generate_reply(
             text, channel=platform, history=list(turns), recent=list(recentes), extra="\n\n".join(extra)
@@ -265,6 +273,37 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         print(f"[{platform}] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
 
 
+def _primeira_mensagem(fluxo: str, sender: str) -> tuple[str, list[tuple[str, str]], bool]:
+    link_curso = (os.environ.get("HACKERS_LINK") or "").strip()
+    if fluxo == "brio":
+        return brio.responder(sender, None), [], False
+    if fluxo == "seguranca":
+        pergunta = seguranca.sortear(sender)
+        pesquisa.guardar_pendente(sender, pergunta)
+        return (
+            pergunta["pergunta"],
+            [("Sim", f"pesq:{pergunta['id']}:sim"), ("Não", f"pesq:{pergunta['id']}:nao")],
+            True,
+        )
+    if fluxo == "curso":
+        botoes = [("Curso grátis", link_curso)] if link_curso else []
+        return seguranca.convite_curso(), botoes, False
+    if fluxo == "metodo":
+        link = (os.environ.get("OFFER_KIT_LINK") or "").strip()
+        botoes = [("Ver o Kit", link)] if link else []
+        return vendas.bloco_oferta(), botoes, False
+    return (
+        "É um estudo de caso sobre eugenia burocrática e a dor de peticionar: como as instituições tratam quem pede. Os artigos estão aqui.",
+        [("Ler os artigos", palavras.ZENODO)],
+        False,
+    )
+
+
+async def _abrir_fluxo(platform: str, sender: str, fluxo: str) -> None:
+    texto, botoes, postback = _primeira_mensagem(fluxo, sender)
+    await send_botao(platform, sender, texto, botoes, postback=postback)
+
+
 async def _entregar_explicacao(platform: str, sender: str, pergunta: dict, respondeu_sim: bool) -> None:
     texto = seguranca.explicacao(pergunta, respondeu_sim)
     link = (os.environ.get("HACKERS_LINK") or "").strip()
@@ -284,7 +323,7 @@ async def _handle_postback(event: dict, platform: str) -> None:
     if pergunta is None:
         return
     respondeu_sim = valor == "sim"
-    pesquisa.registrar(platform, sender, pergunta, respondeu_sim)
+    await pesquisa.gravar(platform, sender, pergunta, respondeu_sim)
     pesquisa.limpar_pendente(sender)
     await _entregar_explicacao(platform, sender, pergunta, respondeu_sim)
 
@@ -292,6 +331,11 @@ async def _handle_postback(event: dict, platform: str) -> None:
 async def _handle_comment(value: dict) -> None:
     text = value.get("text")
     if not text or not value.get("id"):
+        return
+    escolhido = palavras.fluxo(text)
+    if escolhido:
+        await reply_to_comment(value["id"], palavras.PUBLICO[escolhido])
+        await send_private_reply(value["id"], palavras.PUBLICO[escolhido])
         return
     reply = await generate_reply(text, channel="instagram")
     await reply_to_comment(value["id"], reply)
@@ -304,8 +348,9 @@ async def pesquisa_online(chave: str = "") -> Response:
         raise HTTPException(status_code=403, detail="chave inválida")
     import relatorio
 
-    linhas = pesquisa.resumo()
-    total = pesquisa.termometro()
+    registros = await pesquisa.ler_remoto()
+    linhas = pesquisa.resumo(registros)
+    total = pesquisa.termometro(registros)
     return Response(relatorio._tabela(linhas, total), media_type="text/plain; charset=utf-8")
 
 

@@ -4,6 +4,8 @@ import hashlib
 import json
 import os
 import time
+
+import httpx
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,8 +23,27 @@ def _pessoa(sender: str) -> str:
     return hashlib.sha256(sender.encode()).hexdigest()[:12]
 
 
+def _supabase() -> tuple[str, dict] | None:
+    url = os.environ.get("SUPABASE_URL")
+    key = os.environ.get("SUPABASE_KEY")
+    if not (url and key):
+        return None
+    return url.rstrip("/"), {
+        "apikey": key,
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal",
+    }
+
+
 def registrar(plataforma: str, sender: str, pergunta: dict, respondeu_sim: bool) -> dict:
-    entrada = {
+    entrada = _montar(plataforma, sender, pergunta, respondeu_sim)
+    _anexar(entrada)
+    return entrada
+
+
+def _montar(plataforma: str, sender: str, pergunta: dict, respondeu_sim: bool) -> dict:
+    return {
         "quando": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "plataforma": plataforma,
         "pessoa": _pessoa(sender),
@@ -30,10 +51,50 @@ def registrar(plataforma: str, sender: str, pergunta: dict, respondeu_sim: bool)
         "resposta": "sim" if respondeu_sim else "nao",
         "risco": seguranca.risco(pergunta, respondeu_sim),
     }
+
+
+def _anexar(entrada: dict) -> None:
     REGISTRO.parent.mkdir(parents=True, exist_ok=True)
     with REGISTRO.open("a", encoding="utf-8") as arquivo:
         arquivo.write(json.dumps(entrada, ensure_ascii=False) + "\n")
+
+
+async def gravar(plataforma: str, sender: str, pergunta: dict, respondeu_sim: bool) -> dict:
+    """Grava no arquivo local e, se o Supabase estiver configurado, tambem la."""
+    entrada = _montar(plataforma, sender, pergunta, respondeu_sim)
+    _anexar(entrada)
+    configurado = _supabase()
+    if configurado is None:
+        return entrada
+    url, headers = configurado
+    try:
+        async with httpx.AsyncClient(timeout=5) as http:
+            resposta = await http.post(f"{url}/rest/v1/pesquisa", json=entrada, headers=headers)
+        if resposta.status_code >= 400:
+            print(f"[pesquisa] supabase recusou {resposta.status_code}: {resposta.text[:200]}", flush=True)
+    except Exception as exc:  # banco fora do ar nao pode travar o atendimento
+        print(f"[pesquisa] supabase indisponivel: {exc}", flush=True)
     return entrada
+
+
+async def ler_remoto() -> list[dict] | None:
+    configurado = _supabase()
+    if configurado is None:
+        return None
+    url, headers = configurado
+    try:
+        async with httpx.AsyncClient(timeout=10) as http:
+            resposta = await http.get(
+                f"{url}/rest/v1/pesquisa",
+                params={"select": "quando,plataforma,pessoa,pergunta,resposta,risco", "order": "quando.asc"},
+                headers=headers,
+            )
+        if resposta.status_code >= 400:
+            return None
+        return resposta.json()
+    except Exception as exc:
+        print(f"[pesquisa] supabase indisponivel: {exc}", flush=True)
+        return None
 
 
 def guardar_pendente(sender: str, pergunta: dict) -> None:
