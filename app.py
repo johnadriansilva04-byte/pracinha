@@ -1,8 +1,8 @@
-"""Instagram DM auto-reply webhook.
+"""Instagram DM and Messenger auto-reply webhook.
 
-Meta sends a notification when someone messages (or comments on) the
-Instagram professional account; this server answers through the
-Instagram Messaging API.
+Meta notifies this server when someone messages (or comments on) the Instagram
+professional account, or messages the Facebook Page. The reply goes back
+through the Instagram Messaging API or the Messenger Platform.
 """
 
 import os
@@ -46,6 +46,13 @@ def _access_token() -> str:
     raise HTTPException(status_code=500, detail="sem IG_ACCESS_TOKEN nem .token")
 
 
+def _page_token() -> str:
+    token = os.environ.get("PAGE_ACCESS_TOKEN", "").strip()
+    if not token:
+        raise HTTPException(status_code=500, detail="sem PAGE_ACCESS_TOKEN")
+    return token
+
+
 def _dry_run() -> bool:
     return os.environ.get("DRY_RUN", "").lower() in {"1", "true", "yes"}
 
@@ -68,6 +75,17 @@ async def send_dm(account_id: str, igsid: str, text: str) -> httpx.Response | No
     )
 
 
+async def send_messenger(page_id: str, psid: str, text: str) -> httpx.Response | None:
+    if _dry_run():
+        print(f"[DRY_RUN] Messenger -> {psid}: {text}", flush=True)
+        return None
+    return await _http.post(
+        f"{GRAPH_URL}/{page_id}/messages",
+        headers={"Authorization": f"Bearer {_page_token()}"},
+        json={"recipient": {"id": psid}, "message": {"text": text}},
+    )
+
+
 async def reply_to_comment(comment_id: str, text: str) -> httpx.Response | None:
     if _dry_run():
         print(f"[DRY_RUN] comment reply -> {comment_id}: {text}", flush=True)
@@ -79,32 +97,33 @@ async def reply_to_comment(comment_id: str, text: str) -> httpx.Response | None:
     )
 
 
-async def _handle_dm(event: dict, account_id: str) -> None:
+async def _handle_message(event: dict, platform: str, send) -> None:
     message = event.get("message") or {}
     mid = message.get("mid")
-    if not mid or mid in _seen_mids:
+    key = f"{platform}:{mid}"
+    if not mid or key in _seen_mids:
         return
     # Echoes are our own outgoing messages coming back through the webhook.
     if message.get("is_echo") or message.get("is_self"):
-        _seen_mids.append(mid)
+        _seen_mids.append(key)
         return
     text = message.get("text")
     sender = (event.get("sender") or {}).get("id")
     if not text or not sender:
-        _seen_mids.append(mid)
+        _seen_mids.append(key)
         return
 
-    print(f"[dm] {sender}: {text}", flush=True)
-    turns = _history.setdefault(sender, deque(maxlen=10))
-    reply = await generate_reply(text, channel="instagram", history=list(turns))
-    response = await send_dm(account_id, sender, reply)
+    print(f"[{platform}] {sender}: {text}", flush=True)
+    turns = _history.setdefault(f"{platform}:{sender}", deque(maxlen=10))
+    reply = await generate_reply(text, channel=platform, history=list(turns))
+    response = await send(sender, reply)
     if response is None or response.is_success:
-        _seen_mids.append(mid)
+        _seen_mids.append(key)
         turns.append({"role": "user", "content": text})
         turns.append({"role": "assistant", "content": reply})
-        print(f"[dm] respondido: {reply}", flush=True)
+        print(f"[{platform}] respondido: {reply}", flush=True)
     else:
-        print(f"[dm] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
+        print(f"[{platform}] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
 
 
 async def _handle_comment(value: dict) -> None:
@@ -151,8 +170,14 @@ async def webhook(request: Request) -> dict:
     body = await request.json()
     for entry in body.get("entry", []):
         account_id = entry.get("id") or os.environ.get("IG_ID", "me")
+
+        if body.get("object") == "page":
+            for event in entry.get("messaging", []):
+                await _handle_message(event, "messenger", lambda to, text: send_messenger(account_id, to, text))
+            continue
+
         for event in entry.get("messaging", []):
-            await _handle_dm(event, account_id)
+            await _handle_message(event, "instagram", lambda to, text: send_dm(account_id, to, text))
         for change in entry.get("changes", []):
             if change.get("field") in {"comments", "live_comments"}:
                 await _handle_comment(change.get("value") or {})

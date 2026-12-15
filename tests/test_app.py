@@ -139,3 +139,40 @@ def test_generate_reply_uses_custom_fallback(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setenv("FALLBACK_REPLY", "Aqui é o Pracinha")
     assert asyncio.run(brain.generate_reply("oi")) == "Aqui é o Pracinha"
+
+
+def messenger_payload(mid="m.1", text="Oi, tudo bem?"):
+    return {
+        "object": "page",
+        "entry": [
+            {
+                "id": "PAGE-ID",
+                "messaging": [
+                    {
+                        "sender": {"id": "555"},
+                        "recipient": {"id": "PAGE-ID"},
+                        "message": {"mid": mid, "text": text},
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def test_messenger_dm_gets_answered(client, graph_calls, monkeypatch):
+    monkeypatch.setenv("PAGE_ACCESS_TOKEN", "page-token")
+    assert client.post("/webhook", json=messenger_payload()).status_code == 200
+
+    assert len(graph_calls) == 1
+    sent = graph_calls[0]
+    assert str(sent.url) == "https://graph.facebook.com/v27.0/PAGE-ID/messages"
+    assert sent.headers["authorization"] == "Bearer page-token"
+    assert json.loads(sent.content)["recipient"] == {"id": "555"}
+
+
+def test_messenger_echo_is_ignored(client, graph_calls, monkeypatch):
+    monkeypatch.setenv("PAGE_ACCESS_TOKEN", "page-token")
+    payload = messenger_payload(mid="m.echo")
+    payload["entry"][0]["messaging"][0]["message"]["is_echo"] = True
+    assert client.post("/webhook", json=payload).status_code == 200
+    assert graph_calls == []
