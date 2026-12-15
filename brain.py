@@ -50,7 +50,9 @@ async def generate_reply(
     messages.append({"role": "user", "content": text})
 
     try:
-        response = await client.chat.completions.create(model=model, messages=messages)
+        response = await client.chat.completions.create(
+            model=model, messages=messages, max_tokens=int(os.environ.get("LLM_MAX_TOKENS", "160"))
+        )
     except Exception as exc:  # a bad key or a provider hiccup must not drop the DM
         print(f"[brain] falha no modelo: {exc}", flush=True)
         return _fallback_reply(channel)
