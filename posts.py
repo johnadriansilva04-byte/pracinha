@@ -65,6 +65,8 @@ def _ler() -> list[dict]:
             resposta = httpx.get(
                 f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
                 headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
+                # o Storage serve cópia velha do CDN; o parâmetro novo fura esse cache
+                params={"t": uuid.uuid4().hex},
                 timeout=15,
             )
             if resposta.status_code == 200:
