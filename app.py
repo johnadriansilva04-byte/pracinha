@@ -13,9 +13,10 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 
 import brio
+import pagamento
 import vendas
 from brain import generate_reply
 
@@ -180,6 +181,10 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         turns.append({"role": "user", "content": text})
         turns.append({"role": "assistant", "content": reply})
         print(f"[{platform}] respondido: {reply}", flush=True)
+        if vendas.detecta_intencao(text) and pagamento.configurado():
+            link = pagamento.criar_link(platform, sender)
+            if link:
+                await send(sender, f"Aqui está o link do pagamento, companheiro: {link}")
     else:
         print(f"[{platform}] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
 
@@ -190,6 +195,60 @@ async def _handle_comment(value: dict) -> None:
         return
     reply = await generate_reply(text, channel="instagram")
     await reply_to_comment(value["id"], reply)
+
+
+@app.get("/kit/obrigado")
+async def kit_obrigado() -> Response:
+    return HTMLResponse(
+        "<h1>Pagamento recebido</h1><p>Se aprovado, o Kit chega no seu direct em instantes.</p>"
+    )
+
+
+@app.get("/kit/{token}")
+async def entregar_kit(token: str, ref: str = "") -> Response:
+    if not ref or not pagamento.token_confere(ref, token):
+        raise HTTPException(status_code=403, detail="link inválido ou expirado")
+    return FileResponse(pagamento.KIT_PDF, media_type="application/pdf", filename="kit-metodo-pracinha.pdf")
+
+
+@app.post("/mp/webhook")
+async def mp_webhook(request: Request) -> dict:
+    parametros = request.query_params
+    data_id = parametros.get("data.id") or parametros.get("data_id") or parametros.get("id") or ""
+    if not pagamento.assinatura_valida(dict(request.headers), data_id):
+        print("[mp] webhook recusado: assinatura inválida ou segredo ausente", flush=True)
+        raise HTTPException(status_code=401, detail="assinatura inválida")
+
+    corpo = await request.json()
+    tipo = str(corpo.get("type") or corpo.get("topic") or "")
+    recurso = str((corpo.get("data") or {}).get("id") or corpo.get("id") or data_id)
+    if tipo != "payment":
+        return {"recebido": True, "ignorado": tipo}
+
+    info = pagamento.buscar_pagamento(recurso)
+    if not info:
+        return {"recebido": True, "erro": "pagamento não encontrado"}
+    if info.get("status") != "approved":
+        return {"recebido": True, "status": info.get("status")}
+
+    referencia = str(info.get("external_reference") or "")
+    plataforma, _, remetente = referencia.partition(":")
+    if plataforma not in {"instagram", "messenger"} or not remetente:
+        return {"recebido": True, "erro": "referência inválida"}
+    if pagamento.ja_processado(recurso):
+        return {"recebido": True, "duplicado": True}
+
+    pagamento.registrar_compra(referencia, recurso, float(info.get("transaction_amount") or 0))
+    texto = (
+        "Pagamento confirmado, companheiro. Aqui está o Kit do Método Pracinha: "
+        f"{pagamento.link_entrega(referencia)} — o link vale 24 horas."
+    )
+    if plataforma == "messenger":
+        await send_messenger(os.environ.get("PAGE_ID", ""), remetente, texto)
+    else:
+        await send_dm(os.environ.get("IG_ID", "me"), remetente, texto)
+    print(f"[mp] kit entregue para {referencia}", flush=True)
+    return {"recebido": True, "entregue": True}
 
 
 @app.get("/auth/callback")
