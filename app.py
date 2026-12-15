@@ -463,7 +463,8 @@ async def _handle_message(event: dict, platform: str, send) -> None:
             _seen_mids.append(key)
             return
 
-    if palavras.quer_falar_com_o_doutor(text):
+    pediu_gente = palavras.quer_falar_com_o_doutor(text)
+    if pediu_gente:
         await avisar_lead(platform, sender, "pediu para falar com o senhor", text)
 
     pendente = pesquisa.pendente_valido(sender)
@@ -551,7 +552,7 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         turns.append({"role": "user", "content": text})
         turns.append({"role": "assistant", "content": reply})
         print(f"[{platform}] respondido: {reply}", flush=True)
-        if vendas.detecta_intencao(text) and pagamento.configurado():
+        if vendas.detecta_intencao(text) and not pediu_gente and pagamento.configurado():
             link = pagamento.criar_link(platform, sender)
             if link:
                 await _mandar_oferta(platform, sender, link)

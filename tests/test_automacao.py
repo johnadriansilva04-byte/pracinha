@@ -510,3 +510,30 @@ def test_marcar_atendido_tira_da_fila(client, monkeypatch):
     assert client.post("/painel/atender?chave=tok", json={"pessoa": "abc"}).json() == {"ok": True}
     assert marcados[0][3] == "atendido"
     assert client.post("/painel/atender", json={"pessoa": "abc"}).status_code == 403
+
+
+def test_pedido_de_gente_nao_vira_oferta_de_venda(client, monkeypatch):
+    enviados = []
+
+    async def fake_send(account_id, igsid, texto):
+        enviados.append(texto)
+        return httpx.Response(200, json={"message_id": "z"})
+
+    async def fake_reply(*a, **k):
+        return "Já avisei o Dr. John, companheiro."
+
+    async def fake_lead(*a, **k):
+        return None
+
+    async def fake_mandar(*a, **k):
+        return True
+
+    monkeypatch.setattr(app_module, "send_dm", fake_send)
+    monkeypatch.setattr(app_module, "generate_reply", fake_reply)
+    monkeypatch.setattr(app_module, "avisar_lead", fake_lead)
+    monkeypatch.setattr(alerta, "mandar", fake_mandar)
+    monkeypatch.setattr(app_module.pagamento, "configurado", lambda: True)
+
+    client.post("/webhook", json=dm_payload(mid="mid.gente", text="quero falar com o Dr. John"))
+
+    assert enviados and all("R$" not in t for t in enviados)
