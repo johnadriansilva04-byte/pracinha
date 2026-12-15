@@ -1,6 +1,5 @@
 """Historico das conversas para o painel: guarda o texto trocado com cada pessoa."""
 
-import asyncio
 import hashlib
 import os
 from datetime import datetime, timezone
@@ -54,9 +53,6 @@ async def registrar(plataforma: str, sender: str, direcao: str, texto: str) -> N
         print(f"[conversas] supabase indisponivel: {exc}", flush=True)
 
 
-def anotar(plataforma: str, sender: str, direcao: str, texto: str) -> None:
-    """Agenda a gravacao sem segurar o atendimento."""
-    try:
-        asyncio.get_running_loop().create_task(registrar(plataforma, sender, direcao, texto))
-    except RuntimeError:
-        pass
+async def anotar(plataforma: str, sender: str, direcao: str, texto: str) -> None:
+    """Grava a mensagem; o registro engole o erro para não atrasar o atendimento."""
+    await registrar(plataforma, sender, direcao, texto)

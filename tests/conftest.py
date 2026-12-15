@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 SERVICOS_REAIS = (
@@ -20,6 +21,14 @@ def sem_servicos_reais(monkeypatch):
     """Nenhum teste pode falar com Supabase, Mercado Pago ou modelo de verdade."""
     for nome in SERVICOS_REAIS:
         monkeypatch.delenv(nome, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def cliente_http_limpo(monkeypatch):
+    """O lifespan fecha o cliente global; cada teste precisa do seu."""
+    import app as app_module
+
+    monkeypatch.setattr(app_module, "_http", httpx.AsyncClient(timeout=15))
 
 
 @pytest.fixture(autouse=True)

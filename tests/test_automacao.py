@@ -311,19 +311,41 @@ def test_intencao_de_compra_proibe_curso_gratis(client, monkeypatch):
 
 
 def test_pedido_do_manual_nao_abre_o_curso_gratis(client, monkeypatch):
-    enviados = []
+    fluxos = []
 
-    async def fake_send_botao(platform, sender, texto, botoes, postback=False):
-        enviados.append((texto, botoes))
+    async def fake_abrir(platform, sender, fluxo):
+        fluxos.append(fluxo)
 
     async def fake_reply(texto, channel="instagram", history=None, recent=None, extra=""):
         return "O manual sai por R$ 49,99."
 
-    monkeypatch.setattr(app_module, "send_botao", fake_send_botao)
+    monkeypatch.setattr(app_module, "_abrir_fluxo", fake_abrir)
     monkeypatch.setattr(app_module, "generate_reply", fake_reply)
     client.post("/webhook", json=dm_payload(mid="mid.manual", text="quero saber do manual"))
 
-    assert enviados
-    for texto, botoes in enviados:
-        assert "curso" not in texto.lower()
-        assert all("hackersdobem" not in link for _, link in botoes)
+    assert fluxos == []
+
+
+def test_comentario_quero_ainda_recebe_o_curso(client, monkeypatch):
+    respondidos = []
+
+    async def fake_reply_comment(comment_id, texto):
+        respondidos.append(texto)
+
+    async def fake_private(comment_id, texto):
+        respondidos.append(texto)
+
+    monkeypatch.setattr(app_module, "reply_to_comment", fake_reply_comment)
+    monkeypatch.setattr(app_module, "send_private_reply", fake_private)
+    payload = {
+        "object": "instagram",
+        "entry": [
+            {
+                "id": "17841400000000000",
+                "changes": [{"field": "comments", "value": {"id": "c9", "text": "quero"}}],
+            }
+        ],
+    }
+    assert client.post("/webhook", json=payload).status_code == 200
+
+    assert respondidos and "curso" in respondidos[0].lower()

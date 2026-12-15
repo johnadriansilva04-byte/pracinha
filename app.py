@@ -126,7 +126,7 @@ def _verify(request: Request) -> Response:
 
 
 async def send_dm(account_id: str, igsid: str, text: str) -> httpx.Response | None:
-    conversas.anotar("instagram", igsid, "saida", text)
+    await conversas.anotar("instagram", igsid, "saida", text)
     if _dry_run():
         print(f"[DRY_RUN] DM -> {igsid}: {text}", flush=True)
         return None
@@ -142,7 +142,7 @@ async def send_dm(account_id: str, igsid: str, text: str) -> httpx.Response | No
 
 
 async def send_messenger(page_id: str, psid: str, text: str) -> httpx.Response | None:
-    conversas.anotar("messenger", psid, "saida", text)
+    await conversas.anotar("messenger", psid, "saida", text)
     if _dry_run():
         print(f"[DRY_RUN] Messenger -> {psid}: {text}", flush=True)
         return None
@@ -186,7 +186,7 @@ async def send_botao(
             }
         },
     }
-    conversas.anotar(platform, sender, "saida", text)
+    await conversas.anotar(platform, sender, "saida", text)
     if _dry_run():
         print(f"[DRY_RUN] botao -> {sender}: {text} {validos}", flush=True)
         return None
@@ -386,7 +386,7 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         return
 
     print(f"[{platform}] {sender}: {text}", flush=True)
-    conversas.anotar(platform, sender, "entrada", text)
+    await conversas.anotar(platform, sender, "entrada", text)
 
     resposta_story = bool(((message.get("reply_to") or {}).get("story")))
 
@@ -846,7 +846,7 @@ async def painel_responder(request: Request) -> dict:
         return {"ok": True} if _dry_run() else {"ok": False, "erro": "não deu pra falar com a Meta"}
     if not resposta.is_success:
         return {"ok": False, "erro": "a Meta não aceitou o envio (janela de 24h ou token)"}
-    conversas.anotar(alvo.get("plataforma") or "instagram", alvo["contato"], "saida", texto)
+    await conversas.anotar(alvo.get("plataforma") or "instagram", alvo["contato"], "saida", texto)
     return {"ok": True}
 
 
