@@ -8,6 +8,7 @@ import agenda
 import app as app_module
 import banco
 import pagamento
+import painel as painel_mod
 import vendas
 
 
@@ -207,3 +208,28 @@ def test_entrega_manda_anexo_e_oferece_auditoria(client, monkeypatch):
     assert any("manual analítico" in texto for texto in enviados)
     assert any("R$ 497" in texto for texto in enviados)
     assert agenda.pendentes() == []
+
+
+def test_painel_sem_iframe_e_com_abas(client):
+    html = client.get("/painel?chave=tok").text
+    assert "<iframe" not in html
+    assert "data-aba=\"laboratorio\"" in html
+    assert "pracinha-lab.vercel.app" in html
+
+
+def test_painel_dados_exige_chave(client):
+    assert client.get("/painel/dados").status_code == 403
+    assert client.get("/painel/dados?chave=tok&tipo=resumo").status_code == 200
+    assert client.get("/painel/dados?chave=tok&tipo=conversas").status_code == 200
+
+
+def test_pausar_e_retomar_o_bot(client, graph_calls, monkeypatch, tmp_path):
+    monkeypatch.setattr(painel_mod, "ESTADO", tmp_path / "estado.json")
+    assert client.post("/painel/pausar?chave=tok").json() == {"pausado": True}
+
+    client.post("/webhook", json=dm_payload(mid="mid.pausa", text="oi, tudo bem?"))
+    assert graph_calls == []
+
+    assert client.post("/painel/pausar?chave=tok").json() == {"pausado": False}
+    client.post("/webhook", json=dm_payload(mid="mid.volta", text="oi, tudo bem?"))
+    assert len(graph_calls) == 1

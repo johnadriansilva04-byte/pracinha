@@ -362,6 +362,11 @@ async def _handle_message(event: dict, platform: str, send) -> None:
 
     resposta_story = bool(((message.get("reply_to") or {}).get("story")))
 
+    if painel.pausado():
+        print(f"[{platform}] bot pausado, {sender} ficou sem resposta", flush=True)
+        _seen_mids.append(key)
+        return
+
     if sender in _esperando_zap:
         zap = _so_digitos(text)
         if zap:
@@ -528,6 +533,8 @@ async def _handle_postback(event: dict, platform: str) -> None:
 
 
 async def _handle_comment(value: dict) -> None:
+    if painel.pausado():
+        return
     text = value.get("text")
     if not text or not value.get("id"):
         return
@@ -688,12 +695,37 @@ async def oauth_callback(request: Request) -> Response:
     return HTMLResponse("<h1>Autorizado</h1><p>Token salvo. Pode fechar esta janela.</p>")
 
 
+def _chave_ok(chave: str) -> bool:
+    esperada = (os.environ.get("ADMIN_KEY") or os.environ.get("META_VERIFY_TOKEN") or "").strip()
+    return bool(esperada) and chave == esperada
+
+
 @app.get("/painel")
 async def painel_view(request: Request) -> HTMLResponse:
-    esperada = (os.environ.get("ADMIN_KEY") or os.environ.get("META_VERIFY_TOKEN") or "").strip()
-    if not esperada or (request.query_params.get("chave") or "") != esperada:
+    if not _chave_ok(request.query_params.get("chave") or ""):
         raise HTTPException(status_code=403, detail="chave invalida")
-    return HTMLResponse(await painel.render())
+    return HTMLResponse(painel.pagina())
+
+
+@app.get("/painel/dados")
+async def painel_dados(request: Request) -> dict:
+    if not _chave_ok(request.query_params.get("chave") or ""):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    tipo = request.query_params.get("tipo") or "resumo"
+    if tipo == "conversas":
+        return {"conversas": await painel.conversas()}
+    if tipo == "conversa":
+        return {"mensagens": await painel.conversa(request.query_params.get("pessoa") or "")}
+    if tipo == "raiox":
+        return await painel.raio_x_resumido()
+    return await painel.resumo()
+
+
+@app.post("/painel/pausar")
+async def painel_pausar(request: Request) -> dict:
+    if not _chave_ok(request.query_params.get("chave") or ""):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    return {"pausado": painel.alternar_pausa()}
 
 
 @app.get("/webhook")

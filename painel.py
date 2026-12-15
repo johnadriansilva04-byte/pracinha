@@ -1,19 +1,22 @@
-"""Painel unico: conversas do bot, raio-x do cidadao e numeros do laboratorio."""
+"""Painel do Pracinha: interface do dono, servida pelo próprio bot.
 
-import html
+O laboratório não é embutido: a aba mostra os números e um cartão que abre o
+motor de pesquisa em outra aba.
+"""
+
+import json
 import os
+from pathlib import Path
 
 import httpx
 
+import pagamento
 import pesquisa
 import seguranca
 
 LAB_URL = "https://pracinha-lab.vercel.app"
 TABELAS_LAB = ("documentos", "leituras", "sessoes", "esteiras", "contas")
-
-
-def _h(valor) -> str:
-    return html.escape(str(valor))
+ESTADO = Path(os.environ.get("DATA_DIR", str(Path(__file__).parent))) / "estado.json"
 
 
 def _chaves() -> tuple[str, dict] | None:
@@ -38,10 +41,10 @@ async def _linhas(tabela: str, params: dict) -> list[dict] | None:
         return None
 
 
-async def _contar(tabela: str) -> int:
+async def _contar(tabela: str) -> int | None:
     chaves = _chaves()
     if chaves is None:
-        return 0
+        return None
     url, headers = chaves
     try:
         async with httpx.AsyncClient(timeout=8) as http:
@@ -50,152 +53,416 @@ async def _contar(tabela: str) -> int:
                 params={"select": "id", "limit": "1"},
                 headers={**headers, "Prefer": "count=exact", "Range-Unit": "items", "Range": "0-0"},
             )
-        faixa = resposta.headers.get("content-range", "")
-        return int(faixa.split("/")[-1]) if "/" in faixa else 0
     except Exception:
-        return 0
+        return None
+    if resposta.status_code >= 400:
+        return None
+    faixa = resposta.headers.get("content-range", "")
+    return int(faixa.split("/")[-1]) if "/" in faixa else None
 
 
-async def _funil() -> dict[str, float]:
-    """Quantas conversas viram pedido de preço e quantas viram compra."""
-    leads = await _contar("leads")
-    compras = await _contar("compras")
-    linhas = await _linhas("compras", {"select": "valor", "limit": "1000"}) or []
-    receita = 0.0
-    for linha in linhas:
-        try:
-            receita += float(linha.get("valor") or 0)
-        except (TypeError, ValueError):
-            continue
-    conversao = round(100 * compras / leads) if leads else 0
-    return {"leads": leads, "compras": compras, "receita": receita, "conversao": conversao}
+def pausado() -> bool:
+    try:
+        return bool(json.loads(ESTADO.read_text(encoding="utf-8")).get("pausado"))
+    except (OSError, json.JSONDecodeError):
+        return False
 
 
-async def _conversas(limite: int = 40) -> list[dict]:
+def alternar_pausa() -> bool:
+    novo = not pausado()
+    try:
+        ESTADO.write_text(json.dumps({"pausado": novo}), encoding="utf-8")
+    except OSError as exc:
+        print(f"[painel] não consegui gravar o estado: {exc}", flush=True)
+    return novo
+
+
+async def conversas(limite: int = 400) -> list[dict]:
     linhas = await _linhas(
         "mensagens",
         {"select": "quando,plataforma,pessoa,direcao,texto", "order": "quando.desc", "limit": str(limite)},
+    ) or []
+    grupos: dict[str, dict] = {}
+    for linha in linhas:
+        chave = linha.get("pessoa") or "?"
+        grupo = grupos.setdefault(
+            chave,
+            {
+                "pessoa": chave,
+                "plataforma": linha.get("plataforma") or "",
+                "quando": linha.get("quando") or "",
+                "previa": "",
+                "direcao": linha.get("direcao") or "",
+                "total": 0,
+            },
+        )
+        grupo["total"] += 1
+        if not grupo["previa"]:
+            grupo["previa"] = (linha.get("texto") or "").strip()[:160]
+    return sorted(grupos.values(), key=lambda grupo: grupo["quando"], reverse=True)
+
+
+async def conversa(pessoa: str, limite: int = 300) -> list[dict]:
+    if not pessoa:
+        return []
+    linhas = await _linhas(
+        "mensagens",
+        {"select": "quando,direcao,texto", "pessoa": f"eq.{pessoa}", "order": "quando.asc", "limit": str(limite)},
     )
     return linhas or []
 
 
-async def _raio_x() -> list[dict]:
+async def raio_x() -> list[dict]:
     linhas = await _linhas("pesquisa", {"select": "quando,pessoa,pergunta,resposta,risco", "order": "quando.asc"})
     return pesquisa.ler() if linhas is None else linhas
 
 
-async def _laboratorio() -> dict[str, int]:
+async def laboratorio() -> dict[str, int | None]:
     return {tabela: await _contar(tabela) for tabela in TABELAS_LAB}
 
 
-def _cartao(titulo: str, valor, detalhe: str = "") -> str:
-    return (
-        f'<div class="cartao"><span class="rotulo">{_h(titulo)}</span>'
-        f'<strong>{_h(valor)}</strong><small>{_h(detalhe)}</small></div>'
-    )
+async def resumo() -> dict:
+    lista = await conversas()
+    mensagens = await _contar("mensagens")
+    leads = await _contar("leads")
+    compras = await _contar("compras")
+    linhas_compras = await _linhas("compras", {"select": "valor", "limit": "1000"}) or []
+    receita = 0.0
+    for linha in linhas_compras:
+        try:
+            receita += float(linha.get("valor") or 0)
+        except (TypeError, ValueError):
+            continue
+    respostas = await raio_x()
+    return {
+        "bot": "pausado" if pausado() else "ativo",
+        "pagamento": pagamento.configurado(),
+        "banco": _chaves() is not None,
+        "tabelas_ok": leads is not None and compras is not None,
+        "mensagens": mensagens,
+        "pessoas": len(lista),
+        "ultima": lista[0]["quando"] if lista else "",
+        "leads": leads,
+        "compras": compras,
+        "receita": round(receita, 2),
+        "conversao": round(100 * compras / leads) if leads and compras else 0,
+        "raio_x": len(respostas),
+        "em_risco": sum(1 for linha in respostas if linha.get("risco")),
+        "termometro": pesquisa.termometro(respostas)["estado"],
+        "ultimas": lista[:5],
+        "laboratorio": await laboratorio(),
+    }
 
 
-def _tabela_conversas(linhas: list[dict]) -> str:
-    if not linhas:
-        return '<p class="vazio">Nenhuma mensagem registrada ainda.</p>'
-    corpo = "".join(
-        f"<tr class=\"{'entrada' if linha.get('direcao') == 'entrada' else 'saida'}\">"
-        f"<td>{_h(str(linha.get('quando', ''))[11:16])}</td>"
-        f"<td>{_h(linha.get('pessoa', ''))}</td>"
-        f"<td>{_h(linha.get('plataforma', ''))}</td>"
-        f"<td>{'← recebeu' if linha.get('direcao') == 'entrada' else '→ respondeu'}</td>"
-        f"<td>{_h((linha.get('texto') or '')[:220])}</td></tr>"
-        for linha in linhas
-    )
-    return (
-        "<table><thead><tr><th>hora</th><th>pessoa</th><th>canal</th><th>sentido</th><th>texto</th></tr></thead>"
-        f"<tbody>{corpo}</tbody></table>"
-    )
+async def raio_x_resumido() -> dict:
+    registros = await raio_x()
+    return {
+        "total": len(registros),
+        "em_risco": sum(1 for linha in registros if linha.get("risco")),
+        "termometro": pesquisa.termometro(registros)["estado"],
+        "perguntas": pesquisa.resumo(registros),
+    }
 
 
-def _tabela_raio_x(registros: list[dict]) -> str:
-    resumo = pesquisa.resumo(registros)
-    if not registros:
-        return '<p class="vazio">Ninguém respondeu o raio-x ainda.</p>'
-    corpo = "".join(
-        f"<tr><td>{_h(linha['pergunta'])}</td><td>{linha['respostas']}</td>"
-        f"<td>{linha['riscos']}</td><td>{linha['percentual']}%</td></tr>"
-        for linha in resumo
-    )
-    return (
-        "<table><thead><tr><th>pergunta</th><th>respostas</th><th>em risco</th><th>%</th></tr></thead>"
-        f"<tbody>{corpo}</tbody></table>"
-    )
+def pagina() -> str:
+    return PAGINA
 
 
-def _bloco_laboratorio(numeros: dict[str, int]) -> str:
-    cartoes = "".join(_cartao(tabela, numero, "registros") for tabela, numero in numeros.items())
-    return f'<div class="grade">{cartoes}</div>'
-
-
-def _pagina(corpo: str) -> str:
-    return f"""<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+PAGINA = """<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080c0d">
 <title>Painel do Pracinha</title>
 <style>
-:root {{ color-scheme: dark; }}
-* {{ box-sizing: border-box; }}
-body {{ margin: 0; padding: 24px; font-family: system-ui, -apple-system, sans-serif;
-        background: #0f1216; color: #e8eaed; }}
-h1 {{ font-size: 22px; margin: 0 0 4px; }}
-h2 {{ font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: #9aa4b2;
-      margin: 32px 0 12px; }}
-p.sub {{ color: #9aa4b2; margin: 0 0 24px; font-size: 14px; }}
-.grade {{ display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }}
-.cartao {{ background: #171c22; border: 1px solid #232a33; border-radius: 10px; padding: 14px; }}
-.cartao .rotulo {{ display: block; font-size: 12px; color: #9aa4b2; text-transform: uppercase; }}
-.cartao strong {{ display: block; font-size: 26px; margin: 6px 0 2px; }}
-.cartao small {{ color: #6f7a89; font-size: 12px; }}
-table {{ width: 100%; border-collapse: collapse; font-size: 13px; background: #171c22;
-         border: 1px solid #232a33; border-radius: 10px; overflow: hidden; }}
-th, td {{ text-align: left; padding: 8px 10px; border-bottom: 1px solid #232a33; vertical-align: top; }}
-th {{ font-size: 11px; text-transform: uppercase; color: #9aa4b2; background: #131820; }}
-tr:last-child td {{ border-bottom: none; }}
-tr.entrada td:nth-child(4) {{ color: #7cc4ff; }}
-tr.saida td:nth-child(4) {{ color: #8be28b; }}
-.vazio {{ color: #6f7a89; font-size: 13px; }}
-iframe {{ width: 100%; height: 520px; border: 1px solid #232a33; border-radius: 10px; background: #fff; }}
-a {{ color: #7cc4ff; }}
-</style></head><body>
-<h1>Painel do Pracinha</h1>
-<p class="sub">Conversas do bot, raio-x do cidadão e números do laboratório.</p>
-{corpo}
-</body></html>"""
+:root{
+  color-scheme: dark;
+  --bg:#080c0d; --surface:#0f1517; --surface-2:#141c1e; --line:#1e282a;
+  --text:#e9f1ee; --muted:#8ba19b; --accent:#35d07f; --accent-soft:rgba(53,208,127,.12);
+  --warn:#f5b544; --danger:#f0616d; --radius:14px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+a{color:var(--accent);text-decoration:none}
+header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,rgba(8,12,13,.98),rgba(8,12,13,.86));
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:14px 16px 0}
+.linha-topo{display:flex;align-items:center;gap:12px}
+.marca{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;
+  background:var(--accent-soft);border:1px solid rgba(53,208,127,.35);color:var(--accent);
+  font:600 13px/1 var(--mono)}
+h1{margin:0;font-size:16px;letter-spacing:-.01em}
+.sub{margin:1px 0 0;font-size:12px;color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.chip{display:inline-flex;align-items:center;gap:5px;font:500 11px/1 ui-sans-serif,system-ui;
+  padding:6px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted)}
+.chip b{color:var(--text);font-weight:600}
+.chip .ponto{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.chip.on .ponto{background:var(--accent);box-shadow:0 0 0 3px rgba(53,208,127,.15)}
+.chip.off .ponto{background:var(--danger)}
+#pausar{margin-left:auto;flex:0 0 auto;border:1px solid var(--line);background:var(--surface);
+  color:var(--text);font:600 12px/1 ui-sans-serif;padding:9px 12px;border-radius:10px;cursor:pointer}
+#pausar:hover{border-color:var(--accent);color:var(--accent)}
+nav{display:flex;gap:4px;overflow-x:auto;margin:12px -16px 0;padding:0 16px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:0 0 auto;background:none;border:none;color:var(--muted);font:600 13px/1 ui-sans-serif;
+  padding:11px 12px;border-bottom:2px solid transparent;cursor:pointer}
+nav button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
+main{padding:18px 16px 40px;max-width:1080px;margin:0 auto}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:26px 0 10px;font-weight:600}
+h2:first-child{margin-top:4px}
+.grade{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:680px){.grade{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:960px){.grade{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cartao{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 15px}
+.cartao .rotulo{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.cartao strong{display:block;font:600 26px/1.15 var(--mono);margin:8px 0 3px;letter-spacing:-.02em}
+.cartao small{color:var(--muted);font-size:11.5px}
+.cartao.destaque{background:linear-gradient(160deg,rgba(53,208,127,.14),rgba(53,208,127,.03));border-color:rgba(53,208,127,.3)}
+.lista{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--surface)}
+.item{display:flex;gap:11px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);
+  background:none;border-left:none;border-right:none;border-top:none;width:100%;text-align:left;color:inherit;
+  font:inherit;cursor:pointer}
+.item:last-child{border-bottom:none}
+.item:hover{background:var(--surface-2)}
+.avatar{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:0 0 auto;
+  background:var(--surface-2);border:1px solid var(--line);font:600 11px/1 var(--mono);color:var(--accent)}
+.corpo{min-width:0;flex:1}
+.corpo .nome{display:block;font:600 13px/1.3 var(--mono)}
+.corpo .previa{display:block;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lado{text-align:right;flex:0 0 auto}
+.lado .hora{font:500 11px/1 var(--mono);color:var(--muted)}
+.selo{display:inline-block;margin-top:5px;font:600 10px/1 var(--mono);padding:4px 6px;border-radius:6px;
+  background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.busca{display:flex;gap:8px;margin-bottom:10px}
+.busca input{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  color:var(--text);font:14px/1 ui-sans-serif;padding:11px 12px}
+.busca input:focus{outline:none;border-color:var(--accent)}
+.busca input::placeholder{color:var(--muted)}
+.voltar{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);
+  color:var(--text);font:600 12px/1 ui-sans-serif;padding:9px 12px;border-radius:10px;cursor:pointer;margin-bottom:12px}
+.bolhas{display:flex;flex-direction:column;gap:8px}
+.bolha{max-width:86%;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;white-space:pre-wrap;
+  word-break:break-word}
+.bolha.entrada{align-self:flex-start;background:var(--surface-2);border:1px solid var(--line);border-bottom-left-radius:4px}
+.bolha.saida{align-self:flex-end;background:var(--accent-soft);border:1px solid rgba(53,208,127,.28);border-bottom-right-radius:4px}
+.bolha .hora{display:block;margin-top:4px;font:500 10px/1 var(--mono);color:var(--muted)}
+.cta{display:flex;align-items:center;gap:14px;padding:18px;border-radius:var(--radius);
+  border:1px solid rgba(53,208,127,.3);background:linear-gradient(150deg,rgba(53,208,127,.16),rgba(53,208,127,.02));
+  color:var(--text)}
+.cta:hover{border-color:var(--accent)}
+.cta .icone{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;
+  background:rgba(53,208,127,.16);color:var(--accent);font:700 15px/1 var(--mono)}
+.cta b{display:block;font-size:14px}
+.cta span{font-size:12px;color:var(--muted)}
+.cta .seta{margin-left:auto;color:var(--accent);font-size:18px}
+.barra{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:8px}
+.barra i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.barra i.risco{background:var(--warn)}
+.vazio{padding:22px 14px;text-align:center;color:var(--muted);font-size:13px}
+.aviso{margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(245,181,68,.4);
+  background:rgba(245,181,68,.08);color:#f7d79a;font-size:13px}
+.aviso b{color:#ffe6b3}
+.esqueleto{height:64px;border-radius:var(--radius);background:linear-gradient(90deg,var(--surface),var(--surface-2),var(--surface));
+  background-size:200% 100%;animation:pulso 1.2s infinite}
+@keyframes pulso{0%{background-position:0 0}100%{background-position:-200% 0}}
+footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34px}
+</style>
+</head>
+<body>
+<header>
+  <div class="linha-topo">
+    <div class="marca">P</div>
+    <div>
+      <h1>Painel do Pracinha</h1>
+      <p class="sub" id="subtitulo">carregando…</p>
+    </div>
+    <button id="pausar" type="button">pausar bot</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <nav id="abas" role="tablist">
+    <button role="tab" data-aba="resumo" aria-selected="true">Resumo</button>
+    <button role="tab" data-aba="conversas" aria-selected="false">Conversas</button>
+    <button role="tab" data-aba="raiox" aria-selected="false">Raio-x</button>
+    <button role="tab" data-aba="laboratorio" aria-selected="false">Laboratório</button>
+  </nav>
+</header>
+<main id="tela"></main>
+<footer>Pracinha · dados do próprio bot</footer>
+<script>
+const chave = new URLSearchParams(location.search).get('chave') || '';
+const tela = document.getElementById('tela');
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hora = (iso) => iso ? String(iso).slice(11,16) : '';
+const dia = (iso) => iso ? String(iso).slice(8,10) + '/' + String(iso).slice(5,7) : '';
+const num = (v) => (v === null || v === undefined) ? '—' : v;
+const reais = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
 
+async function dados(tipo, extra) {
+  const p = new URLSearchParams(Object.assign({ chave, tipo }, extra || {}));
+  const r = await fetch('/painel/dados?' + p.toString());
+  if (!r.ok) throw new Error('falha ao carregar');
+  return r.json();
+}
 
-async def render() -> str:
-    conversas = await _conversas()
-    raio_x = await _raio_x()
-    numeros = await _laboratorio()
-    funil = await _funil()
+function chips(s) {
+  const partes = [
+    '<span class="chip ' + (s.bot === 'ativo' ? 'on' : 'off') + '"><i class="ponto"></i>bot <b>' + s.bot + '</b></span>',
+    '<span class="chip ' + (s.pagamento ? 'on' : 'off') + '"><i class="ponto"></i>pagamento <b>' + (s.pagamento ? 'ok' : 'off') + '</b></span>',
+    '<span class="chip ' + (s.banco ? 'on' : 'off') + '"><i class="ponto"></i>banco <b>' + (s.banco ? 'ok' : 'off') + '</b></span>',
+    s.ultima ? '<span class="chip"><i class="ponto"></i>última <b>' + dia(s.ultima) + ' ' + hora(s.ultima) + '</b></span>' : ''
+  ];
+  document.getElementById('chips').innerHTML = partes.join('');
+  document.getElementById('subtitulo').textContent = s.pessoas
+    ? s.pessoas + ' conversa(s) · ' + num(s.mensagens) + ' mensagens'
+    : 'nenhuma conversa ainda';
+  document.getElementById('pausar').textContent = s.bot === 'pausado' ? 'retomar bot' : 'pausar bot';
+}
 
-    total_respostas = len(raio_x)
-    em_risco = sum(1 for linha in raio_x if linha.get("risco"))
-    entradas = sum(1 for linha in conversas if linha.get("direcao") == "entrada")
-    cartoes = "".join(
-        [
-            _cartao("mensagens recentes", len(conversas), f"{entradas} recebidas"),
-            _cartao("respostas do raio-x", total_respostas, "guardadas no banco"),
-            _cartao("em risco", em_risco, f"{round(100 * em_risco / total_respostas) if total_respostas else 0}% dos que responderam"),
-            _cartao("termômetro", pesquisa.termometro(raio_x)["estado"], "do cidadão"),
-            _cartao("pediram preço", funil["leads"], "leads registrados"),
-            _cartao("compraram", funil["compras"], f"{funil['conversao']}% dos que pediram"),
-            _cartao("receita", f"R$ {funil['receita']:.2f}".replace(".", ","), "manual analítico"),
-        ]
-    )
+function cartao(rotulo, valor, detalhe, classe) {
+  return '<div class="cartao ' + (classe || '') + '"><span class="rotulo">' + esc(rotulo) + '</span>' +
+    '<strong>' + esc(valor) + '</strong><small>' + esc(detalhe) + '</small></div>';
+}
 
-    corpo = (
-        f'<h2>Resumo</h2><div class="grade">{cartoes}</div>'
-        f"<h2>Conversas</h2>{_tabela_conversas(conversas)}"
-        f"<h2>Raio-x do cidadão</h2>{_tabela_raio_x(raio_x)}"
-        f'<h2>Laboratório</h2>{_bloco_laboratorio(numeros)}'
-        f'<h2>Motor de pesquisa</h2><iframe src="{_h(LAB_URL)}" title="Laboratório"></iframe>'
-        f'<p class="vazio">Abrir em outra aba: <a href="{_h(LAB_URL)}" target="_blank">{_h(LAB_URL)}</a></p>'
-    )
-    return _pagina(corpo)
+function linhaConversa(c) {
+  return '<button class="item" data-pessoa="' + esc(c.pessoa) + '">' +
+    '<span class="avatar">' + esc(String(c.pessoa).slice(0, 2)) + '</span>' +
+    '<span class="corpo"><span class="nome">' + esc(c.pessoa) + '</span>' +
+    '<span class="previa">' + (c.direcao === 'entrada' ? '← ' : '→ ') + esc(c.previa) + '</span></span>' +
+    '<span class="lado"><span class="hora">' + dia(c.quando) + ' ' + hora(c.quando) + '</span>' +
+    '<span class="selo">' + c.total + ' msg</span></span></button>';
+}
+
+function ligarItens(raiz) {
+  raiz.querySelectorAll('[data-pessoa]').forEach(function (b) {
+    b.onclick = function () { location.hash = 'conversa/' + encodeURIComponent(b.dataset.pessoa); };
+  });
+}
+
+async function telaResumo() {
+  const s = await dados('resumo');
+  chips(s);
+  const aviso = s.tabelas_ok ? '' :
+    '<p class="aviso"><b>Faltam as tabelas de lead e compra.</b> Enquanto isso os números de venda ficam zerados. ' +
+    'O comando SQL está em <code>docs/APP_REVIEW.md</code>.</p>';
+  const ultimas = s.ultimas.length
+    ? s.ultimas.map(linhaConversa).join('')
+    : '<p class="vazio">Nenhuma conversa registrada ainda.</p>';
+  tela.innerHTML = aviso +
+    '<h2>Funil</h2><div class="grade">' +
+      cartao('pediram preço', num(s.leads), 'leads registrados') +
+      cartao('compraram', num(s.compras), s.conversao + '% dos que pediram', s.compras ? 'destaque' : '') +
+      cartao('receita', reais(s.receita), 'manual analítico', s.receita ? 'destaque' : '') +
+      cartao('conversas', s.pessoas, num(s.mensagens) + ' mensagens') +
+    '</div>' +
+    '<h2>Raio-x</h2><div class="grade">' +
+      cartao('respostas', s.raio_x, 'guardadas no banco') +
+      cartao('em risco', s.em_risco, 'do total que respondeu') +
+      cartao('termômetro', s.termometro, 'do cidadão') +
+    '</div>' +
+    '<h2>Últimas conversas</h2><div class="lista" id="ultimas">' + ultimas + '</div>' +
+    '<h2>Motor de pesquisa</h2>' +
+    '<a class="cta" href="https://pracinha-lab.vercel.app" target="_blank" rel="noopener">' +
+      '<span class="icone">A+</span><span><b>PracinhaLab — leitura documental</b>' +
+      '<span>abrir o laboratório em outra aba</span></span><span class="seta">→</span></a>';
+  ligarItens(tela);
+}
+
+let filtro = '';
+
+async function telaConversas() {
+  const resposta = await dados('conversas');
+  const conversas = resposta.conversas || [];
+  tela.innerHTML = '<div class="busca"><input id="busca" placeholder="filtrar por código ou mensagem" value="' +
+    esc(filtro) + '"></div><div class="lista" id="lista"></div>';
+  const lista = document.getElementById('lista');
+  function desenhar() {
+    const termo = filtro.trim().toLowerCase();
+    const visiveis = termo
+      ? conversas.filter(function (c) { return (c.pessoa + ' ' + c.previa).toLowerCase().indexOf(termo) >= 0; })
+      : conversas;
+    lista.innerHTML = visiveis.length ? visiveis.map(linhaConversa).join('') : '<p class="vazio">Nada encontrado.</p>';
+    ligarItens(lista);
+  }
+  document.getElementById('busca').oninput = function (e) { filtro = e.target.value; desenhar(); };
+  desenhar();
+}
+
+async function telaConversa(pessoa) {
+  const resposta = await dados('conversa', { pessoa: pessoa });
+  const mensagens = resposta.mensagens || [];
+  const bolhas = mensagens.length
+    ? mensagens.map(function (m) {
+        return '<div class="bolha ' + (m.direcao === 'entrada' ? 'entrada' : 'saida') + '">' + esc(m.texto) +
+          '<span class="hora">' + dia(m.quando) + ' ' + hora(m.quando) + '</span></div>';
+      }).join('')
+    : '<p class="vazio">Sem mensagens.</p>';
+  tela.innerHTML = '<button class="voltar" id="voltar">← conversas</button>' +
+    '<h2>' + esc(pessoa) + '</h2><div class="bolhas">' + bolhas + '</div>';
+  document.getElementById('voltar').onclick = function () { location.hash = 'conversas'; };
+}
+
+async function telaRaiox() {
+  const s = await dados('raiox');
+  const perguntas = (s.perguntas || []).map(function (p) {
+    return '<div class="cartao" style="margin-bottom:10px">' +
+      '<span class="rotulo">' + esc(p.pergunta) + '</span>' +
+      '<strong>' + p.respostas + '<small> respostas · ' + p.riscos + ' em risco</small></strong>' +
+      '<div class="barra"><i class="' + (p.riscos ? 'risco' : '') + '" style="width:' + Math.min(100, p.percentual) + '%"></i></div>' +
+      '<small>' + p.percentual + '% responderam do jeito de risco</small></div>';
+  }).join('');
+  tela.innerHTML = '<div class="grade">' +
+      cartao('respostas', s.total, 'guardadas no banco') +
+      cartao('em risco', s.em_risco, 'do total') +
+      cartao('termômetro', s.termometro, 'do cidadão') +
+    '</div><h2>Por pergunta</h2>' +
+    (perguntas || '<p class="vazio">Ninguém respondeu o raio-x ainda.</p>');
+}
+
+async function telaLaboratorio() {
+  const s = await dados('resumo');
+  const lab = s.laboratorio || {};
+  const cartoes = Object.keys(lab).map(function (nome) { return cartao(nome, num(lab[nome]), 'registros'); }).join('');
+  tela.innerHTML = '<h2>Números do laboratório</h2><div class="grade">' + cartoes + '</div>' +
+    '<h2>Motor de pesquisa</h2>' +
+    '<a class="cta" href="https://pracinha-lab.vercel.app" target="_blank" rel="noopener">' +
+      '<span class="icone">A+</span><span><b>Abrir o PracinhaLab</b>' +
+      '<span>lê o documento e mostra o que não fecha</span></span><span class="seta">→</span></a>';
+}
+
+async function desenhar() {
+  const alvo = location.hash.replace('#', '') || 'resumo';
+  const partes = alvo.split('/');
+  const aba = partes[0];
+  const arg = partes.slice(1).join('/');
+  const marcada = aba === 'conversa' ? 'conversas' : aba;
+  document.querySelectorAll('nav button').forEach(function (b) {
+    b.setAttribute('aria-selected', String(b.dataset.aba === marcada));
+  });
+  tela.innerHTML = '<div class="esqueleto"></div>';
+  try {
+    if (aba === 'conversa') return await telaConversa(decodeURIComponent(arg || ''));
+    if (aba === 'conversas') return await telaConversas();
+    if (aba === 'raiox') return await telaRaiox();
+    if (aba === 'laboratorio') return await telaLaboratorio();
+    return await telaResumo();
+  } catch (erro) {
+    tela.innerHTML = '<p class="aviso">Não consegui carregar: ' + esc(erro.message) + '. Recarregue a página.</p>';
+  }
+}
+
+document.querySelectorAll('nav button').forEach(function (b) {
+  b.onclick = function () { location.hash = b.dataset.aba; };
+});
+document.getElementById('pausar').onclick = async function () {
+  const r = await fetch('/painel/pausar?chave=' + encodeURIComponent(chave), { method: 'POST' });
+  if (r.ok) desenhar();
+};
+window.addEventListener('hashchange', desenhar);
+desenhar();
+</script>
+</body>
+</html>
+"""

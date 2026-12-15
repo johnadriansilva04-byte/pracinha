@@ -34,6 +34,8 @@ def test_com_preco_configurado_usa_o_valor(monkeypatch):
 
 
 def test_registrar_lead_grava_linha(tmp_path, monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
     arquivo = tmp_path / "leads.jsonl"
     monkeypatch.setattr(vendas, "LEADS", arquivo)
     vendas.registrar_lead("instagram", "123", "quanto custa?", "intencao_compra")
