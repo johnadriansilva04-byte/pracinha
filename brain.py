@@ -22,7 +22,7 @@ def _client() -> AsyncOpenAI | None:
 
 
 def _fallback_reply(channel: str) -> str:
-    return f"Recebemos sua mensagem no {channel} e já vamos responder. Obrigado!"
+    return os.environ.get("FALLBACK_REPLY") or f"Recebemos sua mensagem no {channel} e já vamos responder. Obrigado!"
 
 
 async def generate_reply(text: str, channel: str = "whatsapp") -> str:

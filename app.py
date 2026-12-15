@@ -34,6 +34,16 @@ async def lifespan(_: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
+def _access_token() -> str:
+    token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+    if token:
+        return token
+    path = Path(os.environ.get("TOKEN_FILE", ".token"))
+    if path.exists():
+        return path.read_text().strip()
+    raise HTTPException(status_code=500, detail="sem IG_ACCESS_TOKEN nem .token")
+
+
 def _dry_run() -> bool:
     return os.environ.get("DRY_RUN", "").lower() in {"1", "true", "yes"}
 
@@ -51,7 +61,7 @@ async def send_dm(account_id: str, igsid: str, text: str) -> httpx.Response | No
         return None
     return await _http.post(
         f"{GRAPH_URL}/{account_id}/messages",
-        headers={"Authorization": f"Bearer {os.environ['IG_ACCESS_TOKEN']}"},
+        headers={"Authorization": f"Bearer {_access_token()}"},
         json={"recipient": {"id": igsid}, "message": {"text": text}},
     )
 
@@ -62,7 +72,7 @@ async def reply_to_comment(comment_id: str, text: str) -> httpx.Response | None:
         return None
     return await _http.post(
         f"{GRAPH_URL}/{comment_id}/replies",
-        headers={"Authorization": f"Bearer {os.environ['IG_ACCESS_TOKEN']}"},
+        headers={"Authorization": f"Bearer {_access_token()}"},
         data={"message": text},
     )
 
@@ -72,18 +82,24 @@ async def _handle_dm(event: dict, account_id: str) -> None:
     mid = message.get("mid")
     if not mid or mid in _seen_mids:
         return
-    _seen_mids.append(mid)
-
     # Echoes are our own outgoing messages coming back through the webhook.
     if message.get("is_echo") or message.get("is_self"):
+        _seen_mids.append(mid)
         return
     text = message.get("text")
     sender = (event.get("sender") or {}).get("id")
     if not text or not sender:
+        _seen_mids.append(mid)
         return
 
+    print(f"[dm] {sender}: {text}", flush=True)
     reply = await generate_reply(text, channel="instagram")
-    await send_dm(account_id, sender, reply)
+    response = await send_dm(account_id, sender, reply)
+    if response is None or response.is_success:
+        _seen_mids.append(mid)
+        print(f"[dm] respondido: {reply}", flush=True)
+    else:
+        print(f"[dm] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
 
 
 async def _handle_comment(value: dict) -> None:
