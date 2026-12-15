@@ -261,6 +261,7 @@ h2:first-child{margin-top:4px}
 .barra{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:8px}
 .barra i{display:block;height:100%;background:var(--accent);border-radius:999px}
 .barra i.risco{background:var(--warn)}
+.codigo{text-transform:none;letter-spacing:0;font-family:var(--mono);font-size:13px}
 .vazio{padding:22px 14px;text-align:center;color:var(--muted);font-size:13px}
 .aviso{margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(245,181,68,.4);
   background:rgba(245,181,68,.08);color:#f7d79a;font-size:13px}
@@ -400,7 +401,7 @@ async function telaConversa(pessoa) {
       }).join('')
     : '<p class="vazio">Sem mensagens.</p>';
   tela.innerHTML = '<button class="voltar" id="voltar">← conversas</button>' +
-    '<h2>' + esc(pessoa) + '</h2><div class="bolhas">' + bolhas + '</div>';
+    '<h2 class="codigo">' + esc(pessoa) + '</h2><div class="bolhas">' + bolhas + '</div>';
   document.getElementById('voltar').onclick = function () { location.hash = 'conversas'; };
 }
 
