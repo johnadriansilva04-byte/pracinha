@@ -13,7 +13,7 @@ import httpx
 MP_API = "https://api.mercadopago.com"
 DATA_DIR = Path(os.environ.get("DATA_DIR", str(Path(__file__).parent)))
 COMPRAS = DATA_DIR / "compras.jsonl"
-KIT_PDF = Path(__file__).with_name("kit") / "kit-metodo-pracinha.pdf"
+KIT_PDF = Path(__file__).with_name("kit") / "metodo-pracinha-manual-analitico.pdf"
 ENTREGA_VALIDADE = int(os.environ.get("KIT_LINK_VALIDADE", "86400"))
 
 

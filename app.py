@@ -94,11 +94,14 @@ async def send_dm(account_id: str, igsid: str, text: str) -> httpx.Response | No
     if _dry_run():
         print(f"[DRY_RUN] DM -> {igsid}: {text}", flush=True)
         return None
-    return await _http.post(
+    resposta = await _http.post(
         f"{GRAPH_URL}/{account_id}/messages",
         headers={"Authorization": f"Bearer {_access_token()}"},
         json={"recipient": {"id": igsid}, "message": {"text": text}},
     )
+    if resposta is not None and resposta.status_code >= 300:
+        print(f"[ig] falha ao enviar DM para {igsid}: {resposta.status_code} {resposta.text[:200]}", flush=True)
+    return resposta
 
 
 async def send_messenger(page_id: str, psid: str, text: str) -> httpx.Response | None:
@@ -106,11 +109,14 @@ async def send_messenger(page_id: str, psid: str, text: str) -> httpx.Response |
     if _dry_run():
         print(f"[DRY_RUN] Messenger -> {psid}: {text}", flush=True)
         return None
-    return await _http.post(
+    resposta = await _http.post(
         f"{GRAPH_URL}/{page_id}/messages",
         headers={"Authorization": f"Bearer {_page_token()}"},
         json={"recipient": {"id": psid}, "message": {"text": text}},
     )
+    if resposta is not None and resposta.status_code >= 300:
+        print(f"[fb] falha ao enviar Messenger para {psid}: {resposta.status_code} {resposta.text[:200]}", flush=True)
+    return resposta
 
 
 async def send_botao(
@@ -382,7 +388,7 @@ async def kit_obrigado() -> Response:
 async def entregar_kit(token: str, ref: str = "") -> Response:
     if not ref or not pagamento.token_confere(ref, token):
         raise HTTPException(status_code=403, detail="link inválido ou expirado")
-    return FileResponse(pagamento.KIT_PDF, media_type="application/pdf", filename="kit-metodo-pracinha.pdf")
+    return FileResponse(pagamento.KIT_PDF, media_type="application/pdf", filename="metodo-pracinha-manual-analitico.pdf")
 
 
 @app.post("/mp/webhook")

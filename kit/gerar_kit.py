@@ -211,7 +211,7 @@ def rodape(canvas, doc):
 
 def main():
     doc = SimpleDocTemplate(
-        "/workspace/project/kit/kit-metodo-pracinha.pdf",
+        "/workspace/project/kit/metodo-pracinha-manual-analitico.pdf",
         pagesize=A5,
         leftMargin=14 * mm,
         rightMargin=14 * mm,
