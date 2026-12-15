@@ -28,7 +28,7 @@ Variáveis obrigatórias: `META_VERIFY_TOKEN`, `IG_ID`, `IG_ACCESS_TOKEN`, `APP_
 
 Quando um envio é recusado, a fila de lembretes trava ou uma rota estoura, o bot manda uma
 mensagem no WhatsApp do dono com o tipo do erro. O número fica em `ALERTA_WHATSAPP`
-(padrão `5548999880030`) e precisa de um canal configurado:
+(padrão `554899880030`, o número que o CallMeBot ativou) e precisa de um canal configurado:
 
 - **CallMeBot** (grátis, 2 minutos): mande `I allow callmebot to send me messages` para
   `+34 644 66 32 62` no WhatsApp, receba a chave e coloque em `CALLMEBOT_KEY`.

@@ -5,7 +5,7 @@ import time
 
 import httpx
 
-NUMERO_PADRAO = "5548999880030"
+NUMERO_PADRAO = "554899880030"  # número que o CallMeBot ativou para a chave do dono
 ESPERA = 300  # segundos entre dois avisos do mesmo tipo
 
 
