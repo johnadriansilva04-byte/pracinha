@@ -1292,6 +1292,19 @@ async def painel_questao(request: Request) -> dict:
     return {"ok": True, **pronto}
 
 
+@app.post("/painel/avisar")
+async def painel_avisar(request: Request) -> dict:
+    """Manda no zap o último post publicado: serve de teste do aviso."""
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    historico = posts.publicados()
+    if not historico:
+        return {"ok": False, "erro": "ainda não tem post publicado"}
+    ultimo = historico[0]
+    await _avisar_publicado(ultimo, sorted(ultimo.get("canais_ok") or []))
+    return {"ok": True, "post": ultimo["id"], "imagem": ultimo.get("imagem")}
+
+
 @app.post("/painel/temporada")
 async def painel_temporada(request: Request) -> dict:
     if not _autorizado(request):

@@ -467,3 +467,21 @@ def test_publicou_avisa_o_doutor_com_o_arquivo_e_a_legenda(monkeypatch, fila):
 
     assert enviados == [("https://x.test/reel3.mp4", "legenda do reel", "video")]
     assert posts.por_id(item["id"])["status"] == "publicado"
+
+
+def test_endpoint_de_aviso_manda_o_ultimo_publicado(client_posts, monkeypatch, fila):
+    posts.agendar("https://x.test/ultimo.png", "legenda do ultimo", serie="social")
+    alvo = posts.listar()[0]
+    posts.marcar_publicado(alvo["id"])
+    enviados = []
+
+    async def fake_midia(link, legenda="", tipo="video"):
+        enviados.append((link, tipo))
+        return True
+
+    monkeypatch.setattr(app_module.alerta, "mandar_midia", fake_midia)
+    r = client_posts.post("/painel/avisar?chave=segredo")
+    assert r.status_code == 200
+    assert r.json()["ok"] is True
+    assert enviados and enviados[0][0] == "https://x.test/ultimo.png"
+    assert enviados[0][1] == "image"
