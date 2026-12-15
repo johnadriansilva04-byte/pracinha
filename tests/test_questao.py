@@ -88,9 +88,9 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
     monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: memoria.update(dados))
     chamadas = []
 
-    async def falso_agendar(quando=None, com_video=False, serie="questao"):
+    async def falso_agendar(quando=None, com_video=False, serie="questao", hora=None):
         chamadas.append((quando, com_video))
-        memoria[f"ultimo_dia:{serie}"] = posts._agora().date().isoformat()
+        memoria[f"ultimo_dia:{serie}:{hora or '07:00'}"] = posts._agora().date().isoformat()
         return {"pergunta": "vale?", "post": {"id": "x"}}
 
     monkeypatch.setattr(questao, "gerar_e_agendar", falso_agendar)
@@ -99,7 +99,7 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
     assert primeiro and segundo is None
     assert len(chamadas) == 1
     assert chamadas[0][1] is None  # quem decide imagem ou reel é a ficha da série
-    assert memoria["ultimo_dia:questao"] == posts._agora().date().isoformat()
+    assert memoria["ultimo_dia:questao:07:00"] == posts._agora().date().isoformat()
 
 
 def test_endpoint_da_questao_exige_login(monkeypatch, tmp_path):
@@ -113,7 +113,7 @@ def test_endpoint_da_questao_agenda(monkeypatch, tmp_path):
     monkeypatch.setenv("PAINEL_SENHA", "segredo")
     monkeypatch.setattr(posts, "ARQUIVO", tmp_path / "posts.jsonl")
 
-    async def falso_agendar(quando=None, com_video=False, serie="questao"):
+    async def falso_agendar(quando=None, com_video=False, serie="questao", hora=None):
         item = posts.agendar("https://x.test/q.png", "legenda da questão", quando)
         return {"pergunta": "vale?", "imagem": "https://x.test/q.png", "post": item}
 
@@ -148,7 +148,8 @@ def test_fundo_psicodelico_muda_com_a_semente():
 def test_series_tem_horario_e_formato_proprios():
     import series
 
-    assert [series.SERIES[n]["horario"] for n in series.ORDEM] == ["08:00", "12:00", "19:00"]
+    assert [series.SERIES[n]["horario"] for n in series.ORDEM] == ["07:00", "12:00", "18:00"]
+    assert series.BONUS == "02:00"
     assert series.SERIES["reversa"]["video"] is True
     assert series.SERIES["social"]["video"] is False
     assert series.SERIES["social"]["kicker"] == "ENGENHARIA SOCIAL"
@@ -260,4 +261,4 @@ def test_legenda_do_post_chama_a_palavra_da_serie(monkeypatch, fila_limpa):
     monkeypatch.setattr(questao, "_marcar_usado", lambda link: None)
 
     pronto = asyncio.run(questao.gerar(serie="social"))
-    assert pronto["legenda"].endswith("Escreve ENGENHARIA SOCIAL no direct que eu te mando a defesa completa.")
+    assert pronto["legenda"].endswith("Comente a frase da série: Pressa é o cheiro do golpe.")

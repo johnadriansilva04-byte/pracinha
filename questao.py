@@ -215,20 +215,22 @@ def _cabecalho(kicker: str, edicao: int) -> str:
     return f"{kicker.upper()} · EPISÓDIO {edicao}"
 
 
-def _card(pergunta: str, kicker: str = KICKER, estilo: int = 0, edicao: int | None = None) -> bytes:
+def _card(
+    pergunta: str, kicker: str = KICKER, estilo: int = 0, edicao: int | None = None, rodape: str = RODAPE
+) -> bytes:
     titulo = _cabecalho(kicker, _edicao() if edicao is None else edicao)
     nome = ESTILOS[estilo % len(ESTILOS)]
     if nome == "papel":
-        return _card_papel(pergunta, titulo)
+        return _card_papel(pergunta, titulo, rodape)
     if nome == "carimbo":
-        return _card_carimbo(pergunta, titulo)
+        return _card_carimbo(pergunta, titulo, rodape)
     if nome == "faixa":
-        return _card_faixa(pergunta, titulo)
+        return _card_faixa(pergunta, titulo, rodape)
     if nome == "psico":
-        return _card_psico(pergunta, titulo, estilo)
+        return _card_psico(pergunta, titulo, estilo, rodape)
     if nome == "psico-faixa":
-        return _card_psico_faixa(pergunta, titulo, estilo)
-    return _card_escuro(pergunta, titulo)
+        return _card_psico_faixa(pergunta, titulo, estilo, rodape)
+    return _card_escuro(pergunta, titulo, rodape)
 
 
 def _fonte_do_titulo(desenho, texto: str, largura: int, tamanho: int = 32):
@@ -263,17 +265,17 @@ def _png(imagem) -> bytes:
     return saida.getvalue()
 
 
-def _card_psico(pergunta: str, kicker: str, semente: int) -> bytes:
+def _card_psico(pergunta: str, kicker: str, semente: int, rodape: str = RODAPE) -> bytes:
     imagem = fundo.psicodelico(LARGURA, ALTURA, semente * 37 + 11, veu=0.58)
     desenho = ImageDraw.Draw(imagem)
     desenho.rectangle([26, 26, LARGURA - 26, ALTURA - 26], outline="#f4f7f5", width=3)
     desenho.text((84, 92), kicker, font=_fonte_do_titulo(desenho, kicker, LARGURA - 168), fill="#b6ffd2")
     _texto_central(desenho, pergunta, "DejaVuSans-Bold.ttf", 92, "#ffffff", 84, 200, ALTURA - 220)
-    desenho.text((84, ALTURA - 116), RODAPE, font=_fonte("DejaVuSans.ttf", 26), fill="#eaf3ec")
+    desenho.text((84, ALTURA - 116), rodape, font=_fonte("DejaVuSans.ttf", 26), fill="#eaf3ec")
     return _png(imagem)
 
 
-def _card_psico_faixa(pergunta: str, kicker: str, semente: int) -> bytes:
+def _card_psico_faixa(pergunta: str, kicker: str, semente: int, rodape: str = RODAPE) -> bytes:
     metade = int(ALTURA * 0.40)
     arte = fundo.psicodelico(LARGURA, metade, semente * 53 + 5, veu=0.25)
     imagem = Image.new("RGB", (LARGURA, ALTURA), "#0b0f0c")
@@ -281,50 +283,50 @@ def _card_psico_faixa(pergunta: str, kicker: str, semente: int) -> bytes:
     desenho = ImageDraw.Draw(imagem)
     desenho.text((70, metade // 2 - 24), kicker, font=_fonte_do_titulo(desenho, kicker, LARGURA - 140, 38), fill="#ffffff")
     _texto_central(desenho, pergunta, "DejaVuSans-Bold.ttf", 92, "#f4f7f5", 84, metade + 60, ALTURA - 200)
-    desenho.text((84, ALTURA - 110), RODAPE, font=_fonte("DejaVuSans.ttf", 26), fill="#8a9a90")
+    desenho.text((84, ALTURA - 110), rodape, font=_fonte("DejaVuSans.ttf", 26), fill="#8a9a90")
     return _png(imagem)
 
 
-def _card_escuro(pergunta: str, kicker: str) -> bytes:
+def _card_escuro(pergunta: str, kicker: str, rodape: str = RODAPE) -> bytes:
     imagem = Image.new("RGB", (LARGURA, ALTURA), "#0b0f0c")
     desenho = ImageDraw.Draw(imagem)
     desenho.rectangle([28, 28, LARGURA - 28, ALTURA - 28], outline="#1f7a44", width=3)
     desenho.text((84, 96), kicker, font=_fonte_do_titulo(desenho, kicker, LARGURA - 168, 32), fill="#3ddc84")
     _texto_central(desenho, pergunta, "DejaVuSans-Bold.ttf", 92, "#f4f7f5", 84, 200, ALTURA - 220)
-    desenho.text((84, ALTURA - 120), RODAPE, font=_fonte("DejaVuSans.ttf", 28), fill="#8a9a90")
+    desenho.text((84, ALTURA - 120), rodape, font=_fonte("DejaVuSans.ttf", 28), fill="#8a9a90")
     return _png(imagem)
 
 
-def _card_papel(pergunta: str, kicker: str) -> bytes:
+def _card_papel(pergunta: str, kicker: str, rodape: str = RODAPE) -> bytes:
     imagem = Image.new("RGB", (LARGURA, ALTURA), "#f5f1e6")
     desenho = ImageDraw.Draw(imagem)
     desenho.rectangle([0, 0, LARGURA, 34], fill="#1f7a44")
     desenho.text((84, 110), kicker, font=_fonte_do_titulo(desenho, kicker, LARGURA - 168, 32), fill="#1f7a44")
     desenho.line([84, 175, LARGURA - 84, 175], fill="#c9c2ac", width=3)
     _texto_central(desenho, pergunta, "DejaVuSerif-Bold.ttf", 96, "#14140f", 84, 240, ALTURA - 220)
-    desenho.text((84, ALTURA - 120), RODAPE, font=_fonte("DejaVuSans.ttf", 26), fill="#6b6455")
+    desenho.text((84, ALTURA - 120), rodape, font=_fonte("DejaVuSans.ttf", 26), fill="#6b6455")
     return _png(imagem)
 
 
-def _card_carimbo(pergunta: str, kicker: str) -> bytes:
+def _card_carimbo(pergunta: str, kicker: str, rodape: str = RODAPE) -> bytes:
     imagem = Image.new("RGB", (LARGURA, ALTURA), "#101a24")
     desenho = ImageDraw.Draw(imagem)
     desenho.rectangle([36, 36, LARGURA - 36, ALTURA - 36], outline="#f2c14e", width=6)
     desenho.rectangle([56, 56, LARGURA - 56, ALTURA - 56], outline="#f2c14e", width=2)
     desenho.text((92, 110), kicker, font=_fonte_do_titulo(desenho, kicker, LARGURA - 184, 34), fill="#f2c14e")
     _texto_central(desenho, pergunta, "DejaVuSerif-Bold.ttf", 88, "#f7f3e8", 92, 220, ALTURA - 240)
-    desenho.text((92, ALTURA - 130), "ARQUIVO PRACINHA · " + RODAPE, font=_fonte("DejaVuSans.ttf", 24), fill="#8fa3b5")
+    desenho.text((92, ALTURA - 130), "ARQUIVO PRACINHA · " + rodape, font=_fonte("DejaVuSans.ttf", 24), fill="#8fa3b5")
     return _png(imagem)
 
 
-def _card_faixa(pergunta: str, kicker: str) -> bytes:
+def _card_faixa(pergunta: str, kicker: str, rodape: str = RODAPE) -> bytes:
     metade = int(ALTURA * 0.38)
     imagem = Image.new("RGB", (LARGURA, ALTURA), "#0b0f0c")
     desenho = ImageDraw.Draw(imagem)
     desenho.rectangle([0, 0, LARGURA, metade], fill="#1f7a44")
     desenho.text((84, metade // 2 - 30), kicker, font=_fonte_do_titulo(desenho, kicker, LARGURA - 168, 50), fill="#f4f7f5")
     _texto_central(desenho, pergunta, "DejaVuSans-Bold.ttf", 92, "#f4f7f5", 84, metade + 60, ALTURA - 200)
-    desenho.text((84, ALTURA - 110), RODAPE, font=_fonte("DejaVuSans.ttf", 26), fill="#8a9a90")
+    desenho.text((84, ALTURA - 110), rodape, font=_fonte("DejaVuSans.ttf", 26), fill="#8a9a90")
     return _png(imagem)
 
 
@@ -352,7 +354,7 @@ async def gerar(com_video: bool = False, serie: str = "questao") -> dict:
     edicao = _edicao(serie)
     kicker = series.dados(serie)["kicker"]
     if com_video:
-        url = await _video(texto, estilo, edicao, kicker)
+        url = await _video(texto, estilo, edicao, kicker, series.bordao(serie))
     else:
         png = _card(texto["pergunta"], kicker=kicker, estilo=estilo, edicao=edicao)
         url = _subir(png)
@@ -371,7 +373,7 @@ async def gerar(com_video: bool = False, serie: str = "questao") -> dict:
     }
 
 
-async def _video(texto: dict, estilo: int = 0, edicao: int = 1, kicker: str = KICKER) -> str:
+async def _video(texto: dict, estilo: int = 0, edicao: int = 1, kicker: str = KICKER, bordao: str = "") -> str:
     import asyncio
     import tempfile
     from pathlib import Path
@@ -380,13 +382,13 @@ async def _video(texto: dict, estilo: int = 0, edicao: int = 1, kicker: str = KI
 
     with tempfile.TemporaryDirectory() as pasta:
         arquivo = Path(pasta) / "reel.mp4"
-        await asyncio.to_thread(video.montar, texto, arquivo, True, estilo, edicao, kicker)
+        await asyncio.to_thread(video.montar, texto, arquivo, True, estilo, edicao, kicker, bordao)
         return _subir(arquivo.read_bytes(), "mp4", "video/mp4")
 
 
-def quando_da_serie(serie: str = "questao", dias: int = 0) -> str | None:
-    """Horário próprio da série; atrasou muito, cai para o dia seguinte."""
-    hora = series.dados(serie)["horario"]
+def quando_da_serie(serie: str = "questao", dias: int = 0, hora: str | None = None) -> str | None:
+    """Horário do slot; atrasou muito, cai para o dia seguinte."""
+    hora = hora or series.dados(serie)["horario"]
     try:
         h, m = (int(p) for p in hora.split(":"))
     except (ValueError, TypeError):
@@ -405,27 +407,32 @@ def quando_da_serie(serie: str = "questao", dias: int = 0) -> str | None:
     return None
 
 
-async def gerar_e_agendar(quando: str | None = None, com_video: bool | None = None, serie: str = "questao") -> dict:
+async def gerar_e_agendar(
+    quando: str | None = None, com_video: bool | None = None, serie: str = "questao", hora: str | None = None
+) -> dict:
     if com_video is None:
         com_video = series.dados(serie)["video"]
+    slot = hora or series.dados(serie)["horario"]
     pronto = await gerar(com_video=com_video, serie=serie)
-    item = posts.agendar(pronto["imagem"], pronto["legenda"], quando or quando_da_serie(serie), serie=serie)
+    item = posts.agendar(pronto["imagem"], pronto["legenda"], quando or quando_da_serie(serie, hora=slot), serie=serie)
     dados = _memoria()
-    dados[f"ultimo_dia:{serie}"] = posts._agora().date().isoformat()
+    dados[f"ultimo_dia:{serie}:{slot}"] = posts._agora().date().isoformat()
     _guardar_memoria(dados)
     return {**pronto, "post": item}
 
 
-async def do_dia(quando: str | None = None, com_video: bool | None = None, serie: str = "questao") -> dict | None:
-    """Um episódio por dia em cada série: se já saiu hoje, não repete."""
+async def do_dia(
+    quando: str | None = None, com_video: bool | None = None, serie: str = "questao", hora: str | None = None
+) -> dict | None:
+    """Um episódio por slot, por dia: se o slot de hoje já saiu, não repete."""
     hoje = posts._agora().date().isoformat()
-    if _memoria().get(f"ultimo_dia:{serie}") == hoje:
+    slot = hora or series.dados(serie)["horario"]
+    if _memoria().get(f"ultimo_dia:{serie}:{slot}") == hoje:
         return None
     if temporada.guardados(serie):
         # temporada planejada: o dia continua a história do episódio anterior
-        pronto = (await gerar_temporada(serie, 1, com_video=com_video))[0]
-        return pronto
-    return await gerar_e_agendar(quando, com_video=com_video, serie=serie)
+        return (await gerar_temporada(serie, 1, com_video=com_video, hora=slot))[0]
+    return await gerar_e_agendar(quando, com_video=com_video, serie=serie, hora=slot)
 
 
 def _legenda_do_episodio(ep: dict, serie: str) -> str:
@@ -436,8 +443,9 @@ def _legenda_do_episodio(ep: dict, serie: str) -> str:
 
 
 async def gerar_temporada(
-    serie: str = "questao", quantos: int = 5, com_video: bool | None = None
+    serie: str = "questao", quantos: int = 5, com_video: bool | None = None, hora: str | None = None
 ) -> list[dict]:
+    slot = hora or series.dados(serie)["horario"]
     """Monta a temporada e deixa um episódio por dia na fila, na ordem da história."""
     if com_video is None:
         com_video = series.dados(serie)["video"]
@@ -455,16 +463,16 @@ async def gerar_temporada(
         }
         estilo = (len(posts.publicados()) + indice) % len(ESTILOS)
         if com_video:
-            url = await _video(texto, estilo, ep["ep"], kicker)
+            url = await _video(texto, estilo, ep["ep"], kicker, series.bordao(serie))
         else:
-            png = _card(ep["pergunta"], kicker=kicker, estilo=estilo, edicao=ep["ep"])
+            png = _card(ep["pergunta"], kicker=kicker, estilo=estilo, edicao=ep["ep"], rodape=series.bordao(serie))
             url = _subir(png)
-        item = posts.agendar(url, texto["legenda"], quando_da_serie(serie, indice), serie=serie)
+        item = posts.agendar(url, texto["legenda"], quando_da_serie(serie, indice, hora=slot), serie=serie)
         temporada.contar_episodio(serie, ep["ep"])
         feitos.append({**texto, "imagem": url, "serie": serie, "ep": ep["ep"], "post": item})
     temporada.guardar_resto(serie, episodios[quantos:])
     temporada.lembrar(serie, feitos)
     dados = _memoria()
-    dados[f"ultimo_dia:{serie}"] = posts._agora().date().isoformat()
+    dados[f"ultimo_dia:{serie}:{slot}"] = posts._agora().date().isoformat()
     _guardar_memoria(dados)
     return feitos

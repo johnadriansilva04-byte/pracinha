@@ -17,7 +17,7 @@ FPS = 30
 VOZ = "pt-BR-AntonioNeural"
 MINIMO = 18.0
 CENA_MINIMA = 3.2
-CTA = "Responde nos comentários"
+CTA = "Comente a frase da série"
 
 
 def _ffmpeg() -> str:
@@ -93,7 +93,9 @@ async def _voz(texto: str, destino: Path) -> bool:
         return False
 
 
-def roteiro(pronto: dict, edicao: int = 1, kicker: str = "A questão do dia") -> list[tuple[str, str]]:
+def roteiro(
+    pronto: dict, edicao: int = 1, kicker: str = "A questão do dia", bordao: str = ""
+) -> list[tuple[str, str]]:
     pergunta = pronto.get("pergunta") or ""
     fato = pronto.get("fato") or ""
     dica = pronto.get("dica") or ""
@@ -101,7 +103,7 @@ def roteiro(pronto: dict, edicao: int = 1, kicker: str = "A questão do dia") ->
         (f"{kicker} · episódio {edicao}", pergunta),
         ("O caso", fato or pergunta),
         ("O que muda pra você", dica or pergunta),
-        ("Sua vez", f"{CTA}. Manual completo no link da bio."),
+        ("Sua vez", f"{bordao} {CTA}.".strip()),
     ]
 
 
@@ -116,12 +118,18 @@ def _memoria_livre_mb() -> int:
 
 
 def montar(
-    pronto: dict, destino: Path, voz: bool = True, estilo: int = 0, edicao: int = 1, kicker: str = "A questão do dia"
+    pronto: dict,
+    destino: Path,
+    voz: bool = True,
+    estilo: int = 0,
+    edicao: int = 1,
+    kicker: str = "A questão do dia",
+    bordao: str = "",
 ) -> Path:
     # O Render free tem 512 MB: sem folga o processo é morto no meio da gravação.
     if _memoria_livre_mb() < 220:
         raise RuntimeError("memória curta para gravar o reel agora")
-    cenas = roteiro(pronto, edicao, kicker)
+    cenas = roteiro(pronto, edicao, kicker, bordao)
     falas = " ".join(texto for _, texto in cenas)
 
     with tempfile.TemporaryDirectory() as pasta:
@@ -140,7 +148,7 @@ def montar(
         pedacos = []
         for indice, ((kicker, texto), duracao) in enumerate(zip(cenas, duracoes), start=1):
             imagem = pasta / f"cena{indice}.png"
-            imagem.write_bytes(_cena(kicker, texto, "pracinha.onrender.com", estilo, estilo * 13 + indice))
+            imagem.write_bytes(_cena(kicker, texto, bordao or kicker, estilo, estilo * 13 + indice))
             pedaco = pasta / f"cena{indice}.mp4"
             quadros = int(duracao * FPS)
             _rodar(

@@ -65,7 +65,7 @@ def test_cada_episodio_cita_o_numero_e_chama_a_palavra(limpo, monkeypatch):
 
     for ep in feitos:
         assert f"Episódio {ep['ep']}" in ep["pergunta"]
-        assert "ENGENHARIA REVERSA no direct" in ep["legenda"]
+        assert "Comente a frase da série: Abre a caixa antes de confiar." in ep["legenda"]
 
 
 def test_card_mostra_o_episodio():
@@ -101,3 +101,12 @@ def test_quando_da_serie_pula_dias_ocupados(limpo, monkeypatch):
     seguinte = questao.quando_da_serie("social", 1)
     assert seguinte != ocupado
     assert seguinte.endswith("12:00:00-03:00")
+
+
+def test_slot_da_madrugada_roda_entre_as_series():
+    import series
+
+    dias = [series.serie_do_bonus(d) for d in range(6)]
+    assert len(set(dias)) == 3
+    assert dias[:3] == [series.ORDEM[0], series.ORDEM[1], series.ORDEM[2]]
+    assert series.serie_do_bonus(3) == series.serie_do_bonus(0)

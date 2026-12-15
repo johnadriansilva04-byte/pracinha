@@ -88,12 +88,13 @@ pessoa, partido ou empresa."""
 SERIES = {
     "questao": {
         "kicker": "A QUESTÃO DO DIA",
-        "horario": "08:00",
+        "horario": "07:00",
         "video": False,
         "instrucao": INSTRUCAO_QUESTAO,
         # cada série tem a palavra que puxa a pessoa para um fluxo próprio
-        "palavras": ("questao do dia", "manual do pracinha"),
-        "cta": "Escreve QUESTÃO DO DIA no direct que eu te mando o manual completo.",
+        "bordao": "Quem responde não cai.",
+        "palavras": ("quem responde nao cai", "questao do dia"),
+        "cta": "Comente a frase da série: Quem responde não cai.",
         "resposta": (
             "Aqui é o Pracinha. O manual completo é o Método Pracinha: nove páginas de caso real, "
             "R$ 49,99 no Pix ou cartão. Te mando o link: {link}"
@@ -104,8 +105,9 @@ SERIES = {
         "horario": "12:00",
         "video": False,
         "instrucao": INSTRUCAO_SOCIAL,
-        "palavras": ("engenharia social", "cheiro do golpe"),
-        "cta": "Escreve ENGENHARIA SOCIAL no direct que eu te mando a defesa completa.",
+        "bordao": "Pressa é o cheiro do golpe.",
+        "palavras": ("pressa e o cheiro do golpe", "engenharia social"),
+        "cta": "Comente a frase da série: Pressa é o cheiro do golpe.",
         "resposta": (
             "Aqui é o Pracinha. Pressa é o cheiro do golpe: quem tem pressa é o inimigo, nunca você. "
             "Desliga, espera e confere por outro canal. A defesa passo a passo tá no manual: {link}"
@@ -113,11 +115,12 @@ SERIES = {
     },
     "reversa": {
         "kicker": "ENGENHARIA REVERSA",
-        "horario": "19:00",
+        "horario": "18:00",
         "video": True,
         "instrucao": INSTRUCAO_REVERSA,
-        "palavras": ("engenharia reversa", "abre a caixa"),
-        "cta": "Escreve ENGENHARIA REVERSA no direct que eu abro a caixa com você.",
+        "bordao": "Abre a caixa antes de confiar.",
+        "palavras": ("abre a caixa antes de confiar", "engenharia reversa"),
+        "cta": "Comente a frase da série: Abre a caixa antes de confiar.",
         "resposta": (
             "Aqui é o Pracinha. Engenharia reversa é abrir a caixa: entender o que o aparelho faz "
             "por dentro antes de confiar nele. O manual mostra como eu faço: {link}"
@@ -126,6 +129,16 @@ SERIES = {
 }
 
 ORDEM = ("questao", "social", "reversa")
+# O slot das 2 da manhã é rodízio: cada dia uma série ganha um episódio extra.
+BONUS = "02:00"
+
+
+def serie_do_bonus(dia: int) -> str:
+    return ORDEM[dia % len(ORDEM)]
+
+
+def bordao(serie: str) -> str:
+    return dados(serie)["bordao"]
 
 
 def dados(serie: str) -> dict:

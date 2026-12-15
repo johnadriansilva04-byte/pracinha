@@ -405,3 +405,41 @@ def test_aviso_de_falha_respira_em_blocos():
     assert blocos[2] == "Quando: hoje, 19:02"
     assert blocos[-1].startswith("O post ficou marcado")
     assert len(blocos) == 6
+
+
+def test_retentativa_nao_duplica_post_que_ja_saiu(monkeypatch, fila):
+    passado = (datetime.now(posts.FUSO) - timedelta(hours=1)).isoformat(timespec="seconds")
+    item = posts.agendar("https://x.test/reel2.mp4", "legenda que ja saiu", passado)
+    posts._atualizar(item["id"], tentativas=1)  # já foi tentado antes: hora de conferir duplicata
+    chamadas = []
+
+    class FalsoHttp:
+        async def get(self, url, params=None, timeout=None):
+            class R:
+                status_code = 200
+
+                @staticmethod
+                def json():
+                    return {"data": [{"caption": "legenda que ja saiu", "message": "legenda que ja saiu"}]}
+
+            return R()
+
+    async def fake_ig(_item):
+        chamadas.append("instagram")
+        return "ig"
+
+    async def fake_pagina(_item):
+        chamadas.append("pagina")
+        return "fb"
+
+    monkeypatch.setattr(app_module, "_http", FalsoHttp())
+    monkeypatch.setattr(app_module, "_publicar_post", fake_ig)
+    monkeypatch.setattr(app_module, "_publicar_na_pagina", fake_pagina)
+    monkeypatch.setattr(app_module, "_access_token", lambda: "token")
+    monkeypatch.setattr(app_module, "_page_token", lambda: "token")
+    asyncio.run(app_module._processar_posts())
+
+    assert chamadas == []
+    guardado = posts.por_id(item["id"])
+    assert guardado["status"] == "publicado"
+    assert sorted(guardado["canais_ok"]) == ["instagram", "pagina"]

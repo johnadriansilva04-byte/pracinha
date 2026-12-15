@@ -511,6 +511,35 @@ async def _publicar_na_pagina(item: dict) -> str:
     return str(corpo["id"])
 
 
+def _limpo_legenda(texto: str) -> str:
+    return " ".join((texto or "").split())[:60]
+
+
+async def _ja_publicado(canal: str, item: dict, token: str) -> bool:
+    """Retentativa não pode duplicar: se a legenda já saiu na rede, pula o canal."""
+    alvo = _limpo_legenda(item.get("legenda"))
+    if not alvo or not token:
+        return False
+    if canal == "pagina":
+        conta, campo, caminho = os.environ.get("PAGE_ID", ""), "message", "posts"
+    else:
+        conta, campo, caminho = os.environ.get("IG_ID", "me"), "caption", "media"
+    try:
+        resposta = await _http.get(
+            f"{GRAPH_URL}/{conta}/{caminho}",
+            params={"fields": campo, "limit": 10, "access_token": token},
+            timeout=30,
+        )
+        if resposta.status_code >= 300:
+            return False
+        for achado in resposta.json().get("data") or []:
+            if _limpo_legenda(achado.get(campo)) == alvo:
+                return True
+    except Exception as exc:
+        print(f"[posts] não deu para conferir duplicata em {canal}: {exc}", flush=True)
+    return False
+
+
 async def _processar_posts() -> None:
     for item in posts.pendentes():
         if not posts.reservar(item["id"]):
@@ -525,6 +554,17 @@ async def _processar_posts() -> None:
             if canal in feitos:
                 continue
             try:
+                # só quem já foi tentado antes corre risco de duplicar
+                if item.get("canais_ok") or item.get("tentativas") or item.get("erro"):
+                    try:
+                        token = _page_token() if canal == "pagina" else _access_token()
+                    except Exception:
+                        token = ""
+                    if await _ja_publicado(canal, item, token):
+                        print(f"[posts] {canal} já tinha esse post, não repito {item['id']}", flush=True)
+                        feitos.add(canal)
+                        posts.marcar_canal(item["id"], sorted(feitos))
+                        continue
                 if canal == "pagina":
                     marca = await _publicar_na_pagina(item)
                 else:
@@ -1180,6 +1220,8 @@ async def tique_posts(request: Request) -> dict:
         raise HTTPException(status_code=403, detail="chave invalida")
     for nome in series.ORDEM:
         asyncio.create_task(_questao_do_dia(nome))
+    # 2 da manhã: rodízio, cada dia uma série leva um episódio extra
+    asyncio.create_task(_questao_do_dia(series.serie_do_bonus(posts._agora().date().toordinal()), series.BONUS))
     await _processar_posts()
     return {"ok": True, "pendentes": len(posts.pendentes())}
 
@@ -1187,13 +1229,14 @@ async def tique_posts(request: Request) -> dict:
 _GERANDO: set[str] = set()
 
 
-async def _questao_do_dia(serie: str = "questao") -> None:
-    """Monta a edição do dia da série em segundo plano: o reel passa de um minuto."""
-    if (os.environ.get("QUESTAO_AUTO") or "1").strip() == "0" or serie in _GERANDO:
+async def _questao_do_dia(serie: str = "questao", hora: str | None = None) -> None:
+    """Monta a edição do slot em segundo plano: o reel passa de um minuto."""
+    marca = f"{serie}:{hora or ''}"
+    if (os.environ.get("QUESTAO_AUTO") or "1").strip() == "0" or marca in _GERANDO:
         return
-    _GERANDO.add(serie)
+    _GERANDO.add(marca)
     try:
-        pronto = await questao.do_dia(serie=serie)
+        pronto = await questao.do_dia(serie=serie, hora=hora)
         if pronto:
             print(f"[{serie}] agendada: {pronto['pergunta'][:60]}", flush=True)
     except Exception as exc:
@@ -1268,7 +1311,7 @@ async def _temporada(serie: str, quantos: int = 5) -> None:
             dica="Nada foi perdido: dá para pedir de novo no painel.",
         )
     finally:
-        _GERANDO.discard(serie)
+        _GERANDO.discard(marca)
 
 
 async def _reel_do_dia(serie: str = "questao") -> None:
