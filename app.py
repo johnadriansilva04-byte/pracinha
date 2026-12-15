@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 import brio
 import contato
 import pagamento
+import pesquisa
 import seguranca
 import vendas
 from brain import generate_reply
@@ -101,9 +102,12 @@ async def send_messenger(page_id: str, psid: str, text: str) -> httpx.Response |
     )
 
 
-async def send_botao(platform: str, sender: str, text: str, botoes: list[tuple[str, str]]) -> httpx.Response | None:
+async def send_botao(
+    platform: str, sender: str, text: str, botoes: list[tuple[str, str]], postback: bool = False
+) -> httpx.Response | None:
     """Manda texto com até três botões. Se o canal recusar, cai para texto puro."""
-    validos = [(titulo[:20], url) for titulo, url in botoes[:3] if url][:3]
+    tipo = "postback" if postback else "web_url"
+    validos = [(titulo[:20], destino) for titulo, destino in botoes[:3] if destino][:3]
     if not validos:
         return await (send_messenger if platform == "messenger" else send_dm)("", sender, text)
     conta, token = (
@@ -119,7 +123,10 @@ async def send_botao(platform: str, sender: str, text: str, botoes: list[tuple[s
                 "payload": {
                     "template_type": "button",
                     "text": text,
-                    "buttons": [{"type": "web_url", "url": url, "title": titulo} for titulo, url in validos],
+                    "buttons": [
+                        {"type": tipo, ("payload" if postback else "url"): destino, "title": titulo}
+                        for titulo, destino in validos
+                    ],
                 },
             }
         },
@@ -164,6 +171,16 @@ async def _handle_message(event: dict, platform: str, send) -> None:
 
     print(f"[{platform}] {sender}: {text}", flush=True)
 
+    pendente = pesquisa.pendente_valido(sender)
+    if pendente is not None:
+        resposta_binaria = seguranca.resposta_sim_nao(text)
+        if resposta_binaria is not None:
+            pesquisa.registrar(platform, sender, pendente, resposta_binaria)
+            pesquisa.limpar_pendente(sender)
+            await _entregar_explicacao(platform, sender, pendente, resposta_binaria)
+            _seen_mids.append(key)
+            return
+
     now = time.monotonic()
     if _muted.get(sender, 0.0) > now:
         print(f"[{platform}] {sender} pediu para não ser contactado", flush=True)
@@ -197,12 +214,23 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         reply = contato.resposta_identidade()
     elif contato.saudacao(text):
         reply = contato.resposta_saudacao()
+    elif seguranca.pediu_link(text) and (os.environ.get("HACKERS_LINK") or "").strip():
+        reply = seguranca.convite_curso()
+        await send_botao(platform, sender, reply, [("Curso grátis", os.environ["HACKERS_LINK"])])
+        _seen_mids.append(key)
+        return
     elif seguranca.pediu(text):
-        reply = seguranca.responder(sender)
-        if (os.environ.get("HACKERS_LINK") or "").strip():
-            await send_botao(platform, sender, reply, [("Curso grátis", os.environ["HACKERS_LINK"])])
-            _seen_mids.append(key)
-            return
+        pergunta = seguranca.sortear(sender)
+        pesquisa.guardar_pendente(sender, pergunta)
+        await send_botao(
+            platform,
+            sender,
+            pergunta["pergunta"],
+            [("Sim", f"pesq:{pergunta['id']}:sim"), ("Não", f"pesq:{pergunta['id']}:nao")],
+            postback=True,
+        )
+        _seen_mids.append(key)
+        return
     elif brio.pediu(text) or brio.ativo(sender):
         reply = brio.responder(sender, None if brio.pediu(text) else text)
     else:
@@ -237,12 +265,48 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         print(f"[{platform}] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
 
 
+async def _entregar_explicacao(platform: str, sender: str, pergunta: dict, respondeu_sim: bool) -> None:
+    texto = seguranca.explicacao(pergunta, respondeu_sim)
+    link = (os.environ.get("HACKERS_LINK") or "").strip()
+    if link:
+        await send_botao(platform, sender, texto, [("Curso grátis", link)])
+    else:
+        await (send_messenger if platform == "messenger" else send_dm)("", sender, texto)
+
+
+async def _handle_postback(event: dict, platform: str) -> None:
+    payload = str((event.get("postback") or {}).get("payload") or "")
+    sender = (event.get("sender") or {}).get("id")
+    if not sender or not payload.startswith("pesq:"):
+        return
+    _, pergunta_id, valor = payload.split(":", 2)
+    pergunta = seguranca.por_id(pergunta_id)
+    if pergunta is None:
+        return
+    respondeu_sim = valor == "sim"
+    pesquisa.registrar(platform, sender, pergunta, respondeu_sim)
+    pesquisa.limpar_pendente(sender)
+    await _entregar_explicacao(platform, sender, pergunta, respondeu_sim)
+
+
 async def _handle_comment(value: dict) -> None:
     text = value.get("text")
     if not text or not value.get("id"):
         return
     reply = await generate_reply(text, channel="instagram")
     await reply_to_comment(value["id"], reply)
+
+
+@app.get("/pesquisa")
+async def pesquisa_online(chave: str = "") -> Response:
+    esperada = os.environ.get("ADMIN_KEY") or os.environ.get("META_VERIFY_TOKEN") or ""
+    if not esperada or chave != esperada:
+        raise HTTPException(status_code=403, detail="chave inválida")
+    import relatorio
+
+    linhas = pesquisa.resumo()
+    total = pesquisa.termometro()
+    return Response(relatorio._tabela(linhas, total), media_type="text/plain; charset=utf-8")
 
 
 @app.get("/healthz")
@@ -343,10 +407,16 @@ async def webhook(request: Request) -> dict:
 
         if body.get("object") == "page":
             for event in entry.get("messaging", []):
+                if "postback" in event:
+                    await _handle_postback(event, "messenger")
+                    continue
                 await _handle_message(event, "messenger", lambda to, text: send_messenger(account_id, to, text))
             continue
 
         for event in entry.get("messaging", []):
+            if "postback" in event:
+                await _handle_postback(event, "instagram")
+                continue
             await _handle_message(event, "instagram", lambda to, text: send_dm(account_id, to, text))
         for change in entry.get("changes", []):
             if change.get("field") in {"comments", "live_comments"}:
