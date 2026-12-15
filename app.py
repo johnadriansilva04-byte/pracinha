@@ -1229,6 +1229,45 @@ async def painel_questao(request: Request) -> dict:
     return {"ok": True, **pronto}
 
 
+@app.post("/painel/temporada")
+async def painel_temporada(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    nome = (request.query_params.get("serie") or "questao").strip()
+    try:
+        quantos = max(1, min(10, int(request.query_params.get("quantos") or 5)))
+    except ValueError:
+        quantos = 5
+    if nome in _GERANDO:
+        return {"ok": False, "erro": "essa série já está montando episódio"}
+    asyncio.create_task(_temporada(nome, quantos))
+    return {
+        "ok": True,
+        "gravando": True,
+        "recado": f"{quantos} episódios da série {series.dados(nome)['kicker'].lower()} entram na fila um por dia",
+    }
+
+
+async def _temporada(serie: str, quantos: int = 5) -> None:
+    if serie in _GERANDO:
+        return
+    _GERANDO.add(serie)
+    try:
+        feitos = await questao.gerar_temporada(serie, quantos)
+        for ep in feitos:
+            print(f"[temporada:{serie}] ep {ep['ep']} na fila: {ep['pergunta'][:60]}", flush=True)
+    except Exception as exc:
+        print(f"[temporada:{serie}] não deu para montar: {exc}", flush=True)
+        await avisar_falha(
+            "A temporada não saiu.",
+            f"Série: {series.dados(serie)['kicker']}\nMotivo: {exc}",
+            chave=f"temporada:{serie}",
+            dica="Nada foi perdido: dá para pedir de novo no painel.",
+        )
+    finally:
+        _GERANDO.discard(serie)
+
+
 async def _reel_do_dia(serie: str = "questao") -> None:
     try:
         pronto = await questao.gerar_e_agendar(com_video=True, serie=serie)

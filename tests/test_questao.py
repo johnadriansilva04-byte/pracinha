@@ -133,8 +133,8 @@ def test_cada_estilo_desenha_arte_diferente():
     assert len(artes) == len(questao.ESTILOS)
 
 
-def test_cabecalho_mostra_a_edicao():
-    assert questao._cabecalho("A questão do dia", 7) == "A QUESTÃO DO DIA · EDIÇÃO 7"
+def test_cabecalho_mostra_o_episodio():
+    assert questao._cabecalho("A questão do dia", 7) == "A QUESTÃO DO DIA · EPISÓDIO 7"
 
 
 def test_fundo_psicodelico_muda_com_a_semente():

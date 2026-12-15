@@ -754,7 +754,8 @@ async function telaPosts() {
     'séries automáticas: cada uma lê a notícia, escreve a pergunta e desenha o card no horário dela</span>' +
     (s.series || []).map(function (x) {
       return '<button class="gerar" type="button" data-serie="' + esc(x.id) + '" data-video="' + (x.video ? '1' : '0') + '">' +
-        esc(x.kicker.toLowerCase()) + ' · ' + esc(x.horario) + '</button>';
+        esc(x.kicker.toLowerCase()) + ' · ' + esc(x.horario) + '</button>' +
+        '<button class="temporada" type="button" data-serie="' + esc(x.id) + '">5 episódios</button>';
     }).join('') + '</div></div>' +
     '<h2>Fila e histórico (' + itens.length + ')</h2><div class="lista">' +
     (itens.length ? itens.map(linha).join('') : '<p class="vazio">Nenhum post ainda. Joga o primeiro acima.</p>') + '</div>';
@@ -803,6 +804,21 @@ async function telaPosts() {
         status.textContent = j.recado || 'entrou na fila';
         setTimeout(function () { desenhar(); }, b.dataset.video === '1' ? 90000 : 2000);
         return;
+      } catch (e) { status.textContent = 'falhou: ' + e.message; }
+      b.disabled = false;
+      b.textContent = rotulo;
+    };
+  });
+  tela.querySelectorAll('button.temporada').forEach(function (b) {
+    const rotulo = b.textContent;
+    b.onclick = async function () {
+      b.disabled = true;
+      b.textContent = 'montando…';
+      try {
+        const r = await fetch('/painel/temporada?chave=' + encodeURIComponent(chave) + '&serie=' + encodeURIComponent(b.dataset.serie), { method: 'POST' });
+        const j = await r.json();
+        status.textContent = j.ok ? (j.recado || 'temporada na fila') : (j.erro || 'não deu');
+        if (j.ok) setTimeout(function () { desenhar(); }, 120000);
       } catch (e) { status.textContent = 'falhou: ' + e.message; }
       b.disabled = false;
       b.textContent = rotulo;

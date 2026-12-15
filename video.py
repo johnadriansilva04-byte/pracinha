@@ -98,7 +98,7 @@ def roteiro(pronto: dict, edicao: int = 1, kicker: str = "A questão do dia") ->
     fato = pronto.get("fato") or ""
     dica = pronto.get("dica") or ""
     return [
-        (f"{kicker} · edição {edicao}", pergunta),
+        (f"{kicker} · episódio {edicao}", pergunta),
         ("O caso", fato or pergunta),
         ("O que muda pra você", dica or pergunta),
         ("Sua vez", f"{CTA}. Manual completo no link da bio."),

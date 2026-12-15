@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 import brain
 import posts
 import series
+import temporada
 
 FONTES = (
     ("G1 Tecnologia", "https://g1.globo.com/rss/g1/tecnologia/"),
@@ -210,7 +211,8 @@ def _estilo_do_dia(serie: str = "questao") -> int:
 
 
 def _cabecalho(kicker: str, edicao: int) -> str:
-    return f"{kicker.upper()} · EDIÇÃO {edicao}"
+    """Todo card da série cita o episódio: é a regra da casa."""
+    return f"{kicker.upper()} · EPISÓDIO {edicao}"
 
 
 def _card(pergunta: str, kicker: str = KICKER, estilo: int = 0, edicao: int | None = None) -> bytes:
@@ -382,7 +384,7 @@ async def _video(texto: dict, estilo: int = 0, edicao: int = 1, kicker: str = KI
         return _subir(arquivo.read_bytes(), "mp4", "video/mp4")
 
 
-def quando_da_serie(serie: str = "questao") -> str | None:
+def quando_da_serie(serie: str = "questao", dias: int = 0) -> str | None:
     """Horário próprio da série; atrasou muito, cai para o dia seguinte."""
     hora = series.dados(serie)["horario"]
     try:
@@ -391,7 +393,7 @@ def quando_da_serie(serie: str = "questao") -> str | None:
         return None
     agora = posts._agora()
     ocupados = posts._ocupados()
-    for passo in range(0, 7):
+    for passo in range(dias, dias + 8):
         alvo = (agora + timedelta(days=passo)).replace(hour=h, minute=m, second=0, microsecond=0)
         if alvo <= agora:
             if agora - alvo <= timedelta(minutes=30):
@@ -415,8 +417,54 @@ async def gerar_e_agendar(quando: str | None = None, com_video: bool | None = No
 
 
 async def do_dia(quando: str | None = None, com_video: bool | None = None, serie: str = "questao") -> dict | None:
-    """Uma edição por dia em cada série: se já saiu hoje, não repete."""
+    """Um episódio por dia em cada série: se já saiu hoje, não repete."""
     hoje = posts._agora().date().isoformat()
     if _memoria().get(f"ultimo_dia:{serie}") == hoje:
         return None
+    if temporada.guardados(serie):
+        # temporada planejada: o dia continua a história do episódio anterior
+        pronto = (await gerar_temporada(serie, 1, com_video=com_video))[0]
+        return pronto
     return await gerar_e_agendar(quando, com_video=com_video, serie=serie)
+
+
+def _legenda_do_episodio(ep: dict, serie: str) -> str:
+    linhas = [ep.get("gancho"), ep.get("pergunta"), " ".join(p for p in (ep.get("fato"), ep.get("dica")) if p)]
+    corpo = "\n".join(linha for linha in linhas if linha)
+    cta = series.dados(serie)["cta"]
+    return f"{corpo}\n\n{cta}" if cta else corpo
+
+
+async def gerar_temporada(
+    serie: str = "questao", quantos: int = 5, com_video: bool | None = None
+) -> list[dict]:
+    """Monta a temporada e deixa um episódio por dia na fila, na ordem da história."""
+    if com_video is None:
+        com_video = series.dados(serie)["video"]
+    kicker = series.dados(serie)["kicker"]
+    episodios = temporada.guardados(serie)
+    if len(episodios) < quantos:
+        episodios += await temporada.planejar(serie, quantos - len(episodios))
+    feitos: list[dict] = []
+    for indice, ep in enumerate(episodios[:quantos]):
+        texto = {
+            "pergunta": ep["pergunta"],
+            "legenda": _legenda_do_episodio(ep, serie),
+            "fato": ep["fato"],
+            "dica": ep["dica"],
+        }
+        estilo = (len(posts.publicados()) + indice) % len(ESTILOS)
+        if com_video:
+            url = await _video(texto, estilo, ep["ep"], kicker)
+        else:
+            png = _card(ep["pergunta"], kicker=kicker, estilo=estilo, edicao=ep["ep"])
+            url = _subir(png)
+        item = posts.agendar(url, texto["legenda"], quando_da_serie(serie, indice), serie=serie)
+        temporada.contar_episodio(serie, ep["ep"])
+        feitos.append({**texto, "imagem": url, "serie": serie, "ep": ep["ep"], "post": item})
+    temporada.guardar_resto(serie, episodios[quantos:])
+    temporada.lembrar(serie, feitos)
+    dados = _memoria()
+    dados[f"ultimo_dia:{serie}"] = posts._agora().date().isoformat()
+    _guardar_memoria(dados)
+    return feitos
