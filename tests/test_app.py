@@ -16,6 +16,7 @@ def client(monkeypatch):
     monkeypatch.setenv("IG_ID", "17841400000000000")
     monkeypatch.delenv("MODEL_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("FALLBACK_REPLY", raising=False)
     monkeypatch.setattr(app_module, "_seen_mids", type(app_module._seen_mids)())
     return TestClient(app_module.app)
 
@@ -129,4 +130,12 @@ def test_oauth_callback_without_code_fails(client):
 def test_generate_reply_falls_back_without_key(monkeypatch):
     monkeypatch.delenv("MODEL_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("FALLBACK_REPLY", raising=False)
     assert "instagram" in asyncio.run(brain.generate_reply("oi", channel="instagram"))
+
+
+def test_generate_reply_uses_custom_fallback(monkeypatch):
+    monkeypatch.delenv("MODEL_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("FALLBACK_REPLY", "Aqui é o Pracinha")
+    assert asyncio.run(brain.generate_reply("oi")) == "Aqui é o Pracinha"

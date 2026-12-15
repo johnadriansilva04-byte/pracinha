@@ -22,6 +22,8 @@ GRAPH_URL = os.environ.get("IG_GRAPH_URL", "https://graph.facebook.com/v27.0")
 FB_GRAPH_URL = "https://graph.facebook.com/v27.0"
 
 _seen_mids: deque[str] = deque(maxlen=1000)
+# Short per-sender memory so the bot can follow a conversation.
+_history: dict[str, deque] = {}
 _http = httpx.AsyncClient(timeout=15)
 
 
@@ -93,10 +95,13 @@ async def _handle_dm(event: dict, account_id: str) -> None:
         return
 
     print(f"[dm] {sender}: {text}", flush=True)
-    reply = await generate_reply(text, channel="instagram")
+    turns = _history.setdefault(sender, deque(maxlen=10))
+    reply = await generate_reply(text, channel="instagram", history=list(turns))
     response = await send_dm(account_id, sender, reply)
     if response is None or response.is_success:
         _seen_mids.append(mid)
+        turns.append({"role": "user", "content": text})
+        turns.append({"role": "assistant", "content": reply})
         print(f"[dm] respondido: {reply}", flush=True)
     else:
         print(f"[dm] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
