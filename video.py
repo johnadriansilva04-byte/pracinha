@@ -9,6 +9,7 @@ from pathlib import Path
 import imageio_ffmpeg
 from PIL import Image, ImageDraw
 
+import fundo
 import questao
 
 LARGURA, ALTURA = 720, 1280
@@ -42,16 +43,20 @@ def _duracao(caminho: Path) -> float:
 PALETAS = (
     {"fundo": "#0b0f0c", "borda": "#1f7a44", "kicker": "#3ddc84", "texto": "#f4f7f5", "rodape": "#8a9a90"},
     {"fundo": "#f5f1e6", "borda": "#1f7a44", "kicker": "#1f7a44", "texto": "#14140f", "rodape": "#6b6455"},
+    {"psico": True, "borda": "#ffffff", "kicker": "#b6ffd2", "texto": "#ffffff", "rodape": "#eaf3ec"},
 )
 
 
-def _cena(kicker: str, texto: str, rodape: str, estilo: int = 0) -> bytes:
+def _cena(kicker: str, texto: str, rodape: str, estilo: int = 0, semente: int = 0) -> bytes:
     cor = PALETAS[estilo % len(PALETAS)]
-    imagem = Image.new("RGB", (LARGURA, ALTURA), cor["fundo"])
+    if cor.get("psico"):
+        imagem = fundo.psicodelico(LARGURA, ALTURA, semente, veu=0.62)
+    else:
+        imagem = Image.new("RGB", (LARGURA, ALTURA), cor["fundo"])
     desenho = ImageDraw.Draw(imagem)
     desenho.rectangle([30, 30, LARGURA - 30, ALTURA - 30], outline=cor["borda"], width=4)
 
-    fonte_kicker = questao._fonte("DejaVuSans-Bold.ttf", 40)
+    fonte_kicker = questao._fonte_do_titulo(desenho, kicker.upper(), LARGURA - 160, 38)
     desenho.text((80, 190), kicker.upper(), font=fonte_kicker, fill=cor["kicker"])
 
     margem, util = 80, LARGURA - 160
@@ -88,12 +93,12 @@ async def _voz(texto: str, destino: Path) -> bool:
         return False
 
 
-def roteiro(pronto: dict) -> list[tuple[str, str]]:
+def roteiro(pronto: dict, edicao: int = 1) -> list[tuple[str, str]]:
     pergunta = pronto.get("pergunta") or ""
     fato = pronto.get("fato") or ""
     dica = pronto.get("dica") or ""
     return [
-        ("A questão do dia", pergunta),
+        (f"A questão do dia · edição {edicao}", pergunta),
         ("O caso", fato or pergunta),
         ("O que muda pra você", dica or pergunta),
         ("Sua vez", f"{CTA}. Manual completo no link da bio."),
@@ -110,11 +115,11 @@ def _memoria_livre_mb() -> int:
     return 4096
 
 
-def montar(pronto: dict, destino: Path, voz: bool = True, estilo: int = 0) -> Path:
+def montar(pronto: dict, destino: Path, voz: bool = True, estilo: int = 0, edicao: int = 1) -> Path:
     # O Render free tem 512 MB: sem folga o processo é morto no meio da gravação.
     if _memoria_livre_mb() < 220:
         raise RuntimeError("memória curta para gravar o reel agora")
-    cenas = roteiro(pronto)
+    cenas = roteiro(pronto, edicao)
     falas = " ".join(texto for _, texto in cenas)
 
     with tempfile.TemporaryDirectory() as pasta:
@@ -133,7 +138,7 @@ def montar(pronto: dict, destino: Path, voz: bool = True, estilo: int = 0) -> Pa
         pedacos = []
         for indice, ((kicker, texto), duracao) in enumerate(zip(cenas, duracoes), start=1):
             imagem = pasta / f"cena{indice}.png"
-            imagem.write_bytes(_cena(kicker, texto, "pracinha.onrender.com", estilo))
+            imagem.write_bytes(_cena(kicker, texto, "pracinha.onrender.com", estilo, estilo * 13 + indice))
             pedaco = pasta / f"cena{indice}.mp4"
             quadros = int(duracao * FPS)
             _rodar(

@@ -122,3 +122,23 @@ def test_endpoint_da_questao_agenda(monkeypatch, tmp_path):
     assert resposta.status_code == 200
     assert resposta.json()["ok"] is True
     assert posts.fila()[0]["legenda"] == "legenda da questão"
+
+
+def test_cada_estilo_desenha_arte_diferente():
+    artes = {
+        questao._card("Você confere quem pediu o PIX antes de transferir?", estilo=i, edicao=7)
+        for i in range(len(questao.ESTILOS))
+    }
+    assert len(artes) == len(questao.ESTILOS)
+
+
+def test_cabecalho_mostra_a_edicao():
+    assert questao._cabecalho("A questão do dia", 7) == "A QUESTÃO DO DIA · EDIÇÃO 7"
+
+
+def test_fundo_psicodelico_muda_com_a_semente():
+    import fundo
+
+    a = fundo.psicodelico(120, 120, semente=1).tobytes()
+    b = fundo.psicodelico(120, 120, semente=2).tobytes()
+    assert a != b
