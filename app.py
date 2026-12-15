@@ -14,10 +14,11 @@ import time
 from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import parse_qs
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 import agenda
 import banco
@@ -695,21 +696,119 @@ async def oauth_callback(request: Request) -> Response:
     return HTMLResponse("<h1>Autorizado</h1><p>Token salvo. Pode fechar esta janela.</p>")
 
 
+COOKIE_PAINEL = "pracinha_painel"
+VALIDADE_COOKIE = 30 * 24 * 3600
+
+
+def _senha_painel() -> str:
+    return (os.environ.get("PAINEL_SENHA") or os.environ.get("ADMIN_KEY") or os.environ.get("META_VERIFY_TOKEN") or "").strip()
+
+
 def _chave_ok(chave: str) -> bool:
-    esperada = (os.environ.get("ADMIN_KEY") or os.environ.get("META_VERIFY_TOKEN") or "").strip()
-    return bool(esperada) and chave == esperada
+    esperada = _senha_painel()
+    return bool(esperada) and hmac.compare_digest(chave, esperada)
+
+
+def _segredo_cookie() -> str:
+    return (os.environ.get("APP_SECRET") or _senha_painel() or "pracinha").strip()
+
+
+def _assinar_cookie(expira: int) -> str:
+    return hmac.new(_segredo_cookie().encode(), f"painel:{expira}".encode(), hashlib.sha256).hexdigest()
+
+
+def _cookie_valido(valor: str) -> bool:
+    try:
+        expira_txt, assinatura = (valor or "").split(".", 1)
+        expira = int(expira_txt)
+    except (ValueError, AttributeError):
+        return False
+    if not hmac.compare_digest(_assinar_cookie(expira), assinatura):
+        return False
+    return expira > int(time.time())
+
+
+def _autorizado(request: Request) -> bool:
+    if _chave_ok(request.query_params.get("chave") or ""):
+        return True
+    return _cookie_valido(request.cookies.get(COOKIE_PAINEL, ""))
+
+
+def _entrar_de_vez(resposta: Response, seguro: bool = True) -> Response:
+    expira = int(time.time()) + VALIDADE_COOKIE
+    resposta.set_cookie(
+        COOKIE_PAINEL,
+        f"{expira}.{_assinar_cookie(expira)}",
+        max_age=VALIDADE_COOKIE,
+        httponly=True,
+        samesite="lax",
+        secure=seguro,
+        path="/",
+    )
+    return resposta
+
+
+@app.get("/entrar")
+async def entrar_form(erro: int = 0) -> HTMLResponse:
+    return HTMLResponse(painel.pagina_entrar(erro=bool(erro)), status_code=200 if not erro else 401)
+
+
+@app.post("/entrar")
+async def entrar(request: Request) -> Response:
+    corpo = await request.body()
+    campos = parse_qs(corpo.decode("utf-8", "replace"))
+    senha = (campos.get("senha") or [""])[0]
+    if not _senha_painel() or not _chave_ok(senha):
+        return RedirectResponse("/entrar?erro=1", status_code=303)
+    return _entrar_de_vez(RedirectResponse("/painel", status_code=303), seguro=request.url.scheme == "https")
+
+
+@app.get("/sair")
+async def sair() -> Response:
+    resposta = RedirectResponse("/entrar", status_code=303)
+    resposta.delete_cookie(COOKIE_PAINEL, path="/")
+    return resposta
 
 
 @app.get("/painel")
-async def painel_view(request: Request) -> HTMLResponse:
-    if not _chave_ok(request.query_params.get("chave") or ""):
-        raise HTTPException(status_code=403, detail="chave invalida")
+async def painel_view(request: Request) -> Response:
+    if not _autorizado(request):
+        if request.query_params.get("chave"):
+            raise HTTPException(status_code=403, detail="chave invalida")
+        return RedirectResponse("/entrar", status_code=303)
+    if request.query_params.get("chave"):
+        # limpa a chave da barra de endereço depois do primeiro acesso
+        return _entrar_de_vez(RedirectResponse("/painel", status_code=303), seguro=request.url.scheme == "https")
     return HTMLResponse(painel.pagina())
+
+
+@app.post("/painel/responder")
+async def painel_responder(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    dados = await request.json()
+    pessoa = (dados.get("pessoa") or "").strip()
+    texto = (dados.get("texto") or "").strip()
+    if not (pessoa and texto):
+        return {"ok": False, "erro": "mensagem vazia"}
+    alvo = await painel.contato_de(pessoa)
+    if alvo is None:
+        return {"ok": False, "erro": "esta conversa não guardou o contato; rode o SQL da coluna contato"}
+    if alvo.get("plataforma") == "messenger":
+        resposta = await send_messenger(os.environ.get("PAGE_ID", ""), alvo["contato"], texto)
+    else:
+        resposta = await send_dm(os.environ.get("IG_ID", "me"), alvo["contato"], texto)
+    if resposta is None:
+        return {"ok": True} if _dry_run() else {"ok": False, "erro": "não deu pra falar com a Meta"}
+    if not resposta.is_success:
+        return {"ok": False, "erro": "a Meta não aceitou o envio (janela de 24h ou token)"}
+    conversas.anotar(alvo.get("plataforma") or "instagram", alvo["contato"], "saida", texto)
+    return {"ok": True}
 
 
 @app.get("/painel/dados")
 async def painel_dados(request: Request) -> dict:
-    if not _chave_ok(request.query_params.get("chave") or ""):
+    if not _autorizado(request):
         raise HTTPException(status_code=403, detail="chave invalida")
     tipo = request.query_params.get("tipo") or "resumo"
     if tipo == "conversas":
@@ -723,7 +822,7 @@ async def painel_dados(request: Request) -> dict:
 
 @app.post("/painel/pausar")
 async def painel_pausar(request: Request) -> dict:
-    if not _chave_ok(request.query_params.get("chave") or ""):
+    if not _autorizado(request):
         raise HTTPException(status_code=403, detail="chave invalida")
     return {"pausado": painel.alternar_pausa()}
 

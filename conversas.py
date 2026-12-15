@@ -37,12 +37,17 @@ async def registrar(plataforma: str, sender: str, direcao: str, texto: str) -> N
         "quando": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "plataforma": plataforma,
         "pessoa": _pessoa(sender),
+        "contato": sender,
         "direcao": direcao,
         "texto": texto.strip()[:LIMITE],
     }
     try:
         async with httpx.AsyncClient(timeout=5) as http:
             resposta = await http.post(f"{url}/rest/v1/mensagens", json=linha, headers=headers)
+            if resposta.status_code >= 400 and "contato" in resposta.text:
+                # banco antigo, sem a coluna do contato: grava sem ela e o painel avisa
+                linha.pop("contato", None)
+                resposta = await http.post(f"{url}/rest/v1/mensagens", json=linha, headers=headers)
         if resposta.status_code >= 400:
             print(f"[conversas] supabase recusou {resposta.status_code}: {resposta.text[:200]}", flush=True)
     except Exception as exc:  # historico fora do ar nao pode atrasar a resposta

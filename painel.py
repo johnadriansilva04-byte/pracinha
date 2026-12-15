@@ -107,9 +107,19 @@ async def conversa(pessoa: str, limite: int = 300) -> list[dict]:
         return []
     linhas = await _linhas(
         "mensagens",
-        {"select": "quando,direcao,texto", "pessoa": f"eq.{pessoa}", "order": "quando.asc", "limit": str(limite)},
+        {"select": "quando,direcao,texto,contato,plataforma", "pessoa": f"eq.{pessoa}", "order": "quando.asc", "limit": str(limite)},
     )
     return linhas or []
+
+
+async def contato_de(pessoa: str) -> dict | None:
+    linhas = await _linhas(
+        "mensagens",
+        {"select": "contato,plataforma", "pessoa": f"eq.{pessoa}", "order": "quando.desc", "limit": "1"},
+    ) or []
+    if not linhas or not linhas[0].get("contato"):
+        return None
+    return linhas[0]
 
 
 async def raio_x() -> list[dict]:
@@ -166,6 +176,39 @@ async def raio_x_resumido() -> dict:
 
 def pagina() -> str:
     return PAGINA
+
+
+def pagina_entrar(erro: bool = False) -> str:
+    aviso = '<p class="erro">Senha errada. Tenta de novo.</p>' if erro else ""
+    return """<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080c0d">
+<title>Entrar · Painel do Pracinha</title>
+<style>
+:root{color-scheme:dark;--bg:#080c0d;--surface:#0f1517;--line:#1e282a;--text:#e9f1ee;--muted:#8ba19b;
+--accent:#35d07f;--danger:#f0616d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,sans-serif}
+.entrar{max-width:360px;margin:12vh auto;padding:0 18px}
+.cartao{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+h1{font-size:18px;margin:0 0 4px}
+p{color:var(--muted);font-size:13px;margin:0 0 18px}
+label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px}
+input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);
+font:15px/1 ui-sans-serif;padding:12px}
+input:focus{outline:none;border-color:var(--accent)}
+button{width:100%;margin-top:14px;background:var(--accent);border:none;color:#04120a;font:700 14px/1 ui-sans-serif;
+padding:13px;border-radius:10px;cursor:pointer}
+.erro{color:var(--danger);font-size:12px;margin:10px 0 0}
+</style></head>
+<body><div class="entrar"><form class="cartao" method="post" action="/entrar">
+<h1>Painel do Pracinha</h1>
+<p>Entre com a senha do painel.</p>
+<label for="senha">senha</label>
+<input id="senha" name="senha" type="password" autocomplete="current-password" autofocus>
+<button type="submit">entrar</button>__AVISO__
+</form></div></body></html>""".replace("__AVISO__", aviso)
 
 
 PAGINA = """<!doctype html>
@@ -261,6 +304,32 @@ h2:first-child{margin-top:4px}
 .barra{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:8px}
 .barra i{display:block;height:100%;background:var(--accent);border-radius:999px}
 .barra i.risco{background:var(--warn)}
+.compor{margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.rapidas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.rapidas button{background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font:500 11px/1 ui-sans-serif;
+  padding:7px 9px;border-radius:999px;cursor:pointer}
+.rapidas button:hover{color:var(--accent);border-color:rgba(53,208,127,.4)}
+.compor textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);
+  font:14px/1.4 ui-sans-serif;padding:11px 12px;resize:vertical;min-height:62px}
+.compor textarea:focus{outline:none;border-color:var(--accent)}
+.compor-linha{display:flex;align-items:center;gap:10px;margin-top:8px}
+.compor-linha span{flex:1;font-size:12px;color:var(--muted)}
+#enviar{background:var(--accent);border:none;color:#04120a;font:700 12px/1 ui-sans-serif;padding:11px 16px;
+  border-radius:10px;cursor:pointer}
+#enviar:disabled{opacity:.5;cursor:default}
+.sair{color:var(--muted);font:500 11px/1 ui-sans-serif;margin-left:8px;padding:9px 4px}
+.sair:hover{color:var(--accent)}
+.entrar{max-width:360px;margin:12vh auto;padding:0 18px}
+.entrar .cartao{padding:22px}
+.entrar h1{font-size:18px;margin:0 0 4px}
+.entrar p{color:var(--muted);font-size:13px;margin:0 0 18px}
+.entrar label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px}
+.entrar input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);
+  font:15px/1 ui-sans-serif;padding:12px}
+.entrar input:focus{outline:none;border-color:var(--accent)}
+.entrar button{width:100%;margin-top:14px;background:var(--accent);border:none;color:#04120a;
+  font:700 14px/1 ui-sans-serif;padding:13px;border-radius:10px;cursor:pointer}
+.entrar .erro{color:var(--danger);font-size:12px;margin:10px 0 0}
 .codigo{text-transform:none;letter-spacing:0;font-family:var(--mono);font-size:13px}
 .vazio{padding:22px 14px;text-align:center;color:var(--muted);font-size:13px}
 .aviso{margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(245,181,68,.4);
@@ -280,6 +349,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
       <h1>Painel do Pracinha</h1>
       <p class="sub" id="subtitulo">carregando…</p>
     </div>
+    <a class="sair" href="/sair">sair</a>
     <button id="pausar" type="button">pausar bot</button>
   </div>
   <div class="chips" id="chips"></div>
@@ -400,9 +470,45 @@ async function telaConversa(pessoa) {
           '<span class="hora">' + dia(m.quando) + ' ' + hora(m.quando) + '</span></div>';
       }).join('')
     : '<p class="vazio">Sem mensagens.</p>';
+  const temContato = mensagens.some(function (m) { return m.contato; });
+  const compor = temContato
+    ? '<div class="compor"><div class="rapidas">' +
+        '<button data-texto="O link do manual está aqui: ">mandar link</button>' +
+        '<button data-texto="Ficou alguma dúvida sobre o manual?">perguntar dúvida</button>' +
+        '<button data-texto="O Dr. John vai te responder pessoalmente.">avisar o Dr. John</button>' +
+      '</div><textarea id="resposta" placeholder="escrever para esta pessoa"></textarea>' +
+      '<div class="compor-linha"><span id="status"></span>' +
+      '<button id="enviar" type="button">enviar</button></div></div>'
+    : '<p class="aviso">Esta conversa é antiga e não guardou o contato. As novas já permitem responder por aqui ' +
+      '(precisa rodar o SQL que adiciona a coluna <code>contato</code>).</p>';
   tela.innerHTML = '<button class="voltar" id="voltar">← conversas</button>' +
-    '<h2 class="codigo">' + esc(pessoa) + '</h2><div class="bolhas">' + bolhas + '</div>';
+    '<h2 class="codigo">' + esc(pessoa) + '</h2><div class="bolhas">' + bolhas + '</div>' + compor;
   document.getElementById('voltar').onclick = function () { location.hash = 'conversas'; };
+  if (!temContato) return;
+  tela.querySelectorAll('.rapidas button').forEach(function (b) {
+    b.onclick = function () { document.getElementById('resposta').value = b.dataset.texto; };
+  });
+  document.getElementById('enviar').onclick = async function () {
+    const campo = document.getElementById('resposta');
+    const status = document.getElementById('status');
+    const texto = campo.value.trim();
+    if (!texto) return;
+    status.textContent = 'enviando…';
+    this.disabled = true;
+    try {
+      const r = await fetch('/painel/responder?chave=' + encodeURIComponent(chave), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pessoa: pessoa, texto: texto })
+      });
+      const j = await r.json();
+      if (j.ok) { desenhar(); return; }
+      status.textContent = j.erro || 'não deu pra enviar';
+    } catch (e) {
+      status.textContent = 'não deu pra enviar';
+    }
+    document.getElementById('enviar').disabled = false;
+  };
 }
 
 async function telaRaiox() {

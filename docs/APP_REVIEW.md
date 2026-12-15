@@ -27,7 +27,20 @@ create table if not exists compras (
 );
 
 create index if not exists leads_contato_idx on leads (contato);
+
+-- o painel precisa do contato de cada mensagem para responder na mão
+alter table mensagens add column if not exists contato text;
 ```
+
+## 1.1 Senha do painel e resposta manual
+
+- O painel agora abre em `/entrar` e pede senha. A senha é a variável `PAINEL_SENHA`
+  (crie no Render). Se ela não existir, vale o `META_VERIFY_TOKEN`.
+- Depois de entrar, o endereço fica limpo: o acesso fica num cookie de 30 dias.
+  O link antigo com `?chave=` continua funcionando e já cria o cookie.
+- Em **Conversas → clique na pessoa** existe a caixa de resposta. Ela envia pelo direct
+  em nome do perfil e aparece na conversa como mensagem enviada.
+- Sem a coluna `contato` acima, a caixa não aparece (o banco não guardou pra quem responder).
 
 Sem as tabelas o bot continua funcionando: ele grava em arquivo local e tenta o banco de novo na próxima.
 

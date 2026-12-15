@@ -342,7 +342,7 @@ def test_webhook_recusa_quem_nao_tem_a_assinatura_da_meta(client, graph_calls, m
 
 
 def test_painel_exige_chave(client):
-    assert client.get("/painel").status_code == 403
+    assert "senha" in client.get("/painel").text
     assert client.get("/painel?chave=errada").status_code == 403
     resposta = client.get("/painel?chave=tok")
     assert resposta.status_code == 200

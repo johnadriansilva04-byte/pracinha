@@ -233,3 +233,51 @@ def test_pausar_e_retomar_o_bot(client, graph_calls, monkeypatch, tmp_path):
     assert client.post("/painel/pausar?chave=tok").json() == {"pausado": False}
     client.post("/webhook", json=dm_payload(mid="mid.volta", text="oi, tudo bem?"))
     assert len(graph_calls) == 1
+
+
+def test_login_por_senha_abre_o_painel(client):
+    assert "senha" in client.get("/painel").text
+    errado = client.post("/entrar", data={"senha": "chute"})
+    assert "Senha errada" in errado.text
+    certo = client.post("/entrar", data={"senha": "tok"})
+    assert certo.status_code == 200 and "data-aba" in certo.text
+
+
+def test_sair_fecha_o_painel(client):
+    client.post("/entrar", data={"senha": "tok"})
+    client.get("/sair")
+    assert "senha" in client.get("/painel").text
+
+
+def test_responder_na_mao_manda_pelo_direct(client, monkeypatch):
+    enviados = []
+
+    async def fake_send(account_id, igsid, texto):
+        enviados.append((igsid, texto))
+        return httpx.Response(200, json={"message_id": "z"})
+
+    async def contato(pessoa):
+        return {"contato": "555", "plataforma": "instagram"}
+
+    monkeypatch.setattr(app_module, "send_dm", fake_send)
+    monkeypatch.setattr(painel_mod, "contato_de", contato)
+
+    resposta = client.post(
+        "/painel/responder?chave=tok", json={"pessoa": "abc", "texto": "oi, aqui é o Dr. John"}
+    )
+    assert resposta.json() == {"ok": True}
+    assert enviados == [("555", "oi, aqui é o Dr. John")]
+
+
+def test_responder_em_conversa_sem_contato_avisa(client, monkeypatch):
+    async def contato(pessoa):
+        return None
+
+    monkeypatch.setattr(painel_mod, "contato_de", contato)
+    resposta = client.post("/painel/responder?chave=tok", json={"pessoa": "abc", "texto": "oi"})
+    assert resposta.json()["ok"] is False
+    assert "contato" in resposta.json()["erro"]
+
+
+def test_responder_exige_autorizacao(client):
+    assert client.post("/painel/responder", json={"pessoa": "abc", "texto": "oi"}).status_code == 403
