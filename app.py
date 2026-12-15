@@ -209,12 +209,8 @@ async def send_botao(
     return await (send_messenger if platform == "messenger" else send_dm)(conta, sender, f"{text} {link}")
 
 
-FOLLOW_UP_TEXTO = (
-    "Ficou alguma dúvida sobre o manual, companheiro? "
-    "Se quiser, te explico em duas linhas como ele funciona na prática."
-)
-PIX_TEXTO = "O link do manual ainda está valendo, companheiro: {link}"
 ZAP_PEDIDO = "Se preferir que o Dr. John te chame depois, me manda teu WhatsApp com DDD."
+TEXTO_DOUTOR_CHAMADO = "Anotado, companheiro. Já avisei o Dr. John, ele te responde por aqui mesmo."
 
 
 async def avisar_falha(titulo: str, detalhe: str = "", chave: str = "geral", dica: str = "") -> None:
@@ -463,9 +459,11 @@ async def _handle_message(event: dict, platform: str, send) -> None:
             _seen_mids.append(key)
             return
 
-    pediu_gente = palavras.quer_falar_com_o_doutor(text)
-    if pediu_gente:
+    if palavras.quer_falar_com_o_doutor(text):
         await avisar_lead(platform, sender, "pediu para falar com o senhor", text)
+        await send(sender, TEXTO_DOUTOR_CHAMADO)
+        _seen_mids.append(key)
+        return
 
     pendente = pesquisa.pendente_valido(sender)
     if pendente is not None:
@@ -552,12 +550,10 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         turns.append({"role": "user", "content": text})
         turns.append({"role": "assistant", "content": reply})
         print(f"[{platform}] respondido: {reply}", flush=True)
-        if vendas.detecta_intencao(text) and not pediu_gente and pagamento.configurado():
+        if vendas.detecta_intencao(text) and pagamento.configurado():
             link = pagamento.criar_link(platform, sender)
             if link:
                 await _mandar_oferta(platform, sender, link)
-                agenda.agendar(platform, sender, "follow_up", FOLLOW_UP_TEXTO, agenda.FOLLOW_UP_MINUTOS)
-                agenda.agendar(platform, sender, "pix", PIX_TEXTO, agenda.PIX_PARADO_MINUTOS, dado=link)
                 if sender not in _esperando_zap:
                     _esperar_zap(sender, platform)
                     await send(sender, ZAP_PEDIDO)

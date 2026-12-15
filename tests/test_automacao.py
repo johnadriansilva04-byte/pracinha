@@ -127,8 +127,7 @@ def test_oferta_manda_capa_botao_e_pede_whatsapp(client, graph_calls, monkeypatc
     assert botoes and botoes[0]["message"]["attachment"]["payload"]["buttons"][0]["url"] == "https://mp.test/pagar"
     assert any(app_module.ZAP_PEDIDO in (c["message"].get("text") or "") for c in corpos)
 
-    lembretes = agenda._ler()
-    assert {i["tipo"] for i in lembretes} == {"follow_up", "pix"}
+    assert agenda._ler() == []  # o bot não puxa assunto sozinho
 
 
 def test_whatsapp_informado_vira_lead(client, graph_calls, monkeypatch):
@@ -537,3 +536,23 @@ def test_pedido_de_gente_nao_vira_oferta_de_venda(client, monkeypatch):
     client.post("/webhook", json=dm_payload(mid="mid.gente", text="quero falar com o Dr. John"))
 
     assert enviados and all("R$" not in t for t in enviados)
+
+
+def test_pedido_de_gente_responde_sem_pitch_do_manual(client, monkeypatch):
+    enviados = []
+
+    async def fake_send(account_id, igsid, texto):
+        enviados.append(texto)
+        return httpx.Response(200, json={"message_id": "z"})
+
+    async def fake_lead(*a, **k):
+        return None
+
+    monkeypatch.setattr(app_module, "send_dm", fake_send)
+    monkeypatch.setattr(app_module, "avisar_lead", fake_lead)
+    monkeypatch.setattr(app_module.pagamento, "configurado", lambda: True)
+
+    client.post("/webhook", json=dm_payload(mid="mid.gente2", text="quero falar com o Dr. John"))
+
+    assert enviados == [app_module.TEXTO_DOUTOR_CHAMADO]
+    assert "R$" not in enviados[0] and "manual" not in enviados[0].lower()
