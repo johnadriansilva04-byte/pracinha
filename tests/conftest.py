@@ -32,6 +32,15 @@ def cliente_http_limpo(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def fila_em_temporario(tmp_path, monkeypatch):
+    """Fila e lista de publicados nunca encostam nos arquivos de produção."""
+    import posts
+
+    monkeypatch.setattr(posts, "ARQUIVO", tmp_path / "posts.jsonl")
+    monkeypatch.setattr(posts, "PUBLICADOS", tmp_path / "publicados.jsonl")
+
+
+@pytest.fixture(autouse=True)
 def arquivo_de_estado_temporario(tmp_path, monkeypatch):
     """O estado do WhatsApp não pode cair no arquivo de produção."""
     import app as app_module

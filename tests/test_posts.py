@@ -78,13 +78,39 @@ def test_pendentes_so_depois_da_hora(fila):
 
 def test_status_e_ciclo_de_vida(fila):
     item = posts.agendar("https://x.test/f.png", "ola", "2030-01-01T08:00:00-03:00")
-    posts.marcar_publicado(item["id"])
-    assert posts.por_id(item["id"])["status"] == "publicado"
-    assert posts.pendentes() == []
     posts.cancelar(item["id"])
     assert posts.por_id(item["id"])["status"] == "cancelado"
     assert posts.excluir(item["id"]) is True
     assert posts.por_id(item["id"]) is None
+
+
+def test_publicado_sai_da_fila_e_vai_para_o_historico(fila):
+    item = posts.agendar("https://x.test/f.png", "ola", "2030-01-01T08:00:00-03:00")
+    posts.marcar_publicado(item["id"])
+    assert posts.fila() == []
+    assert posts.pendentes() == []
+    assert [i["id"] for i in posts.publicados()] == [item["id"]]
+    assert posts.por_id(item["id"])["status"] == "publicado"
+    assert [i["id"] for i in posts.listar()] == [item["id"]]
+
+
+def test_publicado_nao_entra_na_fila_de_novo(fila):
+    item = posts.agendar("https://x.test/f.png", "ola", "2030-01-01T08:00:00-03:00")
+    posts.marcar_publicado(item["id"])
+    with pytest.raises(ValueError, match="já foi publicado"):
+        posts.agendar("https://x.test/f.png", "de novo", "2030-01-02T08:00:00-03:00")
+
+
+def test_mesma_imagem_nao_entra_duas_vezes(fila):
+    posts.agendar("https://x.test/f.png", "ola", "2030-01-01T08:00:00-03:00")
+    with pytest.raises(ValueError, match="já está na fila"):
+        posts.agendar("https://x.test/f.png", "de novo", "2030-01-02T08:00:00-03:00")
+
+
+def test_horario_de_post_publicado_segue_ocupado(fila):
+    item = posts.agendar("https://x.test/f.png", "ola", "2030-01-01T08:00:00-03:00")
+    posts.marcar_publicado(item["id"])
+    assert "2030-01-01T08:00:00-03:00" in posts._ocupados()
 
 
 def test_reordenar_volta_para_fila(fila):
