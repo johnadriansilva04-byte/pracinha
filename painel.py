@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 
+import alerta
 import pagamento
 import pesquisa
 import seguranca
