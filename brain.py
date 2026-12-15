@@ -1,6 +1,7 @@
 """Generates the reply text sent back to the customer."""
 
 import os
+import random
 import re
 from pathlib import Path
 
@@ -50,8 +51,30 @@ def _client() -> tuple[AsyncOpenAI, str] | None:
     )
 
 
-def _fallback_reply(channel: str) -> str:
-    return os.environ.get("FALLBACK_REPLY") or f"Recebemos sua mensagem no {channel} e já vamos responder. Obrigado!"
+# Quando o modelo falha, o atendimento não pode ficar mudo: a pessoa recebe um
+# caminho claro e pode repetir o pedido.
+FALLBACKS = {
+    "instagram": (
+        "Deu um nó aqui do meu lado. Me conta de novo, em uma frase, o que você precisa que eu já passo pro Dr. John.",
+        "Travei aqui, companheiro. Repete com outras palavras que eu resolvo na hora.",
+        "Não peguei o que você quis dizer. Escreve numa frase simples: você quer saber, comprar ou falar com o Dr. John?",
+        "Falha minha, não sua. Manda de novo em poucas palavras que dessa vez eu vou.",
+    ),
+    "messenger": (
+        "Deu um nó aqui do meu lado. Repete em uma frase o que você precisa que eu passo pro Dr. John.",
+        "Travei aqui. Manda de novo, curto, que eu resolvo.",
+    ),
+}
+
+
+def _fallback_reply(channel: str = "instagram", recent: list[str] | None = None) -> str:
+    opcoes = list(FALLBACKS.get(channel, FALLBACKS["instagram"]))
+    configurado = (os.environ.get("FALLBACK_REPLY") or "").strip()
+    if configurado:
+        opcoes.append(configurado)
+    ultimas = {r.strip() for r in (recent or [])[-3:]}
+    novas = [o for o in opcoes if o not in ultimas] or opcoes
+    return random.choice(novas)
 
 
 TAMANHO_MAXIMO = int(os.environ.get("LLM_MAX_CHARS", "280"))
@@ -135,7 +158,7 @@ async def generate_reply(
 ) -> str:
     configured = _client()
     if configured is None:
-        return _fallback_reply(channel)
+        return _fallback_reply(channel, recent)
     client, model = configured
 
     system = os.environ.get("BUSINESS_PROMPT") or _prompt_do_arquivo() or DEFAULT_PROMPT
@@ -163,9 +186,9 @@ async def generate_reply(
         )
     except Exception as exc:  # a bad key or a provider hiccup must not drop the DM
         print(f"[brain] falha no modelo: {exc}", flush=True)
-        return _fallback_reply(channel)
+        return _fallback_reply(channel, recent)
 
     reply = (response.choices[0].message.content or "").strip()
     if not reply:
-        return _fallback_reply(channel)
+        return _fallback_reply(channel, recent)
     return _ajustar_tamanho(_sem_pergunta_repetida(_sem_enrolacao(reply), recent))

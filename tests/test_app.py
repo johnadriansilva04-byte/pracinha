@@ -76,7 +76,7 @@ def test_dm_gets_answered(client, graph_calls):
     assert sent.headers["authorization"] == "Bearer ig-token"
     body = json.loads(sent.content)
     assert body["recipient"] == {"id": "987654321"}
-    assert body["message"]["text"].startswith("Recebemos sua mensagem")
+    assert body["message"]["text"] in brain.FALLBACKS["instagram"]
 
 
 def test_echo_of_our_own_message_is_ignored(client, graph_calls):
@@ -135,14 +135,16 @@ def test_generate_reply_falls_back_without_key(monkeypatch):
     monkeypatch.delenv("MODEL_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("FALLBACK_REPLY", raising=False)
-    assert "instagram" in asyncio.run(brain.generate_reply("oi", channel="instagram"))
+    monkeypatch.setattr(brain, "_client", lambda: None)
+    assert asyncio.run(brain.generate_reply("oi", channel="instagram")) in brain.FALLBACKS["instagram"]
 
 
 def test_generate_reply_uses_custom_fallback(monkeypatch):
-    monkeypatch.delenv("MODEL_API_KEY", raising=False)
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(brain, "_client", lambda: None)
     monkeypatch.setenv("FALLBACK_REPLY", "Aqui é o Pracinha")
-    assert asyncio.run(brain.generate_reply("oi")) == "Aqui é o Pracinha"
+    respostas = {asyncio.run(brain.generate_reply("oi")) for _ in range(40)}
+    assert "Aqui é o Pracinha" in respostas
+    assert len(respostas) > 1
 
 
 def messenger_payload(mid="m.1", text="Oi, tudo bem?"):

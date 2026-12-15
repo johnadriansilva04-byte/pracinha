@@ -28,3 +28,31 @@ def test_prompt_vem_do_arquivo_quando_nao_ha_variavel(monkeypatch):
     prompt = brain._prompt_do_arquivo()
     assert "John Adrian" in prompt
     assert "Pracinha" in prompt
+
+
+def test_fallback_da_um_caminho_e_varia(monkeypatch):
+    monkeypatch.delenv("FALLBACK_REPLY", raising=False)
+    vistas = {brain._fallback_reply("instagram") for _ in range(40)}
+    assert len(vistas) > 1, "o fallback não pode ser sempre a mesma frase"
+    assert all(len(t) <= 280 for t in vistas)
+    direcoes = ("de novo", "repete", "manda", "escreve", "conta")
+    assert all(any(d in t.lower() for d in direcoes) for t in vistas)
+
+
+def test_fallback_nao_repete_a_ultima_frase(monkeypatch):
+    monkeypatch.delenv("FALLBACK_REPLY", raising=False)
+    ultima = brain._fallback_reply("instagram")
+    for _ in range(30):
+        assert brain._fallback_reply("instagram", [ultima]) != ultima
+
+
+def test_fallback_aceita_a_frase_configurada(monkeypatch):
+    monkeypatch.setenv("FALLBACK_REPLY", "Já te respondo, companheiro.")
+    vistas = {brain._fallback_reply("instagram") for _ in range(60)}
+    assert "Já te respondo, companheiro." in vistas
+
+
+def test_fallback_de_messenger_tem_texto_proprio(monkeypatch):
+    monkeypatch.delenv("FALLBACK_REPLY", raising=False)
+    texto = brain._fallback_reply("messenger")
+    assert texto in brain.FALLBACKS["messenger"]
