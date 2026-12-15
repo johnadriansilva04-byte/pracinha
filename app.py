@@ -875,6 +875,16 @@ async def painel_dados(request: Request) -> dict:
     return await painel.resumo()
 
 
+@app.post("/painel/testar-alerta")
+async def painel_testar_alerta(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    entregue = await alerta.mandar(
+        "teste do painel", "se você recebeu isso, o aviso de falha está funcionando", chave=f"teste:{time.time()}"
+    )
+    return {"ok": entregue}
+
+
 @app.post("/painel/pausar")
 async def painel_pausar(request: Request) -> dict:
     if not _autorizado(request):

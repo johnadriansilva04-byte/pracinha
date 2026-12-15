@@ -370,3 +370,12 @@ def test_falha_inesperada_avisa_no_whatsapp(monkeypatch):
     resposta = cliente.get("/painel/dados?chave=tok")
     assert resposta.status_code == 500
     assert avisos and "supabase fora do ar" in avisos[0][1]
+
+
+def test_botao_de_testar_aviso(client, monkeypatch):
+    async def fake_mandar(titulo, detalhe="", chave="geral"):
+        return True
+
+    monkeypatch.setattr(alerta, "mandar", fake_mandar)
+    assert client.post("/painel/testar-alerta?chave=tok").json() == {"ok": True}
+    assert client.post("/painel/testar-alerta").status_code == 403

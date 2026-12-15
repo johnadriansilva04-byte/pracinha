@@ -161,6 +161,7 @@ async def resumo() -> dict:
         "termometro": pesquisa.termometro(respostas)["estado"],
         "ultimas": lista[:5],
         "laboratorio": await laboratorio(),
+        "alerta": alerta.configurado(),
     }
 
 
@@ -304,6 +305,12 @@ h2:first-child{margin-top:4px}
 .barra{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:8px}
 .barra i{display:block;height:100%;background:var(--accent);border-radius:999px}
 .barra i.risco{background:var(--warn)}
+.aviso-cartao{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.aviso-cartao small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.aviso-cartao button{background:var(--surface-2);border:1px solid var(--line);color:var(--text);
+  font:600 12px/1 ui-sans-serif;padding:10px 14px;border-radius:9px;cursor:pointer;white-space:nowrap}
+.aviso-cartao button:hover{border-color:rgba(53,208,127,.45);color:var(--accent)}
 .compor{margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
 .rapidas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .rapidas button{background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font:500 11px/1 ui-sans-serif;
@@ -434,11 +441,26 @@ async function telaResumo() {
       cartao('termômetro', s.termometro, 'do cidadão') +
     '</div>' +
     '<h2>Últimas conversas</h2><div class="lista" id="ultimas">' + ultimas + '</div>' +
+    '<h2>Avisos</h2>' +
+    '<div class="cartao aviso-cartao"><div><b>' +
+      (s.alerta ? 'aviso no WhatsApp ligado' : 'aviso no WhatsApp desligado') + '</b>' +
+      '<small>' + (s.alerta
+        ? 'se o bot falhar, você recebe a mensagem com o erro'
+        : 'sem canal configurado: as falhas ficam só no log do Render') +
+      '</small></div><button id="testar-aviso" type="button">mandar teste</button></div>' +
     '<h2>Motor de pesquisa</h2>' +
     '<a class="cta" href="https://pracinha-lab.vercel.app" target="_blank" rel="noopener">' +
       '<span class="icone">A+</span><span><b>PracinhaLab — leitura documental</b>' +
       '<span>abrir o laboratório em outra aba</span></span><span class="seta">→</span></a>';
   ligarItens(tela);
+  document.getElementById('testar-aviso').onclick = async function () {
+    this.disabled = true;
+    this.textContent = 'mandando…';
+    const r = await fetch('/painel/testar-alerta?chave=' + encodeURIComponent(chave), { method: 'POST' });
+    const j = await r.json();
+    this.disabled = false;
+    this.textContent = j.ok ? 'enviado' : 'sem canal';
+  };
 }
 
 let filtro = '';
