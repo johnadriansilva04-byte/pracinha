@@ -1,0 +1,144 @@
+"""Reels de 20 segundos: quatro cenas, voz do Pracinha e o card da questão."""
+
+import asyncio
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+import imageio_ffmpeg
+from PIL import Image, ImageDraw
+
+import questao
+
+LARGURA, ALTURA = 1080, 1920
+FPS = 30
+VOZ = "pt-BR-AntonioNeural"
+MINIMO = 18.0
+CENA_MINIMA = 3.2
+CTA = "Responde nos comentários"
+
+
+def _ffmpeg() -> str:
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def _rodar(argumentos: list[str]) -> str:
+    resultado = subprocess.run([_ffmpeg(), "-y", *argumentos], capture_output=True, text=True)
+    if resultado.returncode != 0:
+        raise RuntimeError(f"ffmpeg falhou: {resultado.stderr[-400:]}")
+    return resultado.stderr
+
+
+def _duracao(caminho: Path) -> float:
+    saida = subprocess.run([_ffmpeg(), "-i", str(caminho)], capture_output=True, text=True).stderr
+    achado = re.search(r"Duration: (\d+):(\d+):(\d+\.\d+)", saida)
+    if not achado:
+        return 0.0
+    hora, minuto, segundo = achado.groups()
+    return int(hora) * 3600 + int(minuto) * 60 + float(segundo)
+
+
+def _cena(kicker: str, texto: str, rodape: str) -> bytes:
+    imagem = Image.new("RGB", (LARGURA, ALTURA), "#0b0f0c")
+    desenho = ImageDraw.Draw(imagem)
+    desenho.rectangle([40, 40, LARGURA - 40, ALTURA - 40], outline="#1f7a44", width=4)
+
+    fonte_kicker = questao._fonte("DejaVuSans-Bold.ttf", 44)
+    desenho.text((110, 240), kicker.upper(), font=fonte_kicker, fill="#3ddc84")
+
+    margem, util = 110, LARGURA - 220
+    tamanho = 104
+    while tamanho > 52:
+        fonte = questao._fonte("DejaVuSans-Bold.ttf", tamanho)
+        linhas = questao._quebrar(texto, fonte, util, desenho)
+        if len(linhas) <= 6:
+            break
+        tamanho -= 6
+    altura_linha = int(tamanho * 1.24)
+    y = (ALTURA - altura_linha * len(linhas)) // 2
+    for linha in linhas:
+        desenho.text((margem, y), linha, font=fonte, fill="#f4f7f5")
+        y += altura_linha
+
+    fonte_rodape = questao._fonte("DejaVuSans.ttf", 32)
+    desenho.text((110, ALTURA - 260), rodape, font=fonte_rodape, fill="#8a9a90")
+
+    import io
+
+    saida = io.BytesIO()
+    imagem.save(saida, format="PNG", optimize=True)
+    return saida.getvalue()
+
+
+async def _voz(texto: str, destino: Path) -> bool:
+    try:
+        import edge_tts
+
+        await edge_tts.Communicate(texto, VOZ, rate="-4%").save(str(destino))
+        return destino.exists() and destino.stat().st_size > 1000
+    except Exception:
+        return False
+
+
+def roteiro(pronto: dict) -> list[tuple[str, str]]:
+    pergunta = pronto.get("pergunta") or ""
+    fato = pronto.get("fato") or ""
+    dica = pronto.get("dica") or ""
+    return [
+        ("A questão do dia", pergunta),
+        ("O caso", fato or pergunta),
+        ("O que muda pra você", dica or pergunta),
+        ("Sua vez", f"{CTA}. Manual completo no link da bio."),
+    ]
+
+
+def montar(pronto: dict, destino: Path, voz: bool = True) -> Path:
+    cenas = roteiro(pronto)
+    falas = " ".join(texto for _, texto in cenas)
+
+    with tempfile.TemporaryDirectory() as pasta:
+        pasta = Path(pasta)
+        audio = pasta / "voz.mp3"
+        tem_audio = asyncio.run(_voz(falas, audio)) if voz else False
+
+        total = _duracao(audio) + 0.8 if tem_audio else 0.0
+        # O Reels precisa passar dos 15 segundos; abaixo disso a entrega cai.
+        if total < MINIMO:
+            total = MINIMO
+        pesos = [max(len(texto), 20) for _, texto in cenas]
+        soma = sum(pesos)
+        duracoes = [max(CENA_MINIMA, total * peso / soma) for peso in pesos]
+
+        pedacos = []
+        for indice, ((kicker, texto), duracao) in enumerate(zip(cenas, duracoes), start=1):
+            imagem = pasta / f"cena{indice}.png"
+            imagem.write_bytes(_cena(kicker, texto, "pracinha.onrender.com"))
+            pedaco = pasta / f"cena{indice}.mp4"
+            quadros = int(duracao * FPS)
+            _rodar(
+                [
+                    "-loop", "1", "-i", str(imagem), "-t", f"{duracao:.2f}",
+                    "-vf", f"zoompan=z='min(zoom+0.0005,1.07)':d={quadros}:s={LARGURA}x{ALTURA}:fps={FPS},format=yuv420p",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", str(pedaco),
+                ]
+            )
+            pedacos.append(pedaco)
+
+        lista = pasta / "lista.txt"
+        lista.write_text("".join(f"file '{p}'\n" for p in pedacos), encoding="utf-8")
+        mudo = pasta / "mudo.mp4"
+        _rodar(["-f", "concat", "-safe", "0", "-i", str(lista), "-c", "copy", str(mudo)])
+
+        if tem_audio:
+            _rodar(
+                [
+                    "-i", str(mudo), "-i", str(audio),
+                    "-filter_complex", "[1:a]apad[a]",
+                    "-map", "0:v", "-map", "[a]",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", str(destino),
+                ]
+            )
+        else:
+            _rodar(["-i", str(mudo), "-c", "copy", str(destino)])
+    return destino

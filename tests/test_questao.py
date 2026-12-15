@@ -87,7 +87,7 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
     monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: memoria.update(dados))
     chamadas = []
 
-    async def falso_agendar(quando=None):
+    async def falso_agendar(quando=None, com_video=False):
         chamadas.append(quando)
         return {"pergunta": "vale?", "post": {"id": "x"}}
 
@@ -110,7 +110,7 @@ def test_endpoint_da_questao_agenda(monkeypatch, tmp_path):
     monkeypatch.setenv("PAINEL_SENHA", "segredo")
     monkeypatch.setattr(posts, "ARQUIVO", tmp_path / "posts.jsonl")
 
-    async def falso_agendar(quando=None):
+    async def falso_agendar(quando=None, com_video=False):
         item = posts.agendar("https://x.test/q.png", "legenda da questão", quando)
         return {"pergunta": "vale?", "imagem": "https://x.test/q.png", "post": item}
 

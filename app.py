@@ -340,9 +340,13 @@ async def _oferecer_auditoria(platform: str, sender: str) -> None:
     await (send_messenger if platform == "messenger" else send_dm)("", sender, texto)
 
 
+def _eh_video(url: str) -> bool:
+    return url.lower().split("?")[0].endswith((".mp4", ".mov", ".m4v"))
+
+
 async def _esperar_container(container: str, cabecalhos: dict) -> None:
-    """O Instagram processa a imagem depois de criar o container; publicar cedo demais dá erro."""
-    for tentativa in range(10):
+    """O Instagram processa a mídia depois de criar o container; publicar cedo demais dá erro."""
+    for tentativa in range(20):
         await asyncio.sleep(1 if tentativa else 0)
         try:
             consulta = await _http.get(
@@ -366,11 +370,16 @@ async def _publicar_post(item: dict) -> str:
     conta = os.environ.get("IG_ID", "me")
     token = _access_token()
     cabecalhos = {"Authorization": f"Bearer {token}"}
-    criacao = await _http.post(
-        f"{GRAPH_URL}/{conta}/media",
-        headers=cabecalhos,
-        data={"image_url": item["imagem"], "caption": item.get("legenda", "")[:2200]},
-    )
+    if _eh_video(item["imagem"]):
+        dados = {
+            "media_type": "REELS",
+            "video_url": item["imagem"],
+            "caption": item.get("legenda", "")[:2200],
+            "share_to_feed": "true",
+        }
+    else:
+        dados = {"image_url": item["imagem"], "caption": item.get("legenda", "")[:2200]}
+    criacao = await _http.post(f"{GRAPH_URL}/{conta}/media", headers=cabecalhos, data=dados)
     corpo = criacao.json() if criacao.headers.get("content-type", "").startswith("application/json") else {}
     if criacao.status_code >= 300 or not corpo.get("id"):
         raise RuntimeError(f"criação do container recusada {criacao.status_code}: {criacao.text[:200]}")
@@ -413,6 +422,19 @@ async def _token_da_pagina() -> str:
 
 async def _publicar_na_pagina(item: dict) -> str:
     token = await _token_da_pagina()
+    if _eh_video(item["imagem"]):
+        resposta = await _http.post(
+            f"{GRAPH_URL}/{_id_da_pagina()}/videos",
+            data={
+                "file_url": item["imagem"],
+                "description": (item.get("legenda") or "")[:5000],
+                "access_token": token,
+            },
+        )
+        corpo = resposta.json() if resposta.headers.get("content-type", "").startswith("application/json") else {}
+        if resposta.status_code >= 300 or not corpo.get("id"):
+            raise RuntimeError(f"Página recusou o vídeo {resposta.status_code}: {resposta.text[:200]}")
+        return str(corpo["id"])
     resposta = await _http.post(
         f"{GRAPH_URL}/{_id_da_pagina()}/photos",
         data={
@@ -1098,8 +1120,9 @@ async def _questao_do_dia() -> None:
 async def painel_questao(request: Request) -> dict:
     if not _autorizado(request):
         raise HTTPException(status_code=403, detail="chave invalida")
+    video = (request.query_params.get("video") or "").strip() in {"1", "true", "sim"}
     try:
-        pronto = await questao.gerar_e_agendar()
+        pronto = await questao.gerar_e_agendar(com_video=video)
     except Exception as exc:
         return {"ok": False, "erro": str(exc)}
     return {"ok": True, **pronto}

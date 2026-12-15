@@ -46,7 +46,7 @@ inteligência artificial, aplicativo, celular, internet, banco digital. Se a not
 fugir disso, puxe a pergunta para o lado prático de tecnologia e segurança que ela tem.
 
 Recebe uma notícia e devolve SOMENTE um JSON, sem comentário:
-{"pergunta": "...", "legenda": "..."}
+{"pergunta": "...", "legenda": "...", "fato": "...", "dica": "..."}
 
 pergunta: uma única pergunta curta (máximo 110 caracteres), em português do Brasil,
 sobre tecnologia ou segurança no dia a dia (golpe, senha, aplicativo, dados, privacidade,
@@ -61,6 +61,11 @@ Exemplos do tom certo:
 legenda: de 3 a 4 linhas curtas. A primeira situa o assunto em uma frase, a segunda
 repete a pergunta, a terceira chama pra responder nos comentários e lembra que o
 manual completo está no link da bio. Sem emoji, sem hashtag, sem jargão.
+
+fato: uma frase (máximo 120 caracteres) com o caso concreto que a notícia trouxe,
+sem nome de veículo.
+
+dica: uma frase (máximo 120 caracteres) com o que a pessoa deve fazer na prática.
 
 Estilo: direto, seco, de quem já viu muita coisa. Nada de sensacionalismo e nada de
 ataque a pessoa, partido ou empresa."""
@@ -188,7 +193,12 @@ async def _formular(noticia: dict) -> dict:
     legenda = (dados.get("legenda") or "").strip()
     if not pergunta:
         raise RuntimeError("o modelo não devolveu pergunta")
-    return {"pergunta": pergunta, "legenda": legenda}
+    return {
+        "pergunta": pergunta,
+        "legenda": legenda,
+        "fato": _limpar(dados.get("fato", "")),
+        "dica": _limpar(dados.get("dica", "")),
+    }
 
 
 def _fonte(nome: str, tamanho: int) -> ImageFont.FreeTypeFont:
@@ -244,12 +254,12 @@ def _card(pergunta: str, kicker: str = KICKER) -> bytes:
     return saida.getvalue()
 
 
-def _subir(png: bytes) -> str:
+def _subir(png: bytes, extensao: str = "png", tipo: str = "image/png") -> str:
     url, chave = _chave()
     if not (url and chave):
         raise RuntimeError("Supabase não configurado")
-    nome = f"questao-{int(time.time())}.png"
-    cabecalhos = {"apikey": chave, "Authorization": f"Bearer {chave}", "Content-Type": "image/png"}
+    nome = f"questao-{int(time.time())}.{extensao}"
+    cabecalhos = {"apikey": chave, "Authorization": f"Bearer {chave}", "Content-Type": tipo}
     subida = httpx.post(
         f"{url}/storage/v1/object/posts/{nome}", headers={**cabecalhos, "x-upsert": "true"}, content=png, timeout=60
     )
@@ -258,14 +268,16 @@ def _subir(png: bytes) -> str:
     return f"{url}/storage/v1/object/public/posts/{nome}"
 
 
-async def gerar() -> dict:
-    """Monta a questão do dia sem agendar: devolve imagem, pergunta e legenda."""
+async def gerar(com_video: bool = False) -> dict:
+    """Monta a questão do dia sem agendar: devolve imagem (ou vídeo), pergunta e legenda."""
     noticia = _escolher_noticia()
     if noticia is None:
         raise RuntimeError("nenhuma notícia nova nos feeds")
     texto = await _formular(noticia)
-    png = _card(texto["pergunta"])
-    url = _subir(png)
+    if com_video:
+        url = await _video(texto)
+    else:
+        url = _subir(_card(texto["pergunta"]))
     _marcar_usado(noticia["link"])
     legenda = texto["legenda"] or texto["pergunta"]
     return {
@@ -277,19 +289,34 @@ async def gerar() -> dict:
     }
 
 
-async def gerar_e_agendar(quando: str | None = None) -> dict:
-    pronto = await gerar()
+async def _video(texto: dict) -> str:
+    import asyncio
+    import tempfile
+    from pathlib import Path
+
+    import video
+
+    with tempfile.TemporaryDirectory() as pasta:
+        arquivo = Path(pasta) / "reel.mp4"
+        await asyncio.to_thread(video.montar, texto, arquivo)
+        return _subir(arquivo.read_bytes(), "mp4", "video/mp4")
+
+
+async def gerar_e_agendar(quando: str | None = None, com_video: bool = False) -> dict:
+    pronto = await gerar(com_video=com_video)
     item = posts.agendar(pronto["imagem"], pronto["legenda"], quando)
     return {**pronto, "post": item}
 
 
-async def do_dia(quando: str | None = None) -> dict | None:
+async def do_dia(quando: str | None = None, com_video: bool | None = None) -> dict | None:
     """Uma questão por dia: se já saiu hoje, não repete."""
     hoje = posts._agora().date().isoformat()
     dados = _memoria()
     if dados.get("ultimo_dia") == hoje:
         return None
-    pronto = await gerar_e_agendar(quando)
+    if com_video is None:
+        com_video = (os.environ.get("QUESTAO_VIDEO") or "0").strip() == "1"
+    pronto = await gerar_e_agendar(quando, com_video=com_video)
     dados = _memoria()
     dados["ultimo_dia"] = hoje
     _guardar_memoria(dados)
