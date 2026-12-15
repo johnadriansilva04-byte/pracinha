@@ -20,7 +20,7 @@ def client(monkeypatch):
     monkeypatch.setattr(app_module, "_seen_mids", type(app_module._seen_mids)())
     monkeypatch.setattr(app_module, "_history", {})
     monkeypatch.setattr(app_module, "_rate", {})
-    monkeypatch.setattr(app_module, "_last_reply", {})
+    monkeypatch.setattr(app_module, "_recent", {})
     monkeypatch.setattr(app_module, "_muted", {})
     return TestClient(app_module.app)
 
@@ -186,7 +186,7 @@ def fake_brain(monkeypatch, replies):
     """Troca o modelo por respostas prontas; o resto do webhook roda de verdade."""
     calls = iter(replies)
 
-    async def generate_reply(text, channel="instagram", history=None):
+    async def generate_reply(text, channel="instagram", history=None, recent=None):
         return next(calls, replies[-1])
 
     monkeypatch.setattr(app_module, "generate_reply", generate_reply)

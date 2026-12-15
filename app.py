@@ -27,7 +27,7 @@ _seen_mids: deque[str] = deque(maxlen=1000)
 _history: dict[str, deque] = {}
 # Guards against loops, spam and unwanted contact.
 _rate: dict[str, deque] = {}
-_last_reply: dict[str, str] = {}
+_recent: dict[str, deque] = {}
 _muted: dict[str, float] = {}
 
 MAX_PER_MINUTE = int(os.environ.get("MAX_REPLIES_PER_MINUTE", "6"))
@@ -145,14 +145,16 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         return
 
     turns = _history.setdefault(f"{platform}:{sender}", deque(maxlen=10))
-    reply = await generate_reply(text, channel=platform, history=list(turns))
-    if reply == _last_reply.get(sender):
+    recentes = _recent.setdefault(sender, deque(maxlen=3))
+    reply = await generate_reply(text, channel=platform, history=list(turns), recent=list(recentes))
+    if reply in recentes:
         reply = await generate_reply(
             text,
             channel=platform,
             history=list(turns) + [{"role": "system", "content": "Você acabou de responder exatamente isso. Responda de outro jeito."}],
+            recent=list(recentes),
         )
-    if reply == _last_reply.get(sender):
+    if reply in recentes:
         print(f"[{platform}] resposta repetida, não enviada", flush=True)
         _seen_mids.append(key)
         return
@@ -161,7 +163,7 @@ async def _handle_message(event: dict, platform: str, send) -> None:
     if response is None or response.is_success:
         _seen_mids.append(key)
         window.append(now)
-        _last_reply[sender] = reply
+        recentes.append(reply)
         turns.append({"role": "user", "content": text})
         turns.append({"role": "assistant", "content": reply})
         print(f"[{platform}] respondido: {reply}", flush=True)

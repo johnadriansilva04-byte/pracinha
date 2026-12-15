@@ -1,6 +1,7 @@
 """Generates the reply text sent back to the customer."""
 
 import os
+import re
 from pathlib import Path
 
 from openai import AsyncOpenAI
@@ -48,6 +49,70 @@ def _fallback_reply(channel: str) -> str:
     return os.environ.get("FALLBACK_REPLY") or f"Recebemos sua mensagem no {channel} e já vamos responder. Obrigado!"
 
 
+TAMANHO_MAXIMO = int(os.environ.get("LLM_MAX_CHARS", "280"))
+
+
+def _fim_de_frase(corte: str) -> int:
+    ultimo = -1
+    for achado in re.finditer(r"[.!?] ", corte):
+        anterior = corte[: achado.start()].rsplit(" ", 1)[-1].lower()
+        if anterior in ABREVIACOES or len(anterior) == 1:
+            continue
+        ultimo = achado.start()
+    return ultimo
+
+
+def _ajustar_tamanho(texto: str, maximo: int = TAMANHO_MAXIMO) -> str:
+    """Corta no fim de frase para a resposta caber sempre no mesmo tamanho."""
+    texto = texto.strip()
+    if len(texto) <= maximo:
+        return texto
+    corte = texto[:maximo]
+    fim = _fim_de_frase(corte)
+    if fim > 0:
+        return corte[: fim + 1]
+    return corte.rsplit(" ", 1)[0].rstrip(",;:-") + "."
+
+
+ENROLACAO = (
+    "vou te explicar", "vou tentar explicar", "deixa eu explicar", "deixa eu te explicar",
+    "claro!", "claro,", "com certeza!", "com certeza,", "ótima pergunta!", "otima pergunta!",
+    "boa pergunta!", "certamente!", "certamente,", "vou tentar resumir", "vou resumir",
+    "vou tentar ser breve", "resumindo,", "em resumo,",
+)
+
+ABREVIACOES = {"dr", "dra", "sr", "sra", "prof", "art", "arts", "nº", "no", "p", "pp", "ex", "cel", "cap"}
+
+
+def _sem_enrolacao(texto: str) -> str:
+    """Tira a abertura de encher linguiça; a resposta tem que começar pela resposta."""
+    baixo = texto.lower()
+    for prefixo in ENROLACAO:
+        if not baixo.startswith(prefixo):
+            continue
+        resto = texto[len(prefixo):]
+        limpo = resto.lstrip(" .,:;!-")
+        if not limpo:
+            return texto
+        # "vou te explicar melhor." não é enrolação isolada: viraria "melhor."
+        if resto[:1] in ":,;!." or limpo[0].isupper():
+            return limpo[0].upper() + limpo[1:]
+        return texto
+    return texto
+
+
+def _sem_pergunta_repetida(texto: str, recent: list[str] | None) -> str:
+    """Se as duas respostas anteriores terminaram em pergunta, esta não termina."""
+    if not recent or len(recent) < 2:
+        return texto
+    if not all(r.rstrip().endswith("?") for r in recent[-2:]):
+        return texto
+    frases = re.split(r"(?<=[.!?])\s+", texto.strip())
+    if len(frases) > 1 and frases[-1].rstrip().endswith("?"):
+        return " ".join(frases[:-1])
+    return texto
+
+
 async def _contexto_do_acervo(text: str) -> str:
     try:
         return como_contexto(await buscar_acervo(text))
@@ -57,7 +122,7 @@ async def _contexto_do_acervo(text: str) -> str:
 
 
 async def generate_reply(
-    text: str, channel: str = "instagram", history: list[dict] | None = None
+    text: str, channel: str = "instagram", history: list[dict] | None = None, recent: list[str] | None = None
 ) -> str:
     configured = _client()
     if configured is None:
@@ -68,6 +133,10 @@ async def generate_reply(
     dossie = _dossie()
     if dossie:
         system = f"{system}\n\n{dossie}"
+    if recent:
+        ja_ditas = " / ".join(r[:120] for r in recent)
+        system = f"{system}\n\nJá respondido nesta conversa (não repita estas frases nem a mesma abertura): {ja_ditas}"
+
     contexto = await _contexto_do_acervo(text)
     if contexto:
         system = f"{system}\n\n{contexto}"
@@ -85,4 +154,6 @@ async def generate_reply(
         return _fallback_reply(channel)
 
     reply = (response.choices[0].message.content or "").strip()
-    return reply or _fallback_reply(channel)
+    if not reply:
+        return _fallback_reply(channel)
+    return _ajustar_tamanho(_sem_pergunta_repetida(_sem_enrolacao(reply), recent))
