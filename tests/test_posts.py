@@ -1,4 +1,6 @@
 import asyncio
+
+from alerta import _texto as alerta_texto_do_app
 import json
 from datetime import datetime, timedelta
 
@@ -333,3 +335,73 @@ def test_falha_em_uma_rede_guarda_a_outra_e_marca_erro(monkeypatch, fila):
     assert guardado["status"] == "erro"
     assert guardado["canais_ok"] == ["instagram"]
     assert "Página recusou" in guardado["erro"]
+
+
+def test_erro_passageiro_volta_para_a_fila_sem_avisar(monkeypatch, fila):
+    passado = (datetime.now(posts.FUSO) - timedelta(hours=1)).isoformat(timespec="seconds")
+    item = posts.agendar("https://x.test/reel.mp4", "reel do dia", passado)
+    avisos = []
+
+    async def fake_ig(_item):
+        raise RuntimeError("o Instagram ainda estava processando a mídia depois de 300s")
+
+    async def fake_pagina(_item):
+        return "fb-1"
+
+    async def fake_aviso(*a, **k):
+        avisos.append((a, k))
+
+    monkeypatch.setattr(app_module, "_publicar_post", fake_ig)
+    monkeypatch.setattr(app_module, "_publicar_na_pagina", fake_pagina)
+    monkeypatch.setattr(app_module, "avisar_falha", fake_aviso)
+    asyncio.run(app_module._processar_posts())
+
+    guardado = posts.por_id(item["id"])
+    assert guardado["status"] == "fila"
+    assert guardado["tentativas"] == 1
+    assert guardado["canais_ok"] == ["pagina"]
+    assert guardado["quando"] > passado
+    assert avisos == []
+
+
+def test_erro_que_nao_passa_vira_erro_e_avisa_com_texto_limpo(monkeypatch, fila):
+    passado = (datetime.now(posts.FUSO) - timedelta(hours=1)).isoformat(timespec="seconds")
+    item = posts.agendar("https://x.test/reel.mp4", "reel do dia", passado)
+    avisos = []
+
+    async def fake_ig(_item):
+        raise RuntimeError("publicação recusada 400: (#100) falta permissão")
+
+    async def fake_pagina(_item):
+        return "fb-1"
+
+    async def fake_aviso(titulo, detalhe="", chave="", dica=""):
+        avisos.append((titulo, detalhe, dica))
+
+    monkeypatch.setattr(app_module, "_publicar_post", fake_ig)
+    monkeypatch.setattr(app_module, "_publicar_na_pagina", fake_pagina)
+    monkeypatch.setattr(app_module, "avisar_falha", fake_aviso)
+    asyncio.run(app_module._processar_posts())
+
+    assert posts.por_id(item["id"])["status"] == "erro"
+    titulo, detalhe, dica = avisos[0]
+    assert titulo == "Um post da fila não saiu."
+    linhas = detalhe.splitlines()
+    assert linhas[0].startswith("Quando: ")
+    assert linhas[1] == "Onde: instagram"
+    assert linhas[2].startswith("O que era: reel")
+    assert linhas[3] == "Motivo: faltou permissão na conta da Meta"
+
+
+def test_aviso_de_falha_respira_em_blocos():
+    texto = alerta_texto_do_app(
+        "Um post da fila não saiu.",
+        "Quando: hoje, 19:02\nOnde: instagram\nMotivo: o Instagram demorou para processar o vídeo",
+        'O post ficou marcado como erro no painel. Dá para reenviar no botão "tentar de novo".',
+    )
+    blocos = texto.split("\n\n")
+    assert blocos[0] == "Doutor, aqui é o Pracinha."
+    assert blocos[1] == "*Um post da fila não saiu.*"
+    assert blocos[2] == "Quando: hoje, 19:02"
+    assert blocos[-1].startswith("O post ficou marcado")
+    assert len(blocos) == 6

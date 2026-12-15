@@ -14,12 +14,14 @@ def numero() -> str:
 
 
 def _texto(titulo: str, detalhe: str, dica: str) -> str:
-    corpo = f"Doutor, aqui é o Pracinha. {titulo}"
-    if detalhe:
-        corpo += f"\n\n{detalhe[:600]}"
+    """Blocos curtos separados por linha em branco: no celular precisa de respiro."""
+    blocos = ["Doutor, aqui é o Pracinha.", f"*{titulo}*"]
+    for linha in (detalhe or "").splitlines():
+        if linha.strip():
+            blocos.append(linha.strip()[:220])
     if dica:
-        corpo += f"\n\n{dica}"
-    return corpo
+        blocos.append(dica.strip()[:400])
+    return "\n\n".join(blocos)
 
 
 async def _pela_cloud_api(texto: str) -> bool:

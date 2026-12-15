@@ -12,6 +12,7 @@ import json
 import os
 import time
 from collections import deque
+from datetime import datetime, timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -215,6 +216,59 @@ ZAP_PEDIDO = "Se preferir que o Dr. John te chame depois, me manda teu WhatsApp 
 TEXTO_DOUTOR_CHAMADO = "Anotado, companheiro. Já avisei o Dr. John, ele te responde por aqui mesmo."
 
 
+def _erro_passageiro(texto: str) -> bool:
+    """Erro que costuma passar na segunda tentativa (mídia em processamento, rede, 502)."""
+    baixo = (texto or "").lower()
+    sinais = ("ainda estava processando", "not ready", "not available", "processing", "media id is not",
+              "timeout", "timed out", "temporarily", "502", "503", "504", "connection", "tente de novo")
+    return any(sinal in baixo for sinal in sinais)
+
+
+def _quando_bonito(iso: str) -> str:
+    """Data do painel em português: 'hoje, 19:02'."""
+    try:
+        momento = datetime.fromisoformat((iso or "").replace("Z", "+00:00")).astimezone(posts.FUSO)
+    except (TypeError, ValueError):
+        return iso or "sem horário"
+    hoje = posts._agora().date()
+    if momento.date() == hoje:
+        return f"hoje, {momento:%H:%M}"
+    return f"{momento:%d/%m}, {momento:%H:%M}"
+
+
+def _explicar_erro(texto: str) -> str:
+    """Traduz o erro da Meta para o que o Dr. John precisa saber."""
+    baixo = (texto or "").lower()
+    if "ainda estava processando" in baixo or "not ready" in baixo:
+        return "o Instagram demorou para processar o vídeo"
+    if "recusou a mídia" in baixo:
+        return "o Instagram recusou o arquivo"
+    if "(#100)" in texto or "permission" in baixo or "permissão" in baixo:
+        return "faltou permissão na conta da Meta"
+    if "timeout" in baixo or "timed out" in baixo or "demorou" in baixo:
+        return "a Meta demorou demais para responder"
+    if " 502" in texto or " 503" in texto or " 504" in texto:
+        return "o servidor da Meta estava fora do ar"
+    if " 400" in texto:
+        return "a Meta recusou o pedido"
+    return (texto or "erro sem detalhe").splitlines()[0][:160]
+
+
+def _resumo_da_falha(item: dict, erros: list[str]) -> str:
+    canais = [e.split(":")[0].strip() for e in erros]
+    onde = ", ".join(dict.fromkeys(canais)) or "rede social"
+    motivo = _explicar_erro(erros[0].split(":", 1)[-1] if erros else "")
+    tipo = "reel" if _eh_video(item.get("imagem", "")) else "post"
+    return "\n".join(
+        [
+            f"Quando: {_quando_bonito(item.get('quando'))}",
+            f"Onde: {onde}",
+            f"O que era: {tipo} — {(item.get('legenda') or '').strip()[:70]}",
+            f"Motivo: {motivo}",
+        ]
+    )
+
+
 async def avisar_falha(titulo: str, detalhe: str = "", chave: str = "geral", dica: str = "") -> None:
     """Avisa o Dr. John no WhatsApp quando algo quebra, dizendo qual foi o erro."""
     await alerta.mandar(titulo, detalhe, chave=chave, dica=dica)
@@ -253,9 +307,9 @@ async def _perfil(platform: str, sender: str) -> str:
 async def avisar_lead(platform: str, sender: str, motivo: str, texto: str = "", extra: str = "") -> None:
     """Manda no WhatsApp do Dr. John quem procurou gente de verdade."""
     nome = await _perfil(platform, sender)
-    linhas = [f"{nome or 'perfil sem nome'} — {platform}", f"motivo: {motivo}"]
+    linhas = [f"Quem: {nome or 'perfil sem nome'}", f"Onde: {platform}", f"Assunto: {motivo}"]
     if texto:
-        linhas.append(f'escreveu: "{texto.strip()[:200]}"')
+        linhas.append(f'Ele escreveu: "{texto.strip()[:200]}"')
     if extra:
         linhas.append(extra)
     vendas.registrar_lead(platform, sender, texto, "quer_falar")
@@ -344,21 +398,25 @@ def _eh_video(url: str) -> bool:
     return url.lower().split("?")[0].endswith((".mp4", ".mov", ".m4v"))
 
 
-async def _esperar_container(container: str, cabecalhos: dict) -> None:
+async def _esperar_container(container: str, cabecalhos: dict, segundos: int = 90) -> None:
     """O Instagram processa a mídia depois de criar o container; publicar cedo demais dá erro."""
-    for tentativa in range(20):
-        await asyncio.sleep(1 if tentativa else 0)
+    limite = time.time() + segundos
+    while time.time() < limite:
         try:
             consulta = await _http.get(
-                f"{GRAPH_URL}/{container}", headers=cabecalhos, params={"fields": "status_code"}
+                f"{GRAPH_URL}/{container}", headers=cabecalhos, params={"fields": "status_code,status"}
             )
+            corpo = consulta.json() if consulta.status_code < 300 else {}
         except Exception:
-            continue
-        estado = (consulta.json() or {}).get("status_code") if consulta.status_code < 300 else ""
+            corpo = {}
+        estado = (corpo.get("status_code") or "").upper()
         if estado == "FINISHED":
             return
-        if estado == "ERROR":
-            raise RuntimeError(f"o Instagram recusou a imagem do post ({consulta.text[:150]})")
+        if estado in {"ERROR", "EXPIRED"}:
+            detalhe = (corpo.get("status") or consulta.text)[:150]
+            raise RuntimeError(f"o Instagram recusou a mídia do post ({detalhe})")
+        await asyncio.sleep(4)
+    raise RuntimeError(f"o Instagram ainda estava processando a mídia depois de {segundos}s")
 
 
 _TOKEN_PAGINA = ""
@@ -383,7 +441,7 @@ async def _publicar_post(item: dict) -> str:
     corpo = criacao.json() if criacao.headers.get("content-type", "").startswith("application/json") else {}
     if criacao.status_code >= 300 or not corpo.get("id"):
         raise RuntimeError(f"criação do container recusada {criacao.status_code}: {criacao.text[:200]}")
-    await _esperar_container(corpo["id"], cabecalhos)
+    await _esperar_container(corpo["id"], cabecalhos, 300 if _eh_video(item["imagem"]) else 90)
     publicacao = await _http.post(
         f"{GRAPH_URL}/{conta}/media_publish",
         headers=cabecalhos,
@@ -475,12 +533,19 @@ async def _processar_posts() -> None:
                 erros.append(f"{canal}: {exc}")
                 print(f"[posts] {canal} falhou {item['id']}: {exc}", flush=True)
         if erros:
-            posts.marcar_erro(item["id"], "; ".join(erros))
+            junto = "; ".join(erros)
+            tentativas = int(item.get("tentativas") or 0) + 1
+            if _erro_passageiro(junto) and tentativas < 4:
+                quando = (posts._agora() + timedelta(minutes=6)).isoformat(timespec="seconds")
+                posts._atualizar(item["id"], status="fila", quando=quando, erro="", tentativas=tentativas)
+                print(f"[posts] {item['id']} volta para a fila ({tentativas}): {junto}", flush=True)
+                continue
+            posts.marcar_erro(item["id"], junto)
             await avisar_falha(
-                "Um post da fila falhou.",
-                f"{item.get('quando')} · {'; '.join(erros)}",
+                "Um post da fila não saiu.",
+                _resumo_da_falha(item, erros),
                 chave=f"posts:{item['id']}",
-                dica="O post ficou marcado como erro no painel — dá para reenviar pelo botão tentar de novo.",
+                dica="O post ficou marcado como erro no painel. Dá para reenviar no botão \"tentar de novo\".",
             )
         else:
             posts.marcar_publicado(item["id"])
