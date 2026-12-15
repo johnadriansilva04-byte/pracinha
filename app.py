@@ -197,6 +197,11 @@ async def _handle_comment(value: dict) -> None:
     await reply_to_comment(value["id"], reply)
 
 
+@app.get("/healthz")
+async def healthz() -> dict:
+    return {"ok": True, "pagamento": pagamento.configurado()}
+
+
 @app.get("/kit/obrigado")
 async def kit_obrigado() -> Response:
     return HTMLResponse(

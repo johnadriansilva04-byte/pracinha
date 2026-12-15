@@ -5,7 +5,8 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-LEADS = Path(__file__).with_name("leads.jsonl")
+DATA_DIR = Path(os.environ.get("DATA_DIR", str(Path(__file__).parent)))
+LEADS = DATA_DIR / "leads.jsonl"
 
 INTENCOES = (
     "preço", "preco", "quanto custa", "quanto é", "quanto e", "valor", "orçamento", "orcamento",
