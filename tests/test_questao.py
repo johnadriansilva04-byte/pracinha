@@ -206,3 +206,58 @@ def test_endpoint_da_questao_repassa_a_serie(client, monkeypatch):
     resposta = client.post("/painel/questao?chave=tok&serie=social")
     assert resposta.json()["ok"] is True
     assert vistas == ["social"]
+
+
+def test_palavra_de_cada_serie_puxa_o_fluxo_dela():
+    import series
+
+    assert series.por_palavra("oi, quero saber da engenharia social") == "social"
+    assert series.por_palavra("Engenharia Reversa, como funciona?") == "reversa"
+    assert series.por_palavra("me manda a questão do dia") == "questao"
+    assert series.por_palavra("bom dia, tudo certo?") is None
+
+
+def test_fluxo_da_serie_responde_e_anota_o_lead(client, monkeypatch):
+    enviados, leads = [], []
+
+    async def fake_dm(conta, destino, texto):
+        enviados.append(texto)
+
+    monkeypatch.setattr(app_module, "send_dm", fake_dm)
+    monkeypatch.setattr(app_module.vendas, "registrar_lead", lambda *a, **k: leads.append(a))
+    monkeypatch.setenv("OFFER_KIT_LINK", "https://paga.test/manual")
+
+    payload = {
+        "object": "instagram",
+        "entry": [
+            {
+                "id": "17841400000000000",
+                "messaging": [
+                    {
+                        "sender": {"id": "555"},
+                        "recipient": {"id": "17841400000000000"},
+                        "timestamp": 1,
+                        "message": {"mid": "mid.serie", "text": "quero ver a engenharia reversa"},
+                    }
+                ],
+            }
+        ],
+    }
+    assert client.post("/webhook", json=payload).status_code == 200
+
+    assert leads and leads[0][3] == "serie_reversa"
+    assert enviados and "abrir a caixa" in enviados[0]
+    assert "https://paga.test/manual" in enviados[0]
+
+
+def test_legenda_do_post_chama_a_palavra_da_serie(monkeypatch, fila_limpa):
+    async def falso_formular(noticia, serie="questao"):
+        return {"pergunta": "vale?", "legenda": "linha um\nlinha dois", "fato": "", "dica": ""}
+
+    monkeypatch.setattr(questao, "_escolher_noticia", lambda: {"fonte": "X", "titulo": "t", "link": "https://x.test/n", "resumo": "r"})
+    monkeypatch.setattr(questao, "_formular", falso_formular)
+    monkeypatch.setattr(questao, "_subir", lambda png: "https://x.test/c.png")
+    monkeypatch.setattr(questao, "_marcar_usado", lambda link: None)
+
+    pronto = asyncio.run(questao.gerar(serie="social"))
+    assert pronto["legenda"].endswith("Escreve ENGENHARIA SOCIAL no direct que eu te mando a defesa completa.")

@@ -356,6 +356,9 @@ async def gerar(com_video: bool = False, serie: str = "questao") -> dict:
         url = _subir(png)
     _marcar_usado(noticia["link"])
     legenda = texto["legenda"] or texto["pergunta"]
+    cta = series.dados(serie)["cta"]
+    if cta and cta not in legenda:
+        legenda = f"{legenda.rstrip()}\n\n{cta}"
     return {
         "imagem": url,
         "pergunta": texto["pergunta"],

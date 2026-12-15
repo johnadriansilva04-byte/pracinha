@@ -86,9 +86,43 @@ Estilo: direto, curioso, sem aula chata. Nada de sensacionalismo e nada de ataqu
 pessoa, partido ou empresa."""
 
 SERIES = {
-    "questao": {"kicker": "A QUESTÃO DO DIA", "horario": "08:00", "video": False, "instrucao": INSTRUCAO_QUESTAO},
-    "social": {"kicker": "ENGENHARIA SOCIAL", "horario": "12:00", "video": False, "instrucao": INSTRUCAO_SOCIAL},
-    "reversa": {"kicker": "ENGENHARIA REVERSA", "horario": "19:00", "video": True, "instrucao": INSTRUCAO_REVERSA},
+    "questao": {
+        "kicker": "A QUESTÃO DO DIA",
+        "horario": "08:00",
+        "video": False,
+        "instrucao": INSTRUCAO_QUESTAO,
+        # cada série tem a palavra que puxa a pessoa para um fluxo próprio
+        "palavras": ("questao do dia", "manual do pracinha"),
+        "cta": "Escreve QUESTÃO DO DIA no direct que eu te mando o manual completo.",
+        "resposta": (
+            "Aqui é o Pracinha. O manual completo é o Método Pracinha: nove páginas de caso real, "
+            "R$ 49,99 no Pix ou cartão. Te mando o link: {link}"
+        ),
+    },
+    "social": {
+        "kicker": "ENGENHARIA SOCIAL",
+        "horario": "12:00",
+        "video": False,
+        "instrucao": INSTRUCAO_SOCIAL,
+        "palavras": ("engenharia social", "cheiro do golpe"),
+        "cta": "Escreve ENGENHARIA SOCIAL no direct que eu te mando a defesa completa.",
+        "resposta": (
+            "Aqui é o Pracinha. Pressa é o cheiro do golpe: quem tem pressa é o inimigo, nunca você. "
+            "Desliga, espera e confere por outro canal. A defesa passo a passo tá no manual: {link}"
+        ),
+    },
+    "reversa": {
+        "kicker": "ENGENHARIA REVERSA",
+        "horario": "19:00",
+        "video": True,
+        "instrucao": INSTRUCAO_REVERSA,
+        "palavras": ("engenharia reversa", "abre a caixa"),
+        "cta": "Escreve ENGENHARIA REVERSA no direct que eu abro a caixa com você.",
+        "resposta": (
+            "Aqui é o Pracinha. Engenharia reversa é abrir a caixa: entender o que o aparelho faz "
+            "por dentro antes de confiar nele. O manual mostra como eu faço: {link}"
+        ),
+    },
 }
 
 ORDEM = ("questao", "social", "reversa")
@@ -97,3 +131,21 @@ ORDEM = ("questao", "social", "reversa")
 def dados(serie: str) -> dict:
     """Ficha da série; sem nome, cai na Questão do Dia."""
     return SERIES.get(serie or "questao", SERIES["questao"])
+
+
+def _normaliza(texto: str) -> str:
+    import unicodedata
+
+    sem_acento = "".join(c for c in unicodedata.normalize("NFD", texto or "") if unicodedata.category(c) != "Mn")
+    return " ".join(sem_acento.lower().replace("?", " ").replace("!", " ").split())
+
+
+def por_palavra(texto: str) -> str | None:
+    """Série cuja palavra-chave apareceu no recado; sem palavra, devolve None."""
+    baixo = _normaliza(texto)
+    if not baixo:
+        return None
+    for nome in ORDEM:
+        if any(p in baixo for p in SERIES[nome]["palavras"]):
+            return nome
+    return None

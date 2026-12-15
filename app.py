@@ -674,6 +674,15 @@ async def _handle_message(event: dict, platform: str, send) -> None:
             _seen_mids.append(key)
             return
 
+    serie_pedida = series.por_palavra(text)
+    if serie_pedida:
+        ficha = series.dados(serie_pedida)
+        link = (os.environ.get("OFFER_KIT_LINK") or "").strip()
+        vendas.registrar_lead(platform, sender, text, f"serie_{serie_pedida}")
+        await send(sender, ficha["resposta"].format(link=link or "pracinha.onrender.com"))
+        _seen_mids.append(key)
+        return
+
     if palavras.quer_falar_com_o_doutor(text):
         await avisar_lead(platform, sender, "pediu para falar com o senhor", text)
         await send(sender, TEXTO_DOUTOR_CHAMADO)
