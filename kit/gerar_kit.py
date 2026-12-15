@@ -56,9 +56,9 @@ def capa():
         Spacer(1, 28 * mm),
         p("MÉTODO PRACINHA<br/>MANUAL ANALÍTICO", titulo),
         Spacer(1, 3 * mm),
-        p("Como organizar a trajetória de um cidadão diante do Estado<br/>em fatos, teses e decisões — sem depender de interpretação.", sub),
+        p("Como organizar informações e se proteger do mundo podre<br/>em fatos, teses e decisões — sem depender de interpretação.", sub),
         Spacer(1, 12 * mm),
-        p("A + B¹/B₂ = D", formula),
+        p("A + B<super>1</super>/B<sub>n</sub> = D", formula),
         Spacer(1, 10 * mm),
         caixa(
             "<b>John Adrian da Silva do Rosário</b><br/>"
@@ -84,7 +84,7 @@ def pagina_metodo():
           "separa o que aconteceu, o que o cidadão alegou, o que o Estado alegou e o que foi decidido. Com essas "
           "quatro peças na mesa, o desvio fica visível — e mensurável."),
         p("2. A fórmula", h1),
-        p("A + B¹/B₂ = D", formula),
+        p("A + B<super>1</super>/B<sub>n</sub> = D", formula),
         p("<b>A</b> — realidade factual: acontecimentos, documentos, registros e elementos concretos da situação.", corpo),
         p("<b>B¹</b> — tese do cidadão: interpretação, argumentos, requerimentos e fundamentos apresentados sobre A.", corpo),
         p("<b>B₂</b> — tese do Estado: interpretação, argumentos, fundamentos e posicionamentos da instituição sobre a mesma A.", corpo),
