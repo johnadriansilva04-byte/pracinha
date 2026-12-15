@@ -5,6 +5,7 @@ name: despertar
 on:
   schedule:
     - cron: "*/5 * * * *"
+  push:
   workflow_dispatch:
 
 concurrency:

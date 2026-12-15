@@ -49,8 +49,14 @@ Recebe uma notícia e devolve SOMENTE um JSON, sem comentário:
 {"pergunta": "...", "legenda": "..."}
 
 pergunta: uma única pergunta curta (máximo 110 caracteres), em português do Brasil,
-que qualquer pessoa entenda sem ler a notícia. Tem que dar vontade de responder.
-Nada de citar o veículo, a data ou "segundo a pesquisa".
+sobre tecnologia ou segurança no dia a dia (golpe, senha, aplicativo, dados, privacidade,
+inteligência artificial). Tem que dar vontade de responder e caber na vida de quem não
+leu a notícia. Proibido pergunta vaga do tipo "você se preocupa com seus dados?": use o
+caso concreto que a notícia trouxe. Nada de citar o veículo, a data ou "segundo a pesquisa".
+
+Exemplos do tom certo:
+"Você confere quem pediu o PIX antes de transferir?"
+"Quantos aplicativos no seu celular têm a sua senha do banco?"
 
 legenda: de 3 a 4 linhas curtas. A primeira situa o assunto em uma frase, a segunda
 repete a pergunta, a terceira chama pra responder nos comentários e lembra que o
