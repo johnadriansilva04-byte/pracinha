@@ -15,6 +15,8 @@ STOPWORDS = {
     "para", "pra", "com", "por", "no", "na", "nos", "nas", "se", "sobre", "me", "te",
     "voce", "você", "eu", "ele", "ela", "isso", "esse", "essa", "ai", "aí", "mais",
     "como", "qual", "quais", "onde", "quando", "tem", "ter", "ser", "sou", "é", "eh",
+    "artigo", "artigos", "texto", "textos", "pesquisa", "pesquisas", "diz", "fala", "falar",
+    "existe", "existem", "algum", "alguma", "tudo", "coisa",
 }
 
 
@@ -73,13 +75,15 @@ async def buscar(termo: str, limite: int = 3, max_chars: int = 500) -> list[dict
         return []
 
     headers = {"apikey": key, "Authorization": f"Bearer {key}"}
-    linhas = await _consultar(url, headers, palavras, limite)
+    usadas = palavras
+    linhas = await _consultar(url, headers, usadas, limite)
     if not linhas:
         # o acervo mistura texto com e sem acento
-        linhas = await _consultar(url, headers, [_sem_acento(p) for p in palavras], limite)
+        usadas = [_sem_acento(p) for p in palavras]
+        linhas = await _consultar(url, headers, usadas, limite)
 
     trechos = []
-    for linha in _pontuar(linhas, palavras, limite):
+    for linha in _pontuar(linhas, usadas, limite):
         trechos.append({"titulo": linha.get("titulo") or "sem titulo", "trecho": _recortar(linha["trecho"], max_chars)})
     return trechos
 
