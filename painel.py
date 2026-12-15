@@ -320,8 +320,8 @@ h2:first-child{margin-top:4px}
   border-left:3px solid var(--danger);box-shadow:inset 0 0 0 1px rgba(240,97,109,.25)}
 .item.fila:hover{background:linear-gradient(90deg,rgba(240,97,109,.30),rgba(240,97,109,.10))}
 .item.fila .avatar{background:rgba(240,97,109,.22);border-color:rgba(240,97,109,.5);color:#ffd7db}
-.marca{font:700 9px/1 ui-sans-serif;letter-spacing:.09em;color:#ffd7db;background:var(--danger);
-  padding:3px 6px;border-radius:5px;vertical-align:middle;margin-left:6px}
+.marca{display:inline-block;white-space:nowrap;font:700 9px/1 ui-sans-serif;letter-spacing:.09em;
+  color:#ffd7db;background:var(--danger);padding:4px 6px;border-radius:5px;vertical-align:middle;margin-left:6px}
 .selo-fila{background:var(--danger);color:#2a0509;border-color:var(--danger);font-weight:800}
 .faixa-fila{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 16px;margin-bottom:14px;
   border-radius:var(--radius);background:linear-gradient(90deg,rgba(240,97,109,.20),rgba(240,97,109,.05));
