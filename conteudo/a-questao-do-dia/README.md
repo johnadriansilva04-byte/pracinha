@@ -1,14 +1,16 @@
 # A Questão do Dia
 
 Série de posts de pergunta única: um card com uma pergunta curta, feita a partir da
-notícia do dia, para o seguidor responder nos comentários.
+notícia do dia de **tecnologia e segurança**, para o seguidor responder nos comentários.
 
 Diferente das outras séries, esta **não é escrita à mão**: `questao.py` lê os feeds
 de notícia, o modelo formula a pergunta, o card é desenhado e o post entra na fila.
 
 ## Como sai
 
-1. `questao._noticias()` lê os feeds (G1, BBC Brasil, CNN Brasil) e devolve as manchetes.
+1. `questao._noticias()` lê os feeds de tecnologia (G1 Tecnologia, Olhar Digital,
+   Canaltech, Folha Tec) e só aceita manchete que toque num tema de `TEMAS`
+   (golpe, vazamento, privacidade, IA, aplicativo, banco digital...).
 2. A manchete escolhida não pode estar em `docs/questoes.json` (bucket `docs` do Supabase),
    que guarda os links já usados.
 3. O modelo escreve `pergunta` (até 110 caracteres) e `legenda` (3 a 4 linhas).

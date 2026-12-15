@@ -18,10 +18,21 @@ import brain
 import posts
 
 FONTES = (
-    ("G1", "https://g1.globo.com/rss/g1/"),
-    ("BBC Brasil", "https://feeds.bbci.co.uk/portuguese/rss.xml"),
-    ("CNN Brasil", "https://www.cnnbrasil.com.br/feed/"),
+    ("G1 Tecnologia", "https://g1.globo.com/rss/g1/tecnologia/"),
+    ("Olhar Digital", "https://olhardigital.com.br/feed/"),
+    ("Canaltech", "https://canaltech.com.br/rss/"),
+    ("Folha Tec", "https://feeds.folha.uol.com.br/tec/rss091.xml"),
 )
+# A série é só de tecnologia e segurança: a manchete precisa tocar num destes assuntos.
+TEMAS = (
+    "golpe", "fraude", "hacker", "invas", "vazament", "senha", "seguranc", "segurança",
+    "ciber", "ransomware", "phishing", "malware", "vírus", "virus", "dados", "privacidade",
+    "inteligência artificial", "inteligencia artificial", " ia ", "deepfake", "algoritmo",
+    "vigilância", "vigilancia", "lgpd", "aplicativo", "app ", "celular", "internet",
+    "rede social", "tecnologia", "digital", "banco", "pix", "golpista", "clonagem",
+    "autentica", "cripto", "satélite", "satelite", "chip", "5g", "software", "atualiza",
+)
+UA = {"User-Agent": "Mozilla/5.0 (compatible; PracinhaBot/1.0)"}
 FONTES_DIR = Path(__file__).with_name("assets") / "fontes"
 COFRE, OBJETO = "docs", "questoes.json"
 KICKER = "A QUESTÃO DO DIA"
@@ -29,6 +40,10 @@ RODAPE = "Dr. John A. da Silva do Rosário · pracinha.onrender.com"
 LARGURA = ALTURA = 1080
 
 INSTRUCAO = """Você escreve o card "A Questão do Dia" do perfil Viciados NO Sucesso.
+
+O tema é SEMPRE tecnologia e segurança: golpe, fraude, vazamento de dados, privacidade,
+inteligência artificial, aplicativo, celular, internet, banco digital. Se a notícia
+fugir disso, puxe a pergunta para o lado prático de tecnologia e segurança que ela tem.
 
 Recebe uma notícia e devolve SOMENTE um JSON, sem comentário:
 {"pergunta": "...", "legenda": "..."}
@@ -56,7 +71,7 @@ def _noticias() -> list[dict]:
     itens = []
     for fonte, endereco in FONTES:
         try:
-            resposta = httpx.get(endereco, timeout=20, follow_redirects=True)
+            resposta = httpx.get(endereco, timeout=20, follow_redirects=True, headers=UA)
             if resposta.status_code != 200:
                 continue
             raiz = ET.fromstring(resposta.content)
@@ -66,7 +81,8 @@ def _noticias() -> list[dict]:
             titulo = (item.findtext("title") or "").strip()
             link = (item.findtext("link") or "").strip()
             resumo = re.sub(r"<[^>]+>", " ", item.findtext("description") or "").strip()
-            if titulo and link:
+            assunto = f"{titulo} {resumo}".lower()
+            if titulo and link and any(tema in assunto for tema in TEMAS):
                 itens.append({"fonte": fonte, "titulo": titulo, "link": link, "resumo": resumo[:400]})
     random.shuffle(itens)
     return itens
