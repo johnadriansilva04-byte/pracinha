@@ -1,5 +1,6 @@
 """Teste do Brio: três desafios, veredito no fim. A mensagem é montada aqui, sem modelo."""
 
+import os
 import random
 import unicodedata
 
@@ -24,6 +25,14 @@ FECHOS_RUIM = (
     "{acertos} de 3. Perdeu o brio no caminho, mas brio volta.",
 )
 CONVITE = " Agora me conta a pior burocracia que você já enfrentou."
+
+
+def _convite_curso() -> str:
+    """Veredito vira porta de entrada para o curso gratuito, quando configurado."""
+    link = os.environ.get("HACKERS_LINK", "").strip()
+    if not link:
+        return CONVITE
+    return f" Brio se usa assim: curso grátis de segurança do governo — {link}"
 
 GATILHOS = ("brio", "desafio", "me testa", "testa meu", "testa minha", "quero ver")
 
@@ -68,7 +77,7 @@ def responder(sender: str, texto: str | None = None) -> str:
     if estado["respondidas"] >= 3:
         modelo = random.choice(FECHOS_BOM if estado["acertos"] >= 2 else FECHOS_RUIM)
         _estado.pop(sender, None)
-        return modelo.format(acertos=estado["acertos"]) + CONVITE
+        return modelo.format(acertos=estado["acertos"]) + _convite_curso()
 
     proxima = DESAFIOS[estado["desafio"] % len(DESAFIOS)][0]
     if acertou:

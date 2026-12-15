@@ -16,7 +16,9 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse
 
 import brio
+import contato
 import pagamento
+import seguranca
 import vendas
 from brain import generate_reply
 
@@ -99,6 +101,40 @@ async def send_messenger(page_id: str, psid: str, text: str) -> httpx.Response |
     )
 
 
+async def send_botao(platform: str, sender: str, text: str, botoes: list[tuple[str, str]]) -> httpx.Response | None:
+    """Manda texto com até três botões. Se o canal recusar, cai para texto puro."""
+    validos = [(titulo[:20], url) for titulo, url in botoes[:3] if url][:3]
+    if not validos:
+        return await (send_messenger if platform == "messenger" else send_dm)("", sender, text)
+    conta, token = (
+        (os.environ.get("PAGE_ID", ""), _page_token())
+        if platform == "messenger"
+        else (os.environ.get("IG_ID", "me"), _access_token())
+    )
+    corpo = {
+        "recipient": {"id": sender},
+        "message": {
+            "attachment": {
+                "type": "template",
+                "payload": {
+                    "template_type": "button",
+                    "text": text,
+                    "buttons": [{"type": "web_url", "url": url, "title": titulo} for titulo, url in validos],
+                },
+            }
+        },
+    }
+    if _dry_run():
+        print(f"[DRY_RUN] botao -> {sender}: {text} {validos}", flush=True)
+        return None
+    resposta = await _http.post(f"{GRAPH_URL}/{conta}/messages", headers={"Authorization": f"Bearer {token}"}, json=corpo)
+    if resposta.is_success:
+        return resposta
+    print(f"[{platform}] botao recusado {resposta.status_code}: {resposta.text[:200]}", flush=True)
+    link = validos[0][1]
+    return await (send_messenger if platform == "messenger" else send_dm)(conta, sender, f"{text} {link}")
+
+
 async def reply_to_comment(comment_id: str, text: str) -> httpx.Response | None:
     if _dry_run():
         print(f"[DRY_RUN] comment reply -> {comment_id}: {text}", flush=True)
@@ -155,7 +191,19 @@ async def _handle_message(event: dict, platform: str, send) -> None:
 
     turns = _history.setdefault(f"{platform}:{sender}", deque(maxlen=10))
     recentes = _recent.setdefault(sender, deque(maxlen=3))
-    if brio.pediu(text) or brio.ativo(sender):
+    if contato.pergunta_se_e_bot(text):
+        reply = contato.resposta_bot()
+    elif contato.pergunta_quem_e(text):
+        reply = contato.resposta_identidade()
+    elif contato.saudacao(text):
+        reply = contato.resposta_saudacao()
+    elif seguranca.pediu(text):
+        reply = seguranca.responder(sender)
+        if (os.environ.get("HACKERS_LINK") or "").strip():
+            await send_botao(platform, sender, reply, [("Curso grátis", os.environ["HACKERS_LINK"])])
+            _seen_mids.append(key)
+            return
+    elif brio.pediu(text) or brio.ativo(sender):
         reply = brio.responder(sender, None if brio.pediu(text) else text)
     else:
         reply = await generate_reply(
@@ -184,7 +232,7 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         if vendas.detecta_intencao(text) and pagamento.configurado():
             link = pagamento.criar_link(platform, sender)
             if link:
-                await send(sender, f"Aqui está o link do pagamento, companheiro: {link}")
+                await send_botao(platform, sender, "Aqui está o link do pagamento, companheiro.", [("Pagar o Kit", link)])
     else:
         print(f"[{platform}] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
 

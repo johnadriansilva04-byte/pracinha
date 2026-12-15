@@ -46,3 +46,21 @@ def test_erro_revela_a_resposta_certa():
     brio.responder("u3")
     texto = brio.responder("u3", "não sei")
     assert "Sombra" in texto or "sombra" in texto
+
+
+def test_veredito_oferece_o_curso_quando_configurado(monkeypatch):
+    monkeypatch.setenv("HACKERS_LINK", "https://hackersdobem.org.br")
+    brio.responder("u4")
+    brio.responder("u4", "sombra")
+    brio.responder("u4", "buraco")
+    texto = brio.responder("u4", "pente")
+    assert "hackersdobem.org.br" in texto
+
+
+def test_veredito_sem_link_convida_para_a_burocracia(monkeypatch):
+    monkeypatch.delenv("HACKERS_LINK", raising=False)
+    brio.responder("u5")
+    brio.responder("u5", "sombra")
+    brio.responder("u5", "buraco")
+    texto = brio.responder("u5", "pente")
+    assert "burocracia" in texto

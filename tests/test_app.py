@@ -221,3 +221,49 @@ def test_pergunta_de_preco_recebe_orientacao_de_venda(client, graph_calls, monke
     client.post("/webhook", json=dm_payload(mid="mid.preco", text="quanto custa o kit?"))
     assert len(graph_calls) == 1
     assert "quer comprar ou contratar" in fake_brain.ultimo_extra
+
+
+def test_botao_manda_template_com_url(client, monkeypatch):
+    monkeypatch.setenv("IG_ACCESS_TOKEN", "ig-token")
+    chamadas = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        chamadas.append(request)
+        return httpx.Response(200, json={"message_id": "1"})
+
+    monkeypatch.setattr(app_module, "_http", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    asyncio.run(app_module.send_botao("instagram", "987", "Curso grátis do governo", [("Curso grátis", "https://x.test/curso")]))
+
+    payload = json.loads(chamadas[0].content)["message"]["attachment"]["payload"]
+    assert payload["template_type"] == "button"
+    assert payload["buttons"] == [{"type": "web_url", "url": "https://x.test/curso", "title": "Curso grátis"}]
+
+
+def test_botao_cai_para_texto_quando_o_canal_recusa(client, monkeypatch):
+    monkeypatch.setenv("IG_ACCESS_TOKEN", "ig-token")
+    chamadas = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        chamadas.append(request)
+        if "attachment" in json.loads(request.content).get("message", {}):
+            return httpx.Response(400, json={"error": "template nao suportado"})
+        return httpx.Response(200, json={"message_id": "2"})
+
+    monkeypatch.setattr(app_module, "_http", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    asyncio.run(app_module.send_botao("instagram", "987", "Olha o link", [("Abrir", "https://x.test/kit")]))
+
+    assert len(chamadas) == 2
+    assert json.loads(chamadas[1].content)["message"]["text"] == "Olha o link https://x.test/kit"
+
+
+def test_titulo_do_botao_e_cortado_em_vinte_caracteres(client, monkeypatch):
+    monkeypatch.setenv("IG_ACCESS_TOKEN", "ig-token")
+    chamadas = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        chamadas.append(request)
+        return httpx.Response(200, json={"message_id": "3"})
+
+    monkeypatch.setattr(app_module, "_http", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    asyncio.run(app_module.send_botao("instagram", "987", "t", [("Um titulo absurdamente comprido", "https://x.test/a")]))
+    assert json.loads(chamadas[0].content)["message"]["attachment"]["payload"]["buttons"][0]["title"] == "Um titulo absurdamen"

@@ -1,16 +1,12 @@
+# Plano free do Render: sem cartão, sem pré-pagamento. HTTPS grátis.
+# Limites do free: o serviço dorme após 15 min sem uso e o disco é temporário.
 services:
   - type: web
     name: pracinha-bot
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /healthz
-    disk:
-      name: dados
-      mountPath: /data
-      sizeGB: 1
     envVars:
-      - key: DATA_DIR
-        value: /data
       - key: PUBLIC_URL
         sync: false
       - key: MP_ACCESS_TOKEN
@@ -19,3 +15,5 @@ services:
         sync: false
       - key: KIT_PRECO_VALOR
         sync: false
+      - key: HACKERS_LINK
+        value: https://hackersdobem.org.br
