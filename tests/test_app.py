@@ -186,7 +186,8 @@ def fake_brain(monkeypatch, replies):
     """Troca o modelo por respostas prontas; o resto do webhook roda de verdade."""
     calls = iter(replies)
 
-    async def generate_reply(text, channel="instagram", history=None, recent=None):
+    async def generate_reply(text, channel="instagram", history=None, recent=None, extra=""):
+        fake_brain.ultimo_extra = extra
         return next(calls, replies[-1])
 
     monkeypatch.setattr(app_module, "generate_reply", generate_reply)
@@ -213,3 +214,10 @@ def test_stop_word_mutes_the_sender(client, graph_calls):
 
     assert client.post("/webhook", json=dm_payload(mid="mid.depois", text="oi de novo")).status_code == 200
     assert len(graph_calls) == 1
+
+
+def test_pergunta_de_preco_recebe_orientacao_de_venda(client, graph_calls, monkeypatch):
+    fake_brain(monkeypatch, ["O Dr. John passa os valores."])
+    client.post("/webhook", json=dm_payload(mid="mid.preco", text="quanto custa o kit?"))
+    assert len(graph_calls) == 1
+    assert "quer comprar ou contratar" in fake_brain.ultimo_extra

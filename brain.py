@@ -122,7 +122,11 @@ async def _contexto_do_acervo(text: str) -> str:
 
 
 async def generate_reply(
-    text: str, channel: str = "instagram", history: list[dict] | None = None, recent: list[str] | None = None
+    text: str,
+    channel: str = "instagram",
+    history: list[dict] | None = None,
+    recent: list[str] | None = None,
+    extra: str = "",
 ) -> str:
     configured = _client()
     if configured is None:
@@ -136,6 +140,9 @@ async def generate_reply(
     if recent:
         ja_ditas = " / ".join(r[:120] for r in recent)
         system = f"{system}\n\nJá respondido nesta conversa (não repita estas frases nem a mesma abertura): {ja_ditas}"
+
+    if extra:
+        system = f"{system}\n\n{extra}"
 
     contexto = await _contexto_do_acervo(text)
     if contexto:

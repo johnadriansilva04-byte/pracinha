@@ -15,6 +15,8 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 
+import brio
+import vendas
 from brain import generate_reply
 
 # Unified Login tokens (SUAT) only work on the Facebook host; Instagram Login
@@ -144,9 +146,20 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         _seen_mids.append(key)
         return
 
+    extra = []
+    if vendas.detecta_intencao(text):
+        brio.encerrar(sender)
+        extra.append(vendas.bloco_oferta())
+        vendas.registrar_lead(platform, sender, text, "intencao_compra")
+
     turns = _history.setdefault(f"{platform}:{sender}", deque(maxlen=10))
     recentes = _recent.setdefault(sender, deque(maxlen=3))
-    reply = await generate_reply(text, channel=platform, history=list(turns), recent=list(recentes))
+    if brio.pediu(text) or brio.ativo(sender):
+        reply = brio.responder(sender, None if brio.pediu(text) else text)
+    else:
+        reply = await generate_reply(
+            text, channel=platform, history=list(turns), recent=list(recentes), extra="\n\n".join(extra)
+        )
     if reply in recentes:
         reply = await generate_reply(
             text,
