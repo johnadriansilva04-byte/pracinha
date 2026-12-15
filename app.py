@@ -262,20 +262,25 @@ async def _oferecer_auditoria(platform: str, sender: str) -> None:
     await (send_messenger if platform == "messenger" else send_dm)("", sender, texto)
 
 
+async def _processar_agenda() -> None:
+    for item in agenda.pendentes():
+        texto = item["texto"]
+        if item.get("dado") and "{link}" in texto:
+            texto = texto.replace("{link}", item["dado"])
+        if item["plataforma"] == "messenger":
+            await send_messenger(os.environ.get("PAGE_ID", ""), item["pessoa"], texto)
+        else:
+            await send_dm(os.environ.get("IG_ID", "me"), item["pessoa"], texto)
+        agenda.marcar_feito(item)
+        print(f"[agenda] {item['tipo']} enviado para {item['pessoa']}", flush=True)
+
+
 async def _loop_agenda() -> None:
+    """O servidor hiberna quando ninguém escreve, então o webhook também chama a fila."""
     while True:
         await asyncio.sleep(60)
         try:
-            for item in agenda.pendentes():
-                texto = item["texto"]
-                if item.get("dado") and "{link}" in texto:
-                    texto = texto.replace("{link}", item["dado"])
-                if item["plataforma"] == "messenger":
-                    await send_messenger(os.environ.get("PAGE_ID", ""), item["pessoa"], texto)
-                else:
-                    await send_dm(os.environ.get("IG_ID", "me"), item["pessoa"], texto)
-                agenda.marcar_feito(item)
-                print(f"[agenda] {item['tipo']} enviado para {item['pessoa']}", flush=True)
+            await _processar_agenda()
         except Exception as exc:
             print(f"[agenda] falha no ciclo: {exc}", flush=True)
 
@@ -704,6 +709,10 @@ def _assinatura_valida(corpo: bytes, cabecalho: str, segredo: str) -> bool:
 
 @app.post("/webhook")
 async def webhook(request: Request) -> dict:
+    try:
+        await _processar_agenda()
+    except Exception as exc:
+        print(f"[agenda] falha ao processar no webhook: {exc}", flush=True)
     corpo = await request.body()
     segredo = (os.environ.get("APP_SECRET") or "").strip()
     if segredo:
