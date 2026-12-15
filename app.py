@@ -5,6 +5,7 @@ professional account, or messages the Facebook Page. The reply goes back
 through the Instagram Messaging API or the Messenger Platform.
 """
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -18,6 +19,8 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse
 
+import agenda
+import banco
 import brio
 import conversas
 import contato
@@ -41,6 +44,8 @@ _history: dict[str, deque] = {}
 _rate: dict[str, deque] = {}
 _recent: dict[str, deque] = {}
 _muted: dict[str, float] = {}
+# Quem recebeu o preço e ainda não mandou o WhatsApp.
+_esperando_zap: dict[str, str] = {}
 
 MAX_PER_MINUTE = int(os.environ.get("MAX_REPLIES_PER_MINUTE", "6"))
 MUTE_SECONDS = 24 * 3600
@@ -51,7 +56,10 @@ _http = httpx.AsyncClient(timeout=15)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    tarefa = asyncio.create_task(_loop_agenda())
+    await configurar_menu()
     yield
+    tarefa.cancel()
     await _http.aclose()
 
 
@@ -101,6 +109,7 @@ async def send_dm(account_id: str, igsid: str, text: str) -> httpx.Response | No
     )
     if resposta is not None and resposta.status_code >= 300:
         print(f"[ig] falha ao enviar DM para {igsid}: {resposta.status_code} {resposta.text[:200]}", flush=True)
+        await avisar_falha(f"DM recusada para {igsid}: {resposta.status_code}")
     return resposta
 
 
@@ -116,6 +125,7 @@ async def send_messenger(page_id: str, psid: str, text: str) -> httpx.Response |
     )
     if resposta is not None and resposta.status_code >= 300:
         print(f"[fb] falha ao enviar Messenger para {psid}: {resposta.status_code} {resposta.text[:200]}", flush=True)
+        await avisar_falha(f"Messenger recusado para {psid}: {resposta.status_code}")
     return resposta
 
 
@@ -158,6 +168,141 @@ async def send_botao(
     print(f"[{platform}] botao recusado {resposta.status_code}: {resposta.text[:200]}", flush=True)
     link = validos[0][1]
     return await (send_messenger if platform == "messenger" else send_dm)(conta, sender, f"{text} {link}")
+
+
+FOLLOW_UP_TEXTO = (
+    "Ficou alguma dúvida sobre o manual, companheiro? "
+    "Se quiser, te explico em duas linhas como ele funciona na prática."
+)
+PIX_TEXTO = "O link do manual ainda está valendo, companheiro: {link}"
+ZAP_PEDIDO = "Se preferir que o Dr. John te chame depois, me manda teu WhatsApp com DDD."
+
+
+async def avisar_falha(mensagem: str) -> None:
+    """Avisa o dono num webhook (Telegram, Discord, o que for) quando algo quebra."""
+    destino = (os.environ.get("ALERTA_WEBHOOK") or "").strip()
+    if not destino:
+        return
+    try:
+        await _http.post(destino, json={"text": f"[pracinha] {mensagem}"}, timeout=10)
+    except Exception as exc:
+        print(f"[alerta] não consegui avisar: {exc}", flush=True)
+
+
+def _so_digitos(texto: str) -> str:
+    """Devolve o telefone se a mensagem tiver de 10 a 13 dígitos; senão, vazio."""
+    digitos = "".join(c for c in (texto or "") if c.isdigit())
+    return digitos if 10 <= len(digitos) <= 13 else ""
+
+
+def _capa_url() -> str:
+    explicita = (os.environ.get("CAPA_URL") or "").strip()
+    if explicita:
+        return explicita
+    base = (os.environ.get("PUBLIC_URL") or "").strip().rstrip("/")
+    return f"{base}/capa.png" if base else ""
+
+
+async def send_imagem(platform: str, sender: str, url: str) -> httpx.Response | None:
+    conta, token = (
+        (os.environ.get("PAGE_ID", ""), _page_token())
+        if platform == "messenger"
+        else (os.environ.get("IG_ID", "me"), _access_token())
+    )
+    if _dry_run():
+        print(f"[DRY_RUN] imagem -> {sender}: {url}", flush=True)
+        return None
+    corpo = {"recipient": {"id": sender}, "message": {"attachment": {"type": "image", "payload": {"url": url}}}}
+    resposta = await _http.post(f"{GRAPH_URL}/{conta}/messages", headers={"Authorization": f"Bearer {token}"}, json=corpo)
+    if resposta.status_code >= 300:
+        print(f"[{platform}] imagem recusada {resposta.status_code}: {resposta.text[:150]}", flush=True)
+    return resposta
+
+
+async def enviar_arquivo(platform: str, sender: str, url: str) -> bool:
+    """Manda o PDF como anexo; se a Meta recusar, o chamador manda o link."""
+    conta, token = (
+        (os.environ.get("PAGE_ID", ""), _page_token())
+        if platform == "messenger"
+        else (os.environ.get("IG_ID", "me"), _access_token())
+    )
+    if _dry_run():
+        print(f"[DRY_RUN] arquivo -> {sender}: {url}", flush=True)
+        return False
+    corpo = {"recipient": {"id": sender}, "message": {"attachment": {"type": "file", "payload": {"url": url}}}}
+    try:
+        resposta = await _http.post(
+            f"{GRAPH_URL}/{conta}/messages", headers={"Authorization": f"Bearer {token}"}, json=corpo
+        )
+    except Exception as exc:
+        print(f"[{platform}] anexo falhou: {exc}", flush=True)
+        return False
+    if resposta.is_success:
+        return True
+    print(f"[{platform}] anexo recusado {resposta.status_code}: {resposta.text[:150]}", flush=True)
+    return False
+
+
+async def _mandar_oferta(platform: str, sender: str, link: str) -> None:
+    capa = _capa_url()
+    if capa:
+        await send_imagem(platform, sender, capa)
+    await send_botao(platform, sender, "Aqui está o link do pagamento, companheiro.", [("Comprar o manual", link)])
+
+
+async def _oferecer_auditoria(platform: str, sender: str) -> None:
+    preco = (os.environ.get("OFFER_AUDITORIA_PRECO") or "").strip()
+    if not preco:
+        return
+    nome = os.environ.get("OFFER_AUDITORIA_NOME") or "Auditoria documental"
+    texto = (
+        f"Se depois você quiser que eu organize o teu caso inteiro, tem a {nome}: {preco}. "
+        "É só dizer aqui que eu te explico como funciona."
+    )
+    await (send_messenger if platform == "messenger" else send_dm)("", sender, texto)
+
+
+async def _loop_agenda() -> None:
+    while True:
+        await asyncio.sleep(60)
+        try:
+            for item in agenda.pendentes():
+                texto = item["texto"]
+                if item.get("dado") and "{link}" in texto:
+                    texto = texto.replace("{link}", item["dado"])
+                if item["plataforma"] == "messenger":
+                    await send_messenger(os.environ.get("PAGE_ID", ""), item["pessoa"], texto)
+                else:
+                    await send_dm(os.environ.get("IG_ID", "me"), item["pessoa"], texto)
+                agenda.marcar_feito(item)
+                print(f"[agenda] {item['tipo']} enviado para {item['pessoa']}", flush=True)
+        except Exception as exc:
+            print(f"[agenda] falha no ciclo: {exc}", flush=True)
+
+
+async def configurar_menu() -> None:
+    """Menu fixo da conversa (ice breakers). Se a Meta recusar, segue sem ele."""
+    if _dry_run() or not _access_token():
+        return
+    corpo = {
+        "platform": "instagram",
+        "ice_breakers": [
+            {"question": "Ver o manual analítico", "payload": "MENU_METODO"},
+            {"question": "Fazer o raio-x de segurança", "payload": "MENU_SEGURANCA"},
+            {"question": "Falar com o Dr. John", "payload": "MENU_FALAR"},
+        ],
+    }
+    try:
+        resposta = await _http.post(
+            f"{GRAPH_URL}/{os.environ.get('IG_ID', 'me')}/messenger_profile",
+            headers={"Authorization": f"Bearer {_access_token()}"},
+            json=corpo,
+        )
+    except Exception as exc:
+        print(f"[ig] menu fixo indisponível: {exc}", flush=True)
+        return
+    if resposta.status_code >= 300:
+        print(f"[ig] menu fixo recusado {resposta.status_code}: {resposta.text[:150]}", flush=True)
 
 
 async def send_private_reply(comment_id: str, text: str) -> httpx.Response | None:
@@ -210,6 +355,17 @@ async def _handle_message(event: dict, platform: str, send) -> None:
     print(f"[{platform}] {sender}: {text}", flush=True)
     conversas.anotar(platform, sender, "entrada", text)
 
+    resposta_story = bool(((message.get("reply_to") or {}).get("story")))
+
+    if sender in _esperando_zap:
+        zap = _so_digitos(text)
+        if zap:
+            vendas.registrar_lead(platform, sender, text, "whatsapp", whatsapp=zap)
+            _esperando_zap.pop(sender, None)
+            await send(sender, "Anotado, companheiro. O Dr. John te chama se precisar.")
+            _seen_mids.append(key)
+            return
+
     pendente = pesquisa.pendente_valido(sender)
     if pendente is not None:
         resposta_binaria = seguranca.resposta_sim_nao(text)
@@ -240,6 +396,8 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         return
 
     extra = []
+    if resposta_story:
+        extra.append("Esta mensagem é uma resposta a um story. Reconheça isso em meia frase e siga a conversa.")
     if vendas.detecta_intencao(text):
         brio.encerrar(sender)
         extra.append(vendas.bloco_oferta())
@@ -286,7 +444,12 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         if vendas.detecta_intencao(text) and pagamento.configurado():
             link = pagamento.criar_link(platform, sender)
             if link:
-                await send_botao(platform, sender, "Aqui está o link do pagamento, companheiro.", [("Comprar o manual", link)])
+                await _mandar_oferta(platform, sender, link)
+                agenda.agendar(platform, sender, "follow_up", FOLLOW_UP_TEXTO, agenda.FOLLOW_UP_MINUTOS)
+                agenda.agendar(platform, sender, "pix", PIX_TEXTO, agenda.PIX_PARADO_MINUTOS, dado=link)
+                if sender not in _esperando_zap:
+                    _esperando_zap[sender] = platform
+                    await send(sender, ZAP_PEDIDO)
     else:
         print(f"[{platform}] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
 
@@ -331,10 +494,23 @@ async def _entregar_explicacao(platform: str, sender: str, pergunta: dict, respo
         await (send_messenger if platform == "messenger" else send_dm)("", sender, texto)
 
 
+MENU = {"MENU_METODO": "metodo", "MENU_SEGURANCA": "seguranca"}
+
+
 async def _handle_postback(event: dict, platform: str) -> None:
     payload = str((event.get("postback") or {}).get("payload") or "")
     sender = (event.get("sender") or {}).get("id")
-    if not sender or not payload.startswith("pesq:"):
+    if not sender:
+        return
+    if payload in MENU:
+        await _abrir_fluxo(platform, sender, MENU[payload])
+        return
+    if payload == "MENU_FALAR":
+        await (send_messenger if platform == "messenger" else send_dm)(
+            "", sender, "Anotado. O Dr. John responde por aqui mesmo, companheiro."
+        )
+        return
+    if not payload.startswith("pesq:"):
         return
     _, pergunta_id, valor = payload.split(":", 2)
     pergunta = seguranca.por_id(pergunta_id)
@@ -370,6 +546,53 @@ async def pesquisa_online(chave: str = "") -> Response:
     linhas = pesquisa.resumo(registros)
     total = pesquisa.termometro(registros)
     return Response(relatorio._tabela(linhas, total), media_type="text/plain; charset=utf-8")
+
+
+@app.get("/capa.png")
+async def capa_imagem() -> Response:
+    arquivo = pagamento.KIT_PDF.with_name("capa.png")
+    if not arquivo.exists():
+        raise HTTPException(status_code=404, detail="sem capa")
+    return FileResponse(arquivo, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/privacidade")
+async def privacidade() -> HTMLResponse:
+    email = os.environ.get("PRIVACIDADE_EMAIL", "contato@pracinha.online")
+    return HTMLResponse(f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Política de Privacidade</title>
+<style>body{{font-family:system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;line-height:1.6;color:#1B2A24}}
+h1{{color:#1F3A2E}}h2{{color:#1F3A2E;font-size:1.1rem;margin-top:1.6rem}}a{{color:#1F3A2E}}</style></head><body>
+<h1>Política de Privacidade</h1>
+<p>Última atualização: 15 de dezembro de 2026.</p>
+<p>Esta política vale para o atendimento automático feito pelo perfil do Instagram
+<b>@el_john_john04</b> e pela página <b>Viciados NO Sucesso</b>, mantidos por John Adrian da Silva do Rosário.</p>
+<h2>1. Quais dados são tratados</h2>
+<ul>
+<li>Identificador da conversa fornecido pelo Instagram ou pelo Facebook e o texto das mensagens trocadas.</li>
+<li>Respostas dadas ao raio-x de segurança, gravadas de forma agregada e sem identificação pessoal.</li>
+<li>Número de WhatsApp e nome, quando você escolhe informá-los para receber contato.</li>
+<li>Dados do pagamento processado pelo Mercado Pago (identificador da transação e valor). Não recebemos número de cartão nem senha.</li>
+</ul>
+<h2>2. Para que servem</h2>
+<p>Responder mensagens, entregar o material adquirido, cumprir obrigações legais e contabilizar resultados do atendimento.</p>
+<h2>3. Base legal</h2>
+<p>Execução de contrato e legítimo interesse para o atendimento (art. 7º, V e IX, da Lei 13.709/2018). Respostas do raio-x são gravadas
+sem identificação e usadas apenas de forma agregada.</p>
+<h2>4. Com quem são compartilhados</h2>
+<p>Com a Meta Platforms (mensagens), com o Mercado Pago (pagamento) e com o provedor de hospedagem e banco de dados usado pelo serviço.
+Não vendemos dados.</p>
+<h2>5. Por quanto tempo</h2>
+<p>Mensagens por até 12 meses; registros de compra pelo prazo fiscal aplicável. Depois disso, são apagados ou anonimizados.</p>
+<h2>6. Seus direitos</h2>
+<p>Você pode pedir acesso, correção ou exclusão dos seus dados, e também encerrar o atendimento a qualquer momento
+escrevendo "parar" na conversa. Pedidos pelo e-mail <a href="mailto:{email}">{email}</a>.</p>
+<h2>7. Atendimento automático</h2>
+<p>As respostas são geradas por um sistema automático com supervisão humana. O conteúdo é informativo e não é parecer jurídico.</p>
+<h2>8. Exclusão de dados do Facebook</h2>
+<p>Para apagar os dados vindos do Instagram ou do Facebook, envie o pedido para <a href="mailto:{email}">{email}</a>
+com o nome do perfil usado na conversa. A exclusão é feita em até 15 dias.</p>
+</body></html>""")
 
 
 @app.get("/healthz")
@@ -419,14 +642,17 @@ async def mp_webhook(request: Request) -> dict:
         return {"recebido": True, "duplicado": True}
 
     pagamento.registrar_compra(referencia, recurso, float(info.get("transaction_amount") or 0))
+    agenda.cancelar(plataforma, remetente)
+    link_manual = pagamento.link_entrega(referencia)
     texto = (
         "Pagamento confirmado, companheiro. Aqui está o Método Pracinha — manual analítico: "
-        f"{pagamento.link_entrega(referencia)} — o link vale 24 horas."
+        f"{link_manual} — o link vale 24 horas."
     )
-    if plataforma == "messenger":
-        await send_messenger(os.environ.get("PAGE_ID", ""), remetente, texto)
-    else:
-        await send_dm(os.environ.get("IG_ID", "me"), remetente, texto)
+    enviar = send_messenger if plataforma == "messenger" else send_dm
+    conta = os.environ.get("PAGE_ID", "") if plataforma == "messenger" else os.environ.get("IG_ID", "me")
+    if not await enviar_arquivo(plataforma, remetente, link_manual):
+        await enviar(conta, remetente, texto)
+    await _oferecer_auditoria(plataforma, remetente)
     print(f"[mp] manual entregue para {referencia}", flush=True)
     return {"recebido": True, "entregue": True}
 

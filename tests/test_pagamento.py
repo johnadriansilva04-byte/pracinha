@@ -21,6 +21,11 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setattr(app_module, "_rate", {})
     monkeypatch.setattr(app_module, "_recent", {})
     monkeypatch.setattr(app_module, "_muted", {})
+
+    async def sem_anexo(platform, sender, url):
+        return False
+
+    monkeypatch.setattr(app_module, "enviar_arquivo", sem_anexo)
     return TestClient(app_module.app)
 
 

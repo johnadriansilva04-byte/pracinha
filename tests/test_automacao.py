@@ -1,0 +1,209 @@
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+import agenda
+import app as app_module
+import banco
+import pagamento
+import vendas
+
+
+@pytest.fixture
+def client(monkeypatch, tmp_path):
+    monkeypatch.setenv("META_VERIFY_TOKEN", "tok")
+    monkeypatch.setenv("IG_ACCESS_TOKEN", "ig-token")
+    monkeypatch.setenv("IG_ID", "17841400000000000")
+    monkeypatch.setenv("PUBLIC_URL", "https://exemplo.test")
+    monkeypatch.delenv("MODEL_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("FALLBACK_REPLY", raising=False)
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    monkeypatch.delenv("ALERTA_WEBHOOK", raising=False)
+    monkeypatch.delenv("APP_SECRET", raising=False)
+    monkeypatch.setattr(agenda, "ARQUIVO", tmp_path / "agenda.jsonl")
+    monkeypatch.setattr(vendas, "LEADS", tmp_path / "leads.jsonl")
+    monkeypatch.setattr(pagamento, "COMPRAS", tmp_path / "compras.jsonl")
+    monkeypatch.setattr(app_module, "_seen_mids", type(app_module._seen_mids)())
+    monkeypatch.setattr(app_module, "_history", {})
+    monkeypatch.setattr(app_module, "_rate", {})
+    monkeypatch.setattr(app_module, "_recent", {})
+    monkeypatch.setattr(app_module, "_muted", {})
+    monkeypatch.setattr(app_module, "_esperando_zap", {})
+    return TestClient(app_module.app)
+
+
+@pytest.fixture
+def graph_calls(monkeypatch, client):
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json={"message_id": "y"})
+
+    monkeypatch.setattr(app_module, "_http", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    return calls
+
+
+def dm_payload(mid="mid.1", text="Oi", **extra):
+    return {
+        "object": "instagram",
+        "entry": [
+            {
+                "id": "17841400000000000",
+                "messaging": [
+                    {
+                        "sender": {"id": "987654321"},
+                        "recipient": {"id": "17841400000000000"},
+                        "timestamp": 1700000000,
+                        "message": {"mid": mid, "text": text, **extra},
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def test_agenda_entrega_na_hora_certa(monkeypatch, tmp_path):
+    monkeypatch.setattr(agenda, "ARQUIVO", tmp_path / "agenda.jsonl")
+    agenda.agendar("instagram", "1", "follow_up", "oi", 0)
+    agenda.agendar("instagram", "1", "pix", "link {link}", 600, dado="https://mp.test/x")
+
+    assert [i["tipo"] for i in agenda.pendentes()] == ["follow_up"]
+    item = agenda.pendentes()[0]
+    agenda.marcar_feito(item)
+    assert agenda.pendentes() == []
+
+
+def test_agenda_nao_duplica_o_mesmo_lembrete(monkeypatch, tmp_path):
+    monkeypatch.setattr(agenda, "ARQUIVO", tmp_path / "agenda.jsonl")
+    agenda.agendar("instagram", "1", "follow_up", "primeiro", 0)
+    agenda.agendar("instagram", "1", "follow_up", "segundo", 0)
+    assert [i["texto"] for i in agenda.pendentes()] == ["segundo"]
+
+
+def test_agenda_cancela_quando_a_pessoa_compra(monkeypatch, tmp_path):
+    monkeypatch.setattr(agenda, "ARQUIVO", tmp_path / "agenda.jsonl")
+    agenda.agendar("instagram", "1", "follow_up", "oi", 0)
+    agenda.agendar("instagram", "1", "pix", "link", 0)
+    agenda.cancelar("instagram", "1")
+    assert agenda.pendentes() == []
+
+
+def test_banco_sem_supabase_grava_no_arquivo(tmp_path, monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    arquivo = tmp_path / "leads.jsonl"
+    assert banco.inserir("leads", {"contato": "1"}, arquivo) is False
+    assert json.loads(arquivo.read_text().strip())["contato"] == "1"
+    assert banco.listar("leads") is None
+
+
+def test_lead_fica_guardado(client, graph_calls, monkeypatch):
+    monkeypatch.setenv("KIT_PRECO_VALOR", "49,99")
+    client.post("/webhook", json=dm_payload(mid="mid.lead", text="quanto custa o manual?"))
+
+    leads = [json.loads(l) for l in vendas.LEADS.read_text().splitlines()]
+    assert leads and leads[0]["motivo"] == "intencao_compra"
+    assert "whatsapp" in leads[0]
+
+
+def test_oferta_manda_capa_botao_e_pede_whatsapp(client, graph_calls, monkeypatch):
+    monkeypatch.setenv("KIT_PRECO_VALOR", "49,99")
+    monkeypatch.setenv("MP_ACCESS_TOKEN", "token")
+    monkeypatch.setattr(pagamento, "criar_link", lambda plataforma, pessoa: "https://mp.test/pagar")
+
+    client.post("/webhook", json=dm_payload(mid="mid.oferta", text="quanto custa o manual?"))
+
+    corpos = [json.loads(call.content) for call in graph_calls]
+    imagem = [c for c in corpos if c["message"].get("attachment", {}).get("type") == "image"]
+    botoes = [c for c in corpos if c["message"].get("attachment", {}).get("type") == "template"]
+    assert imagem and imagem[0]["message"]["attachment"]["payload"]["url"] == "https://exemplo.test/capa.png"
+    assert botoes and botoes[0]["message"]["attachment"]["payload"]["buttons"][0]["url"] == "https://mp.test/pagar"
+    assert any(app_module.ZAP_PEDIDO in (c["message"].get("text") or "") for c in corpos)
+
+    lembretes = agenda._ler()
+    assert {i["tipo"] for i in lembretes} == {"follow_up", "pix"}
+
+
+def test_whatsapp_informado_vira_lead(client, graph_calls, monkeypatch):
+    monkeypatch.setenv("KIT_PRECO_VALOR", "49,99")
+    monkeypatch.setenv("MP_ACCESS_TOKEN", "token")
+    monkeypatch.setattr(pagamento, "criar_link", lambda plataforma, pessoa: "https://mp.test/pagar")
+
+    client.post("/webhook", json=dm_payload(mid="mid.1", text="quanto custa o manual?"))
+    client.post("/webhook", json=dm_payload(mid="mid.2", text="meu zap é (48) 99999-8888"))
+
+    leads = [json.loads(l) for l in vendas.LEADS.read_text().splitlines()]
+    assert any(lead.get("whatsapp") == "48999998888" for lead in leads)
+    assert "987654321" not in app_module._esperando_zap
+
+
+def test_resposta_de_story_e_respondida(client, graph_calls):
+    payload = dm_payload(mid="mid.story", text="gostei disso")
+    payload["entry"][0]["messaging"][0]["message"]["reply_to"] = {"story": {"url": "https://cdn.test/x.jpg", "id": "1"}}
+    client.post("/webhook", json=payload)
+    assert len(graph_calls) == 1
+
+
+def test_menu_do_direct_abre_o_fluxo(client, graph_calls):
+    payload = {
+        "object": "instagram",
+        "entry": [
+            {
+                "id": "17841400000000000",
+                "messaging": [
+                    {
+                        "sender": {"id": "987654321"},
+                        "recipient": {"id": "17841400000000000"},
+                        "timestamp": 1700000000,
+                        "postback": {"mid": "mid.menu", "payload": "MENU_METODO", "title": "Ver o manual"},
+                    }
+                ],
+            }
+        ],
+    }
+    client.post("/webhook", json=payload)
+    assert len(graph_calls) == 1
+
+
+def test_capa_e_politica_estao_no_ar(client):
+    capa = client.get("/capa.png")
+    assert capa.status_code == 200 and capa.headers["content-type"] == "image/png"
+    politica = client.get("/privacidade")
+    assert politica.status_code == 200 and "Política de Privacidade" in politica.text
+
+
+def test_entrega_manda_anexo_e_oferece_auditoria(client, monkeypatch):
+    enviados = []
+
+    async def sem_anexo(platform, sender, url):
+        return False
+
+    async def fake_send(account_id, igsid, text):
+        enviados.append(text)
+        return None
+
+    monkeypatch.setattr(app_module, "enviar_arquivo", sem_anexo)
+    monkeypatch.setattr(app_module, "send_dm", fake_send)
+    monkeypatch.setenv("MP_WEBHOOK_SECRET", "segredo")
+    monkeypatch.setenv("OFFER_AUDITORIA_PRECO", "R$ 497")
+    monkeypatch.setattr(
+        pagamento,
+        "buscar_pagamento",
+        lambda pid: {"status": "approved", "external_reference": "instagram:987", "transaction_amount": 49.99},
+    )
+    import hashlib
+    import hmac
+
+    manifesto = "id:77;request-id:req-1;ts:1700000000;"
+    v1 = hmac.new(b"segredo", manifesto.encode(), hashlib.sha256).hexdigest()
+    cabecalhos = {"x-signature": f"ts=1700000000,v1={v1}", "x-request-id": "req-1"}
+
+    client.post("/mp/webhook?data.id=77", json={"type": "payment", "data": {"id": "77"}}, headers=cabecalhos)
+
+    assert any("manual analítico" in texto for texto in enviados)
+    assert any("R$ 497" in texto for texto in enviados)
+    assert agenda.pendentes() == []

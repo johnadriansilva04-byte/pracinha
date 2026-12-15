@@ -5,6 +5,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+import banco
 import pagamento
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", str(Path(__file__).parent)))
@@ -54,13 +55,13 @@ def bloco_oferta() -> str:
     )
 
 
-def registrar_lead(platform: str, sender: str, texto: str, motivo: str) -> None:
+def registrar_lead(platform: str, sender: str, texto: str, motivo: str, whatsapp: str = "") -> None:
     linha = {
         "quando": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "plataforma": platform,
         "contato": sender,
         "motivo": motivo,
         "texto": (texto or "")[:400],
+        "whatsapp": whatsapp,
     }
-    with LEADS.open("a", encoding="utf-8") as arquivo:
-        arquivo.write(json.dumps(linha, ensure_ascii=False) + "\n")
+    banco.inserir("leads", linha, LEADS)

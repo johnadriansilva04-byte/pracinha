@@ -10,6 +10,8 @@ from pathlib import Path
 
 import httpx
 
+import banco
+
 MP_API = "https://api.mercadopago.com"
 DATA_DIR = Path(os.environ.get("DATA_DIR", str(Path(__file__).parent)))
 COMPRAS = DATA_DIR / "compras.jsonl"
@@ -117,15 +119,10 @@ def buscar_pagamento(payment_id: str) -> dict | None:
 
 
 def ja_processado(payment_id: str) -> bool:
-    if not COMPRAS.exists():
-        return False
-    for linha in COMPRAS.read_text(encoding="utf-8").splitlines():
-        try:
-            if json.loads(linha).get("pagamento") == payment_id:
-                return True
-        except json.JSONDecodeError:
-            continue
-    return False
+    if any(item.get("pagamento") == payment_id for item in banco.linhas_locais(COMPRAS)):
+        return True
+    remoto = banco.listar("compras", f"select=pagamento&pagamento=eq.{payment_id}&limit=1")
+    return bool(remoto)
 
 
 def registrar_compra(referencia: str, payment_id: str, valor: float) -> None:
@@ -135,8 +132,7 @@ def registrar_compra(referencia: str, payment_id: str, valor: float) -> None:
         "pagamento": payment_id,
         "valor": valor,
     }
-    with COMPRAS.open("a", encoding="utf-8") as arquivo:
-        arquivo.write(json.dumps(linha, ensure_ascii=False) + "\n")
+    banco.inserir("compras", linha, COMPRAS)
 
 
 def _assinatura_entrega(referencia: str, expira: int) -> str:

@@ -56,6 +56,21 @@ async def _contar(tabela: str) -> int:
         return 0
 
 
+async def _funil() -> dict[str, float]:
+    """Quantas conversas viram pedido de preço e quantas viram compra."""
+    leads = await _contar("leads")
+    compras = await _contar("compras")
+    linhas = await _linhas("compras", {"select": "valor", "limit": "1000"}) or []
+    receita = 0.0
+    for linha in linhas:
+        try:
+            receita += float(linha.get("valor") or 0)
+        except (TypeError, ValueError):
+            continue
+    conversao = round(100 * compras / leads) if leads else 0
+    return {"leads": leads, "compras": compras, "receita": receita, "conversao": conversao}
+
+
 async def _conversas(limite: int = 40) -> list[dict]:
     linhas = await _linhas(
         "mensagens",
@@ -158,6 +173,7 @@ async def render() -> str:
     conversas = await _conversas()
     raio_x = await _raio_x()
     numeros = await _laboratorio()
+    funil = await _funil()
 
     total_respostas = len(raio_x)
     em_risco = sum(1 for linha in raio_x if linha.get("risco"))
@@ -168,6 +184,9 @@ async def render() -> str:
             _cartao("respostas do raio-x", total_respostas, "guardadas no banco"),
             _cartao("em risco", em_risco, f"{round(100 * em_risco / total_respostas) if total_respostas else 0}% dos que responderam"),
             _cartao("termômetro", pesquisa.termometro(raio_x)["estado"], "do cidadão"),
+            _cartao("pediram preço", funil["leads"], "leads registrados"),
+            _cartao("compraram", funil["compras"], f"{funil['conversao']}% dos que pediram"),
+            _cartao("receita", f"R$ {funil['receita']:.2f}".replace(".", ","), "manual analítico"),
         ]
     )
 
