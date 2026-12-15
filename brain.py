@@ -4,6 +4,9 @@ import os
 
 from openai import AsyncOpenAI
 
+from acervo import buscar as buscar_acervo
+from acervo import como_contexto
+
 DEFAULT_PROMPT = (
     "You are the assistant of a small business. Answer the customer in Brazilian "
     "Portuguese, in at most 3 short sentences, in a friendly and objective tone. "
@@ -37,6 +40,14 @@ def _fallback_reply(channel: str) -> str:
     return os.environ.get("FALLBACK_REPLY") or f"Recebemos sua mensagem no {channel} e já vamos responder. Obrigado!"
 
 
+async def _contexto_do_acervo(text: str) -> str:
+    try:
+        return como_contexto(await buscar_acervo(text))
+    except Exception as exc:  # acervo fora do ar não pode derrubar o atendimento
+        print(f"[brain] acervo indisponivel: {exc}", flush=True)
+        return ""
+
+
 async def generate_reply(
     text: str, channel: str = "instagram", history: list[dict] | None = None
 ) -> str:
@@ -45,7 +56,12 @@ async def generate_reply(
         return _fallback_reply(channel)
     client, model = configured
 
-    messages = [{"role": "system", "content": os.environ.get("BUSINESS_PROMPT", DEFAULT_PROMPT)}]
+    contexto = await _contexto_do_acervo(text)
+    system = os.environ.get("BUSINESS_PROMPT", DEFAULT_PROMPT)
+    if contexto:
+        system = f"{system}\n\n{contexto}"
+
+    messages = [{"role": "system", "content": system}]
     messages.extend(history or [])
     messages.append({"role": "user", "content": text})
 
