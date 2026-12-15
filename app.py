@@ -5,6 +5,9 @@ professional account, or messages the Facebook Page. The reply goes back
 through the Instagram Messaging API or the Messenger Platform.
 """
 
+import hashlib
+import hmac
+import json
 import os
 import time
 from collections import deque
@@ -448,9 +451,20 @@ async def verify(request: Request) -> Response:
     return _verify(request)
 
 
+def _assinatura_valida(corpo: bytes, cabecalho: str, segredo: str) -> bool:
+    esperado = "sha256=" + hmac.new(segredo.encode(), corpo, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(esperado, cabecalho)
+
+
 @app.post("/webhook")
 async def webhook(request: Request) -> dict:
-    body = await request.json()
+    corpo = await request.body()
+    segredo = (os.environ.get("APP_SECRET") or "").strip()
+    if segredo:
+        cabecalho = request.headers.get("X-Hub-Signature-256", "")
+        if not _assinatura_valida(corpo, cabecalho, segredo):
+            raise HTTPException(status_code=403, detail="assinatura invalida")
+    body = json.loads(corpo or b"{}")
     for entry in body.get("entry", []):
         account_id = entry.get("id") or os.environ.get("IG_ID", "me")
 

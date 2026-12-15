@@ -317,3 +317,22 @@ def test_verificacao_aceita_barra_no_fim_e_espaco_no_token(client, monkeypatch):
     params = {"hub.mode": "subscribe", "hub.challenge": "123", "hub.verify_token": " tok "}
     assert client.get("/webhook", params=params).text == "123"
     assert client.get("/webhook/", params=params).text == "123"
+
+
+def test_webhook_recusa_quem_nao_tem_a_assinatura_da_meta(client, graph_calls, monkeypatch):
+    import hashlib
+    import hmac
+    import json as jsonlib
+
+    monkeypatch.setenv("APP_SECRET", "segredo-do-app")
+    corpo = jsonlib.dumps(dm_payload()).encode()
+
+    assert client.post("/webhook", content=corpo).status_code == 403
+    assert graph_calls == []
+
+    ruim = "sha256=" + hmac.new(b"outro", corpo, hashlib.sha256).hexdigest()
+    assert client.post("/webhook", content=corpo, headers={"X-Hub-Signature-256": ruim}).status_code == 403
+
+    bom = "sha256=" + hmac.new(b"segredo-do-app", corpo, hashlib.sha256).hexdigest()
+    assert client.post("/webhook", content=corpo, headers={"X-Hub-Signature-256": bom}).status_code == 200
+    assert len(graph_calls) == 1
