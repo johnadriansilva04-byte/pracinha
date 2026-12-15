@@ -709,7 +709,10 @@ async function telaPosts() {
     '<textarea id="legenda" placeholder="legenda do post" style="width:100%;margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:14px/1.4 ui-sans-serif;padding:11px 12px;min-height:70px"></textarea>' +
     '<div class="compor-linha"><span id="status-post">foto + legenda; horário opcional abaixo</span>' +
     '<input id="quando" type="datetime-local" style="background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:13px/1 ui-sans-serif;padding:9px">' +
-    '<button id="enviar-post" type="button">jogar na fila</button></div></div></div>' +
+    '<button id="enviar-post" type="button">jogar na fila</button></div></div>' +
+    '<div class="compor-linha" style="margin-top:10px"><span style="color:var(--muted);font-size:13px">' +
+    'série automática: lê a notícia do dia, escreve a pergunta e desenha o card</span>' +
+    '<button id="gerar-questao" type="button">gerar questão do dia</button></div></div>' +
     '<h2>Fila e histórico (' + itens.length + ')</h2><div class="lista">' +
     (itens.length ? itens.map(linha).join('') : '<p class="vazio">Nenhum post ainda. Joga o primeiro acima.</p>') + '</div>';
   const botao = document.getElementById('enviar-post');
@@ -742,6 +745,19 @@ async function telaPosts() {
       status.textContent = j.erro || 'não deu pra agendar';
     } catch (e) { status.textContent = 'falhou: ' + e.message; }
     botao.disabled = false;
+  };
+  const bq = document.getElementById('gerar-questao');
+  if (bq) bq.onclick = async function () {
+    bq.disabled = true;
+    bq.textContent = 'montando…';
+    try {
+      const r = await fetch('/painel/questao?chave=' + encodeURIComponent(chave), { method: 'POST' });
+      const j = await r.json();
+      if (!j.ok) { status.textContent = j.erro || 'não deu pra montar a questão'; bq.disabled = false; bq.textContent = 'gerar questão do dia'; return; }
+      desenhar(); return;
+    } catch (e) { status.textContent = 'falhou: ' + e.message; }
+    bq.disabled = false;
+    bq.textContent = 'gerar questão do dia';
   };
   tela.querySelectorAll('.acao').forEach(function (b) {
     b.onclick = async function () {

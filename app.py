@@ -30,6 +30,7 @@ import pagamento
 import painel
 import palavras
 import posts
+import questao
 import pesquisa
 import seguranca
 import vendas
@@ -1077,8 +1078,31 @@ async def tique_posts(request: Request) -> dict:
     esperada = (os.environ.get("POSTS_SEGREDO") or "").strip()
     if esperada and not hmac.compare_digest(chave, esperada):
         raise HTTPException(status_code=403, detail="chave invalida")
+    await _questao_do_dia()
     await _processar_posts()
     return {"ok": True, "pendentes": len(posts.pendentes())}
+
+
+async def _questao_do_dia() -> None:
+    if (os.environ.get("QUESTAO_AUTO") or "1").strip() == "0":
+        return
+    try:
+        pronto = await questao.do_dia()
+        if pronto:
+            print(f"[questao] agendada: {pronto['pergunta'][:60]}", flush=True)
+    except Exception as exc:
+        print(f"[questao] não deu para montar a questão do dia: {exc}", flush=True)
+
+
+@app.post("/painel/questao")
+async def painel_questao(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    try:
+        pronto = await questao.gerar_e_agendar()
+    except Exception as exc:
+        return {"ok": False, "erro": str(exc)}
+    return {"ok": True, **pronto}
 
 
 @app.post("/painel/posts")

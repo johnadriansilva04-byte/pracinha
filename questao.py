@@ -1,0 +1,274 @@
+"""A Questão do Dia: pega a notícia, formula a pergunta e desenha o card."""
+
+import io
+import json
+import os
+import random
+import re
+import time
+import uuid
+import xml.etree.ElementTree as ET
+from datetime import datetime
+from pathlib import Path
+
+import httpx
+from PIL import Image, ImageDraw, ImageFont
+
+import brain
+import posts
+
+FONTES = (
+    ("G1", "https://g1.globo.com/rss/g1/"),
+    ("BBC Brasil", "https://feeds.bbci.co.uk/portuguese/rss.xml"),
+    ("CNN Brasil", "https://www.cnnbrasil.com.br/feed/"),
+)
+FONTES_DIR = Path(__file__).with_name("assets") / "fontes"
+COFRE, OBJETO = "docs", "questoes.json"
+KICKER = "A QUESTÃO DO DIA"
+RODAPE = "Dr. John A. da Silva do Rosário · pracinha.onrender.com"
+LARGURA = ALTURA = 1080
+
+INSTRUCAO = """Você escreve o card "A Questão do Dia" do perfil Viciados NO Sucesso.
+
+Recebe uma notícia e devolve SOMENTE um JSON, sem comentário:
+{"pergunta": "...", "legenda": "..."}
+
+pergunta: uma única pergunta curta (máximo 110 caracteres), em português do Brasil,
+que qualquer pessoa entenda sem ler a notícia. Tem que dar vontade de responder.
+Nada de citar o veículo, a data ou "segundo a pesquisa".
+
+legenda: de 3 a 4 linhas curtas. A primeira situa o assunto em uma frase, a segunda
+repete a pergunta, a terceira chama pra responder nos comentários e lembra que o
+manual completo está no link da bio. Sem emoji, sem hashtag, sem jargão.
+
+Estilo: direto, seco, de quem já viu muita coisa. Nada de sensacionalismo e nada de
+ataque a pessoa, partido ou empresa."""
+
+
+def _chave() -> tuple[str, str]:
+    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
+    return url, chave
+
+
+def _noticias() -> list[dict]:
+    """Lê os feeds e devolve manchetes com link e resumo."""
+    itens = []
+    for fonte, endereco in FONTES:
+        try:
+            resposta = httpx.get(endereco, timeout=20, follow_redirects=True)
+            if resposta.status_code != 200:
+                continue
+            raiz = ET.fromstring(resposta.content)
+        except Exception:
+            continue
+        for item in raiz.iter("item"):
+            titulo = (item.findtext("title") or "").strip()
+            link = (item.findtext("link") or "").strip()
+            resumo = re.sub(r"<[^>]+>", " ", item.findtext("description") or "").strip()
+            if titulo and link:
+                itens.append({"fonte": fonte, "titulo": titulo, "link": link, "resumo": resumo[:400]})
+    random.shuffle(itens)
+    return itens
+
+
+def _memoria() -> dict:
+    url, chave = _chave()
+    if not (url and chave):
+        return {}
+    try:
+        resposta = httpx.get(
+            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
+            headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
+            # o Storage serve cópia velha do CDN; o parâmetro novo fura esse cache
+            params={"t": uuid.uuid4().hex},
+            timeout=15,
+        )
+        if resposta.status_code == 200:
+            dados = resposta.json()
+            return dados if isinstance(dados, dict) else {}
+    except Exception:
+        pass
+    return {}
+
+
+def _guardar_memoria(dados: dict) -> None:
+    url, chave = _chave()
+    if not (url and chave):
+        return
+    try:
+        httpx.post(
+            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
+            headers={
+                "apikey": chave,
+                "Authorization": f"Bearer {chave}",
+                "Content-Type": "application/json",
+                "x-upsert": "true",
+            },
+            content=json.dumps(dados).encode(),
+            timeout=15,
+        )
+    except Exception:
+        pass
+
+
+def _ja_usou(link: str) -> bool:
+    return link in (_memoria().get("links") or [])
+
+
+def _marcar_usado(link: str) -> None:
+    dados = _memoria()
+    links = [l for l in (dados.get("links") or []) if l != link]
+    links.append(link)
+    dados["links"] = links[-300:]
+    _guardar_memoria(dados)
+
+
+def _escolher_noticia() -> dict | None:
+    for noticia in _noticias():
+        if not _ja_usou(noticia["link"]):
+            return noticia
+    return None
+
+
+def _limpar(texto: str) -> str:
+    return re.sub(r"\s+", " ", (texto or "")).strip().strip('"')
+
+
+def _ler_json(bruto: str) -> dict:
+    try:
+        return json.loads(bruto[bruto.index("{") : bruto.rindex("}") + 1])
+    except Exception:
+        return {}
+
+
+async def _formular(noticia: dict) -> dict:
+    cliente = brain._client()
+    if cliente is None:
+        raise RuntimeError("sem modelo configurado (CF_API_TOKEN ou MODEL_API_KEY)")
+    modelo, nome = cliente
+    pedido = (
+        f"Fonte: {noticia['fonte']}\n"
+        f"Manchete: {noticia['titulo']}\n"
+        f"Resumo: {noticia['resumo']}"
+    )
+    resposta = await modelo.chat.completions.create(
+        model=nome,
+        temperature=0.7,
+        max_tokens=400,
+        messages=[
+            {"role": "system", "content": INSTRUCAO},
+            {"role": "user", "content": pedido},
+        ],
+    )
+    dados = _ler_json(resposta.choices[0].message.content or "")
+    pergunta = _limpar(dados.get("pergunta", ""))
+    legenda = (dados.get("legenda") or "").strip()
+    if not pergunta:
+        raise RuntimeError("o modelo não devolveu pergunta")
+    return {"pergunta": pergunta, "legenda": legenda}
+
+
+def _fonte(nome: str, tamanho: int) -> ImageFont.FreeTypeFont:
+    caminho = FONTES_DIR / nome
+    if caminho.exists():
+        return ImageFont.truetype(str(caminho), tamanho)
+    return ImageFont.load_default(size=tamanho)
+
+
+def _quebrar(texto: str, fonte, largura: int, desenho: ImageDraw.ImageDraw) -> list[str]:
+    linhas, atual = [], ""
+    for palavra in texto.split():
+        teste = f"{atual} {palavra}".strip()
+        if desenho.textlength(teste, font=fonte) <= largura or not atual:
+            atual = teste
+        else:
+            linhas.append(atual)
+            atual = palavra
+    if atual:
+        linhas.append(atual)
+    return linhas
+
+
+def _card(pergunta: str, kicker: str = KICKER) -> bytes:
+    imagem = Image.new("RGB", (LARGURA, ALTURA), "#0b0f0c")
+    desenho = ImageDraw.Draw(imagem)
+    desenho.rectangle([28, 28, LARGURA - 28, ALTURA - 28], outline="#1f7a44", width=3)
+
+    fonte_kicker = _fonte("DejaVuSans-Bold.ttf", 34)
+    desenho.text((84, 96), kicker.upper(), font=fonte_kicker, fill="#3ddc84")
+
+    margem = 84
+    util = LARGURA - 2 * margem
+    tamanho = 92
+    while tamanho > 40:
+        fonte = _fonte("DejaVuSans-Bold.ttf", tamanho)
+        linhas = _quebrar(pergunta, fonte, util, desenho)
+        if len(linhas) <= 7:
+            break
+        tamanho -= 4
+    altura_linha = int(tamanho * 1.22)
+    total = altura_linha * len(linhas)
+    y = (ALTURA - total) // 2
+    for linha in linhas:
+        desenho.text((margem, y), linha, font=fonte, fill="#f4f7f5")
+        y += altura_linha
+
+    fonte_rodape = _fonte("DejaVuSans.ttf", 28)
+    desenho.text((margem, ALTURA - 120), RODAPE, font=fonte_rodape, fill="#8a9a90")
+
+    saida = io.BytesIO()
+    imagem.save(saida, format="PNG", optimize=True)
+    return saida.getvalue()
+
+
+def _subir(png: bytes) -> str:
+    url, chave = _chave()
+    if not (url and chave):
+        raise RuntimeError("Supabase não configurado")
+    nome = f"questao-{int(time.time())}.png"
+    cabecalhos = {"apikey": chave, "Authorization": f"Bearer {chave}", "Content-Type": "image/png"}
+    subida = httpx.post(
+        f"{url}/storage/v1/object/posts/{nome}", headers={**cabecalhos, "x-upsert": "true"}, content=png, timeout=60
+    )
+    if subida.status_code >= 300:
+        raise RuntimeError(f"upload falhou {subida.status_code}: {subida.text[:150]}")
+    return f"{url}/storage/v1/object/public/posts/{nome}"
+
+
+async def gerar() -> dict:
+    """Monta a questão do dia sem agendar: devolve imagem, pergunta e legenda."""
+    noticia = _escolher_noticia()
+    if noticia is None:
+        raise RuntimeError("nenhuma notícia nova nos feeds")
+    texto = await _formular(noticia)
+    png = _card(texto["pergunta"])
+    url = _subir(png)
+    _marcar_usado(noticia["link"])
+    legenda = texto["legenda"] or texto["pergunta"]
+    return {
+        "imagem": url,
+        "pergunta": texto["pergunta"],
+        "legenda": legenda,
+        "fonte": noticia["fonte"],
+        "link": noticia["link"],
+    }
+
+
+async def gerar_e_agendar(quando: str | None = None) -> dict:
+    pronto = await gerar()
+    item = posts.agendar(pronto["imagem"], pronto["legenda"], quando)
+    return {**pronto, "post": item}
+
+
+async def do_dia(quando: str | None = None) -> dict | None:
+    """Uma questão por dia: se já saiu hoje, não repete."""
+    hoje = posts._agora().date().isoformat()
+    dados = _memoria()
+    if dados.get("ultimo_dia") == hoje:
+        return None
+    pronto = await gerar_e_agendar(quando)
+    dados = _memoria()
+    dados["ultimo_dia"] = hoje
+    _guardar_memoria(dados)
+    return pronto

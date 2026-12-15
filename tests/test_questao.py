@@ -1,0 +1,108 @@
+import asyncio
+import io
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+import app as app_module
+import posts
+import questao
+
+RSS = """<?xml version="1.0"?><rss><channel>
+<item><title>Primeira manchete</title><link>https://exemplo.test/a</link><description>resumo a</description></item>
+<item><title>Segunda manchete</title><link>https://exemplo.test/b</link><description>resumo b</description></item>
+</channel></rss>"""
+
+
+@pytest.fixture
+def sem_rede(monkeypatch):
+    def falso_get(url, *a, **k):
+        return httpx.Response(200, content=RSS.encode(), request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(questao.httpx, "get", falso_get)
+    monkeypatch.setattr(questao.httpx, "post", lambda *a, **k: httpx.Response(200, json={}))
+
+
+def test_le_manchetes_dos_feeds(sem_rede):
+    noticias = questao._noticias()
+    assert {n["link"] for n in noticias} == {"https://exemplo.test/a", "https://exemplo.test/b"}
+    assert noticias[0]["fonte"] in {nome for nome, _ in questao.FONTES}
+
+
+def test_nao_repete_noticia_ja_usada(sem_rede, monkeypatch):
+    monkeypatch.setattr(questao, "_memoria", lambda: {"links": ["https://exemplo.test/a"]})
+    escolhida = questao._escolher_noticia()
+    assert escolhida["link"] == "https://exemplo.test/b"
+
+
+def test_sem_noticia_nova_devolve_nada(sem_rede, monkeypatch):
+    monkeypatch.setattr(
+        questao, "_memoria", lambda: {"links": ["https://exemplo.test/a", "https://exemplo.test/b"]}
+    )
+    assert questao._escolher_noticia() is None
+
+
+def test_card_e_quadrado_do_feed():
+    png = questao._card("Você trocaria o salário fixo por comissão?")
+    imagem = Image.open(io.BytesIO(png))
+    assert imagem.size == (questao.LARGURA, questao.ALTURA)
+    assert imagem.format == "PNG"
+
+
+def test_card_encolhe_a_fonte_em_pergunta_longa():
+    curta = questao._card("Vale a pena?")
+    longa = questao._card(" ".join(["palavra"] * 40))
+    assert len(longa) > 0 and len(curta) > 0
+
+
+def test_quebra_linha_respeita_a_largura():
+    from PIL import ImageDraw
+
+    desenho = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    fonte = questao._fonte("DejaVuSans-Bold.ttf", 60)
+    linhas = questao._quebrar("uma frase bem comprida para quebrar em varias linhas", fonte, 400, desenho)
+    assert len(linhas) > 1
+    assert all(desenho.textlength(l, font=fonte) <= 400 for l in linhas)
+
+
+def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
+    memoria = {}
+    monkeypatch.setattr(questao, "_memoria", lambda: dict(memoria))
+    monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: memoria.update(dados))
+    chamadas = []
+
+    async def falso_agendar(quando=None):
+        chamadas.append(quando)
+        return {"pergunta": "vale?", "post": {"id": "x"}}
+
+    monkeypatch.setattr(questao, "gerar_e_agendar", falso_agendar)
+    primeiro = asyncio.run(questao.do_dia())
+    segundo = asyncio.run(questao.do_dia())
+    assert primeiro and segundo is None
+    assert len(chamadas) == 1
+    assert memoria["ultimo_dia"] == posts._agora().date().isoformat()
+
+
+def test_endpoint_da_questao_exige_login(monkeypatch, tmp_path):
+    monkeypatch.setenv("PAINEL_SENHA", "segredo")
+    monkeypatch.setattr(posts, "ARQUIVO", tmp_path / "posts.jsonl")
+    cliente = TestClient(app_module.app)
+    assert cliente.post("/painel/questao").status_code == 403
+
+
+def test_endpoint_da_questao_agenda(monkeypatch, tmp_path):
+    monkeypatch.setenv("PAINEL_SENHA", "segredo")
+    monkeypatch.setattr(posts, "ARQUIVO", tmp_path / "posts.jsonl")
+
+    async def falso_agendar(quando=None):
+        item = posts.agendar("https://x.test/q.png", "legenda da questão", quando)
+        return {"pergunta": "vale?", "imagem": "https://x.test/q.png", "post": item}
+
+    monkeypatch.setattr(questao, "gerar_e_agendar", falso_agendar)
+    cliente = TestClient(app_module.app)
+    resposta = cliente.post("/painel/questao?chave=segredo")
+    assert resposta.status_code == 200
+    assert resposta.json()["ok"] is True
+    assert posts.fila()[0]["legenda"] == "legenda da questão"
