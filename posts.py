@@ -246,6 +246,10 @@ def excluir(post_id: str) -> bool:
         return True
 
 
+def marcar_canal(post_id: str, canais: list[str]) -> None:
+    _atualizar(post_id, canais_ok=canais)
+
+
 def marcar_publicado(post_id: str) -> None:
     _atualizar(post_id, status="publicado", publicado_em=_agora().isoformat(timespec="seconds"), erro="")
 

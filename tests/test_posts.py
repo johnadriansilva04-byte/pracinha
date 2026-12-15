@@ -241,3 +241,69 @@ def test_processar_posts_nao_republica_reservado(monkeypatch, fila):
     monkeypatch.setenv("DRY_RUN", "1")
     asyncio.run(app_module._processar_posts())
     assert posts.por_id(item["id"])["status"] == "publicando"
+
+
+def test_publica_no_instagram_e_na_pagina(monkeypatch, fila):
+    passado = (datetime.now(posts.FUSO) - timedelta(hours=1)).isoformat(timespec="seconds")
+    item = posts.agendar("https://x.test/f.png", "nas duas", passado)
+    chamadas = []
+
+    async def fake_ig(_item):
+        chamadas.append("instagram")
+        return "ig-1"
+
+    async def fake_pagina(_item):
+        chamadas.append("pagina")
+        return "fb-1"
+
+    monkeypatch.setattr(app_module, "_publicar_post", fake_ig)
+    monkeypatch.setattr(app_module, "_publicar_na_pagina", fake_pagina)
+    asyncio.run(app_module._processar_posts())
+
+    assert sorted(chamadas) == ["instagram", "pagina"]
+    guardado = posts.por_id(item["id"])
+    assert guardado["status"] == "publicado"
+    assert guardado["canais_ok"] == ["instagram", "pagina"]
+
+
+def test_rede_que_ja_saiu_nao_recebe_o_post_duas_vezes(monkeypatch, fila):
+    passado = (datetime.now(posts.FUSO) - timedelta(hours=1)).isoformat(timespec="seconds")
+    item = posts.agendar("https://x.test/f.png", "so falta a pagina", passado)
+    posts.marcar_canal(item["id"], ["instagram"])
+    chamadas = []
+
+    async def fake_ig(_item):
+        chamadas.append("instagram")
+        return "ig-1"
+
+    async def fake_pagina(_item):
+        chamadas.append("pagina")
+        return "fb-1"
+
+    monkeypatch.setattr(app_module, "_publicar_post", fake_ig)
+    monkeypatch.setattr(app_module, "_publicar_na_pagina", fake_pagina)
+    asyncio.run(app_module._processar_posts())
+
+    assert chamadas == ["pagina"]
+    assert posts.por_id(item["id"])["status"] == "publicado"
+
+
+def test_falha_em_uma_rede_guarda_a_outra_e_marca_erro(monkeypatch, fila):
+    passado = (datetime.now(posts.FUSO) - timedelta(hours=1)).isoformat(timespec="seconds")
+    item = posts.agendar("https://x.test/f.png", "pagina caiu", passado)
+
+    async def fake_ig(_item):
+        return "ig-1"
+
+    async def fake_pagina(_item):
+        raise RuntimeError("Página recusou 500")
+
+    monkeypatch.setattr(app_module, "_publicar_post", fake_ig)
+    monkeypatch.setattr(app_module, "_publicar_na_pagina", fake_pagina)
+    monkeypatch.setattr(app_module, "avisar_falha", lambda *a, **k: asyncio.sleep(0))
+    asyncio.run(app_module._processar_posts())
+
+    guardado = posts.por_id(item["id"])
+    assert guardado["status"] == "erro"
+    assert guardado["canais_ok"] == ["instagram"]
+    assert "Página recusou" in guardado["erro"]

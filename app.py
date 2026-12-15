@@ -356,6 +356,10 @@ async def _esperar_container(container: str, cabecalhos: dict) -> None:
             raise RuntimeError(f"o Instagram recusou a imagem do post ({consulta.text[:150]})")
 
 
+_TOKEN_PAGINA = ""
+PAGINA_PADRAO = "534749136388131"
+
+
 async def _publicar_post(item: dict) -> str:
     """Publica um post no feed pelo Graph API. Devolve o id da mídia ou levanta erro."""
     conta = os.environ.get("IG_ID", "me")
@@ -381,6 +385,48 @@ async def _publicar_post(item: dict) -> str:
     return str(publicado.get("id") or corpo["id"])
 
 
+def _id_da_pagina() -> str:
+    return (os.environ.get("FB_PAGE_ID") or PAGINA_PADRAO).strip()
+
+
+def _canais() -> list[str]:
+    return ["instagram", "pagina"] if _id_da_pagina() else ["instagram"]
+
+
+async def _token_da_pagina() -> str:
+    """O token de sistema não publica como a Página; o token da Página sai dele."""
+    global _TOKEN_PAGINA
+    if _TOKEN_PAGINA:
+        return _TOKEN_PAGINA
+    resposta = await _http.get(
+        f"{GRAPH_URL}/{_id_da_pagina()}",
+        params={"fields": "access_token", "access_token": _access_token()},
+    )
+    corpo = resposta.json() if resposta.status_code < 300 else {}
+    token = (corpo.get("access_token") or "").strip()
+    if not token:
+        raise RuntimeError(f"sem token da Página {resposta.status_code}: {resposta.text[:150]}")
+    _TOKEN_PAGINA = token
+    return token
+
+
+async def _publicar_na_pagina(item: dict) -> str:
+    token = await _token_da_pagina()
+    resposta = await _http.post(
+        f"{GRAPH_URL}/{_id_da_pagina()}/photos",
+        data={
+            "url": item["imagem"],
+            "message": (item.get("legenda") or "")[:5000],
+            "published": "true",
+            "access_token": token,
+        },
+    )
+    corpo = resposta.json() if resposta.headers.get("content-type", "").startswith("application/json") else {}
+    if resposta.status_code >= 300 or not corpo.get("id"):
+        raise RuntimeError(f"Página recusou {resposta.status_code}: {resposta.text[:200]}")
+    return str(corpo["id"])
+
+
 async def _processar_posts() -> None:
     for item in posts.pendentes():
         if not posts.reservar(item["id"]):
@@ -389,19 +435,32 @@ async def _processar_posts() -> None:
             print(f"[posts] DRY_RUN publicaria {item['id']} ({item.get('quando')})", flush=True)
             posts.marcar_publicado(item["id"])
             continue
-        try:
-            media_id = await _publicar_post(item)
-            posts.marcar_publicado(item["id"])
-            print(f"[posts] publicado {item['id']} -> media {media_id}", flush=True)
-        except Exception as exc:
-            posts.marcar_erro(item["id"], str(exc))
-            print(f"[posts] falha ao publicar {item['id']}: {exc}", flush=True)
+        feitos = set(item.get("canais_ok") or [])
+        erros = []
+        for canal in _canais():
+            if canal in feitos:
+                continue
+            try:
+                if canal == "pagina":
+                    marca = await _publicar_na_pagina(item)
+                else:
+                    marca = await _publicar_post(item)
+                feitos.add(canal)
+                posts.marcar_canal(item["id"], sorted(feitos))
+                print(f"[posts] {canal} ok {item['id']} -> {marca}", flush=True)
+            except Exception as exc:
+                erros.append(f"{canal}: {exc}")
+                print(f"[posts] {canal} falhou {item['id']}: {exc}", flush=True)
+        if erros:
+            posts.marcar_erro(item["id"], "; ".join(erros))
             await avisar_falha(
                 "Um post da fila falhou.",
-                f"{item.get('quando')} · {exc}",
+                f"{item.get('quando')} · {'; '.join(erros)}",
                 chave=f"posts:{item['id']}",
                 dica="O post ficou marcado como erro no painel — dá para reenviar pelo botão tentar de novo.",
             )
+        else:
+            posts.marcar_publicado(item["id"])
 
 
 async def _processar_agenda() -> None:
