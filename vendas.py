@@ -5,6 +5,8 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pagamento
+
 DATA_DIR = Path(os.environ.get("DATA_DIR", str(Path(__file__).parent)))
 LEADS = DATA_DIR / "leads.jsonl"
 
@@ -29,6 +31,8 @@ def bloco_oferta() -> str:
     ):
         nome = os.environ.get(f"{chave}_NOME") or rotulo
         preco = os.environ.get(f"{chave}_PRECO")
+        if not preco and chave == "OFFER_KIT" and pagamento.preco() > 0:
+            preco = f"R$ {pagamento.preco():.2f}".replace(".", ",")
         link = os.environ.get(f"{chave}_LINK")
         if preco:
             linha = f"- {nome}: {preco}"

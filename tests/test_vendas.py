@@ -1,5 +1,6 @@
 import json
 
+import pagamento
 import vendas
 
 
@@ -15,8 +16,15 @@ def test_pergunta_comum_nao_e_compra():
 def test_sem_preco_configurado_nao_inventa_valor(monkeypatch):
     for chave in ("OFFER_KIT_PRECO", "OFFER_AUDITORIA_PRECO", "OFFER_BOT_PRECO"):
         monkeypatch.delenv(chave, raising=False)
+    monkeypatch.setattr(pagamento, "preco", lambda: 0.0)
     bloco = vendas.bloco_oferta()
     assert "não invente preço" in bloco.lower()
+
+
+def test_preco_do_manual_vem_da_cobranca(monkeypatch):
+    monkeypatch.delenv("OFFER_KIT_PRECO", raising=False)
+    monkeypatch.setenv("KIT_PRECO_VALOR", "49,99")
+    assert "R$ 49,99" in vendas.bloco_oferta()
 
 
 def test_com_preco_configurado_usa_o_valor(monkeypatch):
