@@ -12,5 +12,7 @@ create table if not exists pesquisa (
 alter table pesquisa enable row level security;
 
 -- Grava e le apenas com a chave de servidor (service_role), nunca com a anon.
+drop policy if exists "servidor grava" on pesquisa;
+drop policy if exists "servidor le" on pesquisa;
 create policy "servidor grava" on pesquisa for insert to service_role with check (true);
 create policy "servidor le" on pesquisa for select to service_role using (true);
