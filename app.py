@@ -339,6 +339,23 @@ async def _oferecer_auditoria(platform: str, sender: str) -> None:
     await (send_messenger if platform == "messenger" else send_dm)("", sender, texto)
 
 
+async def _esperar_container(container: str, cabecalhos: dict) -> None:
+    """O Instagram processa a imagem depois de criar o container; publicar cedo demais dá erro."""
+    for tentativa in range(10):
+        await asyncio.sleep(1 if tentativa else 0)
+        try:
+            consulta = await _http.get(
+                f"{GRAPH_URL}/{container}", headers=cabecalhos, params={"fields": "status_code"}
+            )
+        except Exception:
+            continue
+        estado = (consulta.json() or {}).get("status_code") if consulta.status_code < 300 else ""
+        if estado == "FINISHED":
+            return
+        if estado == "ERROR":
+            raise RuntimeError(f"o Instagram recusou a imagem do post ({consulta.text[:150]})")
+
+
 async def _publicar_post(item: dict) -> str:
     """Publica um post no feed pelo Graph API. Devolve o id da mídia ou levanta erro."""
     conta = os.environ.get("IG_ID", "me")
@@ -352,6 +369,7 @@ async def _publicar_post(item: dict) -> str:
     corpo = criacao.json() if criacao.headers.get("content-type", "").startswith("application/json") else {}
     if criacao.status_code >= 300 or not corpo.get("id"):
         raise RuntimeError(f"criação do container recusada {criacao.status_code}: {criacao.text[:200]}")
+    await _esperar_container(corpo["id"], cabecalhos)
     publicacao = await _http.post(
         f"{GRAPH_URL}/{conta}/media_publish",
         headers=cabecalhos,
@@ -359,7 +377,8 @@ async def _publicar_post(item: dict) -> str:
     )
     if publicacao.status_code >= 300:
         raise RuntimeError(f"publicação recusada {publicacao.status_code}: {publicacao.text[:200]}")
-    return str(corpo["id"])
+    publicado = publicacao.json() if publicacao.headers.get("content-type", "").startswith("application/json") else {}
+    return str(publicado.get("id") or corpo["id"])
 
 
 async def _processar_posts() -> None:

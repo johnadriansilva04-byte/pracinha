@@ -1,4 +1,5 @@
 import asyncio
+import json
 from datetime import datetime, timedelta
 
 import pytest
@@ -12,7 +13,38 @@ import posts
 def fila(tmp_path, monkeypatch):
     monkeypatch.setattr(posts, "ARQUIVO", tmp_path / "posts.jsonl")
     monkeypatch.setenv("POST_HORARIOS", "08:00,12:00,19:00")
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
     return tmp_path / "posts.jsonl"
+
+
+def test_fila_vive_no_supabase(fila, monkeypatch):
+    """O disco do Render é apagado a cada deploy: a fila tem que estar no cofre."""
+    monkeypatch.setenv("SUPABASE_URL", "https://projeto.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "chave")
+    guardado = {}
+
+    class Resposta:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return guardado.get("itens", [])
+
+    def fake_post(url, **kwargs):
+        assert url.endswith("/storage/v1/object/docs/fila-posts.json")
+        guardado["itens"] = json.loads(kwargs["content"].decode())
+        return Resposta()
+
+    def fake_get(url, **kwargs):
+        return Resposta()
+
+    monkeypatch.setattr(posts.httpx, "post", fake_post)
+    monkeypatch.setattr(posts.httpx, "get", fake_get)
+
+    item = posts.agendar("https://x.test/f.png", "no cofre", "2030-01-01T08:00:00-03:00")
+    assert guardado["itens"][0]["id"] == item["id"]
+    assert posts.por_id(item["id"])["legenda"] == "no cofre"
 
 
 def test_agendar_com_horario_explicito(fila):
@@ -76,17 +108,28 @@ def test_publicar_post_faz_dois_passos(monkeypatch, fila):
         def json(self):
             return {"id": "container-1"}
 
+    class Estado(Resp):
+        text = '{"status_code": "FINISHED"}'
+        def json(self):
+            return {"status_code": "FINISHED"}
+
     async def fake_post(url, **kw):
         chamadas.append(url)
         return Resp()
 
+    async def fake_get(url, **kw):
+        chamadas.append(url + "?status")
+        return Estado()
+
     monkeypatch.setattr(app_module._http, "post", fake_post)
+    monkeypatch.setattr(app_module._http, "get", fake_get)
     monkeypatch.setenv("IG_ID", "123")
     monkeypatch.setenv("IG_ACCESS_TOKEN", "ig-token")
     media = asyncio.run(app_module._publicar_post({"imagem": "https://x.test/f.png", "legenda": "oi"}))
     assert media == "container-1"
     assert chamadas[0].endswith("/123/media")
-    assert chamadas[1].endswith("/123/media_publish")
+    assert any(c.endswith("?status") for c in chamadas)
+    assert chamadas[-1].endswith("/123/media_publish")
 
 
 def test_processar_posts_publica_vencidos(monkeypatch, fila):

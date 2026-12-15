@@ -1,8 +1,10 @@
 """Fila de posts do feed: o dono joga foto + legenda e o sistema publica sozinho.
 
-A fila vive em arquivo para sobreviver a reinício do servidor. Cada post guarda
-a imagem (URL pública), a legenda, o horário marcado e o status. Quem não marca
-horário entra no próximo slot livre configurado em POST_HORARIOS.
+Cada post guarda a imagem (URL pública), a legenda, o horário marcado e o status.
+Quem não marca horário entra no próximo slot livre configurado em POST_HORARIOS.
+
+A fila vive no bucket privado do Supabase, porque o disco do Render é apagado a
+cada publicação. O arquivo local fica só como reserva quando o Supabase falha.
 """
 
 import json
@@ -11,8 +13,12 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import httpx
+
 DATA_DIR = Path(os.environ.get("DATA_DIR", str(Path(__file__).parent)))
 ARQUIVO = DATA_DIR / "posts.jsonl"
+COFRE = os.environ.get("POSTS_BUCKET", "docs")
+OBJETO = os.environ.get("POSTS_OBJETO", "fila-posts.json")
 
 # Horários do dia no fuso de Brasília (UTC-3 fixo; o Brasil não tem horário de verão).
 FUSO = timezone(timedelta(hours=-3))
@@ -23,23 +29,70 @@ def _agora() -> datetime:
     return datetime.now(FUSO)
 
 
-def _ler() -> list[dict]:
+def _cofre() -> tuple[str, str]:
+    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
+    return (url, chave) if url and chave else ("", "")
+
+
+def _ler_local() -> list[dict]:
     if not ARQUIVO.exists():
         return []
-    itens = []
-    for linha in ARQUIVO.read_text(encoding="utf-8").splitlines():
+    bruto = ARQUIVO.read_text(encoding="utf-8").strip()
+    if not bruto:
+        return []
+    try:
+        dados = json.loads(bruto)
+    except json.JSONDecodeError:
+        dados = []
+        for linha in bruto.splitlines():
+            try:
+                dados.append(json.loads(linha))
+            except json.JSONDecodeError:
+                continue
+    return [item for item in dados if isinstance(item, dict)] if isinstance(dados, list) else []
+
+
+def _ler() -> list[dict]:
+    url, chave = _cofre()
+    if url:
         try:
-            itens.append(json.loads(linha))
-        except json.JSONDecodeError:
-            continue
-    return itens
+            resposta = httpx.get(
+                f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
+                headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
+                timeout=15,
+            )
+            if resposta.status_code == 200:
+                return list(resposta.json())
+        except Exception as exc:
+            print(f"[posts] não li a fila no Supabase: {exc}", flush=True)
+    return _ler_local()
 
 
 def _gravar(itens: list[dict]) -> None:
-    ARQUIVO.write_text(
-        "\n".join(json.dumps(item, ensure_ascii=False) for item in itens) + ("\n" if itens else ""),
-        encoding="utf-8",
-    )
+    try:
+        ARQUIVO.write_text(json.dumps(itens, ensure_ascii=False), encoding="utf-8")
+    except OSError as exc:
+        print(f"[posts] sem arquivo local: {exc}", flush=True)
+    url, chave = _cofre()
+    if not url:
+        return
+    try:
+        resposta = httpx.post(
+            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
+            content=json.dumps(itens, ensure_ascii=False).encode(),
+            headers={
+                "apikey": chave,
+                "Authorization": f"Bearer {chave}",
+                "Content-Type": "application/json",
+                "x-upsert": "true",
+            },
+            timeout=20,
+        )
+        if resposta.status_code >= 300:
+            print(f"[posts] Supabase recusou a fila {resposta.status_code}: {resposta.text[:150]}", flush=True)
+    except Exception as exc:
+        print(f"[posts] não gravei a fila no Supabase: {exc}", flush=True)
 
 
 def _salvar(itens: list[dict]) -> None:
