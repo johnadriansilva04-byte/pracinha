@@ -5,7 +5,7 @@ import unicodedata
 ZENODO = "https://zenodo.org/records/24577717"
 
 GATILHOS = (
-    ("brio", ("brio", "brioooo", "brioo", "brio tanto faz")),
+    ("brio", ("brio", "brioooo", "brioo")),
     ("seguranca", ("seguranca", "raio x", "raio-x", "exposicao", "to vazando", "me testa")),
     ("curso", ("curso", "quero", "hackers", "hackers do bem", "link")),
     ("metodo", ("metodo", "kit")),
