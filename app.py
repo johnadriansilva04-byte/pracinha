@@ -1121,11 +1121,23 @@ async def painel_questao(request: Request) -> dict:
     if not _autorizado(request):
         raise HTTPException(status_code=403, detail="chave invalida")
     video = (request.query_params.get("video") or "").strip() in {"1", "true", "sim"}
+    if video:
+        # Gravar segura o processo por mais de um minuto; o painel não pode esperar.
+        asyncio.create_task(_reel_do_dia())
+        return {"ok": True, "gravando": True, "recado": "o reel entra na fila em um ou dois minutos"}
     try:
-        pronto = await questao.gerar_e_agendar(com_video=video)
+        pronto = await questao.gerar_e_agendar()
     except Exception as exc:
         return {"ok": False, "erro": str(exc)}
     return {"ok": True, **pronto}
+
+
+async def _reel_do_dia() -> None:
+    try:
+        pronto = await questao.gerar_e_agendar(com_video=True)
+        print(f"[reel] na fila: {pronto['pergunta'][:60]}", flush=True)
+    except Exception as exc:
+        print(f"[reel] não deu para gravar: {exc}", flush=True)
 
 
 @app.post("/painel/posts")

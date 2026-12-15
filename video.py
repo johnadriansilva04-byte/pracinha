@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 
 import questao
 
-LARGURA, ALTURA = 1080, 1920
+LARGURA, ALTURA = 720, 1280
 FPS = 30
 VOZ = "pt-BR-AntonioNeural"
 MINIMO = 18.0
@@ -93,7 +93,20 @@ def roteiro(pronto: dict) -> list[tuple[str, str]]:
     ]
 
 
+def _memoria_livre_mb() -> int:
+    try:
+        for linha in Path("/proc/meminfo").read_text().splitlines():
+            if linha.startswith("MemAvailable:"):
+                return int(linha.split()[1]) // 1024
+    except Exception:
+        pass
+    return 4096
+
+
 def montar(pronto: dict, destino: Path, voz: bool = True) -> Path:
+    # O Render free tem 512 MB: sem folga o processo é morto no meio da gravação.
+    if _memoria_livre_mb() < 220:
+        raise RuntimeError("memória curta para gravar o reel agora")
     cenas = roteiro(pronto)
     falas = " ".join(texto for _, texto in cenas)
 
@@ -120,7 +133,8 @@ def montar(pronto: dict, destino: Path, voz: bool = True) -> Path:
                 [
                     "-loop", "1", "-i", str(imagem), "-t", f"{duracao:.2f}",
                     "-vf", f"zoompan=z='min(zoom+0.0005,1.07)':d={quadros}:s={LARGURA}x{ALTURA}:fps={FPS},format=yuv420p",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", str(pedaco),
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30",
+                    "-threads", "1", str(pedaco),
                 ]
             )
             pedacos.append(pedaco)

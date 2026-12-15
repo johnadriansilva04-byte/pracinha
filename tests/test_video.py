@@ -28,7 +28,14 @@ ROTEIRO = {
 
 def test_cena_e_vertical_do_reels():
     imagem = Image.open(__import__("io").BytesIO(video._cena("A questão do dia", "Pergunta?", "site")))
-    assert imagem.size == (1080, 1920)
+    assert imagem.size == (video.LARGURA, video.ALTURA)
+    assert video.ALTURA > video.LARGURA
+
+
+def test_nao_grava_com_memoria_curta(monkeypatch, tmp_path):
+    monkeypatch.setattr(video, "_memoria_livre_mb", lambda: 100)
+    with pytest.raises(RuntimeError, match="memória curta"):
+        video.montar(ROTEIRO, tmp_path / "x.mp4", voz=False)
 
 
 def test_roteiro_tem_quatro_cenas():

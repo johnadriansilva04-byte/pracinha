@@ -756,7 +756,9 @@ async function telaPosts() {
       const r = await fetch('/painel/questao?video=1&chave=' + encodeURIComponent(chave), { method: 'POST' });
       const j = await r.json();
       if (!j.ok) { status.textContent = j.erro || 'não deu pra montar o reel'; br.disabled = false; br.textContent = 'gerar reel do dia'; return; }
-      desenhar(); return;
+      status.textContent = j.recado || 'gravando o reel…';
+      setTimeout(function () { desenhar(); }, 90000);
+      return;
     } catch (e) { status.textContent = 'falhou: ' + e.message; }
     br.disabled = false;
     br.textContent = 'gerar reel do dia';
