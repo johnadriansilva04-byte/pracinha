@@ -281,3 +281,15 @@ def test_responder_em_conversa_sem_contato_avisa(client, monkeypatch):
 
 def test_responder_exige_autorizacao(client):
     assert client.post("/painel/responder", json={"pessoa": "abc", "texto": "oi"}).status_code == 403
+
+
+def test_estado_do_whatsapp_sobrevive_ao_reinicio(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(app_module, "ESPERANDO_ARQUIVO", tmp_path / "esperando.json")
+    app_module._esperar_zap("987", "instagram")
+
+    monkeypatch.setattr(app_module, "_esperando_zap", {})
+    assert app_module._ler_zap() == {"987": "instagram"}
+
+    app_module._esperando_zap.update(app_module._ler_zap())
+    app_module._parar_de_esperar("987")
+    assert app_module._ler_zap() == {}

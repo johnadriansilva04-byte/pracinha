@@ -47,6 +47,32 @@ _recent: dict[str, deque] = {}
 _muted: dict[str, float] = {}
 # Quem recebeu o preço e ainda não mandou o WhatsApp.
 _esperando_zap: dict[str, str] = {}
+ESPERANDO_ARQUIVO = Path(os.environ.get("DATA_DIR", str(Path(__file__).parent))) / "esperando.json"
+
+
+def _ler_zap() -> dict[str, str]:
+    try:
+        dados = json.loads(ESPERANDO_ARQUIVO.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return {chave: valor for chave, valor in dados.items() if isinstance(valor, str)}
+
+
+def _gravar_zap() -> None:
+    try:
+        ESPERANDO_ARQUIVO.write_text(json.dumps(_esperando_zap), encoding="utf-8")
+    except OSError as exc:
+        print(f"[zap] não consegui gravar o estado: {exc}", flush=True)
+
+
+def _esperar_zap(sender: str, plataforma: str) -> None:
+    _esperando_zap[sender] = plataforma
+    _gravar_zap()
+
+
+def _parar_de_esperar(sender: str) -> None:
+    if _esperando_zap.pop(sender, None) is not None:
+        _gravar_zap()
 
 MAX_PER_MINUTE = int(os.environ.get("MAX_REPLIES_PER_MINUTE", "6"))
 MUTE_SECONDS = 24 * 3600
@@ -57,6 +83,7 @@ _http = httpx.AsyncClient(timeout=15)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    _esperando_zap.update(_ler_zap())
     tarefa = asyncio.create_task(_loop_agenda())
     await configurar_menu()
     yield
@@ -372,7 +399,7 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         zap = _so_digitos(text)
         if zap:
             vendas.registrar_lead(platform, sender, text, "whatsapp", whatsapp=zap)
-            _esperando_zap.pop(sender, None)
+            _parar_de_esperar(sender)
             await send(sender, "Anotado, companheiro. O Dr. John te chama se precisar.")
             _seen_mids.append(key)
             return
@@ -459,7 +486,7 @@ async def _handle_message(event: dict, platform: str, send) -> None:
                 agenda.agendar(platform, sender, "follow_up", FOLLOW_UP_TEXTO, agenda.FOLLOW_UP_MINUTOS)
                 agenda.agendar(platform, sender, "pix", PIX_TEXTO, agenda.PIX_PARADO_MINUTOS, dado=link)
                 if sender not in _esperando_zap:
-                    _esperando_zap[sender] = platform
+                    _esperar_zap(sender, platform)
                     await send(sender, ZAP_PEDIDO)
     else:
         print(f"[{platform}] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
@@ -549,10 +576,13 @@ async def _handle_comment(value: dict) -> None:
 
 
 @app.get("/pesquisa")
-async def pesquisa_online(chave: str = "") -> Response:
-    esperada = os.environ.get("ADMIN_KEY") or os.environ.get("META_VERIFY_TOKEN") or ""
-    if not esperada or chave != esperada:
-        raise HTTPException(status_code=403, detail="chave inválida")
+async def pesquisa_online(request: Request) -> Response:
+    if not _autorizado(request):
+        if request.query_params.get("chave"):
+            raise HTTPException(status_code=403, detail="chave inválida")
+        return RedirectResponse("/entrar", status_code=303)
+    if request.query_params.get("chave"):
+        return _entrar_de_vez(RedirectResponse("/pesquisa", status_code=303), seguro=request.url.scheme == "https")
     import relatorio
 
     registros = await pesquisa.ler_remoto()

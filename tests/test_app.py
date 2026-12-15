@@ -277,7 +277,7 @@ def test_titulo_do_botao_e_cortado_em_vinte_caracteres(client, monkeypatch):
 def test_pesquisa_online_exige_chave(client, monkeypatch, tmp_path):
     monkeypatch.setenv("META_VERIFY_TOKEN", "tok")
     monkeypatch.setattr(app_module.pesquisa, "REGISTRO", tmp_path / "pesquisa.jsonl")
-    assert client.get("/pesquisa").status_code == 403
+    assert "senha" in client.get("/pesquisa").text
     assert client.get("/pesquisa", params={"chave": "errada"}).status_code == 403
     ok = client.get("/pesquisa", params={"chave": "tok"})
     assert ok.status_code == 200
