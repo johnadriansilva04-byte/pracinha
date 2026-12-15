@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 import httpx
@@ -260,14 +261,18 @@ def test_responder_na_mao_manda_pelo_direct(client, monkeypatch):
     async def contato(pessoa):
         return {"contato": "555", "plataforma": "instagram"}
 
+    leads = []
+
     monkeypatch.setattr(app_module, "send_dm", fake_send)
     monkeypatch.setattr(painel_mod, "contato_de", contato)
+    monkeypatch.setattr(app_module.vendas, "registrar_lead", lambda *a, **k: leads.append(a))
 
     resposta = client.post(
         "/painel/responder?chave=tok", json={"pessoa": "abc", "texto": "oi, aqui é o Dr. John"}
     )
     assert resposta.json() == {"ok": True}
     assert enviados == [("555", "oi, aqui é o Dr. John")]
+    assert leads and leads[0][3] == "atendido"
 
 
 def test_responder_em_conversa_sem_contato_avisa(client, monkeypatch):
@@ -473,3 +478,35 @@ def test_whatsapp_deixado_chega_com_o_numero(client, monkeypatch):
 
     assert avisos and "48999998888" in avisos[0]
     assert "deixou o WhatsApp" in avisos[0]
+
+
+def test_fila_do_painel_respeita_ordem_de_chegada(monkeypatch):
+    linhas = [
+        {"contato": "111", "plataforma": "instagram", "motivo": "quer_falar", "texto": "quero falar", "quando": "2026-12-15T10:00:00+00:00"},
+        {"contato": "222", "plataforma": "instagram", "motivo": "quer_falar", "texto": "", "quando": "2026-12-15T09:00:00+00:00"},
+        {"contato": "333", "plataforma": "messenger", "motivo": "quer_falar", "texto": "", "quando": "2026-12-15T08:00:00+00:00"},
+        {"contato": "333", "plataforma": "messenger", "motivo": "atendido", "texto": "", "quando": "2026-12-15T08:30:00+00:00"},
+    ]
+
+    async def fake_linhas(tabela, params):
+        return linhas if tabela == "leads" else []
+
+    monkeypatch.setattr(painel_mod, "_linhas", fake_linhas)
+
+    fila = asyncio.run(painel_mod.fila_de_gente())
+    assert [item["contato"] for item in fila] == ["222", "111"]
+    assert [item["posicao"] for item in fila] == [1, 2]
+
+
+def test_marcar_atendido_tira_da_fila(client, monkeypatch):
+    marcados = []
+
+    async def contato(pessoa):
+        return {"contato": "777", "plataforma": "instagram"}
+
+    monkeypatch.setattr(painel_mod, "contato_de", contato)
+    monkeypatch.setattr(app_module.vendas, "registrar_lead", lambda *a, **k: marcados.append(a))
+
+    assert client.post("/painel/atender?chave=tok", json={"pessoa": "abc"}).json() == {"ok": True}
+    assert marcados[0][3] == "atendido"
+    assert client.post("/painel/atender", json={"pessoa": "abc"}).status_code == 403

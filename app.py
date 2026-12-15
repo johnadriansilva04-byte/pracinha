@@ -260,6 +260,7 @@ async def avisar_lead(platform: str, sender: str, motivo: str, texto: str = "", 
         linhas.append(f'escreveu: "{texto.strip()[:200]}"')
     if extra:
         linhas.append(extra)
+    vendas.registrar_lead(platform, sender, texto, "quer_falar")
     await alerta.mandar(
         "Tem companheiro querendo falar com o senhor.",
         "\n".join(linhas),
@@ -921,6 +922,20 @@ async def painel_responder(request: Request) -> dict:
     if not resposta.is_success:
         return {"ok": False, "erro": "a Meta não aceitou o envio (janela de 24h ou token)"}
     await conversas.anotar(alvo.get("plataforma") or "instagram", alvo["contato"], "saida", texto)
+    vendas.registrar_lead(alvo.get("plataforma") or "instagram", alvo["contato"], texto, "atendido")
+    return {"ok": True}
+
+
+@app.post("/painel/atender")
+async def painel_atender(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    dados = await request.json()
+    pessoa = (dados.get("pessoa") or "").strip()
+    alvo = await painel.contato_de(pessoa) if pessoa else None
+    if alvo is None:
+        return {"ok": False, "erro": "não achei o contato desta conversa"}
+    vendas.registrar_lead(alvo.get("plataforma") or "instagram", alvo["contato"], "", "atendido")
     return {"ok": True}
 
 
@@ -932,7 +947,8 @@ async def painel_dados(request: Request) -> dict:
     if tipo == "conversas":
         return {"conversas": await painel.conversas()}
     if tipo == "conversa":
-        return {"mensagens": await painel.conversa(request.query_params.get("pessoa") or "")}
+        pessoa = request.query_params.get("pessoa") or ""
+        return {"mensagens": await painel.conversa(pessoa), "fila": await painel.posicao_na_fila(pessoa)}
     if tipo == "raiox":
         return await painel.raio_x_resumido()
     return await painel.resumo()

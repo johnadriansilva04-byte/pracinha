@@ -14,6 +14,7 @@ import alerta
 import pagamento
 import pesquisa
 import seguranca
+from conversas import codigo
 
 LAB_URL = "https://pracinha-lab.vercel.app"
 TABELAS_LAB = ("documentos", "leituras", "sessoes", "esteiras", "contas")
@@ -100,7 +101,49 @@ async def conversas(limite: int = 400) -> list[dict]:
         grupo["total"] += 1
         if not grupo["previa"]:
             grupo["previa"] = (linha.get("texto") or "").strip()[:160]
+    posicoes = {item["pessoa"]: item["posicao"] for item in await fila_de_gente()}
+    for grupo in grupos.values():
+        grupo["fila"] = posicoes.get(grupo["pessoa"])
     return sorted(grupos.values(), key=lambda grupo: grupo["quando"], reverse=True)
+
+
+async def fila_de_gente() -> list[dict]:
+    """Quem pediu para falar com o Dr. John e ainda não foi atendido, por ordem de chegada."""
+    linhas = await _linhas(
+        "leads",
+        {
+            "select": "contato,plataforma,motivo,texto,quando",
+            "motivo": "in.(quer_falar,atendido)",
+            "order": "quando.asc",
+            "limit": "500",
+        },
+    ) or []
+    pendentes: dict[str, dict] = {}
+    for linha in linhas:
+        contato = (linha.get("contato") or "").strip()
+        if not contato:
+            continue
+        if linha.get("motivo") == "atendido":
+            pendentes.pop(contato, None)
+            continue
+        pendentes[contato] = {
+            "pessoa": codigo(contato),
+            "contato": contato,
+            "plataforma": linha.get("plataforma") or "",
+            "texto": (linha.get("texto") or "")[:160],
+            "quando": linha.get("quando") or "",
+        }
+    fila = sorted(pendentes.values(), key=lambda item: item["quando"])
+    for posicao, item in enumerate(fila, start=1):
+        item["posicao"] = posicao
+    return fila
+
+
+async def posicao_na_fila(pessoa: str) -> dict | None:
+    for item in await fila_de_gente():
+        if item["pessoa"] == pessoa:
+            return item
+    return None
 
 
 async def conversa(pessoa: str, limite: int = 300) -> list[dict]:
@@ -163,6 +206,7 @@ async def resumo() -> dict:
         "ultimas": lista[:5],
         "laboratorio": await laboratorio(),
         "alerta": alerta.configurado(),
+        "fila": await fila_de_gente(),
     }
 
 
@@ -272,6 +316,19 @@ h2:first-child{margin-top:4px}
   font:inherit;cursor:pointer}
 .item:last-child{border-bottom:none}
 .item:hover{background:var(--surface-2)}
+.item.fila{background:linear-gradient(90deg,rgba(240,97,109,.20),rgba(240,97,109,.05));
+  border-left:3px solid var(--danger);box-shadow:inset 0 0 0 1px rgba(240,97,109,.25)}
+.item.fila:hover{background:linear-gradient(90deg,rgba(240,97,109,.30),rgba(240,97,109,.10))}
+.item.fila .avatar{background:rgba(240,97,109,.22);border-color:rgba(240,97,109,.5);color:#ffd7db}
+.marca{font:700 9px/1 ui-sans-serif;letter-spacing:.09em;color:#ffd7db;background:var(--danger);
+  padding:3px 6px;border-radius:5px;vertical-align:middle;margin-left:6px}
+.selo-fila{background:var(--danger);color:#2a0509;border-color:var(--danger);font-weight:800}
+.faixa-fila{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 16px;margin-bottom:14px;
+  border-radius:var(--radius);background:linear-gradient(90deg,rgba(240,97,109,.20),rgba(240,97,109,.05));
+  border:1px solid rgba(240,97,109,.45);border-left:3px solid var(--danger)}
+.faixa-fila small{color:var(--muted);font-size:12px}
+.faixa-fila button{margin-left:auto;width:auto;margin-top:0;background:var(--danger);color:#2a0509;
+  border:none;font:700 12px/1 ui-sans-serif;padding:10px 14px;border-radius:9px;cursor:pointer}
 .avatar{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:0 0 auto;
   background:var(--surface-2);border:1px solid var(--line);font:600 11px/1 var(--mono);color:var(--accent)}
 .corpo{min-width:0;flex:1}
@@ -406,18 +463,36 @@ function cartao(rotulo, valor, detalhe, classe) {
 }
 
 function linhaConversa(c) {
-  return '<button class="item" data-pessoa="' + esc(c.pessoa) + '">' +
+  const querFalar = c.fila ? ' fila' : '';
+  const selo = c.fila
+    ? '<span class="selo selo-fila">' + c.fila + 'º quer falar</span>'
+    : '<span class="selo">' + c.total + ' msg</span>';
+  return '<button class="item' + querFalar + '" data-pessoa="' + esc(c.pessoa) + '">' +
     '<span class="avatar">' + esc(String(c.pessoa).slice(0, 2)) + '</span>' +
-    '<span class="corpo"><span class="nome">' + esc(c.pessoa) + '</span>' +
+    '<span class="corpo"><span class="nome">' + esc(c.pessoa) +
+      (c.fila ? ' <span class="marca">QUER FALAR COM VOCÊ</span>' : '') + '</span>' +
     '<span class="previa">' + (c.direcao === 'entrada' ? '← ' : '→ ') + esc(c.previa) + '</span></span>' +
     '<span class="lado"><span class="hora">' + dia(c.quando) + ' ' + hora(c.quando) + '</span>' +
-    '<span class="selo">' + c.total + ' msg</span></span></button>';
+    selo + '</span></button>';
 }
 
 function ligarItens(raiz) {
   raiz.querySelectorAll('[data-pessoa]').forEach(function (b) {
     b.onclick = function () { location.hash = 'conversa/' + encodeURIComponent(b.dataset.pessoa); };
   });
+}
+
+function blocoFila(fila) {
+  if (!fila.length) return '';
+  const itens = fila.map(function (p) {
+    return '<button class="item fila" data-pessoa="' + esc(p.pessoa) + '">' +
+      '<span class="avatar">' + p.posicao + '</span>' +
+      '<span class="corpo"><span class="nome">' + esc(p.pessoa) + ' <span class="marca">QUER FALAR COM VOCÊ</span></span>' +
+      '<span class="previa">' + (p.texto ? '“' + esc(p.texto) + '”' : 'pediu para falar com o senhor') + '</span></span>' +
+      '<span class="lado"><span class="hora">' + dia(p.quando) + ' ' + hora(p.quando) + '</span>' +
+      '<span class="selo selo-fila">' + p.posicao + 'º da fila</span></span></button>';
+  }).join('');
+  return '<h2>Querem falar com você (' + fila.length + ')</h2><div class="lista" id="fila">' + itens + '</div>';
 }
 
 async function telaResumo() {
@@ -441,6 +516,7 @@ async function telaResumo() {
       cartao('em risco', s.em_risco, 'do total que respondeu') +
       cartao('termômetro', s.termometro, 'do cidadão') +
     '</div>' +
+    blocoFila(s.fila || []) +
     '<h2>Últimas conversas</h2><div class="lista" id="ultimas">' + ultimas + '</div>' +
     '<h2>Avisos</h2>' +
     '<div class="cartao aviso-cartao"><div><b>' +
@@ -504,8 +580,27 @@ async function telaConversa(pessoa) {
       '<button id="enviar" type="button">enviar</button></div></div>'
     : '<p class="aviso">Esta conversa é antiga e não guardou o contato. As novas já permitem responder por aqui ' +
       '(precisa rodar o SQL que adiciona a coluna <code>contato</code>).</p>';
+  const naFila = resposta.fila;
+  const faixa = naFila
+    ? '<div class="faixa-fila"><b>Esta pessoa quer falar com você.</b>' +
+      '<small>' + (naFila.posicao) + 'º da fila · desde ' + dia(naFila.quando) + ' ' + hora(naFila.quando) + '</small>' +
+      '<button id="atender" type="button">marcar como atendido</button></div>'
+    : '';
   tela.innerHTML = '<button class="voltar" id="voltar">← conversas</button>' +
-    '<h2 class="codigo">' + esc(pessoa) + '</h2><div class="bolhas">' + bolhas + '</div>' + compor;
+    '<h2 class="codigo">' + esc(pessoa) + '</h2>' + faixa +
+    '<div class="bolhas">' + bolhas + '</div>' + compor;
+  if (naFila) {
+    document.getElementById('atender').onclick = async function () {
+      this.disabled = true;
+      this.textContent = 'marcando…';
+      await fetch('/painel/atender?chave=' + encodeURIComponent(chave), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pessoa: pessoa })
+      });
+      desenhar();
+    };
+  }
   document.getElementById('voltar').onclick = function () { location.hash = 'conversas'; };
   if (!temContato) return;
   tela.querySelectorAll('.rapidas button').forEach(function (b) {
