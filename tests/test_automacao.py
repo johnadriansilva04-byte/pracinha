@@ -355,7 +355,7 @@ def test_comentario_quero_ainda_recebe_o_curso(client, monkeypatch):
 def test_falha_inesperada_avisa_no_whatsapp(monkeypatch):
     avisos = []
 
-    async def fake_mandar(titulo, detalhe="", chave="geral"):
+    async def fake_mandar(titulo, detalhe="", chave="geral", dica=""):
         avisos.append((titulo, detalhe))
         return True
 
@@ -373,9 +373,20 @@ def test_falha_inesperada_avisa_no_whatsapp(monkeypatch):
 
 
 def test_botao_de_testar_aviso(client, monkeypatch):
-    async def fake_mandar(titulo, detalhe="", chave="geral"):
+    async def fake_mandar(titulo, detalhe="", chave="geral", dica=""):
         return True
 
     monkeypatch.setattr(alerta, "mandar", fake_mandar)
     assert client.post("/painel/testar-alerta?chave=tok").json() == {"ok": True}
     assert client.post("/painel/testar-alerta").status_code == 403
+
+
+def test_aviso_chama_o_dono_de_doutor_e_explica_o_erro():
+    texto = alerta._texto(
+        "A Meta recusou um recado meu no direct.",
+        "contato 123: 400 outside of allowed window",
+        "Costuma ser token vencido.",
+    )
+    assert texto.startswith("Doutor, aqui é o Pracinha.")
+    assert "400 outside of allowed window" in texto
+    assert texto.rstrip().endswith("Costuma ser token vencido.")

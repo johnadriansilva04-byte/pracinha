@@ -13,10 +13,12 @@ def numero() -> str:
     return "".join(c for c in (os.environ.get("ALERTA_WHATSAPP") or NUMERO_PADRAO) if c.isdigit())
 
 
-def _texto(titulo: str, detalhe: str) -> str:
-    corpo = f"[pracinha] {titulo}"
+def _texto(titulo: str, detalhe: str, dica: str) -> str:
+    corpo = f"Doutor, aqui é o Pracinha. {titulo}"
     if detalhe:
-        corpo += f"\n{detalhe[:600]}"
+        corpo += f"\n\n{detalhe[:600]}"
+    if dica:
+        corpo += f"\n\n{dica}"
     return corpo
 
 
@@ -69,14 +71,14 @@ async def _pelo_webhook(texto: str) -> bool:
 _ultimo: dict[str, float] = {}
 
 
-async def mandar(titulo: str, detalhe: str = "", chave: str = "geral") -> bool:
+async def mandar(titulo: str, detalhe: str = "", chave: str = "geral", dica: str = "") -> bool:
     """Tenta WhatsApp (Cloud API, depois CallMeBot) e por fim o webhook. Evita repetir."""
     agora = time.time()
     if agora - _ultimo.get(chave, 0) < ESPERA:
         return False
     _ultimo[chave] = agora
 
-    texto = _texto(titulo, detalhe)
+    texto = _texto(titulo, detalhe, dica)
     for transporte in (_pela_cloud_api, _pelo_callmebot, _pelo_webhook):
         try:
             if await transporte(texto):

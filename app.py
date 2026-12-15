@@ -139,7 +139,10 @@ async def send_dm(account_id: str, igsid: str, text: str) -> httpx.Response | No
     if resposta is not None and resposta.status_code >= 300:
         print(f"[ig] falha ao enviar DM para {igsid}: {resposta.status_code} {resposta.text[:200]}", flush=True)
         await avisar_falha(
-            f"DM recusada para {igsid}: {resposta.status_code} {resposta.text[:200]}", chave="dm"
+            "A Meta recusou um recado meu no direct.",
+            f"contato {igsid}: {resposta.status_code} {resposta.text[:200]}",
+            chave="dm",
+            dica="Costuma ser token vencido ou a janela de 24h fechada: aí só dá pra responder quando a pessoa escrever de novo.",
         )
     return resposta
 
@@ -157,7 +160,10 @@ async def send_messenger(page_id: str, psid: str, text: str) -> httpx.Response |
     if resposta is not None and resposta.status_code >= 300:
         print(f"[fb] falha ao enviar Messenger para {psid}: {resposta.status_code} {resposta.text[:200]}", flush=True)
         await avisar_falha(
-            f"Messenger recusado para {psid}: {resposta.status_code} {resposta.text[:200]}", chave="messenger"
+            "A página do Facebook recusou um recado meu.",
+            f"contato {psid}: {resposta.status_code} {resposta.text[:200]}",
+            chave="messenger",
+            dica="Mesma história da janela de 24h: só respondo enquanto a conversa está aberta.",
         )
     return resposta
 
@@ -211,9 +217,9 @@ PIX_TEXTO = "O link do manual ainda está valendo, companheiro: {link}"
 ZAP_PEDIDO = "Se preferir que o Dr. John te chame depois, me manda teu WhatsApp com DDD."
 
 
-async def avisar_falha(mensagem: str, chave: str = "geral") -> None:
-    """Avisa o dono no WhatsApp (ou webhook) quando algo quebra, com o erro."""
-    await alerta.mandar("falha no bot", mensagem, chave=chave)
+async def avisar_falha(titulo: str, detalhe: str = "", chave: str = "geral", dica: str = "") -> None:
+    """Avisa o Dr. John no WhatsApp quando algo quebra, dizendo qual foi o erro."""
+    await alerta.mandar(titulo, detalhe, chave=chave, dica=dica)
 
 
 def _so_digitos(texto: str) -> str:
@@ -310,7 +316,12 @@ async def _loop_agenda() -> None:
             await _processar_agenda()
         except Exception as exc:
             print(f"[agenda] falha no ciclo: {exc}", flush=True)
-            await avisar_falha(f"fila de lembretes travou: {type(exc).__name__}: {exc}", chave="agenda")
+            await avisar_falha(
+                "A fila de lembretes entrou em pane.",
+                f"{type(exc).__name__}: {exc}",
+                chave="agenda",
+                dica="Os lembretes de follow-up e de Pix parado ficam parados até isso voltar.",
+            )
 
 
 async def configurar_menu() -> None:
@@ -652,9 +663,10 @@ com o nome do perfil usado na conversa. A exclusão é feita em até 15 dias.</p
 async def erro_inesperado(request: Request, exc: Exception) -> JSONResponse:
     print(f"[erro] {request.url.path}: {type(exc).__name__}: {exc}", flush=True)
     await alerta.mandar(
-        "o bot quebrou",
+        "Levei um tombo no meio do serviço.",
         f"{request.method} {request.url.path}\n{type(exc).__name__}: {exc}",
         chave=f"erro:{request.url.path}",
+        dica="Se o senhor receber isso muitas vezes seguidas, me dê uma olhada no Render.",
     )
     return JSONResponse({"ok": False, "erro": "falha interna"}, status_code=500)
 
@@ -880,7 +892,10 @@ async def painel_testar_alerta(request: Request) -> dict:
     if not _autorizado(request):
         raise HTTPException(status_code=403, detail="chave invalida")
     entregue = await alerta.mandar(
-        "teste do painel", "se você recebeu isso, o aviso de falha está funcionando", chave=f"teste:{time.time()}"
+        "Comunicação de campanha funcionando.",
+        "Este é só um teste do senhor pelo painel.",
+        chave=f"teste:{time.time()}",
+        dica="Se eu cair no campo de verdade, o senhor fica sabendo na hora.",
     )
     return {"ok": entregue}
 
