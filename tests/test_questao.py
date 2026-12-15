@@ -11,8 +11,8 @@ import posts
 import questao
 
 RSS = """<?xml version="1.0"?><rss><channel>
-<item><title>Primeira manchete</title><link>https://exemplo.test/a</link><description>resumo a</description></item>
-<item><title>Segunda manchete</title><link>https://exemplo.test/b</link><description>resumo b</description></item>
+<item><title>Golpe do PIX cresce no fim de ano</title><link>https://exemplo.test/a</link><description>fraude em banco</description></item>
+<item><title>Vazamento de dados expõe clientes</title><link>https://exemplo.test/b</link><description>privacidade em risco</description></item>
 </channel></rss>"""
 
 
@@ -29,6 +29,20 @@ def test_le_manchetes_dos_feeds(sem_rede):
     noticias = questao._noticias()
     assert {n["link"] for n in noticias} == {"https://exemplo.test/a", "https://exemplo.test/b"}
     assert noticias[0]["fonte"] in {nome for nome, _ in questao.FONTES}
+
+
+def test_so_aceita_manchete_de_tecnologia_e_seguranca(sem_rede, monkeypatch):
+    monkeypatch.setattr(
+        questao.httpx,
+        "get",
+        lambda url, *a, **k: httpx.Response(
+            200,
+            content=b"<rss><channel><item><title>Time vence o classico</title>"
+            b"<link>https://exemplo.test/esporte</link></item></channel></rss>",
+            request=httpx.Request("GET", url),
+        ),
+    )
+    assert questao._noticias() == []
 
 
 def test_nao_repete_noticia_ja_usada(sem_rede, monkeypatch):
