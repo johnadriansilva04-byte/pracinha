@@ -425,6 +425,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
   <nav id="abas" role="tablist">
     <button role="tab" data-aba="resumo" aria-selected="true">Resumo</button>
     <button role="tab" data-aba="conversas" aria-selected="false">Conversas</button>
+    <button role="tab" data-aba="chamados" aria-selected="false">Me responder</button>
     <button role="tab" data-aba="raiox" aria-selected="false">Raio-x</button>
     <button role="tab" data-aba="laboratorio" aria-selected="false">Laboratório</button>
     <button role="tab" data-aba="posts" aria-selected="false">Posts</button>
@@ -575,6 +576,47 @@ async function telaConversas() {
   }
   document.getElementById('busca').oninput = function (e) { filtro = e.target.value; desenhar(); };
   desenhar();
+}
+
+function linhaChamado(c) {
+  const aberto = c.status === 'aberto';
+  return '<div class="cartao" style="margin-bottom:10px">' +
+    '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' +
+      '<b>' + esc(c.nome || c.contato) + '</b>' +
+      '<span class="selo' + (aberto ? ' selo-fila' : '') + '">' + (aberto ? 'esperando' : 'respondido') + '</span></div>' +
+    '<p class="dica" style="margin:6px 0 0">' + esc(c.canal || '') + ' · ' + dia(c.quando) + ' ' + hora(c.quando) +
+      (c.motivo ? ' · ' + esc(c.motivo) : '') + '</p>' +
+    (c.texto ? '<p style="margin:8px 0 0">“' + esc(c.texto) + '”</p>' : '') +
+    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
+      '<button class="acao" data-id="' + esc(c.id) + '" data-acao="respondido"' + (aberto ? '' : ' disabled') + '>respondi</button>' +
+      '<button class="acao" data-id="' + esc(c.id) + '" data-acao="excluir">tirar da lista</button>' +
+      '<button class="acao" data-pessoa="' + esc(c.contato) + '">abrir conversa</button>' +
+    '</div></div>';
+}
+
+async function telaChamados() {
+  const resposta = await dados('chamados');
+  const itens = resposta.chamados || [];
+  const abertos = itens.filter(function (c) { return c.status === 'aberto'; });
+  tela.innerHTML =
+    '<h2>Quem quer falar com você (' + abertos.length + ')</h2>' +
+    '<div class="cartao" style="margin-bottom:14px"><p class="dica" style="margin:0">' +
+      'Sempre que o Pracinha avisa que alguém quer falar com o Dr. John, o pedido cai aqui. ' +
+      'Marque <b>respondi</b> quando terminar — ele sai do topo e fica no histórico.</p></div>' +
+    '<div class="lista">' + (itens.length ? itens.map(linhaChamado).join('') : '<p class="vazio">Ninguém esperando resposta.</p>') + '</div>';
+  tela.querySelectorAll('button[data-acao]').forEach(function (b) {
+    b.onclick = async function () {
+      b.disabled = true;
+      await fetch('/painel/chamado?chave=' + encodeURIComponent(chave), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: b.dataset.id, acao: b.dataset.acao })
+      });
+      desenhar();
+    };
+  });
+  tela.querySelectorAll('button[data-pessoa]').forEach(function (b) {
+    b.onclick = function () { location.hash = 'conversa/' + encodeURIComponent(b.dataset.pessoa); };
+  });
 }
 
 async function telaConversa(pessoa) {
@@ -800,6 +842,7 @@ async function desenhar() {
   try {
     if (aba === 'conversa') return await telaConversa(decodeURIComponent(arg || ''));
     if (aba === 'conversas') return await telaConversas();
+    if (aba === 'chamados') return await telaChamados();
     if (aba === 'raiox') return await telaRaiox();
     if (aba === 'laboratorio') return await telaLaboratorio();
     if (aba === 'posts') return await telaPosts();

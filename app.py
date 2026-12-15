@@ -29,6 +29,7 @@ import contato
 import pagamento
 import painel
 import palavras
+import chamados
 import posts
 import questao
 import pesquisa
@@ -259,6 +260,7 @@ async def avisar_lead(platform: str, sender: str, motivo: str, texto: str = "", 
     if extra:
         linhas.append(extra)
     vendas.registrar_lead(platform, sender, texto, "quer_falar")
+    chamados.abrir(platform, sender, motivo, texto, nome)
     await alerta.mandar(
         "Tem companheiro querendo falar com o senhor.",
         "\n".join(linhas),
@@ -1116,6 +1118,20 @@ async def _questao_do_dia() -> None:
         print(f"[questao] não deu para montar a questão do dia: {exc}", flush=True)
 
 
+@app.post("/painel/chamado")
+async def painel_chamado(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    dados = await request.json()
+    alvo = (dados.get("id") or "").strip()
+    acao = (dados.get("acao") or "").strip()
+    if acao == "excluir":
+        return {"ok": chamados.excluir(alvo)}
+    if acao == "respondido":
+        return {"ok": chamados.marcar_respondido(alvo)}
+    return {"ok": False, "erro": "acao desconhecida"}
+
+
 @app.post("/painel/questao")
 async def painel_questao(request: Request) -> dict:
     if not _autorizado(request):
@@ -1249,6 +1265,8 @@ async def painel_dados(request: Request) -> dict:
     if tipo == "posts":
         return {"posts": posts.listar(), "fila": posts.fila(), "horarios": posts.horarios(),
                 "proximo": posts.proximo_horario_livre()}
+    if tipo == "chamados":
+        return {"chamados": chamados.listar(), "abertos": len(chamados.abertos())}
     return await painel.resumo()
 
 
