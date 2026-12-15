@@ -661,7 +661,7 @@ async def erro_inesperado(request: Request, exc: Exception) -> JSONResponse:
 
 @app.get("/healthz")
 async def healthz() -> dict:
-    return {"ok": True, "pagamento": pagamento.configurado()}
+    return {"ok": True, "pagamento": pagamento.configurado(), "alerta": alerta.configurado()}
 
 
 @app.get("/kit/obrigado")
