@@ -398,6 +398,9 @@ h2:first-child{margin-top:4px}
 .entrar .erro{color:var(--danger);font-size:12px;margin:10px 0 0}
 .codigo{text-transform:none;letter-spacing:0;font-family:var(--mono);font-size:13px}
 .vazio{padding:22px 14px;text-align:center;color:var(--muted);font-size:13px}
+.acao{background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font:600 10px/1 ui-sans-serif;
+  padding:7px 9px;border-radius:8px;cursor:pointer;margin-top:4px}
+.acao:hover{color:var(--accent);border-color:rgba(53,208,127,.4)}
 .aviso{margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(245,181,68,.4);
   background:rgba(245,181,68,.08);color:#f7d79a;font-size:13px}
 .aviso b{color:#ffe6b3}
@@ -424,6 +427,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
     <button role="tab" data-aba="conversas" aria-selected="false">Conversas</button>
     <button role="tab" data-aba="raiox" aria-selected="false">Raio-x</button>
     <button role="tab" data-aba="laboratorio" aria-selected="false">Laboratório</button>
+    <button role="tab" data-aba="posts" aria-selected="false">Posts</button>
   </nav>
 </header>
 <main id="tela"></main>
@@ -675,6 +679,82 @@ async function telaLaboratorio() {
       '<span>lê o documento e mostra o que não fecha</span></span><span class="seta">→</span></a>';
 }
 
+async function telaPosts() {
+  const s = await dados('posts');
+  const itens = s.posts || [];
+  const linha = function (p) {
+    const selo = p.status === 'fila' ? '<span class="selo">na fila · ' + dia(p.quando) + ' ' + hora(p.quando) + '</span>'
+      : p.status === 'publicado' ? '<span class="selo" style="color:var(--accent);border-color:rgba(53,208,127,.4)">publicado · ' + dia(p.publicado_em) + ' ' + hora(p.publicado_em) + '</span>'
+      : p.status === 'erro' ? '<span class="selo" style="color:var(--danger);border-color:rgba(240,97,109,.4)">erro: ' + esc(p.erro || '') + '</span>'
+      : '<span class="selo">' + esc(p.status) + '</span>';
+    const acoes = p.status === 'fila'
+      ? '<button class="acao" data-acao="cancelar" data-id="' + p.id + '">tirar da fila</button>'
+      : p.status === 'erro'
+        ? '<button class="acao" data-acao="tentar" data-id="' + p.id + '">tentar de novo</button>'
+        : '';
+    return '<div class="item"><span class="avatar">' + (p.imagem ? '<img src="' + esc(p.imagem) + '" style="width:32px;height:32px;object-fit:cover;border-radius:9px" onerror="this.remove()">' : 'P') + '</span>' +
+      '<span class="corpo"><span class="nome">' + esc((p.legenda || '').slice(0, 80)) + '</span>' +
+      '<span class="previa">' + dia(p.quando) + ' ' + hora(p.quando) + (p.erro ? ' · ' + esc(p.erro).slice(0, 90) : '') + '</span></span>' +
+      '<span class="lado">' + selo + (acoes ? '<br>' + acoes : '') + '</span></div>';
+  };
+  tela.innerHTML =
+    '<div class="cartao" style="margin-bottom:14px"><span class="rotulo">Como funciona</span>' +
+    '<p style="margin:8px 0 0;font-size:13px;color:var(--muted)">Você joga a foto e a legenda aqui. ' +
+    'O sistema publica sozinho nos horários <b>' + esc((s.horarios || []).join(" · ")) + '</b> ' +
+    '(horário de Brasília). Sem horário marcado, entra no próximo espaço livre — próximo: <b>' +
+    (s.proximo ? dia(s.proximo) + ' ' + hora(s.proximo) : '—') + '</b>.</p></div>' +
+    '<h2>Novo post</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<div class="compor"><input type="file" id="foto" accept="image/*" style="width:100%;color:var(--muted);font-size:13px">' +
+    '<input id="foto-url" placeholder="ou cole a URL pública da imagem (https://…)" style="width:100%;margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:14px/1 ui-sans-serif;padding:11px 12px">' +
+    '<textarea id="legenda" placeholder="legenda do post" style="width:100%;margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:14px/1.4 ui-sans-serif;padding:11px 12px;min-height:70px"></textarea>' +
+    '<div class="compor-linha"><span id="status-post">foto + legenda; horário opcional abaixo</span>' +
+    '<input id="quando" type="datetime-local" style="background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:13px/1 ui-sans-serif;padding:9px">' +
+    '<button id="enviar-post" type="button">jogar na fila</button></div></div></div>' +
+    '<h2>Fila e histórico (' + itens.length + ')</h2><div class="lista">' +
+    (itens.length ? itens.map(linha).join('') : '<p class="vazio">Nenhum post ainda. Joga o primeiro acima.</p>') + '</div>';
+  const botao = document.getElementById('enviar-post');
+  const status = document.getElementById('status-post');
+  botao.onclick = async function () {
+    const legenda = document.getElementById('legenda').value.trim();
+    const arquivo = document.getElementById('foto').files[0];
+    const urlDigitada = document.getElementById('foto-url').value.trim();
+    const quando = document.getElementById('quando').value;
+    if (!legenda) { status.textContent = 'escreve a legenda'; return; }
+    botao.disabled = true;
+    try {
+      let imagem = urlDigitada;
+      if (arquivo) {
+        status.textContent = 'subindo a foto…';
+        const fd = new FormData();
+        fd.append('arquivo', arquivo);
+        const up = await fetch('/painel/posts/imagem?chave=' + encodeURIComponent(chave), { method: 'POST', body: fd });
+        const uj = await up.json();
+        if (!uj.ok) { status.textContent = uj.detail || uj.erro || 'falha no upload'; botao.disabled = false; return; }
+        imagem = uj.url;
+      }
+      status.textContent = 'jogando na fila…';
+      const r = await fetch('/painel/posts?chave=' + encodeURIComponent(chave), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imagem: imagem, legenda: legenda, quando: quando || null })
+      });
+      const j = await r.json();
+      if (j.ok) { desenhar(); return; }
+      status.textContent = j.erro || 'não deu pra agendar';
+    } catch (e) { status.textContent = 'falhou: ' + e.message; }
+    botao.disabled = false;
+  };
+  tela.querySelectorAll('.acao').forEach(function (b) {
+    b.onclick = async function () {
+      this.disabled = true;
+      await fetch('/painel/posts/acao?chave=' + encodeURIComponent(chave), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: this.dataset.id, acao: this.dataset.acao })
+      });
+      desenhar();
+    };
+  });
+}
+
 async function desenhar() {
   const alvo = location.hash.replace('#', '') || 'resumo';
   const partes = alvo.split('/');
@@ -690,6 +770,7 @@ async function desenhar() {
     if (aba === 'conversas') return await telaConversas();
     if (aba === 'raiox') return await telaRaiox();
     if (aba === 'laboratorio') return await telaLaboratorio();
+    if (aba === 'posts') return await telaPosts();
     return await telaResumo();
   } catch (erro) {
     tela.innerHTML = '<p class="aviso">Não consegui carregar: ' + esc(erro.message) + '. Recarregue a página.</p>';

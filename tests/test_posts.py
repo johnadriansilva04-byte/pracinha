@@ -1,0 +1,164 @@
+import asyncio
+from datetime import datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+import app as app_module
+import posts
+
+
+@pytest.fixture
+def fila(tmp_path, monkeypatch):
+    monkeypatch.setattr(posts, "ARQUIVO", tmp_path / "posts.jsonl")
+    monkeypatch.setenv("POST_HORARIOS", "08:00,12:00,19:00")
+    return tmp_path / "posts.jsonl"
+
+
+def test_agendar_com_horario_explicito(fila):
+    item = posts.agendar("https://x.test/f.png", "ola", "2030-01-01T08:00:00-03:00")
+    assert item["status"] == "fila"
+    assert item["quando"] == "2030-01-01T08:00:00-03:00"
+    assert posts.por_id(item["id"])["legenda"] == "ola"
+
+
+def test_sem_horario_pega_proximo_slot(fila):
+    item = posts.agendar("https://x.test/f.png", "ola")
+    assert item["quando"] is not None
+    quando = datetime.fromisoformat(item["quando"])
+    assert quando.hour in {8, 12, 19}
+    assert quando.tzinfo is not None
+
+
+def test_slots_nao_se_repetem(fila):
+    primeiro = posts.agendar("https://x.test/1.png", "um")
+    segundo = posts.agendar("https://x.test/2.png", "dois")
+    assert primeiro["quando"] != segundo["quando"]
+
+
+def test_pendentes_so_depois_da_hora(fila):
+    passado = (datetime.now(posts.FUSO) - timedelta(hours=1)).isoformat(timespec="seconds")
+    futuro = (datetime.now(posts.FUSO) + timedelta(days=2)).isoformat(timespec="seconds")
+    posts.agendar("https://x.test/a.png", "agora", passado)
+    posts.agendar("https://x.test/b.png", "depois", futuro)
+    assert len(posts.pendentes()) == 1
+
+
+def test_status_e_ciclo_de_vida(fila):
+    item = posts.agendar("https://x.test/f.png", "ola", "2030-01-01T08:00:00-03:00")
+    posts.marcar_publicado(item["id"])
+    assert posts.por_id(item["id"])["status"] == "publicado"
+    assert posts.pendentes() == []
+    posts.cancelar(item["id"])
+    assert posts.por_id(item["id"])["status"] == "cancelado"
+    assert posts.excluir(item["id"]) is True
+    assert posts.por_id(item["id"]) is None
+
+
+def test_reordenar_volta_para_fila(fila):
+    item = posts.agendar("https://x.test/f.png", "ola", "2030-01-01T08:00:00-03:00")
+    posts.marcar_erro(item["id"], "recusado 400")
+    novo = posts.reordenar(item["id"])
+    assert novo is not None
+    atual = posts.por_id(item["id"])
+    assert atual["status"] == "fila"
+    assert atual["quando"] == novo
+    assert atual["erro"] == ""
+
+
+def test_publicar_post_faz_dois_passos(monkeypatch, fila):
+    chamadas = []
+
+    class Resp:
+        status_code = 200
+        headers = {"content-type": "application/json"}
+        text = '{"id": "container-1"}'
+        def json(self):
+            return {"id": "container-1"}
+
+    async def fake_post(url, **kw):
+        chamadas.append(url)
+        return Resp()
+
+    monkeypatch.setattr(app_module._http, "post", fake_post)
+    monkeypatch.setenv("IG_ID", "123")
+    monkeypatch.setenv("IG_ACCESS_TOKEN", "ig-token")
+    media = asyncio.run(app_module._publicar_post({"imagem": "https://x.test/f.png", "legenda": "oi"}))
+    assert media == "container-1"
+    assert chamadas[0].endswith("/123/media")
+    assert chamadas[1].endswith("/123/media_publish")
+
+
+def test_processar_posts_publica_vencidos(monkeypatch, fila):
+    passado = (datetime.now(posts.FUSO) - timedelta(hours=1)).isoformat(timespec="seconds")
+    item = posts.agendar("https://x.test/f.png", "ola", passado)
+    monkeypatch.setenv("DRY_RUN", "1")
+    asyncio.run(app_module._processar_posts())
+    assert posts.por_id(item["id"])["status"] == "publicado"
+
+
+@pytest.fixture
+def client_posts(monkeypatch, tmp_path):
+    monkeypatch.setenv("META_VERIFY_TOKEN", "tok")
+    monkeypatch.setenv("IG_ACCESS_TOKEN", "ig-token")
+    monkeypatch.setenv("IG_ID", "17841400000000000")
+    monkeypatch.setenv("PAINEL_SENHA", "segredo")
+    monkeypatch.setenv("POST_HORARIOS", "08:00,12:00,19:00")
+    monkeypatch.setattr(posts, "ARQUIVO", tmp_path / "posts.jsonl")
+    monkeypatch.setattr(app_module, "ESPERANDO_ARQUIVO", tmp_path / "esperando.json")
+    return TestClient(app_module.app)
+
+
+def test_painel_posts_exige_login(client_posts):
+    r = client_posts.post("/painel/posts", json={"imagem": "https://x.test/f.png", "legenda": "oi"})
+    assert r.status_code == 403
+
+
+def test_painel_posts_cria_na_fila(client_posts):
+    r = client_posts.post(
+        "/painel/posts?chave=segredo",
+        json={"imagem": "https://x.test/f.png", "legenda": "post de teste"},
+    )
+    assert r.status_code == 200
+    corpo = r.json()
+    assert corpo["ok"] is True
+    assert corpo["post"]["status"] == "fila"
+
+
+def test_painel_posts_rejeita_imagem_ruim(client_posts):
+    r = client_posts.post(
+        "/painel/posts?chave=segredo",
+        json={"imagem": "arquivo.png", "legenda": "oi"},
+    )
+    assert r.json()["ok"] is False
+
+
+def test_painel_posts_acao_cancelar(client_posts):
+    criado = client_posts.post(
+        "/painel/posts?chave=segredo",
+        json={"imagem": "https://x.test/f.png", "legenda": "oi"},
+    ).json()["post"]
+    r = client_posts.post(
+        "/painel/posts/acao?chave=segredo",
+        json={"id": criado["id"], "acao": "cancelar"},
+    )
+    assert r.json()["ok"] is True
+    assert posts.por_id(criado["id"])["status"] == "cancelado"
+
+
+def test_tique_posts_exige_chave(client_posts):
+    assert client_posts.get("/tique/posts").status_code == 403
+    assert client_posts.get("/tique/posts?chave=errada").status_code == 403
+    assert client_posts.get("/tique/posts?chave=segredo").status_code == 200
+
+
+def test_dados_posts_na_painel(client_posts):
+    client_posts.post(
+        "/painel/posts?chave=segredo",
+        json={"imagem": "https://x.test/f.png", "legenda": "oi"},
+    )
+    r = client_posts.get("/painel/dados?tipo=posts&chave=segredo")
+    corpo = r.json()
+    assert len(corpo["posts"]) == 1
+    assert corpo["horarios"] == ["08:00", "12:00", "19:00"]
+    assert corpo["proximo"]

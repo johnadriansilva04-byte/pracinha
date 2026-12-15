@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 import agenda
@@ -29,6 +29,7 @@ import contato
 import pagamento
 import painel
 import palavras
+import posts
 import pesquisa
 import seguranca
 import vendas
@@ -338,6 +339,50 @@ async def _oferecer_auditoria(platform: str, sender: str) -> None:
     await (send_messenger if platform == "messenger" else send_dm)("", sender, texto)
 
 
+async def _publicar_post(item: dict) -> str:
+    """Publica um post no feed pelo Graph API. Devolve o id da mídia ou levanta erro."""
+    conta = os.environ.get("IG_ID", "me")
+    token = _access_token()
+    cabecalhos = {"Authorization": f"Bearer {token}"}
+    criacao = await _http.post(
+        f"{GRAPH_URL}/{conta}/media",
+        headers=cabecalhos,
+        data={"image_url": item["imagem"], "caption": item.get("legenda", "")[:2200]},
+    )
+    corpo = criacao.json() if criacao.headers.get("content-type", "").startswith("application/json") else {}
+    if criacao.status_code >= 300 or not corpo.get("id"):
+        raise RuntimeError(f"criação do container recusada {criacao.status_code}: {criacao.text[:200]}")
+    publicacao = await _http.post(
+        f"{GRAPH_URL}/{conta}/media_publish",
+        headers=cabecalhos,
+        data={"creation_id": corpo["id"]},
+    )
+    if publicacao.status_code >= 300:
+        raise RuntimeError(f"publicação recusada {publicacao.status_code}: {publicacao.text[:200]}")
+    return str(corpo["id"])
+
+
+async def _processar_posts() -> None:
+    for item in posts.pendentes():
+        if _dry_run():
+            print(f"[posts] DRY_RUN publicaria {item['id']} ({item.get('quando')})", flush=True)
+            posts.marcar_publicado(item["id"])
+            continue
+        try:
+            media_id = await _publicar_post(item)
+            posts.marcar_publicado(item["id"])
+            print(f"[posts] publicado {item['id']} -> media {media_id}", flush=True)
+        except Exception as exc:
+            posts.marcar_erro(item["id"], str(exc))
+            print(f"[posts] falha ao publicar {item['id']}: {exc}", flush=True)
+            await avisar_falha(
+                "Um post da fila falhou.",
+                f"{item.get('quando')} · {exc}",
+                chave=f"posts:{item['id']}",
+                dica="O post ficou marcado como erro no painel — dá para reenviar pelo botão tentar de novo.",
+            )
+
+
 async def _processar_agenda() -> None:
     for item in agenda.pendentes():
         texto = item["texto"]
@@ -357,6 +402,7 @@ async def _loop_agenda() -> None:
         await asyncio.sleep(60)
         try:
             await _processar_agenda()
+            await _processar_posts()
         except Exception as exc:
             print(f"[agenda] falha no ciclo: {exc}", flush=True)
             await avisar_falha(
@@ -944,6 +990,104 @@ async def painel_atender(request: Request) -> dict:
     return {"ok": True}
 
 
+@app.get("/tique/posts")
+async def tique_posts(request: Request) -> dict:
+    """Despertador externo (cron-job.org): acorda o Render e publica o que venceu."""
+    chave = (request.query_params.get("chave") or "").strip()
+    esperada = (os.environ.get("POSTS_SEGREDO") or os.environ.get("PAINEL_SENHA")
+                or os.environ.get("ADMIN_KEY") or "").strip()
+    if not esperada or not hmac.compare_digest(chave, esperada):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    await _processar_posts()
+    return {"ok": True, "pendentes": len(posts.pendentes())}
+
+
+@app.post("/painel/posts")
+async def painel_criar_post(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    dados = await request.json()
+    imagem = (dados.get("imagem") or "").strip()
+    legenda = (dados.get("legenda") or "").strip()
+    quando = (dados.get("quando") or "").strip() or None
+    if not imagem.startswith(("http://", "https://")):
+        return {"ok": False, "erro": "a imagem precisa ser uma URL pública (https)"}
+    if not legenda:
+        return {"ok": False, "erro": "escreve a legenda do post"}
+    try:
+        item = posts.agendar(imagem, legenda, quando)
+    except ValueError as exc:
+        return {"ok": False, "erro": str(exc)}
+    return {"ok": True, "post": item}
+
+
+@app.post("/painel/posts/acao")
+async def painel_acao_post(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    dados = await request.json()
+    post_id = (dados.get("id") or "").strip()
+    acao = (dados.get("acao") or "").strip()
+    alvo = posts.por_id(post_id)
+    if alvo is None:
+        return {"ok": False, "erro": "post não encontrado"}
+    if acao == "cancelar":
+        posts.cancelar(post_id)
+    elif acao == "excluir":
+        posts.excluir(post_id)
+    elif acao == "tentar":
+        novo = posts.reordenar(post_id)
+        if novo is None:
+            return {"ok": False, "erro": "nenhum horário livre"}
+    elif acao == "remarcar":
+        quando = (dados.get("quando") or "").strip()
+        if not quando:
+            return {"ok": False, "erro": "informa o novo horário"}
+        posts._atualizar(post_id, quando=quando, status="fila", erro="")
+    else:
+        return {"ok": False, "erro": "ação desconhecida"}
+    return {"ok": True}
+
+
+async def _subir_imagem(arquivo: UploadFile) -> str:
+    """Sobe a foto para o bucket público 'posts' do Supabase e devolve a URL."""
+    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
+    if not (url and chave):
+        raise HTTPException(status_code=503, detail="Supabase não configurado — cole a URL da imagem")
+    conteudo = await arquivo.read()
+    if not conteudo:
+        raise HTTPException(status_code=400, detail="arquivo vazio")
+    nome = f"{int(time.time())}-{(arquivo.filename or 'foto').replace(' ', '_')}"
+    cabecalhos = {"apikey": chave, "Authorization": f"Bearer {chave}", "Content-Type": arquivo.content_type or "image/jpeg"}
+    subida = await _http.post(f"{url}/storage/v1/object/posts/{nome}", headers=cabecalhos, content=conteudo)
+    if subida.status_code == 404 or "Bucket not found" in subida.text:
+        criacao = await _http.post(
+            f"{url}/storage/v1/bucket",
+            headers={**cabecalhos, "Content-Type": "application/json"},
+            json={"id": "posts", "name": "posts", "public": True},
+        )
+        if criacao.status_code >= 300:
+            raise HTTPException(status_code=502, detail=f"bucket posts: {criacao.text[:150]}")
+        subida = await _http.post(f"{url}/storage/v1/object/posts/{nome}", headers=cabecalhos, content=conteudo)
+    if subida.status_code >= 300:
+        raise HTTPException(status_code=502, detail=f"upload recusado {subida.status_code}: {subida.text[:150]}")
+    return f"{url}/storage/v1/object/public/posts/{nome}"
+
+
+@app.post("/painel/posts/imagem")
+async def painel_upload_imagem(request: Request, arquivo: UploadFile) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    try:
+        url = await _subir_imagem(arquivo)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"falha no upload: {exc}")
+    return {"ok": True, "url": url}
+
+
 @app.get("/painel/link-do-manual")
 async def painel_link_do_manual(request: Request) -> dict:
     if not _autorizado(request):
@@ -964,6 +1108,9 @@ async def painel_dados(request: Request) -> dict:
         return {"mensagens": await painel.conversa(pessoa), "fila": await painel.posicao_na_fila(pessoa)}
     if tipo == "raiox":
         return await painel.raio_x_resumido()
+    if tipo == "posts":
+        return {"posts": posts.listar(), "fila": posts.fila(), "horarios": posts.horarios(),
+                "proximo": posts.proximo_horario_livre()}
     return await painel.resumo()
 
 
@@ -1002,6 +1149,7 @@ def _assinatura_valida(corpo: bytes, cabecalho: str, segredo: str) -> bool:
 async def webhook(request: Request) -> dict:
     try:
         await _processar_agenda()
+        await _processar_posts()
     except Exception as exc:
         print(f"[agenda] falha ao processar no webhook: {exc}", flush=True)
     corpo = await request.body()

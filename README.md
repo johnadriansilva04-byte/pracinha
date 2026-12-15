@@ -10,7 +10,10 @@ com venda do "Método Pracinha — manual analítico" por Mercado Pago.
 - Entrega o PDF depois do pagamento (anexo no direct ou link assinado com validade de 24h).
 - Fila de lembretes: follow-up de 60 min e Pix parado de 40 min (cancela quando a pessoa paga).
 - Pede o WhatsApp para o Dr. John retornar e guarda o lead.
-- Painel do dono em `/painel`: funil, conversas, raio-x, laboratório, pausar bot e responder na mão.
+- Painel do dono em `/painel`: funil, conversas, raio-x, laboratório, posts, pausar bot e responder na mão.
+- Fila de posts do feed: o dono joga foto + legenda no painel e o sistema publica sozinho
+  nos horários configurados (`POST_HORARIOS`, padrão `08:00,12:00,19:00`, fuso de Brasília).
+  Foto pode ser enviada pelo painel (vai para o bucket `posts` do Supabase) ou colada como URL.
 
 ## Como rodar
 
@@ -22,7 +25,26 @@ uvicorn app:app --reload
 Variáveis obrigatórias: `META_VERIFY_TOKEN`, `IG_ID`, `IG_ACCESS_TOKEN`, `APP_SECRET`,
 `PUBLIC_URL`, `SUPABASE_URL`, `SUPABASE_KEY`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`,
 `KIT_PRECO_VALOR`. Opcionais: `PAINEL_SENHA`, `ALERTA_WEBHOOK`, `DATA_DIR`, `DRY_RUN`,
-`OFFER_AUDITORIA_PRECO`.
+`OFFER_AUDITORIA_PRECO`, `POST_HORARIOS`, `POSTS_SEGREDO`. Opcionais de posts:
+`POST_HORARIOS` (lista `HH:MM` separada por vírgula) e `POSTS_SEGREDO` (chave do tique
+externo; sem ela vale `PAINEL_SENHA`).
+
+## Publicação agendada no Instagram
+
+O Render gratuito hiberna sem tráfego, então o relógio dos posts não pode ser só o loop
+interno. Solução: um cron externo (ex.: cron-job.org, grátis) chamando a cada 5 minutos:
+
+```
+GET https://SEU-SITE/tique/posts?chave=SUA-CHAVE
+```
+
+A chave é `POSTS_SEGREDO` (ou `PAINEL_SENHA`/`ADMIN_KEY` se ela não existir). O endpoint
+acorda o serviço, publica o que venceu e devolve `{"ok": true, "pendentes": N}`.
+O loop interno (`_loop_agenda`) e o webhook também processam a fila quando o serviço
+está acordado — o tique é só a garantia de que ele acorde.
+
+O token do Instagram precisa da permissão `instagram_content_publish` e o `IG_ID` deve
+ser o ID numérico do usuário profissional (não `me`) para a publicação funcionar.
 
 ## Aviso quando o bot falha
 
