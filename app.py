@@ -732,11 +732,19 @@ async def kit_obrigado() -> Response:
     )
 
 
+@app.get("/metodo/{token}")
 @app.get("/kit/{token}")
 async def entregar_kit(token: str, ref: str = "") -> Response:
     if not ref or not pagamento.token_confere(ref, token):
         raise HTTPException(status_code=403, detail="link inválido ou expirado")
-    return FileResponse(pagamento.KIT_PDF, media_type="application/pdf", filename="metodo-pracinha-manual-analitico.pdf")
+    guardado = pagamento.link_do_kit()
+    if guardado:
+        return RedirectResponse(guardado, status_code=302)
+    if pagamento.KIT_PDF.exists():
+        return FileResponse(
+            pagamento.KIT_PDF, media_type="application/pdf", filename="metodo-pracinha-manual-analitico.pdf"
+        )
+    raise HTTPException(status_code=503, detail="manual indisponível agora")
 
 
 @app.post("/mp/webhook")

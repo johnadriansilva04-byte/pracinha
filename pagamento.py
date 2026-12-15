@@ -16,6 +16,9 @@ MP_API = "https://api.mercadopago.com"
 DATA_DIR = Path(os.environ.get("DATA_DIR", str(Path(__file__).parent)))
 COMPRAS = DATA_DIR / "compras.jsonl"
 KIT_PDF = Path(__file__).with_name("kit") / "metodo-pracinha-manual-analitico.pdf"
+KIT_BUCKET = os.environ.get("KIT_BUCKET", "docs")
+KIT_OBJETO = os.environ.get("KIT_OBJETO", "metodo-pracinha-manual-analitico.pdf")
+KIT_LINK_SEGUNDOS = int(os.environ.get("KIT_LINK_SEGUNDOS", "300"))
 ENTREGA_VALIDADE = int(os.environ.get("KIT_LINK_VALIDADE", "86400"))
 
 
@@ -165,4 +168,27 @@ def token_confere(referencia: str, token: str) -> bool:
 
 
 def link_entrega(referencia: str) -> str:
-    return f"{_base_url()}/kit/{token_entrega(referencia)}?ref={referencia}"
+    return f"{_base_url()}/metodo/{token_entrega(referencia)}?ref={referencia}"
+
+
+def link_do_kit(segundos: int | None = None) -> str | None:
+    """Link temporário do PDF guardado no Supabase: o arquivo não fica no código."""
+    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
+    if not (url and chave):
+        return None
+    try:
+        resposta = httpx.post(
+            f"{url}/storage/v1/object/sign/{KIT_BUCKET}/{KIT_OBJETO}",
+            json={"expiresIn": segundos or KIT_LINK_SEGUNDOS},
+            headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
+            timeout=10,
+        )
+    except Exception as exc:
+        print(f"[kit] não pedi o link ao Supabase: {exc}", flush=True)
+        return None
+    if resposta.status_code >= 300:
+        print(f"[kit] Supabase recusou o link {resposta.status_code}: {resposta.text[:150]}", flush=True)
+        return None
+    caminho = (resposta.json() or {}).get("signedURL") or ""
+    return f"{url}/storage/v1{caminho}" if caminho else None

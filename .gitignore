@@ -8,3 +8,5 @@ leads.jsonl
 compras.jsonl
 pesquisa.jsonl
 .openhands/
+
+kit/*.pdf

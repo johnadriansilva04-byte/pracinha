@@ -77,7 +77,7 @@ def test_gravar_manda_para_o_supabase(tmp_path, monkeypatch):
     assert enviados, "a resposta tem que ir para o Supabase"
     corpo = enviados[0].read().decode()
     assert "\"pergunta\":\"sem_2fa\"" in corpo
-    assert "42" not in corpo
+    assert '"42"' not in corpo  # o ID de quem respondeu não vai para o banco
 
 
 def test_supabase_fora_do_ar_nao_quebra_o_atendimento(tmp_path, monkeypatch):

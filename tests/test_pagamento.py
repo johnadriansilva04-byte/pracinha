@@ -129,13 +129,53 @@ def test_pagamento_pendente_nao_entrega(client, monkeypatch):
     assert not enviados
 
 
-def test_entrega_do_pdf_exige_token_valido(client):
+def test_entrega_do_pdf_exige_token_valido(client, monkeypatch):
+    monkeypatch.setattr(pagamento, "link_do_kit", lambda *a, **k: "https://projeto.supabase.co/storage/v1/object/sign/docs/manual.pdf?token=abc")
     token = pagamento.token_entrega("instagram:987")
-    ok = client.get(f"/kit/{token}", params={"ref": "instagram:987"})
-    assert ok.status_code == 200
-    assert ok.headers["content-type"] == "application/pdf"
-    ruim = client.get(f"/kit/{token}", params={"ref": "instagram:000"})
+    ok = client.get(f"/metodo/{token}", params={"ref": "instagram:987"}, follow_redirects=False)
+    assert ok.status_code == 302
+    assert ok.headers["location"].startswith("https://projeto.supabase.co/storage/v1/object/sign/")
+    antigo = client.get(f"/kit/{token}", params={"ref": "instagram:987"}, follow_redirects=False)
+    assert antigo.status_code == 302
+    ruim = client.get(f"/metodo/{token}", params={"ref": "instagram:000"}, follow_redirects=False)
     assert ruim.status_code == 403
+
+
+def test_sem_supabase_o_manual_nao_some_sem_aviso(client, monkeypatch):
+    monkeypatch.setattr(pagamento, "link_do_kit", lambda *a, **k: None)
+    token = pagamento.token_entrega("instagram:987")
+    resposta = client.get(f"/metodo/{token}", params={"ref": "instagram:987"}, follow_redirects=False)
+    assert resposta.status_code in (200, 503)
+
+
+def test_link_do_kit_assina_no_supabase(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://projeto.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "chave")
+    pedidos = []
+
+    class Resposta:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"signedURL": "/object/sign/docs/manual.pdf?token=xyz"}
+
+    def fake_post(url, **kwargs):
+        pedidos.append((url, kwargs))
+        return Resposta()
+
+    monkeypatch.setattr(pagamento.httpx, "post", fake_post)
+
+    link = pagamento.link_do_kit(120)
+    assert link == "https://projeto.supabase.co/storage/v1/object/sign/docs/manual.pdf?token=xyz"
+    assert pedidos[0][0].endswith("/storage/v1/object/sign/docs/metodo-pracinha-manual-analitico.pdf")
+    assert pedidos[0][1]["json"] == {"expiresIn": 120}
+
+
+def test_link_do_kit_sem_supabase_devolve_nada(monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    assert pagamento.link_do_kit() is None
 
 
 @pytest.mark.parametrize("bruto,esperado", [("49.99", 49.99), ("49,99", 49.99), ("R$ 49,99", 49.99), ("1.299,90", 1299.9), ("", 49.99)])
