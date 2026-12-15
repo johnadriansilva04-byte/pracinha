@@ -214,3 +214,30 @@ def test_dados_posts_na_painel(client_posts):
     assert len(corpo["posts"]) == 1
     assert corpo["horarios"] == ["08:00", "12:00", "19:00"]
     assert corpo["proximo"]
+
+
+def test_reservar_tira_post_da_pendencia(fila):
+    item = posts.agendar("https://x.test/f.png", "ola", "2030-01-01T08:00:00-03:00")
+    assert posts.reservar(item["id"]) is True
+    assert posts.por_id(item["id"])["status"] == "publicando"
+    assert posts.por_id(item["id"])["reservado_em"]
+    assert posts.pendentes() == []
+
+
+def test_publicando_velho_volta_para_pendentes(fila):
+    passado = (datetime.now(posts.FUSO) - timedelta(hours=1)).isoformat(timespec="seconds")
+    item = posts.agendar("https://x.test/f.png", "ola", passado)
+    posts.reservar(item["id"])
+    assert posts.pendentes() == []
+    velho = (datetime.now(posts.FUSO) - timedelta(minutes=20)).isoformat(timespec="seconds")
+    posts._atualizar(item["id"], reservado_em=velho)
+    assert [p["id"] for p in posts.pendentes()] == [item["id"]]
+
+
+def test_processar_posts_nao_republica_reservado(monkeypatch, fila):
+    passado = (datetime.now(posts.FUSO) - timedelta(hours=1)).isoformat(timespec="seconds")
+    item = posts.agendar("https://x.test/f.png", "ola", passado)
+    posts.reservar(item["id"])
+    monkeypatch.setenv("DRY_RUN", "1")
+    asyncio.run(app_module._processar_posts())
+    assert posts.por_id(item["id"])["status"] == "publicando"
