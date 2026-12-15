@@ -36,6 +36,8 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; PracinhaBot/1.0)"}
 FONTES_DIR = Path(__file__).with_name("assets") / "fontes"
 COFRE, OBJETO = "docs", "questoes.json"
 KICKER = "A QUESTÃO DO DIA"
+# Cada post sai com um visual diferente: o feed não pode parecer cópia do anterior.
+ESTILOS = ("escuro", "papel", "carimbo", "faixa")
 RODAPE = "Dr. John A. da Silva do Rosário · pracinha.onrender.com"
 LARGURA = ALTURA = 1080
 
@@ -203,6 +205,9 @@ async def _formular(noticia: dict) -> dict:
 
 def _fonte(nome: str, tamanho: int) -> ImageFont.FreeTypeFont:
     caminho = FONTES_DIR / nome
+    if not caminho.exists():
+        # A fonte de emergência do Pillow não tem acento: melhor cair no DejaVuSans.
+        caminho = FONTES_DIR / "DejaVuSans.ttf"
     if caminho.exists():
         return ImageFont.truetype(str(caminho), tamanho)
     return ImageFont.load_default(size=tamanho)
@@ -222,36 +227,84 @@ def _quebrar(texto: str, fonte, largura: int, desenho: ImageDraw.ImageDraw) -> l
     return linhas
 
 
-def _card(pergunta: str, kicker: str = KICKER) -> bytes:
-    imagem = Image.new("RGB", (LARGURA, ALTURA), "#0b0f0c")
-    desenho = ImageDraw.Draw(imagem)
-    desenho.rectangle([28, 28, LARGURA - 28, ALTURA - 28], outline="#1f7a44", width=3)
+def _estilo_do_dia() -> int:
+    return len(posts.publicados()) % len(ESTILOS)
 
-    fonte_kicker = _fonte("DejaVuSans-Bold.ttf", 34)
-    desenho.text((84, 96), kicker.upper(), font=fonte_kicker, fill="#3ddc84")
 
-    margem = 84
+def _card(pergunta: str, kicker: str = KICKER, estilo: int = 0) -> bytes:
+    nome = ESTILOS[estilo % len(ESTILOS)]
+    if nome == "papel":
+        return _card_papel(pergunta, kicker)
+    if nome == "carimbo":
+        return _card_carimbo(pergunta, kicker)
+    if nome == "faixa":
+        return _card_faixa(pergunta, kicker)
+    return _card_escuro(pergunta, kicker)
+
+
+def _texto_central(desenho, pergunta, fonte_nome, tamanho, cor, margem, topo, base, limite=7):
+    """Escreve a pergunta quebrada em linhas, centralizada na vertical."""
     util = LARGURA - 2 * margem
-    tamanho = 92
     while tamanho > 40:
-        fonte = _fonte("DejaVuSans-Bold.ttf", tamanho)
+        fonte = _fonte(fonte_nome, tamanho)
         linhas = _quebrar(pergunta, fonte, util, desenho)
-        if len(linhas) <= 7:
+        if len(linhas) <= limite:
             break
         tamanho -= 4
     altura_linha = int(tamanho * 1.22)
-    total = altura_linha * len(linhas)
-    y = (ALTURA - total) // 2
+    y = topo + max(0, (base - topo - altura_linha * len(linhas)) // 2)
     for linha in linhas:
-        desenho.text((margem, y), linha, font=fonte, fill="#f4f7f5")
+        desenho.text((margem, y), linha, font=fonte, fill=cor)
         y += altura_linha
 
-    fonte_rodape = _fonte("DejaVuSans.ttf", 28)
-    desenho.text((margem, ALTURA - 120), RODAPE, font=fonte_rodape, fill="#8a9a90")
 
+def _png(imagem) -> bytes:
     saida = io.BytesIO()
     imagem.save(saida, format="PNG", optimize=True)
     return saida.getvalue()
+
+
+def _card_escuro(pergunta: str, kicker: str) -> bytes:
+    imagem = Image.new("RGB", (LARGURA, ALTURA), "#0b0f0c")
+    desenho = ImageDraw.Draw(imagem)
+    desenho.rectangle([28, 28, LARGURA - 28, ALTURA - 28], outline="#1f7a44", width=3)
+    desenho.text((84, 96), kicker.upper(), font=_fonte("DejaVuSans-Bold.ttf", 34), fill="#3ddc84")
+    _texto_central(desenho, pergunta, "DejaVuSans-Bold.ttf", 92, "#f4f7f5", 84, 200, ALTURA - 220)
+    desenho.text((84, ALTURA - 120), RODAPE, font=_fonte("DejaVuSans.ttf", 28), fill="#8a9a90")
+    return _png(imagem)
+
+
+def _card_papel(pergunta: str, kicker: str) -> bytes:
+    imagem = Image.new("RGB", (LARGURA, ALTURA), "#f5f1e6")
+    desenho = ImageDraw.Draw(imagem)
+    desenho.rectangle([0, 0, LARGURA, 34], fill="#1f7a44")
+    desenho.text((84, 110), kicker.upper(), font=_fonte("DejaVuSans-Bold.ttf", 34), fill="#1f7a44")
+    desenho.line([84, 175, LARGURA - 84, 175], fill="#c9c2ac", width=3)
+    _texto_central(desenho, pergunta, "DejaVuSerif-Bold.ttf", 96, "#14140f", 84, 240, ALTURA - 220)
+    desenho.text((84, ALTURA - 120), RODAPE, font=_fonte("DejaVuSans.ttf", 26), fill="#6b6455")
+    return _png(imagem)
+
+
+def _card_carimbo(pergunta: str, kicker: str) -> bytes:
+    imagem = Image.new("RGB", (LARGURA, ALTURA), "#101a24")
+    desenho = ImageDraw.Draw(imagem)
+    desenho.rectangle([36, 36, LARGURA - 36, ALTURA - 36], outline="#f2c14e", width=6)
+    desenho.rectangle([56, 56, LARGURA - 56, ALTURA - 56], outline="#f2c14e", width=2)
+    desenho.text((92, 110), kicker.upper(), font=_fonte("DejaVuSerif-Bold.ttf", 38), fill="#f2c14e")
+    _texto_central(desenho, pergunta, "DejaVuSerif-Bold.ttf", 88, "#f7f3e8", 92, 220, ALTURA - 240)
+    desenho.text((92, ALTURA - 130), "ARQUIVO PRACINHA · " + RODAPE, font=_fonte("DejaVuSans.ttf", 24), fill="#8fa3b5")
+    return _png(imagem)
+
+
+def _card_faixa(pergunta: str, kicker: str) -> bytes:
+    metade = int(ALTURA * 0.38)
+    imagem = Image.new("RGB", (LARGURA, ALTURA), "#0b0f0c")
+    desenho = ImageDraw.Draw(imagem)
+    desenho.rectangle([0, 0, LARGURA, metade], fill="#1f7a44")
+    desenho.text((84, metade // 2 - 30), kicker.upper(), font=_fonte("DejaVuSans-Bold.ttf", 52), fill="#f4f7f5")
+    _texto_central(desenho, pergunta, "DejaVuSans-Bold.ttf", 92, "#f4f7f5", 84, metade + 60, ALTURA - 200)
+    desenho.text((84, ALTURA - 110), RODAPE, font=_fonte("DejaVuSans.ttf", 26), fill="#8a9a90")
+    return _png(imagem)
 
 
 def _subir(png: bytes, extensao: str = "png", tipo: str = "image/png") -> str:
@@ -274,10 +327,12 @@ async def gerar(com_video: bool = False) -> dict:
     if noticia is None:
         raise RuntimeError("nenhuma notícia nova nos feeds")
     texto = await _formular(noticia)
+    estilo = _estilo_do_dia()
     if com_video:
-        url = await _video(texto)
+        url = await _video(texto, estilo)
     else:
-        url = _subir(_card(texto["pergunta"]))
+        png = _card(texto["pergunta"], estilo=estilo)
+        url = _subir(png)
     _marcar_usado(noticia["link"])
     legenda = texto["legenda"] or texto["pergunta"]
     return {
@@ -289,7 +344,7 @@ async def gerar(com_video: bool = False) -> dict:
     }
 
 
-async def _video(texto: dict) -> str:
+async def _video(texto: dict, estilo: int = 0) -> str:
     import asyncio
     import tempfile
     from pathlib import Path
@@ -298,13 +353,16 @@ async def _video(texto: dict) -> str:
 
     with tempfile.TemporaryDirectory() as pasta:
         arquivo = Path(pasta) / "reel.mp4"
-        await asyncio.to_thread(video.montar, texto, arquivo)
+        await asyncio.to_thread(video.montar, texto, arquivo, True, estilo)
         return _subir(arquivo.read_bytes(), "mp4", "video/mp4")
 
 
 async def gerar_e_agendar(quando: str | None = None, com_video: bool = False) -> dict:
     pronto = await gerar(com_video=com_video)
     item = posts.agendar(pronto["imagem"], pronto["legenda"], quando)
+    dados = _memoria()
+    dados["ultimo_dia"] = posts._agora().date().isoformat()
+    _guardar_memoria(dados)
     return {**pronto, "post": item}
 
 
@@ -315,9 +373,5 @@ async def do_dia(quando: str | None = None, com_video: bool | None = None) -> di
     if dados.get("ultimo_dia") == hoje:
         return None
     if com_video is None:
-        com_video = (os.environ.get("QUESTAO_VIDEO") or "0").strip() == "1"
-    pronto = await gerar_e_agendar(quando, com_video=com_video)
-    dados = _memoria()
-    dados["ultimo_dia"] = hoje
-    _guardar_memoria(dados)
-    return pronto
+        com_video = (os.environ.get("QUESTAO_VIDEO") or "1").strip() != "0"
+    return await gerar_e_agendar(quando, com_video=com_video)

@@ -1100,20 +1100,28 @@ async def tique_posts(request: Request) -> dict:
     esperada = (os.environ.get("POSTS_SEGREDO") or "").strip()
     if esperada and not hmac.compare_digest(chave, esperada):
         raise HTTPException(status_code=403, detail="chave invalida")
-    await _questao_do_dia()
+    asyncio.create_task(_questao_do_dia())
     await _processar_posts()
     return {"ok": True, "pendentes": len(posts.pendentes())}
 
 
+_REEL_GERANDO = False
+
+
 async def _questao_do_dia() -> None:
-    if (os.environ.get("QUESTAO_AUTO") or "1").strip() == "0":
+    """Grava o reel do dia em segundo plano: a gravação passa de um minuto."""
+    global _REEL_GERANDO
+    if (os.environ.get("QUESTAO_AUTO") or "1").strip() == "0" or _REEL_GERANDO:
         return
+    _REEL_GERANDO = True
     try:
         pronto = await questao.do_dia()
         if pronto:
             print(f"[questao] agendada: {pronto['pergunta'][:60]}", flush=True)
     except Exception as exc:
         print(f"[questao] não deu para montar a questão do dia: {exc}", flush=True)
+    finally:
+        _REEL_GERANDO = False
 
 
 @app.post("/painel/chamado")

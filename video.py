@@ -39,16 +39,23 @@ def _duracao(caminho: Path) -> float:
     return int(hora) * 3600 + int(minuto) * 60 + float(segundo)
 
 
-def _cena(kicker: str, texto: str, rodape: str) -> bytes:
-    imagem = Image.new("RGB", (LARGURA, ALTURA), "#0b0f0c")
+PALETAS = (
+    {"fundo": "#0b0f0c", "borda": "#1f7a44", "kicker": "#3ddc84", "texto": "#f4f7f5", "rodape": "#8a9a90"},
+    {"fundo": "#f5f1e6", "borda": "#1f7a44", "kicker": "#1f7a44", "texto": "#14140f", "rodape": "#6b6455"},
+)
+
+
+def _cena(kicker: str, texto: str, rodape: str, estilo: int = 0) -> bytes:
+    cor = PALETAS[estilo % len(PALETAS)]
+    imagem = Image.new("RGB", (LARGURA, ALTURA), cor["fundo"])
     desenho = ImageDraw.Draw(imagem)
-    desenho.rectangle([40, 40, LARGURA - 40, ALTURA - 40], outline="#1f7a44", width=4)
+    desenho.rectangle([30, 30, LARGURA - 30, ALTURA - 30], outline=cor["borda"], width=4)
 
-    fonte_kicker = questao._fonte("DejaVuSans-Bold.ttf", 44)
-    desenho.text((110, 240), kicker.upper(), font=fonte_kicker, fill="#3ddc84")
+    fonte_kicker = questao._fonte("DejaVuSans-Bold.ttf", 40)
+    desenho.text((80, 190), kicker.upper(), font=fonte_kicker, fill=cor["kicker"])
 
-    margem, util = 110, LARGURA - 220
-    tamanho = 104
+    margem, util = 80, LARGURA - 160
+    tamanho = 84
     while tamanho > 52:
         fonte = questao._fonte("DejaVuSans-Bold.ttf", tamanho)
         linhas = questao._quebrar(texto, fonte, util, desenho)
@@ -58,11 +65,11 @@ def _cena(kicker: str, texto: str, rodape: str) -> bytes:
     altura_linha = int(tamanho * 1.24)
     y = (ALTURA - altura_linha * len(linhas)) // 2
     for linha in linhas:
-        desenho.text((margem, y), linha, font=fonte, fill="#f4f7f5")
+        desenho.text((margem, y), linha, font=fonte, fill=cor["texto"])
         y += altura_linha
 
-    fonte_rodape = questao._fonte("DejaVuSans.ttf", 32)
-    desenho.text((110, ALTURA - 260), rodape, font=fonte_rodape, fill="#8a9a90")
+    fonte_rodape = questao._fonte("DejaVuSans.ttf", 28)
+    desenho.text((80, ALTURA - 190), rodape, font=fonte_rodape, fill=cor["rodape"])
 
     import io
 
@@ -103,7 +110,7 @@ def _memoria_livre_mb() -> int:
     return 4096
 
 
-def montar(pronto: dict, destino: Path, voz: bool = True) -> Path:
+def montar(pronto: dict, destino: Path, voz: bool = True, estilo: int = 0) -> Path:
     # O Render free tem 512 MB: sem folga o processo é morto no meio da gravação.
     if _memoria_livre_mb() < 220:
         raise RuntimeError("memória curta para gravar o reel agora")
@@ -126,7 +133,7 @@ def montar(pronto: dict, destino: Path, voz: bool = True) -> Path:
         pedacos = []
         for indice, ((kicker, texto), duracao) in enumerate(zip(cenas, duracoes), start=1):
             imagem = pasta / f"cena{indice}.png"
-            imagem.write_bytes(_cena(kicker, texto, "pracinha.onrender.com"))
+            imagem.write_bytes(_cena(kicker, texto, "pracinha.onrender.com", estilo))
             pedaco = pasta / f"cena{indice}.mp4"
             quadros = int(duracao * FPS)
             _rodar(

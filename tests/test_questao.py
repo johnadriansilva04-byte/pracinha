@@ -88,7 +88,8 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
     chamadas = []
 
     async def falso_agendar(quando=None, com_video=False):
-        chamadas.append(quando)
+        chamadas.append((quando, com_video))
+        memoria["ultimo_dia"] = posts._agora().date().isoformat()
         return {"pergunta": "vale?", "post": {"id": "x"}}
 
     monkeypatch.setattr(questao, "gerar_e_agendar", falso_agendar)
@@ -96,6 +97,7 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
     segundo = asyncio.run(questao.do_dia())
     assert primeiro and segundo is None
     assert len(chamadas) == 1
+    assert chamadas[0][1] is True  # o dia sai como reel por padrão
     assert memoria["ultimo_dia"] == posts._agora().date().isoformat()
 
 
