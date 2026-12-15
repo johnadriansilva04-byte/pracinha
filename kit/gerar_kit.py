@@ -1,5 +1,7 @@
 """Gera o PDF do Método Pracinha — manual analítico."""
 
+import re
+
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
 from reportlab.lib.pagesizes import A5
@@ -31,16 +33,28 @@ formula = ParagraphStyle("formula", parent=base["Normal"], fontName="Helvetica-B
 legenda = ParagraphStyle("legenda", parent=base["Normal"], fontName="Helvetica-Oblique", fontSize=8.5, leading=12, textColor=CINZA, alignment=TA_CENTER)
 
 
+_SOBRE = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
+_ABAIXO = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+
+
+def notacao(txt):
+    """Converte B¹/B₂ unicode em marcação: a Helvetica não tem esses glifos."""
+    txt = re.sub(r"([A-Za-z])([⁰¹²³⁴⁵⁶⁷⁸⁹]+)",
+                 lambda m: f"{m.group(1)}<super>{m.group(2).translate(_SOBRE)}</super>", txt)
+    return re.sub(r"([A-Za-z])([₀₁₂₃₄₅₆₇₈₉]+)",
+                  lambda m: f"{m.group(1)}<sub>{m.group(2).translate(_ABAIXO)}</sub>", txt)
+
+
 def p(txt, estilo=corpo):
-    return Paragraph(txt, estilo)
+    return Paragraph(notacao(txt), estilo)
 
 
 def bullet(txt):
-    return Paragraph(txt, item, bulletText="•")
+    return Paragraph(notacao(txt), item, bulletText="•")
 
 
 def caixa(txt, fundo=AREIA):
-    tabela = Table([[Paragraph(txt, ParagraphStyle("cx", parent=corpo, spaceAfter=0))]], colWidths=[112 * mm])
+    tabela = Table([[Paragraph(notacao(txt), ParagraphStyle("cx", parent=corpo, spaceAfter=0))]], colWidths=[112 * mm])
     tabela.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), fundo),
         ("LEFTPADDING", (0, 0), (-1, -1), 8),
@@ -78,8 +92,8 @@ def pagina_metodo():
     return [
         p("1. O que é o método", h1),
         p("O Método Pracinha é um modelo lógico que organiza a trajetória institucional de uma pessoa de forma "
-          "documental, cronológica, argumentativa e rastreável. Ele serve para responder a uma pergunta que quase "
-          "ninguém consegue responder: <b>em que ponto exato o direito deixou de ser considerado?</b>"),
+          "documental, cronológica, argumentativa e rastreável. Ele serve para responder à pergunta que quase "
+          "ninguém consegue formular: <b>em que ponto exato o direito deixou de ser considerado?</b>"),
         p("A sensação comum é de “burocracia”, “má vontade” ou “azar”. O método troca a sensação por estrutura: "
           "separa o que aconteceu, o que o cidadão alegou, o que o Estado alegou e o que foi decidido. Com essas "
           "quatro peças na mesa, o desvio fica visível — e mensurável."),
@@ -168,7 +182,9 @@ def pagina_ciclo():
 
 def pagina_modelo():
     cabecalho = ["A — realidade factual", "B¹ — tese do cidadão", "B₂ — tese do Estado", "D — decisão"]
-    linhas = [cabecalho] + [["", "", "", ""] for _ in range(4)]
+    estilo_cabecalho = ParagraphStyle("th", parent=corpo, fontName="Helvetica-Bold", fontSize=7.5, leading=9.5,
+                                     textColor=colors.white, alignment=TA_CENTER)
+    linhas = [[Paragraph(notacao(c), estilo_cabecalho) for c in cabecalho]] + [["", "", "", ""] for _ in range(4)]
     tabela = Table(linhas, colWidths=[28 * mm, 28 * mm, 28 * mm, 28 * mm], rowHeights=[10 * mm] + [22 * mm] * 4)
     tabela.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), VERDE),
@@ -194,7 +210,7 @@ def pagina_modelo():
         Spacer(1, 3 * mm),
         p("zenodo.org/records/24577717", legenda),
         Spacer(1, 8 * mm),
-        caixa("Este manual organiza informação. Não é parecer jurídico, não promete resultado e não substitui "
+        caixa("Este manual organiza informações. Não é parecer jurídico, não promete resultado e não substitui "
               "advogado. O que ele faz é deixar a trajetória visível — para que quem assina a peça saiba "
               "exatamente onde o direito parou."),
     ]
