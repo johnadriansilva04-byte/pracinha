@@ -712,7 +712,8 @@ async function telaPosts() {
     '<button id="enviar-post" type="button">jogar na fila</button></div></div>' +
     '<div class="compor-linha" style="margin-top:10px"><span style="color:var(--muted);font-size:13px">' +
     'série automática: lê a notícia do dia, escreve a pergunta e desenha o card</span>' +
-    '<button id="gerar-questao" type="button">gerar questão do dia</button></div></div>' +
+    '<button id="gerar-questao" type="button">gerar questão do dia</button>' +
+    '<button id="gerar-reel" type="button">gerar reel do dia</button></div></div>' +
     '<h2>Fila e histórico (' + itens.length + ')</h2><div class="lista">' +
     (itens.length ? itens.map(linha).join('') : '<p class="vazio">Nenhum post ainda. Joga o primeiro acima.</p>') + '</div>';
   const botao = document.getElementById('enviar-post');
@@ -747,6 +748,19 @@ async function telaPosts() {
     botao.disabled = false;
   };
   const bq = document.getElementById('gerar-questao');
+  const br = document.getElementById('gerar-reel');
+  if (br) br.onclick = async function () {
+    br.disabled = true;
+    br.textContent = 'gravando…';
+    try {
+      const r = await fetch('/painel/questao?video=1&chave=' + encodeURIComponent(chave), { method: 'POST' });
+      const j = await r.json();
+      if (!j.ok) { status.textContent = j.erro || 'não deu pra montar o reel'; br.disabled = false; br.textContent = 'gerar reel do dia'; return; }
+      desenhar(); return;
+    } catch (e) { status.textContent = 'falhou: ' + e.message; }
+    br.disabled = false;
+    br.textContent = 'gerar reel do dia';
+  };
   if (bq) bq.onclick = async function () {
     bq.disabled = true;
     bq.textContent = 'montando…';
