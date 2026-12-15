@@ -579,18 +579,15 @@ async function telaConversas() {
 }
 
 function linhaChamado(c) {
-  const aberto = c.status === 'aberto';
   return '<div class="cartao" style="margin-bottom:10px">' +
     '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' +
-      '<b>' + esc(c.nome || c.contato) + '</b>' +
-      '<span class="selo' + (aberto ? ' selo-fila' : '') + '">' + (aberto ? 'esperando' : 'respondido') + '</span></div>' +
-    '<p class="dica" style="margin:6px 0 0">' + esc(c.canal || '') + ' · ' + dia(c.quando) + ' ' + hora(c.quando) +
-      (c.motivo ? ' · ' + esc(c.motivo) : '') + '</p>' +
+      '<b>' + esc(c.pessoa) + '</b>' +
+      '<span class="selo selo-fila">' + c.posicao + 'º na fila</span></div>' +
+    '<p class="dica" style="margin:6px 0 0">' + esc(c.plataforma || '') + ' · ' + dia(c.quando) + ' ' + hora(c.quando) + '</p>' +
     (c.texto ? '<p style="margin:8px 0 0">“' + esc(c.texto) + '”</p>' : '') +
     '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
-      '<button class="acao" data-id="' + esc(c.id) + '" data-acao="respondido"' + (aberto ? '' : ' disabled') + '>respondi</button>' +
-      '<button class="acao" data-id="' + esc(c.id) + '" data-acao="excluir">tirar da lista</button>' +
-      '<button class="acao" data-pessoa="' + esc(c.contato) + '">abrir conversa</button>' +
+      '<button class="acao" data-contato="' + esc(c.contato) + '" data-plataforma="' + esc(c.plataforma) + '">respondi</button>' +
+      '<button class="acao" data-pessoa="' + esc(c.pessoa) + '">abrir conversa</button>' +
     '</div></div>';
 }
 
@@ -601,15 +598,15 @@ async function telaChamados() {
   tela.innerHTML =
     '<h2>Quem quer falar com você (' + abertos.length + ')</h2>' +
     '<div class="cartao" style="margin-bottom:14px"><p class="dica" style="margin:0">' +
-      'Sempre que o Pracinha avisa que alguém quer falar com o Dr. John, o pedido cai aqui. ' +
-      'Marque <b>respondi</b> quando terminar — ele sai do topo e fica no histórico.</p></div>' +
+      'Sempre que o Pracinha avisa que alguém quer falar com o Dr. John, a pessoa entra aqui, em ordem de chegada. ' +
+      'Marque <b>respondi</b> quando terminar — ela sai da fila.</p></div>' +
     '<div class="lista">' + (itens.length ? itens.map(linhaChamado).join('') : '<p class="vazio">Ninguém esperando resposta.</p>') + '</div>';
-  tela.querySelectorAll('button[data-acao]').forEach(function (b) {
+  tela.querySelectorAll('button[data-contato]').forEach(function (b) {
     b.onclick = async function () {
       b.disabled = true;
       await fetch('/painel/chamado?chave=' + encodeURIComponent(chave), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: b.dataset.id, acao: b.dataset.acao })
+        body: JSON.stringify({ contato: b.dataset.contato, plataforma: b.dataset.plataforma })
       });
       desenhar();
     };

@@ -29,7 +29,6 @@ import contato
 import pagamento
 import painel
 import palavras
-import chamados
 import posts
 import questao
 import pesquisa
@@ -260,7 +259,6 @@ async def avisar_lead(platform: str, sender: str, motivo: str, texto: str = "", 
     if extra:
         linhas.append(extra)
     vendas.registrar_lead(platform, sender, texto, "quer_falar")
-    chamados.abrir(platform, sender, motivo, texto, nome)
     await alerta.mandar(
         "Tem companheiro querendo falar com o senhor.",
         "\n".join(linhas),
@@ -1120,16 +1118,15 @@ async def _questao_do_dia() -> None:
 
 @app.post("/painel/chamado")
 async def painel_chamado(request: Request) -> dict:
+    """Tira a pessoa da fila de "quer falar": grava o lead como atendido."""
     if not _autorizado(request):
         raise HTTPException(status_code=403, detail="chave invalida")
     dados = await request.json()
-    alvo = (dados.get("id") or "").strip()
-    acao = (dados.get("acao") or "").strip()
-    if acao == "excluir":
-        return {"ok": chamados.excluir(alvo)}
-    if acao == "respondido":
-        return {"ok": chamados.marcar_respondido(alvo)}
-    return {"ok": False, "erro": "acao desconhecida"}
+    contato = (dados.get("contato") or "").strip()
+    if not contato:
+        return {"ok": False, "erro": "contato vazio"}
+    vendas.registrar_lead(dados.get("plataforma") or "instagram", contato, "", "atendido")
+    return {"ok": True}
 
 
 @app.post("/painel/questao")
@@ -1266,7 +1263,8 @@ async def painel_dados(request: Request) -> dict:
         return {"posts": posts.listar(), "fila": posts.fila(), "horarios": posts.horarios(),
                 "proximo": posts.proximo_horario_livre()}
     if tipo == "chamados":
-        return {"chamados": chamados.listar(), "abertos": len(chamados.abertos())}
+        pendentes = await painel.fila_de_gente()
+        return {"chamados": pendentes, "abertos": len(pendentes)}
     return await painel.resumo()
 
 

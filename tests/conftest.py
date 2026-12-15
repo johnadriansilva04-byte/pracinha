@@ -34,12 +34,10 @@ def cliente_http_limpo(monkeypatch):
 @pytest.fixture(autouse=True)
 def fila_em_temporario(tmp_path, monkeypatch):
     """Fila e lista de publicados nunca encostam nos arquivos de produção."""
-    import chamados
     import posts
 
     monkeypatch.setattr(posts, "ARQUIVO", tmp_path / "posts.jsonl")
     monkeypatch.setattr(posts, "PUBLICADOS", tmp_path / "publicados.jsonl")
-    monkeypatch.setattr(chamados, "ARQUIVO", tmp_path / "chamados.jsonl")
 
 
 @pytest.fixture(autouse=True)
