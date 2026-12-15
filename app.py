@@ -18,9 +18,10 @@ from urllib.parse import parse_qs
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 import agenda
+import alerta
 import banco
 import brio
 import conversas
@@ -137,7 +138,9 @@ async def send_dm(account_id: str, igsid: str, text: str) -> httpx.Response | No
     )
     if resposta is not None and resposta.status_code >= 300:
         print(f"[ig] falha ao enviar DM para {igsid}: {resposta.status_code} {resposta.text[:200]}", flush=True)
-        await avisar_falha(f"DM recusada para {igsid}: {resposta.status_code}")
+        await avisar_falha(
+            f"DM recusada para {igsid}: {resposta.status_code} {resposta.text[:200]}", chave="dm"
+        )
     return resposta
 
 
@@ -153,7 +156,9 @@ async def send_messenger(page_id: str, psid: str, text: str) -> httpx.Response |
     )
     if resposta is not None and resposta.status_code >= 300:
         print(f"[fb] falha ao enviar Messenger para {psid}: {resposta.status_code} {resposta.text[:200]}", flush=True)
-        await avisar_falha(f"Messenger recusado para {psid}: {resposta.status_code}")
+        await avisar_falha(
+            f"Messenger recusado para {psid}: {resposta.status_code} {resposta.text[:200]}", chave="messenger"
+        )
     return resposta
 
 
@@ -206,15 +211,9 @@ PIX_TEXTO = "O link do manual ainda está valendo, companheiro: {link}"
 ZAP_PEDIDO = "Se preferir que o Dr. John te chame depois, me manda teu WhatsApp com DDD."
 
 
-async def avisar_falha(mensagem: str) -> None:
-    """Avisa o dono num webhook (Telegram, Discord, o que for) quando algo quebra."""
-    destino = (os.environ.get("ALERTA_WEBHOOK") or "").strip()
-    if not destino:
-        return
-    try:
-        await _http.post(destino, json={"text": f"[pracinha] {mensagem}"}, timeout=10)
-    except Exception as exc:
-        print(f"[alerta] não consegui avisar: {exc}", flush=True)
+async def avisar_falha(mensagem: str, chave: str = "geral") -> None:
+    """Avisa o dono no WhatsApp (ou webhook) quando algo quebra, com o erro."""
+    await alerta.mandar("falha no bot", mensagem, chave=chave)
 
 
 def _so_digitos(texto: str) -> str:
@@ -311,6 +310,7 @@ async def _loop_agenda() -> None:
             await _processar_agenda()
         except Exception as exc:
             print(f"[agenda] falha no ciclo: {exc}", flush=True)
+            await avisar_falha(f"fila de lembretes travou: {type(exc).__name__}: {exc}", chave="agenda")
 
 
 async def configurar_menu() -> None:
@@ -646,6 +646,17 @@ escrevendo "parar" na conversa. Pedidos pelo e-mail <a href="mailto:{email}">{em
 <p>Para apagar os dados vindos do Instagram ou do Facebook, envie o pedido para <a href="mailto:{email}">{email}</a>
 com o nome do perfil usado na conversa. A exclusão é feita em até 15 dias.</p>
 </body></html>""")
+
+
+@app.exception_handler(Exception)
+async def erro_inesperado(request: Request, exc: Exception) -> JSONResponse:
+    print(f"[erro] {request.url.path}: {type(exc).__name__}: {exc}", flush=True)
+    await alerta.mandar(
+        "o bot quebrou",
+        f"{request.method} {request.url.path}\n{type(exc).__name__}: {exc}",
+        chave=f"erro:{request.url.path}",
+    )
+    return JSONResponse({"ok": False, "erro": "falha interna"}, status_code=500)
 
 
 @app.get("/healthz")

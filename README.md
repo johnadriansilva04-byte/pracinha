@@ -24,6 +24,19 @@ Variáveis obrigatórias: `META_VERIFY_TOKEN`, `IG_ID`, `IG_ACCESS_TOKEN`, `APP_
 `KIT_PRECO_VALOR`. Opcionais: `PAINEL_SENHA`, `ALERTA_WEBHOOK`, `DATA_DIR`, `DRY_RUN`,
 `OFFER_AUDITORIA_PRECO`.
 
+## Aviso quando o bot falha
+
+Quando um envio é recusado, a fila de lembretes trava ou uma rota estoura, o bot manda uma
+mensagem no WhatsApp do dono com o tipo do erro. O número fica em `ALERTA_WHATSAPP`
+(padrão `5548999880030`) e precisa de um canal configurado:
+
+- **CallMeBot** (grátis, 2 minutos): mande `I allow callmebot to send me messages` para
+  `+34 644 66 32 62` no WhatsApp, receba a chave e coloque em `CALLMEBOT_KEY`.
+- **WhatsApp Cloud API**: `WA_PHONE_ID` + `WA_TOKEN`.
+- **Sem WhatsApp**: `ALERTA_WEBHOOK` (Discord, Slack, Telegram) recebe o mesmo texto.
+
+O mesmo aviso não repete por 5 minutos, para não virar enxurrada quando a Meta cai.
+
 ## Limites conhecidos
 
 - Roda em **uma instância só**: dedup de mensagem, histórico curto, limite de ritmo e mute

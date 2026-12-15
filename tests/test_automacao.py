@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import agenda
+import alerta
 import app as app_module
 import banco
 import pagamento
@@ -349,3 +350,23 @@ def test_comentario_quero_ainda_recebe_o_curso(client, monkeypatch):
     assert client.post("/webhook", json=payload).status_code == 200
 
     assert respondidos and "curso" in respondidos[0].lower()
+
+
+def test_falha_inesperada_avisa_no_whatsapp(monkeypatch):
+    avisos = []
+
+    async def fake_mandar(titulo, detalhe="", chave="geral"):
+        avisos.append((titulo, detalhe))
+        return True
+
+    async def explode(*args, **kwargs):
+        raise RuntimeError("supabase fora do ar")
+
+    monkeypatch.setattr(alerta, "mandar", fake_mandar)
+    monkeypatch.setattr(app_module.painel, "resumo", explode)
+
+    monkeypatch.setenv("META_VERIFY_TOKEN", "tok")
+    cliente = TestClient(app_module.app, raise_server_exceptions=False)
+    resposta = cliente.get("/painel/dados?chave=tok")
+    assert resposta.status_code == 500
+    assert avisos and "supabase fora do ar" in avisos[0][1]
