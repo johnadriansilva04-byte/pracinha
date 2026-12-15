@@ -310,3 +310,10 @@ def test_comentario_com_brio_responde_e_chama_no_direct(client, monkeypatch):
     privados = [c for c in chamadas if corpo_json(c).get("recipient", {}).get("comment_id") == "c1"]
     assert publicos and "brio" in publicos[0].content.decode().lower()
     assert privados, "o comentario tem que virar conversa no direct"
+
+
+def test_verificacao_aceita_barra_no_fim_e_espaco_no_token(client, monkeypatch):
+    monkeypatch.setenv("META_VERIFY_TOKEN", "tok")
+    params = {"hub.mode": "subscribe", "hub.challenge": "123", "hub.verify_token": " tok "}
+    assert client.get("/webhook", params=params).text == "123"
+    assert client.get("/webhook/", params=params).text == "123"

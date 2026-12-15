@@ -76,7 +76,10 @@ def _dry_run() -> bool:
 
 def _verify(request: Request) -> Response:
     params = request.query_params
-    if params.get("hub.mode") == "subscribe" and params.get("hub.verify_token") == os.environ.get("META_VERIFY_TOKEN"):
+    esperado = (os.environ.get("META_VERIFY_TOKEN") or "").strip()
+    recebido = (params.get("hub.verify_token") or "").strip()
+    modo = (params.get("hub.mode") or "subscribe").lower()
+    if esperado and modo == "subscribe" and recebido == esperado:
         return Response(params.get("hub.challenge", ""), media_type="text/plain")
     raise HTTPException(status_code=403, detail="verify token mismatch")
 
@@ -440,6 +443,7 @@ async def oauth_callback(request: Request) -> Response:
 
 
 @app.get("/webhook")
+@app.get("/webhook/")
 async def verify(request: Request) -> Response:
     return _verify(request)
 
