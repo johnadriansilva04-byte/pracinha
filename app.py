@@ -944,6 +944,14 @@ async def painel_atender(request: Request) -> dict:
     return {"ok": True}
 
 
+@app.get("/painel/link-do-manual")
+async def painel_link_do_manual(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    no_supabase = bool((os.environ.get("SUPABASE_URL") or "").strip() and (os.environ.get("SUPABASE_KEY") or "").strip())
+    return {"link": pagamento.link_entrega("painel:teste"), "supabase": no_supabase}
+
+
 @app.get("/painel/dados")
 async def painel_dados(request: Request) -> dict:
     if not _autorizado(request):

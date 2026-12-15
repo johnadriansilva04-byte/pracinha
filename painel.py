@@ -207,6 +207,7 @@ async def resumo() -> dict:
         "laboratorio": await laboratorio(),
         "alerta": alerta.configurado(),
         "fila": await fila_de_gente(),
+        "manual_no_supabase": bool((os.environ.get("SUPABASE_URL") or "").strip()),
     }
 
 
@@ -525,11 +526,23 @@ async function telaResumo() {
         ? 'se o bot falhar, você recebe a mensagem com o erro'
         : 'sem canal configurado: as falhas ficam só no log do Render') +
       '</small></div><button id="testar-aviso" type="button">mandar teste</button></div>' +
+    '<h2>Manual do Método</h2>' +
+    '<div class="cartao aviso-cartao"><div><b>' +
+      (s.manual_no_supabase ? 'PDF guardado no Supabase' : 'PDF ainda no servidor') +
+      '</b><small>é este arquivo que o cliente recebe depois de pagar</small></div>' +
+      '<button id="ver-manual" type="button">abrir o manual</button></div>' +
     '<h2>Motor de pesquisa</h2>' +
     '<a class="cta" href="https://pracinha-lab.vercel.app" target="_blank" rel="noopener">' +
       '<span class="icone">A+</span><span><b>PracinhaLab — leitura documental</b>' +
       '<span>abrir o laboratório em outra aba</span></span><span class="seta">→</span></a>';
   ligarItens(tela);
+  document.getElementById('ver-manual').onclick = async function () {
+    this.disabled = true;
+    const r = await fetch('/painel/link-do-manual?chave=' + encodeURIComponent(chave));
+    const j = await r.json();
+    this.disabled = false;
+    if (j.link) window.open(j.link, '_blank', 'noopener');
+  };
   document.getElementById('testar-aviso').onclick = async function () {
     this.disabled = true;
     this.textContent = 'mandando…';
@@ -651,6 +664,11 @@ async function telaLaboratorio() {
   const lab = s.laboratorio || {};
   const cartoes = Object.keys(lab).map(function (nome) { return cartao(nome, num(lab[nome]), 'registros'); }).join('');
   tela.innerHTML = '<h2>Números do laboratório</h2><div class="grade">' + cartoes + '</div>' +
+    '<h2>Manual do Método</h2>' +
+    '<div class="cartao aviso-cartao"><div><b>' +
+      (s.manual_no_supabase ? 'PDF guardado no Supabase' : 'PDF ainda no servidor') +
+      '</b><small>é este arquivo que o cliente recebe depois de pagar</small></div>' +
+      '<button id="ver-manual" type="button">abrir o manual</button></div>' +
     '<h2>Motor de pesquisa</h2>' +
     '<a class="cta" href="https://pracinha-lab.vercel.app" target="_blank" rel="noopener">' +
       '<span class="icone">A+</span><span><b>Abrir o PracinhaLab</b>' +

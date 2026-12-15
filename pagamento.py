@@ -30,6 +30,15 @@ def _segredo() -> str:
     return os.environ.get("MP_WEBHOOK_SECRET", "").strip()
 
 
+def _segredo_kit() -> str:
+    """Chave que assina o link de entrega: separada da chave do Mercado Pago."""
+    for chave in ("KIT_SEGREDO", "MP_WEBHOOK_SECRET", "APP_SECRET", "PAINEL_SENHA"):
+        valor = (os.environ.get(chave) or "").strip()
+        if valor:
+            return valor
+    return "sem-segredo"
+
+
 def configurado() -> bool:
     return bool(_token()) and preco() > 0
 
@@ -139,7 +148,7 @@ def registrar_compra(referencia: str, payment_id: str, valor: float) -> None:
 
 
 def _assinatura_entrega(referencia: str, expira: int) -> str:
-    segredo = _segredo() or "sem-segredo"
+    segredo = _segredo_kit()
     return hmac.new(segredo.encode(), f"{referencia}:{expira}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
