@@ -24,6 +24,13 @@ Variáveis obrigatórias: `META_VERIFY_TOKEN`, `IG_ID`, `IG_ACCESS_TOKEN`, `APP_
 `KIT_PRECO_VALOR`. Opcionais: `PAINEL_SENHA`, `ALERTA_WEBHOOK`, `DATA_DIR`, `DRY_RUN`,
 `OFFER_AUDITORIA_PRECO`.
 
+## Limites conhecidos
+
+- Roda em **uma instância só**: dedup de mensagem, histórico curto, limite de ritmo e mute
+  ficam em memória. O estado do WhatsApp e a fila de lembretes vão para arquivo.
+- Áudio não é transcrito: o modelo usado só entende texto.
+- O arquivo de estado vive no disco do Render, que é recriado a cada deploy.
+
 ## Testes
 
 ```bash
