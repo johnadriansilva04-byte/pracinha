@@ -18,6 +18,10 @@ def client(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("FALLBACK_REPLY", raising=False)
     monkeypatch.setattr(app_module, "_seen_mids", type(app_module._seen_mids)())
+    monkeypatch.setattr(app_module, "_history", {})
+    monkeypatch.setattr(app_module, "_rate", {})
+    monkeypatch.setattr(app_module, "_last_reply", {})
+    monkeypatch.setattr(app_module, "_muted", {})
     return TestClient(app_module.app)
 
 
@@ -176,3 +180,36 @@ def test_messenger_echo_is_ignored(client, graph_calls, monkeypatch):
     payload["entry"][0]["messaging"][0]["message"]["is_echo"] = True
     assert client.post("/webhook", json=payload).status_code == 200
     assert graph_calls == []
+
+
+def fake_brain(monkeypatch, replies):
+    """Troca o modelo por respostas prontas; o resto do webhook roda de verdade."""
+    calls = iter(replies)
+
+    async def generate_reply(text, channel="instagram", history=None):
+        return next(calls, replies[-1])
+
+    monkeypatch.setattr(app_module, "generate_reply", generate_reply)
+
+
+def test_repeated_reply_is_not_sent_twice(client, graph_calls, monkeypatch):
+    fake_brain(monkeypatch, ["mesma frase", "mesma frase"])
+    for mid in ("mid.a", "mid.b"):
+        assert client.post("/webhook", json=dm_payload(mid=mid, text=f"msg {mid}")).status_code == 200
+    assert len(graph_calls) == 1
+
+
+def test_rate_limit_stops_answering(client, graph_calls, monkeypatch):
+    fake_brain(monkeypatch, [f"resposta {i}" for i in range(app_module.MAX_PER_MINUTE + 2)])
+    for i in range(app_module.MAX_PER_MINUTE + 2):
+        client.post("/webhook", json=dm_payload(mid=f"mid.{i}", text=f"oi {i}"))
+    assert len(graph_calls) == app_module.MAX_PER_MINUTE
+
+
+def test_stop_word_mutes_the_sender(client, graph_calls):
+    assert client.post("/webhook", json=dm_payload(mid="mid.pare", text="pare")).status_code == 200
+    assert len(graph_calls) == 1
+    assert "Não te escrevo mais" in json.loads(graph_calls[0].content)["message"]["text"]
+
+    assert client.post("/webhook", json=dm_payload(mid="mid.depois", text="oi de novo")).status_code == 200
+    assert len(graph_calls) == 1

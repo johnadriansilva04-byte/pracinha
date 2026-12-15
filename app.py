@@ -6,6 +6,7 @@ through the Instagram Messaging API or the Messenger Platform.
 """
 
 import os
+import time
 from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -24,6 +25,15 @@ FB_GRAPH_URL = "https://graph.facebook.com/v27.0"
 _seen_mids: deque[str] = deque(maxlen=1000)
 # Short per-sender memory so the bot can follow a conversation.
 _history: dict[str, deque] = {}
+# Guards against loops, spam and unwanted contact.
+_rate: dict[str, deque] = {}
+_last_reply: dict[str, str] = {}
+_muted: dict[str, float] = {}
+
+MAX_PER_MINUTE = int(os.environ.get("MAX_REPLIES_PER_MINUTE", "6"))
+MUTE_SECONDS = 24 * 3600
+STOP_WORDS = {"pare", "para", "stop", "sair", "cancelar", "chega", "nao quero", "não quero"}
+
 _http = httpx.AsyncClient(timeout=15)
 
 
@@ -114,11 +124,44 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         return
 
     print(f"[{platform}] {sender}: {text}", flush=True)
+
+    now = time.monotonic()
+    if _muted.get(sender, 0.0) > now:
+        print(f"[{platform}] {sender} pediu para não ser contactado", flush=True)
+        _seen_mids.append(key)
+        return
+    if text.strip().lower().rstrip("!.") in STOP_WORDS:
+        _muted[sender] = now + MUTE_SECONDS
+        await send(sender, "Entendido, companheiro. Não te escrevo mais.")
+        _seen_mids.append(key)
+        return
+
+    window = _rate.setdefault(sender, deque())
+    while window and now - window[0] > 60:
+        window.popleft()
+    if len(window) >= MAX_PER_MINUTE:
+        print(f"[{platform}] {sender} passou de {MAX_PER_MINUTE} mensagens por minuto, ignorado", flush=True)
+        _seen_mids.append(key)
+        return
+
     turns = _history.setdefault(f"{platform}:{sender}", deque(maxlen=10))
     reply = await generate_reply(text, channel=platform, history=list(turns))
+    if reply == _last_reply.get(sender):
+        reply = await generate_reply(
+            text,
+            channel=platform,
+            history=list(turns) + [{"role": "system", "content": "Você acabou de responder exatamente isso. Responda de outro jeito."}],
+        )
+    if reply == _last_reply.get(sender):
+        print(f"[{platform}] resposta repetida, não enviada", flush=True)
+        _seen_mids.append(key)
+        return
+
     response = await send(sender, reply)
     if response is None or response.is_success:
         _seen_mids.append(key)
+        window.append(now)
+        _last_reply[sender] = reply
         turns.append({"role": "user", "content": text})
         turns.append({"role": "assistant", "content": reply})
         print(f"[{platform}] respondido: {reply}", flush=True)
