@@ -86,7 +86,7 @@ def test_webhook_aprovado_entrega_o_kit(client, monkeypatch):
     )
     assert resposta.status_code == 200
     assert resposta.json()["entregue"] is True
-    assert enviados and "Kit" in enviados[0][1]
+    assert enviados and "manual analítico" in enviados[0][1]
     assert pagamento.ja_processado("1")
 
 

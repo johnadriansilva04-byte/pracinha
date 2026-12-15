@@ -10,7 +10,7 @@ LEADS = DATA_DIR / "leads.jsonl"
 
 INTENCOES = (
     "preço", "preco", "quanto custa", "quanto é", "quanto e", "valor", "orçamento", "orcamento",
-    "contratar", "contrato", "comprar", "compra", "kit", "quero", "pagar", "pix", "cartão",
+    "contratar", "contrato", "comprar", "compra", "kit", "manual", "quero", "pagar", "pix", "cartão",
     "cartao", "assinatura", "mensalidade", "quanto sai", "me cobra",
 )
 
@@ -23,7 +23,7 @@ def detecta_intencao(texto: str) -> bool:
 def bloco_oferta() -> str:
     itens = []
     for chave, rotulo in (
-        ("OFFER_KIT", "Kit do Método (checklist + modelo de dossiê)"),
+        ("OFFER_KIT", "Manual analítico do Método Pracinha (método + checklist + modelo de dossiê)"),
         ("OFFER_AUDITORIA", "Auditoria documental (organização da trajetória em A/B¹/B₂/D)"),
         ("OFFER_BOT", "Atendimento automático para advogados e coletivos"),
     ):

@@ -1,4 +1,4 @@
-"""Cobrança no Mercado Pago e entrega do Kit só depois do pagamento aprovado."""
+"""Cobrança no Mercado Pago e entrega do manual só depois do pagamento aprovado."""
 
 import hashlib
 import hmac
@@ -26,11 +26,11 @@ def _segredo() -> str:
 
 
 def configurado() -> bool:
-    return bool(_token()) and bool(os.environ.get("KIT_PRECO_VALOR"))
+    return bool(_token()) and preco() > 0
 
 
 def preco() -> float:
-    return float(os.environ.get("KIT_PRECO_VALOR", "0") or 0)
+    return float(os.environ.get("KIT_PRECO_VALOR", "49.99") or 0)
 
 
 def _base_url() -> str:
@@ -45,8 +45,8 @@ def criar_link(platform: str, sender: str) -> str | None:
     corpo = {
         "items": [
             {
-                "title": os.environ.get("OFFER_KIT_NOME", "Kit Método Pracinha"),
-                "description": "PDF com o método, checklist e modelo de dossiê",
+                "title": os.environ.get("OFFER_KIT_NOME", "Método Pracinha — manual analítico"),
+                "description": "Manual analítico em PDF: método, checklist e modelo de dossiê",
                 "quantity": 1,
                 "currency_id": "BRL",
                 "unit_price": preco(),

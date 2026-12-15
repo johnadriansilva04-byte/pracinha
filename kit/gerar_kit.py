@@ -1,4 +1,4 @@
-"""Gera o PDF do Kit Método Pracinha."""
+"""Gera o PDF do Método Pracinha — manual analítico."""
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
@@ -54,7 +54,7 @@ def caixa(txt, fundo=AREIA):
 def capa():
     return [
         Spacer(1, 28 * mm),
-        p("KIT MÉTODO<br/>PRACINHA", titulo),
+        p("MÉTODO PRACINHA<br/>MANUAL ANALÍTICO", titulo),
         Spacer(1, 3 * mm),
         p("Como organizar a trajetória de um cidadão diante do Estado<br/>em fatos, teses e decisões — sem depender de interpretação.", sub),
         Spacer(1, 12 * mm),
@@ -194,7 +194,7 @@ def pagina_modelo():
         Spacer(1, 3 * mm),
         p("zenodo.org/records/24577717", legenda),
         Spacer(1, 8 * mm),
-        caixa("Este kit organiza informação. Não é parecer jurídico, não promete resultado e não substitui "
+        caixa("Este manual organiza informação. Não é parecer jurídico, não promete resultado e não substitui "
               "advogado. O que ele faz é deixar a trajetória visível — para que quem assina a peça saiba "
               "exatamente onde o direito parou."),
     ]
@@ -204,7 +204,7 @@ def rodape(canvas, doc):
     canvas.saveState()
     canvas.setFont("Helvetica", 7.5)
     canvas.setFillColor(CINZA)
-    canvas.drawString(14 * mm, 9 * mm, "Kit Método Pracinha — John Adrian da Silva do Rosário")
+    canvas.drawString(14 * mm, 9 * mm, "Método Pracinha — manual analítico · John Adrian da Silva do Rosário")
     canvas.drawRightString(A5[0] - 14 * mm, 9 * mm, str(doc.page))
     canvas.restoreState()
 
@@ -217,7 +217,7 @@ def main():
         rightMargin=14 * mm,
         topMargin=14 * mm,
         bottomMargin=16 * mm,
-        title="Kit Método Pracinha",
+        title="Método Pracinha — manual analítico",
         author="John Adrian da Silva do Rosário",
     )
     historia = capa() + pagina_metodo() + pagina_admissibilidade() + pagina_ciclo() + pagina_modelo()

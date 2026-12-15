@@ -280,7 +280,7 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         if vendas.detecta_intencao(text) and pagamento.configurado():
             link = pagamento.criar_link(platform, sender)
             if link:
-                await send_botao(platform, sender, "Aqui está o link do pagamento, companheiro.", [("Pagar o Kit", link)])
+                await send_botao(platform, sender, "Aqui está o link do pagamento, companheiro.", [("Comprar o manual", link)])
     else:
         print(f"[{platform}] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
 
@@ -302,7 +302,7 @@ def _primeira_mensagem(fluxo: str, sender: str) -> tuple[str, list[tuple[str, st
         return seguranca.convite_curso(), botoes, False
     if fluxo == "metodo":
         link = (os.environ.get("OFFER_KIT_LINK") or "").strip()
-        botoes = [("Ver o Kit", link)] if link else []
+        botoes = [("Ver o manual", link)] if link else []
         return vendas.bloco_oferta(), botoes, False
     return (
         "É um estudo de caso sobre eugenia burocrática e a dor de peticionar: como as instituições tratam quem pede. Os artigos estão aqui.",
@@ -374,7 +374,7 @@ async def healthz() -> dict:
 @app.get("/kit/obrigado")
 async def kit_obrigado() -> Response:
     return HTMLResponse(
-        "<h1>Pagamento recebido</h1><p>Se aprovado, o Kit chega no seu direct em instantes.</p>"
+        "<h1>Pagamento recebido</h1><p>Se aprovado, o manual chega no seu direct em instantes.</p>"
     )
 
 
@@ -414,14 +414,14 @@ async def mp_webhook(request: Request) -> dict:
 
     pagamento.registrar_compra(referencia, recurso, float(info.get("transaction_amount") or 0))
     texto = (
-        "Pagamento confirmado, companheiro. Aqui está o Kit do Método Pracinha: "
+        "Pagamento confirmado, companheiro. Aqui está o Método Pracinha — manual analítico: "
         f"{pagamento.link_entrega(referencia)} — o link vale 24 horas."
     )
     if plataforma == "messenger":
         await send_messenger(os.environ.get("PAGE_ID", ""), remetente, texto)
     else:
         await send_dm(os.environ.get("IG_ID", "me"), remetente, texto)
-    print(f"[mp] kit entregue para {referencia}", flush=True)
+    print(f"[mp] manual entregue para {referencia}", flush=True)
     return {"recebido": True, "entregue": True}
 
 
