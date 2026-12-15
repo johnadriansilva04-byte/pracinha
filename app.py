@@ -511,6 +511,22 @@ async def _publicar_na_pagina(item: dict) -> str:
     return str(corpo["id"])
 
 
+async def _avisar_publicado(item: dict, canais: list[str]) -> None:
+    """Publicou, apagou da fila e manda no zap do doutor o que foi ao ar."""
+    legenda = (item.get("legenda") or "").strip()
+    link = item.get("imagem") or ""
+    tipo = "video" if link.lower().endswith((".mp4", ".mov")) else "image"
+    if await alerta.mandar_midia(link, legenda, tipo):
+        return
+    serie = series.dados(item.get("serie") or "questao")["kicker"]
+    await alerta.mandar(
+        "Saiu na rua.",
+        f"Onde: {', '.join(canais)}\nSérie: {serie}\n\n{legenda[:600]}",
+        chave=f"publicado:{item.get('id')}",
+        dica=f"O arquivo está aqui: {link}",
+    )
+
+
 def _limpo_legenda(texto: str) -> str:
     return " ".join((texto or "").split())[:60]
 
@@ -593,6 +609,7 @@ async def _processar_posts() -> None:
             )
         else:
             posts.marcar_publicado(item["id"])
+            await _avisar_publicado(item, sorted(feitos))
 
 
 async def _processar_agenda() -> None:

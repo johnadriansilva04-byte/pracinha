@@ -443,3 +443,27 @@ def test_retentativa_nao_duplica_post_que_ja_saiu(monkeypatch, fila):
     guardado = posts.por_id(item["id"])
     assert guardado["status"] == "publicado"
     assert sorted(guardado["canais_ok"]) == ["instagram", "pagina"]
+
+
+def test_publicou_avisa_o_doutor_com_o_arquivo_e_a_legenda(monkeypatch, fila):
+    passado = (datetime.now(posts.FUSO) - timedelta(hours=1)).isoformat(timespec="seconds")
+    item = posts.agendar("https://x.test/reel3.mp4", "legenda do reel", passado, serie="reversa")
+    enviados = []
+
+    async def fake_post(_item):
+        return "ig"
+
+    async def fake_pagina(_item):
+        return "fb"
+
+    async def fake_midia(link, legenda="", tipo="video"):
+        enviados.append((link, legenda, tipo))
+        return True
+
+    monkeypatch.setattr(app_module, "_publicar_post", fake_post)
+    monkeypatch.setattr(app_module, "_publicar_na_pagina", fake_pagina)
+    monkeypatch.setattr(app_module.alerta, "mandar_midia", fake_midia)
+    asyncio.run(app_module._processar_posts())
+
+    assert enviados == [("https://x.test/reel3.mp4", "legenda do reel", "video")]
+    assert posts.por_id(item["id"])["status"] == "publicado"

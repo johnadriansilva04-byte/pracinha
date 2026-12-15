@@ -46,6 +46,33 @@ async def _pela_cloud_api(texto: str) -> bool:
     return True
 
 
+async def mandar_midia(link: str, legenda: str = "", tipo: str = "video") -> bool:
+    """Manda o vídeo ou a foto publicada no zap, com a legenda do post."""
+    telefone_id = (os.environ.get("WA_PHONE_ID") or "").strip()
+    token = (os.environ.get("WA_TOKEN") or "").strip()
+    if not (telefone_id and token and link):
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=30) as http:
+            resposta = await http.post(
+                f"https://graph.facebook.com/v21.0/{telefone_id}/messages",
+                headers={"Authorization": f"Bearer {token}"},
+                json={
+                    "messaging_product": "whatsapp",
+                    "to": numero(),
+                    "type": tipo,
+                    tipo: {"link": link, "caption": (legenda or "")[:900]},
+                },
+            )
+    except Exception as exc:
+        print(f"[alerta] mídia não saiu: {exc}", flush=True)
+        return False
+    if resposta.status_code >= 300:
+        print(f"[alerta] mídia recusada {resposta.status_code}: {resposta.text[:200]}", flush=True)
+        return False
+    return True
+
+
 async def _pelo_callmebot(texto: str) -> bool:
     chave = (os.environ.get("CALLMEBOT_KEY") or "").strip()
     if not chave:
