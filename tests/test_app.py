@@ -67,7 +67,7 @@ def test_dm_gets_answered(client, graph_calls):
 
     assert len(graph_calls) == 1
     sent = graph_calls[0]
-    assert str(sent.url) == "https://graph.instagram.com/v27.0/17841400000000000/messages"
+    assert str(sent.url) == "https://graph.facebook.com/v27.0/17841400000000000/messages"
     assert sent.headers["authorization"] == "Bearer ig-token"
     body = json.loads(sent.content)
     assert body["recipient"] == {"id": "987654321"}
@@ -102,7 +102,7 @@ def test_comment_gets_replied(client, graph_calls):
 
     assert len(graph_calls) == 1
     sent = graph_calls[0]
-    assert str(sent.url) == "https://graph.instagram.com/v27.0/c-99/replies"
+    assert str(sent.url) == "https://graph.facebook.com/v27.0/c-99/replies"
     assert sent.content.decode().startswith("message=")
 
 

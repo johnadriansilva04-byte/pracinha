@@ -16,7 +16,10 @@ from fastapi.responses import HTMLResponse
 
 from brain import generate_reply
 
-GRAPH_URL = "https://graph.instagram.com/v27.0"
+# Unified Login tokens (SUAT) only work on the Facebook host; Instagram Login
+# tokens (IGAA...) only work on graph.instagram.com.
+GRAPH_URL = os.environ.get("IG_GRAPH_URL", "https://graph.facebook.com/v27.0")
+FB_GRAPH_URL = "https://graph.facebook.com/v27.0"
 
 _seen_mids: deque[str] = deque(maxlen=1000)
 _http = httpx.AsyncClient(timeout=15)
@@ -42,12 +45,12 @@ def _verify(request: Request) -> Response:
     raise HTTPException(status_code=403, detail="verify token mismatch")
 
 
-async def send_dm(igsid: str, text: str) -> httpx.Response | None:
+async def send_dm(account_id: str, igsid: str, text: str) -> httpx.Response | None:
     if _dry_run():
         print(f"[DRY_RUN] DM -> {igsid}: {text}", flush=True)
         return None
     return await _http.post(
-        f"{GRAPH_URL}/{os.environ.get('IG_ID', 'me')}/messages",
+        f"{GRAPH_URL}/{account_id}/messages",
         headers={"Authorization": f"Bearer {os.environ['IG_ACCESS_TOKEN']}"},
         json={"recipient": {"id": igsid}, "message": {"text": text}},
     )
@@ -64,7 +67,7 @@ async def reply_to_comment(comment_id: str, text: str) -> httpx.Response | None:
     )
 
 
-async def _handle_dm(event: dict) -> None:
+async def _handle_dm(event: dict, account_id: str) -> None:
     message = event.get("message") or {}
     mid = message.get("mid")
     if not mid or mid in _seen_mids:
@@ -80,7 +83,7 @@ async def _handle_dm(event: dict) -> None:
         return
 
     reply = await generate_reply(text, channel="instagram")
-    await send_dm(sender, reply)
+    await send_dm(account_id, sender, reply)
 
 
 async def _handle_comment(value: dict) -> None:
@@ -100,7 +103,7 @@ async def oauth_callback(request: Request) -> Response:
         return HTMLResponse(f"<h1>Falhou</h1><p>{error or 'sem code'}</p>", status_code=400)
 
     response = await _http.get(
-        f"{GRAPH_URL}/oauth/access_token",
+        f"{FB_GRAPH_URL}/oauth/access_token",
         params={
             "client_id": os.environ["APP_ID"],
             "client_secret": os.environ["APP_SECRET"],
@@ -126,8 +129,9 @@ async def verify(request: Request) -> Response:
 async def webhook(request: Request) -> dict:
     body = await request.json()
     for entry in body.get("entry", []):
+        account_id = entry.get("id") or os.environ.get("IG_ID", "me")
         for event in entry.get("messaging", []):
-            await _handle_dm(event)
+            await _handle_dm(event, account_id)
         for change in entry.get("changes", []):
             if change.get("field") in {"comments", "live_comments"}:
                 await _handle_comment(change.get("value") or {})
