@@ -131,3 +131,9 @@ def test_entrega_do_pdf_exige_token_valido(client):
     assert ok.headers["content-type"] == "application/pdf"
     ruim = client.get(f"/kit/{token}", params={"ref": "instagram:000"})
     assert ruim.status_code == 403
+
+
+@pytest.mark.parametrize("bruto,esperado", [("49.99", 49.99), ("49,99", 49.99), ("R$ 49,99", 49.99), ("1.299,90", 1299.9), ("", 49.99)])
+def test_preco_aceita_virgula_e_ponto(monkeypatch, bruto, esperado):
+    monkeypatch.setenv("KIT_PRECO_VALOR", bruto)
+    assert pagamento.preco() == pytest.approx(esperado)

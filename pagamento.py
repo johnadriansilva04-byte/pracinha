@@ -30,7 +30,13 @@ def configurado() -> bool:
 
 
 def preco() -> float:
-    return float(os.environ.get("KIT_PRECO_VALOR", "49.99") or 0)
+    bruto = (os.environ.get("KIT_PRECO_VALOR") or "49.99").strip().replace("R$", "").strip()
+    if "," in bruto:
+        bruto = bruto.replace(".", "").replace(",", ".")
+    try:
+        return float(bruto)
+    except ValueError:
+        return 0.0
 
 
 def _base_url() -> str:
