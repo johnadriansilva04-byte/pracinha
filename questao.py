@@ -388,7 +388,7 @@ def quando_da_serie(serie: str = "questao") -> str | None:
         return None
     agora = posts._agora()
     ocupados = posts._ocupados()
-    for passo in (0, 1):
+    for passo in range(0, 7):
         alvo = (agora + timedelta(days=passo)).replace(hour=h, minute=m, second=0, microsecond=0)
         if alvo <= agora:
             if agora - alvo <= timedelta(minutes=30):
