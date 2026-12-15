@@ -189,10 +189,19 @@ def test_painel_posts_acao_cancelar(client_posts):
     assert posts.por_id(criado["id"])["status"] == "cancelado"
 
 
-def test_tique_posts_exige_chave(client_posts):
+def test_tique_posts_exige_chave_quando_configurada(client_posts, monkeypatch):
+    monkeypatch.setenv("POSTS_SEGREDO", "tique-segredo")
     assert client_posts.get("/tique/posts").status_code == 403
     assert client_posts.get("/tique/posts?chave=errada").status_code == 403
-    assert client_posts.get("/tique/posts?chave=segredo").status_code == 200
+    assert client_posts.get("/tique/posts?chave=tique-segredo").status_code == 200
+
+
+def test_tique_posts_sem_segredo_so_publica_o_que_venceu(client_posts, monkeypatch):
+    """Sem POSTS_SEGREDO o tique é aberto: ele só publica post cuja hora já passou."""
+    monkeypatch.delenv("POSTS_SEGREDO", raising=False)
+    resposta = client_posts.get("/tique/posts")
+    assert resposta.status_code == 200
+    assert resposta.json()["pendentes"] == 0
 
 
 def test_dados_posts_na_painel(client_posts):

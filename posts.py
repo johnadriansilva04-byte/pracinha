@@ -9,6 +9,7 @@ cada publicação. O arquivo local fica só como reserva quando o Supabase falha
 
 import json
 import os
+import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -19,6 +20,10 @@ DATA_DIR = Path(os.environ.get("DATA_DIR", str(Path(__file__).parent)))
 ARQUIVO = DATA_DIR / "posts.jsonl"
 COFRE = os.environ.get("POSTS_BUCKET", "docs")
 OBJETO = os.environ.get("POSTS_OBJETO", "fila-posts.json")
+
+# Uma leitura-alteração-gravação por vez: sem isso, dois pedidos simultâneos
+# (webhook, tique do cron e painel) apagam o post que o outro acabou de incluir.
+_TRAVA = threading.Lock()
 
 # Horários do dia no fuso de Brasília (UTC-3 fixo; o Brasil não tem horário de verão).
 FUSO = timezone(timedelta(hours=-3))
@@ -147,8 +152,33 @@ def fila() -> list[dict]:
 
 
 def pendentes(agora: datetime | None = None) -> list[dict]:
-    limite = (agora or _agora()).isoformat(timespec="seconds")
-    return [i for i in fila() if i.get("quando") and i["quando"] <= limite]
+    base = agora or _agora()
+    limite = base.isoformat(timespec="seconds")
+    prontos = [i for i in fila() if i.get("quando") and i["quando"] <= limite]
+    travados = base - timedelta(minutes=15)
+    for item in _ler():
+        if item.get("status") != "publicando":
+            continue
+        reservado = item.get("reservado_em") or ""
+        if reservado and reservado <= travados.isoformat(timespec="seconds"):
+            prontos.append(item)
+    return prontos
+
+
+def reservar(post_id: str) -> bool:
+    """Marca o post como em publicação para dois pedidos não publicarem o mesmo."""
+    with _TRAVA:
+        alvo = None
+        itens = _ler()
+        for item in itens:
+            if item.get("id") == post_id:
+                alvo = item
+                break
+        if alvo is None or alvo.get("status") not in {"fila", "publicando"}:
+            return False
+        alvo.update(status="publicando", reservado_em=_agora().isoformat(timespec="seconds"))
+        _salvar(itens)
+        return True
 
 
 def por_id(post_id: str) -> dict | None:
@@ -160,6 +190,11 @@ def por_id(post_id: str) -> dict | None:
 
 def agendar(imagem: str, legenda: str, quando: str | None = None) -> dict:
     """Entra na fila. Sem horário, pega o próximo slot livre."""
+    with _TRAVA:
+        return _agendar(imagem, legenda, quando)
+
+
+def _agendar(imagem: str, legenda: str, quando: str | None) -> dict:
     if not quando:
         quando = proximo_horario_livre()
         if quando is None:
@@ -181,6 +216,11 @@ def agendar(imagem: str, legenda: str, quando: str | None = None) -> dict:
 
 
 def _atualizar(post_id: str, **campos) -> bool:
+    with _TRAVA:
+        return _atualizar_sem_trava(post_id, **campos)
+
+
+def _atualizar_sem_trava(post_id: str, **campos) -> bool:
     itens = _ler()
     for atual in itens:
         if atual.get("id") == post_id:
@@ -195,12 +235,13 @@ def cancelar(post_id: str) -> bool:
 
 
 def excluir(post_id: str) -> bool:
-    itens = _ler()
-    restantes = [i for i in itens if i.get("id") != post_id]
-    if len(restantes) == len(itens):
-        return False
-    _salvar(restantes)
-    return True
+    with _TRAVA:
+        itens = _ler()
+        restantes = [i for i in itens if i.get("id") != post_id]
+        if len(restantes) == len(itens):
+            return False
+        _salvar(restantes)
+        return True
 
 
 def marcar_publicado(post_id: str) -> None:
@@ -213,8 +254,9 @@ def marcar_erro(post_id: str, erro: str) -> None:
 
 def reordenar(post_id: str) -> str | None:
     """Empurra um post de erro de volta para o próximo slot livre."""
-    novo = proximo_horario_livre()
-    if novo is None:
-        return None
-    _atualizar(post_id, status="fila", quando=novo, erro="")
-    return novo
+    with _TRAVA:
+        novo = proximo_horario_livre()
+        if novo is None:
+            return None
+        _atualizar_sem_trava(post_id, status="fila", quando=novo, erro="")
+        return novo

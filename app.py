@@ -383,6 +383,8 @@ async def _publicar_post(item: dict) -> str:
 
 async def _processar_posts() -> None:
     for item in posts.pendentes():
+        if not posts.reservar(item["id"]):
+            continue
         if _dry_run():
             print(f"[posts] DRY_RUN publicaria {item['id']} ({item.get('quando')})", flush=True)
             posts.marcar_publicado(item["id"])
@@ -1013,9 +1015,8 @@ async def painel_atender(request: Request) -> dict:
 async def tique_posts(request: Request) -> dict:
     """Despertador externo (cron-job.org): acorda o Render e publica o que venceu."""
     chave = (request.query_params.get("chave") or "").strip()
-    esperada = (os.environ.get("POSTS_SEGREDO") or os.environ.get("PAINEL_SENHA")
-                or os.environ.get("ADMIN_KEY") or "").strip()
-    if not esperada or not hmac.compare_digest(chave, esperada):
+    esperada = (os.environ.get("POSTS_SEGREDO") or "").strip()
+    if esperada and not hmac.compare_digest(chave, esperada):
         raise HTTPException(status_code=403, detail="chave invalida")
     await _processar_posts()
     return {"ok": True, "pendentes": len(posts.pendentes())}
