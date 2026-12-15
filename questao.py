@@ -8,7 +8,7 @@ import re
 import time
 import uuid
 import xml.etree.ElementTree as ET
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import brain
 import posts
+import series
 
 FONTES = (
     ("G1 Tecnologia", "https://g1.globo.com/rss/g1/tecnologia/"),
@@ -37,43 +38,11 @@ TEMAS = (
 UA = {"User-Agent": "Mozilla/5.0 (compatible; PracinhaBot/1.0)"}
 FONTES_DIR = Path(__file__).with_name("assets") / "fontes"
 COFRE, OBJETO = "docs", "questoes.json"
-KICKER = "A QUESTÃO DO DIA"
+KICKER = series.SERIES["questao"]["kicker"]
 # Cada post sai com um visual diferente: o feed não pode parecer cópia do anterior.
 ESTILOS = ("psico", "escuro", "psico-faixa", "papel", "carimbo")
 RODAPE = "Dr. John A. da Silva do Rosário · pracinha.onrender.com"
 LARGURA = ALTURA = 1080
-
-INSTRUCAO = """Você escreve o card "A Questão do Dia" do perfil Viciados NO Sucesso.
-
-O tema é SEMPRE tecnologia e segurança: golpe, fraude, vazamento de dados, privacidade,
-inteligência artificial, aplicativo, celular, internet, banco digital. Se a notícia
-fugir disso, puxe a pergunta para o lado prático de tecnologia e segurança que ela tem.
-
-Recebe uma notícia e devolve SOMENTE um JSON, sem comentário:
-{"pergunta": "...", "legenda": "...", "fato": "...", "dica": "..."}
-
-pergunta: uma única pergunta curta (máximo 110 caracteres), em português do Brasil,
-sobre tecnologia ou segurança no dia a dia (golpe, senha, aplicativo, dados, privacidade,
-inteligência artificial). Tem que dar vontade de responder e caber na vida de quem não
-leu a notícia. Proibido pergunta vaga do tipo "você se preocupa com seus dados?": use o
-caso concreto que a notícia trouxe. Nada de citar o veículo, a data ou "segundo a pesquisa".
-
-Exemplos do tom certo:
-"Você confere quem pediu o PIX antes de transferir?"
-"Quantos aplicativos no seu celular têm a sua senha do banco?"
-
-legenda: de 3 a 4 linhas curtas. A primeira situa o assunto em uma frase, a segunda
-repete a pergunta, a terceira chama pra responder nos comentários e lembra que o
-manual completo está no link da bio. Sem emoji, sem hashtag, sem jargão.
-
-fato: uma frase (máximo 120 caracteres) com o caso concreto que a notícia trouxe,
-sem nome de veículo.
-
-dica: uma frase (máximo 120 caracteres) com o que a pessoa deve fazer na prática.
-
-Estilo: direto, seco, de quem já viu muita coisa. Nada de sensacionalismo e nada de
-ataque a pessoa, partido ou empresa."""
-
 
 def _chave() -> tuple[str, str]:
     url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
@@ -173,7 +142,7 @@ def _ler_json(bruto: str) -> dict:
         return {}
 
 
-async def _formular(noticia: dict) -> dict:
+async def _formular(noticia: dict, serie: str = "questao") -> dict:
     cliente = brain._client()
     if cliente is None:
         raise RuntimeError("sem modelo configurado (CF_API_TOKEN ou MODEL_API_KEY)")
@@ -188,7 +157,7 @@ async def _formular(noticia: dict) -> dict:
         temperature=0.7,
         max_tokens=400,
         messages=[
-            {"role": "system", "content": INSTRUCAO},
+            {"role": "system", "content": series.dados(serie)["instrucao"]},
             {"role": "user", "content": pedido},
         ],
     )
@@ -229,12 +198,15 @@ def _quebrar(texto: str, fonte, largura: int, desenho: ImageDraw.ImageDraw) -> l
     return linhas
 
 
-def _edicao() -> int:
-    return len(posts.publicados()) + 1
+def _edicao(serie: str = "questao") -> int:
+    """Quantas edições daquela série já saíram."""
+    return len([p for p in posts.publicados() if (p.get("serie") or "questao") == serie]) + 1
 
 
-def _estilo_do_dia() -> int:
-    return len(posts.publicados()) % len(ESTILOS)
+def _estilo_do_dia(serie: str = "questao") -> int:
+    """Séries diferentes no mesmo dia não podem sair com a mesma arte."""
+    volta = series.ORDEM.index(serie) if serie in series.ORDEM else 0
+    return (len(posts.publicados()) + volta) % len(ESTILOS)
 
 
 def _cabecalho(kicker: str, edicao: int) -> str:
@@ -368,18 +340,19 @@ def _subir(png: bytes, extensao: str = "png", tipo: str = "image/png") -> str:
     return f"{url}/storage/v1/object/public/posts/{nome}"
 
 
-async def gerar(com_video: bool = False) -> dict:
-    """Monta a questão do dia sem agendar: devolve imagem (ou vídeo), pergunta e legenda."""
+async def gerar(com_video: bool = False, serie: str = "questao") -> dict:
+    """Monta um card da série sem agendar: devolve imagem (ou vídeo), pergunta e legenda."""
     noticia = _escolher_noticia()
     if noticia is None:
         raise RuntimeError("nenhuma notícia nova nos feeds")
-    texto = await _formular(noticia)
-    estilo = _estilo_do_dia()
-    edicao = _edicao()
+    texto = await _formular(noticia, serie)
+    estilo = _estilo_do_dia(serie)
+    edicao = _edicao(serie)
+    kicker = series.dados(serie)["kicker"]
     if com_video:
-        url = await _video(texto, estilo, edicao)
+        url = await _video(texto, estilo, edicao, kicker)
     else:
-        png = _card(texto["pergunta"], estilo=estilo, edicao=edicao)
+        png = _card(texto["pergunta"], kicker=kicker, estilo=estilo, edicao=edicao)
         url = _subir(png)
     _marcar_usado(noticia["link"])
     legenda = texto["legenda"] or texto["pergunta"]
@@ -389,10 +362,11 @@ async def gerar(com_video: bool = False) -> dict:
         "legenda": legenda,
         "fonte": noticia["fonte"],
         "link": noticia["link"],
+        "serie": serie,
     }
 
 
-async def _video(texto: dict, estilo: int = 0, edicao: int = 1) -> str:
+async def _video(texto: dict, estilo: int = 0, edicao: int = 1, kicker: str = KICKER) -> str:
     import asyncio
     import tempfile
     from pathlib import Path
@@ -401,25 +375,45 @@ async def _video(texto: dict, estilo: int = 0, edicao: int = 1) -> str:
 
     with tempfile.TemporaryDirectory() as pasta:
         arquivo = Path(pasta) / "reel.mp4"
-        await asyncio.to_thread(video.montar, texto, arquivo, True, estilo, edicao)
+        await asyncio.to_thread(video.montar, texto, arquivo, True, estilo, edicao, kicker)
         return _subir(arquivo.read_bytes(), "mp4", "video/mp4")
 
 
-async def gerar_e_agendar(quando: str | None = None, com_video: bool = False) -> dict:
-    pronto = await gerar(com_video=com_video)
-    item = posts.agendar(pronto["imagem"], pronto["legenda"], quando)
+def quando_da_serie(serie: str = "questao") -> str | None:
+    """Horário próprio da série; atrasou muito, cai para o dia seguinte."""
+    hora = series.dados(serie)["horario"]
+    try:
+        h, m = (int(p) for p in hora.split(":"))
+    except (ValueError, TypeError):
+        return None
+    agora = posts._agora()
+    ocupados = posts._ocupados()
+    for passo in (0, 1):
+        alvo = (agora + timedelta(days=passo)).replace(hour=h, minute=m, second=0, microsecond=0)
+        if alvo <= agora:
+            if agora - alvo <= timedelta(minutes=30):
+                return agora.isoformat(timespec="seconds")
+            continue
+        iso = alvo.isoformat(timespec="seconds")
+        if iso not in ocupados:
+            return iso
+    return None
+
+
+async def gerar_e_agendar(quando: str | None = None, com_video: bool | None = None, serie: str = "questao") -> dict:
+    if com_video is None:
+        com_video = series.dados(serie)["video"]
+    pronto = await gerar(com_video=com_video, serie=serie)
+    item = posts.agendar(pronto["imagem"], pronto["legenda"], quando or quando_da_serie(serie), serie=serie)
     dados = _memoria()
-    dados["ultimo_dia"] = posts._agora().date().isoformat()
+    dados[f"ultimo_dia:{serie}"] = posts._agora().date().isoformat()
     _guardar_memoria(dados)
     return {**pronto, "post": item}
 
 
-async def do_dia(quando: str | None = None, com_video: bool | None = None) -> dict | None:
-    """Uma questão por dia: se já saiu hoje, não repete."""
+async def do_dia(quando: str | None = None, com_video: bool | None = None, serie: str = "questao") -> dict | None:
+    """Uma edição por dia em cada série: se já saiu hoje, não repete."""
     hoje = posts._agora().date().isoformat()
-    dados = _memoria()
-    if dados.get("ultimo_dia") == hoje:
+    if _memoria().get(f"ultimo_dia:{serie}") == hoje:
         return None
-    if com_video is None:
-        com_video = (os.environ.get("QUESTAO_VIDEO") or "1").strip() != "0"
-    return await gerar_e_agendar(quando, com_video=com_video)
+    return await gerar_e_agendar(quando, com_video=com_video, serie=serie)

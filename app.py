@@ -32,6 +32,7 @@ import painel
 import palavras
 import posts
 import questao
+import series
 import pesquisa
 import seguranca
 import vendas
@@ -1165,28 +1166,28 @@ async def tique_posts(request: Request) -> dict:
     esperada = (os.environ.get("POSTS_SEGREDO") or "").strip()
     if esperada and not hmac.compare_digest(chave, esperada):
         raise HTTPException(status_code=403, detail="chave invalida")
-    asyncio.create_task(_questao_do_dia())
+    for nome in series.ORDEM:
+        asyncio.create_task(_questao_do_dia(nome))
     await _processar_posts()
     return {"ok": True, "pendentes": len(posts.pendentes())}
 
 
-_REEL_GERANDO = False
+_GERANDO: set[str] = set()
 
 
-async def _questao_do_dia() -> None:
-    """Grava o reel do dia em segundo plano: a gravação passa de um minuto."""
-    global _REEL_GERANDO
-    if (os.environ.get("QUESTAO_AUTO") or "1").strip() == "0" or _REEL_GERANDO:
+async def _questao_do_dia(serie: str = "questao") -> None:
+    """Monta a edição do dia da série em segundo plano: o reel passa de um minuto."""
+    if (os.environ.get("QUESTAO_AUTO") or "1").strip() == "0" or serie in _GERANDO:
         return
-    _REEL_GERANDO = True
+    _GERANDO.add(serie)
     try:
-        pronto = await questao.do_dia()
+        pronto = await questao.do_dia(serie=serie)
         if pronto:
-            print(f"[questao] agendada: {pronto['pergunta'][:60]}", flush=True)
+            print(f"[{serie}] agendada: {pronto['pergunta'][:60]}", flush=True)
     except Exception as exc:
-        print(f"[questao] não deu para montar a questão do dia: {exc}", flush=True)
+        print(f"[{serie}] não deu para montar a edição do dia: {exc}", flush=True)
     finally:
-        _REEL_GERANDO = False
+        _GERANDO.discard(serie)
 
 
 @app.post("/painel/chamado")
@@ -1207,23 +1208,24 @@ async def painel_questao(request: Request) -> dict:
     if not _autorizado(request):
         raise HTTPException(status_code=403, detail="chave invalida")
     video = (request.query_params.get("video") or "").strip() in {"1", "true", "sim"}
+    nome = (request.query_params.get("serie") or "questao").strip()
     if video:
         # Gravar segura o processo por mais de um minuto; o painel não pode esperar.
-        asyncio.create_task(_reel_do_dia())
+        asyncio.create_task(_reel_do_dia(nome))
         return {"ok": True, "gravando": True, "recado": "o reel entra na fila em um ou dois minutos"}
     try:
-        pronto = await questao.gerar_e_agendar()
+        pronto = await questao.gerar_e_agendar(serie=nome)
     except Exception as exc:
         return {"ok": False, "erro": str(exc)}
     return {"ok": True, **pronto}
 
 
-async def _reel_do_dia() -> None:
+async def _reel_do_dia(serie: str = "questao") -> None:
     try:
-        pronto = await questao.gerar_e_agendar(com_video=True)
-        print(f"[reel] na fila: {pronto['pergunta'][:60]}", flush=True)
+        pronto = await questao.gerar_e_agendar(com_video=True, serie=serie)
+        print(f"[reel:{serie}] na fila: {pronto['pergunta'][:60]}", flush=True)
     except Exception as exc:
-        print(f"[reel] não deu para gravar: {exc}", flush=True)
+        print(f"[reel:{serie}] não deu para gravar: {exc}", flush=True)
 
 
 @app.post("/painel/posts")
@@ -1333,7 +1335,10 @@ async def painel_dados(request: Request) -> dict:
     if tipo == "raiox":
         return await painel.raio_x_resumido()
     if tipo == "posts":
-        return {"posts": posts.listar(), "fila": posts.fila(), "horarios": posts.horarios(),
+        return {
+            "series": [
+                {"id": n, **{k: series.SERIES[n][k] for k in ("kicker", "horario", "video")}} for n in series.ORDEM
+            ],"posts": posts.listar(), "fila": posts.fila(), "horarios": posts.horarios(),
                 "proximo": posts.proximo_horario_livre()}
     if tipo == "chamados":
         pendentes = await painel.fila_de_gente()

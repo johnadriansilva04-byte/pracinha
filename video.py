@@ -93,12 +93,12 @@ async def _voz(texto: str, destino: Path) -> bool:
         return False
 
 
-def roteiro(pronto: dict, edicao: int = 1) -> list[tuple[str, str]]:
+def roteiro(pronto: dict, edicao: int = 1, kicker: str = "A questão do dia") -> list[tuple[str, str]]:
     pergunta = pronto.get("pergunta") or ""
     fato = pronto.get("fato") or ""
     dica = pronto.get("dica") or ""
     return [
-        (f"A questão do dia · edição {edicao}", pergunta),
+        (f"{kicker} · edição {edicao}", pergunta),
         ("O caso", fato or pergunta),
         ("O que muda pra você", dica or pergunta),
         ("Sua vez", f"{CTA}. Manual completo no link da bio."),
@@ -115,11 +115,13 @@ def _memoria_livre_mb() -> int:
     return 4096
 
 
-def montar(pronto: dict, destino: Path, voz: bool = True, estilo: int = 0, edicao: int = 1) -> Path:
+def montar(
+    pronto: dict, destino: Path, voz: bool = True, estilo: int = 0, edicao: int = 1, kicker: str = "A questão do dia"
+) -> Path:
     # O Render free tem 512 MB: sem folga o processo é morto no meio da gravação.
     if _memoria_livre_mb() < 220:
         raise RuntimeError("memória curta para gravar o reel agora")
-    cenas = roteiro(pronto, edicao)
+    cenas = roteiro(pronto, edicao, kicker)
     falas = " ".join(texto for _, texto in cenas)
 
     with tempfile.TemporaryDirectory() as pasta:

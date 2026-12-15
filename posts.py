@@ -222,13 +222,13 @@ def por_id(post_id: str) -> dict | None:
     return None
 
 
-def agendar(imagem: str, legenda: str, quando: str | None = None) -> dict:
+def agendar(imagem: str, legenda: str, quando: str | None = None, serie: str = "") -> dict:
     """Entra na fila. Sem horário, pega o próximo slot livre."""
     with _TRAVA:
-        return _agendar(imagem, legenda, quando)
+        return _agendar(imagem, legenda, quando, serie)
 
 
-def _agendar(imagem: str, legenda: str, quando: str | None) -> dict:
+def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> dict:
     # Post já publicado (ou já na fila) não volta: a série não repete conteúdo.
     repetido = [i for i in _ler() + _ler_publicados() if i.get("imagem") == imagem]
     if repetido:
@@ -242,6 +242,7 @@ def _agendar(imagem: str, legenda: str, quando: str | None) -> dict:
         "id": uuid.uuid4().hex[:12],
         "imagem": imagem,
         "legenda": legenda,
+        "serie": serie,
         "quando": quando,
         "status": "fila",
         "erro": "",

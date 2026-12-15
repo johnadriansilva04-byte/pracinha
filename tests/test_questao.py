@@ -9,6 +9,7 @@ from PIL import Image
 import app as app_module
 import posts
 import questao
+from test_automacao import client  # noqa: F401  (fixture compartilhada)
 
 RSS = """<?xml version="1.0"?><rss><channel>
 <item><title>Golpe do PIX cresce no fim de ano</title><link>https://exemplo.test/a</link><description>fraude em banco</description></item>
@@ -87,9 +88,9 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
     monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: memoria.update(dados))
     chamadas = []
 
-    async def falso_agendar(quando=None, com_video=False):
+    async def falso_agendar(quando=None, com_video=False, serie="questao"):
         chamadas.append((quando, com_video))
-        memoria["ultimo_dia"] = posts._agora().date().isoformat()
+        memoria[f"ultimo_dia:{serie}"] = posts._agora().date().isoformat()
         return {"pergunta": "vale?", "post": {"id": "x"}}
 
     monkeypatch.setattr(questao, "gerar_e_agendar", falso_agendar)
@@ -97,8 +98,8 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
     segundo = asyncio.run(questao.do_dia())
     assert primeiro and segundo is None
     assert len(chamadas) == 1
-    assert chamadas[0][1] is True  # o dia sai como reel por padrão
-    assert memoria["ultimo_dia"] == posts._agora().date().isoformat()
+    assert chamadas[0][1] is None  # quem decide imagem ou reel é a ficha da série
+    assert memoria["ultimo_dia:questao"] == posts._agora().date().isoformat()
 
 
 def test_endpoint_da_questao_exige_login(monkeypatch, tmp_path):
@@ -112,7 +113,7 @@ def test_endpoint_da_questao_agenda(monkeypatch, tmp_path):
     monkeypatch.setenv("PAINEL_SENHA", "segredo")
     monkeypatch.setattr(posts, "ARQUIVO", tmp_path / "posts.jsonl")
 
-    async def falso_agendar(quando=None, com_video=False):
+    async def falso_agendar(quando=None, com_video=False, serie="questao"):
         item = posts.agendar("https://x.test/q.png", "legenda da questão", quando)
         return {"pergunta": "vale?", "imagem": "https://x.test/q.png", "post": item}
 
@@ -142,3 +143,66 @@ def test_fundo_psicodelico_muda_com_a_semente():
     a = fundo.psicodelico(120, 120, semente=1).tobytes()
     b = fundo.psicodelico(120, 120, semente=2).tobytes()
     assert a != b
+
+
+def test_series_tem_horario_e_formato_proprios():
+    import series
+
+    assert [series.SERIES[n]["horario"] for n in series.ORDEM] == ["08:00", "12:00", "19:00"]
+    assert series.SERIES["reversa"]["video"] is True
+    assert series.SERIES["social"]["video"] is False
+    assert series.SERIES["social"]["kicker"] == "ENGENHARIA SOCIAL"
+    assert series.SERIES["reversa"]["kicker"] == "ENGENHARIA REVERSA"
+
+
+@pytest.fixture
+def fila_limpa(tmp_path, monkeypatch):
+    monkeypatch.setattr(posts, "ARQUIVO", tmp_path / "posts.jsonl")
+    monkeypatch.setattr(posts, "PUBLICADOS", tmp_path / "publicados.jsonl")
+    monkeypatch.setenv("POST_HORARIOS", "08:00,12:00,19:00")
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    return tmp_path
+
+
+def test_gerar_e_agendar_guarda_a_serie_e_usa_o_horario_dela(monkeypatch, fila_limpa):
+    import series
+
+    async def falso_gerar(com_video=False, serie="questao"):
+        return {"imagem": f"https://x.test/{serie}.png", "legenda": "legenda", "pergunta": "vale?", "serie": serie}
+
+    monkeypatch.setattr(questao, "gerar", falso_gerar)
+    monkeypatch.setattr(questao, "_memoria", lambda: {})
+    monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: None)
+    pronto = asyncio.run(questao.gerar_e_agendar(serie="social"))
+
+    assert pronto["post"]["serie"] == "social"
+    assert pronto["post"]["quando"].endswith("12:00:00-03:00")
+    assert series.SERIES["social"]["horario"] in pronto["post"]["quando"]
+
+
+def test_cada_serie_usa_um_estilo_diferente_no_mesmo_dia(monkeypatch):
+    monkeypatch.setattr(questao.posts, "publicados", lambda: [])
+    estilos = {questao._estilo_do_dia(nome) for nome in ("questao", "social", "reversa")}
+    assert len(estilos) == 3
+
+
+def test_painel_entrega_as_tres_series(client):
+    dados = client.get("/painel/dados?chave=tok&tipo=posts").json()
+    assert [x["id"] for x in dados["series"]] == ["questao", "social", "reversa"]
+    assert dados["series"][1]["kicker"] == "ENGENHARIA SOCIAL"
+    assert dados["series"][2]["video"] is True
+    assert "data-aba=\"posts\"" in client.get("/painel?chave=tok").text
+
+
+def test_endpoint_da_questao_repassa_a_serie(client, monkeypatch):
+    vistas = []
+
+    async def falso_gerar(quando=None, com_video=None, serie="questao"):
+        vistas.append(serie)
+        return {"pergunta": "vale?", "imagem": "https://x.test/s.png", "post": {"id": "x"}}
+
+    monkeypatch.setattr(questao, "gerar_e_agendar", falso_gerar)
+    resposta = client.post("/painel/questao?chave=tok&serie=social")
+    assert resposta.json()["ok"] is True
+    assert vistas == ["social"]
