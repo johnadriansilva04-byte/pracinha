@@ -243,6 +243,25 @@ SERIES = {
             "por dentro antes de confiar nele. O manual mostra como eu faço: {link}"
         ),
     },
+    "eugenia": {
+        "palavra": "EUGENIA",
+        "oferta": (
+            "Se você quer ler documento antigo como eu leio, é o Método Pracinha, R$ 49,99. Te mando o link: {link}"
+        ),
+        "kicker": "O ESTUDO DE CASO DA EUGENIA",
+        "horario": "13:00",
+        "video": False,
+        "instrucao": (
+            "Você conduz o Estudo de Caso da Eugenia: investigação documental contínua do processo, "
+            "em temporadas. Temporada 1 reconstrói a cronologia dos autos; temporada 2 audita o que "
+            "está escrito e onde não fecha; temporada 3 examina as consequências. Cada episódio cita "
+            "o documento e a data. O que não está escrito não é afirmado: hipótese vem marcada como "
+            "hipótese. Nunca invente fato, número, nome ou data para fechar a história."
+        ),
+        "bordao": "O documento não grita: ele fica.",
+        "palavras": ("estudo de caso da eugenia", "eugenia burocratica"),
+        "cta": "Comenta a palavra EUGENIA que eu te mando o dossiê no direct.",
+    },
 }
 
 
@@ -291,6 +310,15 @@ PILOTO = {
             "Caso real com os personagens trocados de lugar: o golpista vira a vítima.",
             "Todo dia ao meio-dia. Pressa é o cheiro do golpe.",
             "Comenta qual série você quer na próxima edição.",
+        ],
+    },
+    "eugenia": {
+        "titulo": "O ESTUDO DE CASO DA EUGENIA",
+        "linhas": [
+            "Série nova: um processo judicial aberto documento por documento.",
+            "Temporada 1 conta o caso do começo ao fim; a 2 audita o que está escrito; a 3 vai atrás das consequências.",
+            "Todo dia às 13 horas. Se o doutor sumir, a série assume a grade e continua sozinha.",
+            "Comenta a palavra EUGENIA que eu te mando o dossiê.",
         ],
     },
     "reversa": {
@@ -348,7 +376,7 @@ def pedido_de_voto(edicao: int = 1, final: bool = False) -> str:
         return PEDIDO_FINAL
     return PEDIDOS_DE_VOTO[int(edicao or 1) % len(PEDIDOS_DE_VOTO)]
 
-ORDEM = ("cinema", "brasil", "guerra", "questao", "social", "reversa", "replica")
+ORDEM = ("cinema", "brasil", "guerra", "questao", "social", "reversa", "replica", "eugenia")
 
 
 def grade() -> list[dict]:

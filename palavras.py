@@ -94,6 +94,7 @@ PUBLICO_DE_SERIE = {
     "questao": "Te chamei no direct com a resposta da questão.",
     "social": "Te chamei no direct com o passo a passo do golpe.",
     "reversa": "Te chamei no direct para abrir a caixa.",
+    "eugenia": "Te chamei no direct com o dossiê do processo e a cronologia dos autos.",
 }
 
 

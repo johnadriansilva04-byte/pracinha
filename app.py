@@ -40,6 +40,7 @@ import musica
 import tese
 import comercial
 import emergencia
+import eugenia
 import metodo
 import presenca
 import desafios
@@ -589,9 +590,9 @@ async def _avisar_publicado(item: dict, canais: list[str]) -> str:
         chave=f"publicado:{item.get('id')}",
         dica=f"O arquivo está aqui: {link}",
     )
-    if canal:
+    if canal and canal != alerta.SILENCIADO:
         _liberar_espaco(item, link, canal)
-    return "texto" if canal else "nada"
+    return "texto" if canal and canal != alerta.SILENCIADO else "nada"
 
 
 def _liberar_espaco(item: dict, link: str, canal: str = "") -> None:
@@ -1561,6 +1562,12 @@ async def _questao_do_dia(serie: str = "questao", hora: str | None = None) -> No
         return
     _GERANDO.add(marca)
     try:
+        if serie == eugenia.SERIE:
+            # investigação documental: anda sozinha, uma peça por horário
+            pronto = await asyncio.to_thread(eugenia.publicar_slot, hora or eugenia.HORARIO)
+            if pronto:
+                print(f"[eugenia] T{pronto['temporada']} ep {pronto['episodio']} na fila", flush=True)
+            return
         if ausencia.ativa():
             trocado = await asyncio.to_thread(ausencia.publicar_slot)
             if trocado:
@@ -2016,6 +2023,8 @@ async def painel_dados(request: Request) -> dict:
                 "classica": await asyncio.to_thread(musica.listar)}
     if tipo == "ausencia":
         return await asyncio.to_thread(ausencia.resumo)
+    if tipo == "eugenia":
+        return await asyncio.to_thread(eugenia.resumo)
     if tipo == "desafios":
         return {"desafios": await asyncio.to_thread(desafios.resumo)}
     if tipo == "posts":

@@ -1,0 +1,586 @@
+"""O Estudo de Caso da Eugenia: investigação documental contínua do processo.
+
+A série não é uma sequência de vídeos: é uma linha de investigação que anda
+sozinha. Cada episódio sai de um documento do acervo, diz o nome do documento e
+a data, e só afirma o que está escrito nele.
+
+Três temporadas, nesta ordem:
+
+1. A história completa do processo — reconstrução cronológica dos autos.
+2. A auditoria do próprio processo — o que os autos dizem e onde não fecham.
+3. As consequências — o que as inconsistências produziram e o que ainda falta.
+
+Terminada a terceira, a série abre uma nova frente a partir das descobertas
+anteriores. Nada é apagado: o estado guarda cada episódio, documento e pendência.
+"""
+
+import json
+import os
+import re
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+import httpx
+
+SERIE = "eugenia"
+KICKER = "O ESTUDO DE CASO DA EUGENIA"
+PALAVRA = "EUGENIA"
+HORARIO = "13:00"
+HORARIOS_DE_AUSENCIA = ("07:00", "10:00", "13:00", "16:00", "19:00")
+ARQUIVO = Path(os.environ.get("EUGENIA_ESTADO") or "eugenia.json")
+COFRE, OBJETO = "docs", "eugenia.json"  # o disco do Render é temporário: a memória mora no Supabase
+LIMITE_DO_TEXTO = 1100
+
+TEMPORADAS = {
+    1: "A história completa do processo",
+    2: "A auditoria do próprio processo",
+    3: "As consequências e as novas descobertas",
+}
+
+# Temporada 1: a ordem em que a história é contada, sem pular etapa.
+ETAPAS_DA_HISTORIA = (
+    {
+        "etapa": "a origem do caso",
+        "titulo": "Onde o processo começa",
+        "fontes": ("autos_full", "decisao"),
+        "pergunta": "Que documento marca o começo e o que ele registra?",
+    },
+    {
+        "etapa": "os primeiros acontecimentos",
+        "titulo": "Os primeiros fatos registrados",
+        "fontes": ("autos_full", "oficio"),
+        "pergunta": "Qual foi o primeiro ato do Estado e quem o praticou?",
+    },
+    {
+        "etapa": "as primeiras petições",
+        "titulo": "As primeiras petições e manifestações",
+        "fontes": ("DPU", "oficio"),
+        "pergunta": "O que a defesa pediu, em que data e a quem?",
+    },
+    {
+        "etapa": "as decisões judiciais",
+        "titulo": "O que foi decidido",
+        "fontes": ("decisao",),
+        "pergunta": "Qual decisão mudou o rumo do processo?",
+    },
+    {
+        "etapa": "as movimentações processuais",
+        "titulo": "O processo andando",
+        "fontes": ("DPU-PAJ", "autos_full"),
+        "pergunta": "Quanto tempo passou entre o pedido e a resposta?",
+    },
+    {
+        "etapa": "as manifestações institucionais",
+        "titulo": "O que os órgãos disseram",
+        "fontes": ("dpu_resposta", "mpf"),
+        "pergunta": "O que a instituição respondeu por escrito?",
+    },
+    {
+        "etapa": "os acontecimentos posteriores",
+        "titulo": "O que veio depois",
+        "fontes": ("estelionato", "dpu_seq31"),
+        "pergunta": "Que fato novo aparece depois da decisão?",
+    },
+    {
+        "etapa": "as mudanças ao longo do processo",
+        "titulo": "O que mudou no caminho",
+        "fontes": ("DPU-PAJ", "autos_full", "decisao"),
+        "pergunta": "O que o processo mudou de forma ao longo do tempo?",
+    },
+    {
+        "etapa": "a situação mais recente",
+        "titulo": "Onde o processo está agora",
+        "fontes": (),
+        "pergunta": "Qual é o último ato documentado nos autos?",
+    },
+)
+
+# Temporada 2: cada episódio confronta dois documentos em um eixo de auditoria.
+EIXOS_DA_AUDITORIA = (
+    {
+        "eixo": "cronologia",
+        "titulo": "As datas não fecham",
+        "pergunta": "As datas de um documento cabem dentro do outro?",
+        "confronto": ("decisao", "DPU-PAJ"),
+    },
+    {
+        "eixo": "contradição entre peças",
+        "titulo": "Duas peças, dois fatos",
+        "pergunta": "O que uma peça afirma que a outra não sustenta?",
+        "confronto": ("DPU", "dpu_resposta"),
+    },
+    {
+        "eixo": "afirmação sem lastro",
+        "titulo": "O que não tem documento",
+        "pergunta": "Qual afirmação dos autos não aponta para documento nenhum?",
+        "confronto": ("decisao", "autos_full"),
+    },
+    {
+        "eixo": "omissão",
+        "titulo": "O que desapareceu",
+        "pergunta": "O que aparece em um documento e some no seguinte?",
+        "confronto": ("oficio", "decisao"),
+    },
+    {
+        "eixo": "divergência de manifestação e decisão",
+        "titulo": "O pedido e a resposta",
+        "pergunta": "A decisão respondeu ao que foi pedido?",
+        "confronto": ("DPU-PAJ", "decisao"),
+    },
+    {
+        "eixo": "referência processual",
+        "titulo": "O número que não bate",
+        "pergunta": "As referências processuais apontam para o mesmo feito?",
+        "confronto": ("mpf", "autos_full"),
+    },
+    {
+        "eixo": "autoria e competência",
+        "titulo": "Quem assinou o quê",
+        "pergunta": "Quem tinha competência para praticar aquele ato?",
+        "confronto": ("oficio", "mpf"),
+    },
+    {
+        "eixo": "narrativa posterior",
+        "titulo": "Como o fato foi recontado",
+        "pergunta": "A versão posterior é a mesma do documento original?",
+        "confronto": ("estelionato", "decisao"),
+    },
+    {
+        "eixo": "relações entre documentos",
+        "titulo": "O que só aparece junto",
+        "pergunta": "Que relação entre dois documentos passaria despercebida?",
+        "confronto": ("dpu_seq31", "dpu_resposta"),
+    },
+)
+
+# Temporada 3: o que as inconsistências produziram.
+EIXOS_DAS_CONSEQUENCIAS = (
+    {
+        "eixo": "efeito processual",
+        "titulo": "O efeito dentro dos autos",
+        "pergunta": "Que ato processual mudou por causa daquela inconsistência?",
+        "confronto": ("decisao", "autos_full"),
+    },
+    {
+        "eixo": "efeito institucional",
+        "titulo": "O efeito fora dos autos",
+        "pergunta": "O que a instituição fez depois do apontamento?",
+        "confronto": ("dpu_resposta", "mpf"),
+    },
+    {
+        "eixo": "direito à informação",
+        "titulo": "O que foi negado ao titular",
+        "pergunta": "Quais documentos a pessoa teve dificuldade de obter?",
+        "confronto": ("DPU-PAJ", "oficio"),
+    },
+    {
+        "eixo": "repetição do padrão",
+        "titulo": "O padrão que se repete",
+        "pergunta": "O mesmo erro aparece em outro ponto do processo?",
+        "confronto": ("autos_full", "estelionato"),
+    },
+    {
+        "eixo": "o que falta investigar",
+        "titulo": "A pergunta que sobra",
+        "pergunta": "Que documento ainda falta para fechar esta frente?",
+        "confronto": ("dpu_seq31", "decisao"),
+    },
+)
+
+ABERTURA = "Aqui é o Pracinha, e este é o Estudo de Caso da Eugenia."
+
+SEM_CONFIRMACAO = (
+    "O que este episódio não afirma: intenção de quem assinou, culpa de ninguém e fato que "
+    "não esteja escrito no documento citado. Hipótese aqui é hipótese, e vem marcada."
+)
+
+PEDIDO_DO_PUBLICO = (
+    "Se você tem documento, número de processo ou peça que não está no arquivo, manda no direct: "
+    "informação nova entra na investigação depois de conferida."
+)
+
+# Palavras que não viram trecho de documento: cabeçalho, numeração, assinatura solta.
+_RUIDO = re.compile(r"^(fls?\.?\s*\d+|p[áa]gina\s*\d+|\d+[.)]?|[A-ZÁÉÍÓÚÂÊÔÃÕÇ\s]{1,12})$")
+
+
+def _agora() -> datetime:
+    from zoneinfo import ZoneInfo
+
+    return datetime.now(ZoneInfo("America/Sao_Paulo"))
+
+
+def _cfg() -> tuple[str, str]:
+    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
+    return url, chave
+
+
+def _ler() -> dict:
+    url, chave = _cfg()
+    if url and chave:
+        try:
+            resposta = httpx.get(
+                f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
+                headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
+                params={"t": uuid.uuid4().hex},
+                timeout=15,
+            )
+            if resposta.status_code == 200:
+                dados = resposta.json()
+                if isinstance(dados, dict):
+                    return dados
+        except Exception as exc:
+            print(f"[eugenia] estado remoto não veio: {exc}", flush=True)
+    try:
+        with open(ARQUIVO, encoding="utf-8") as arquivo:
+            dados = json.load(arquivo)
+        return dados if isinstance(dados, dict) else {}
+    except Exception:
+        return {}
+
+
+def _gravar(dados: dict) -> None:
+    texto = json.dumps(dados, ensure_ascii=False)
+    url, chave = _cfg()
+    if url and chave:
+        try:
+            resposta = httpx.post(
+                f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
+                headers={"apikey": chave, "Authorization": f"Bearer {chave}",
+                         "Content-Type": "application/json", "x-upsert": "true"},
+                content=texto.encode(),
+                timeout=15,
+            )
+            if resposta.status_code < 300:
+                return
+        except Exception as exc:
+            print(f"[eugenia] estado remoto não gravou: {exc}", flush=True)
+    try:
+        ARQUIVO.parent.mkdir(parents=True, exist_ok=True)
+        temporario = ARQUIVO.with_suffix(".tmp")
+        with temporario.open("w", encoding="utf-8") as arquivo:
+            arquivo.write(texto)
+        os.replace(temporario, ARQUIVO)
+    except Exception as exc:
+        print(f"[eugenia] não gravei o estado: {exc}", flush=True)
+
+
+def estado() -> dict:
+    dados = _ler()
+    dados.setdefault("temporada", 1)
+    dados.setdefault("episodio", 0)
+    dados.setdefault("historico", [])
+    dados.setdefault("usados", [])
+    dados.setdefault("inconsistencias", [])
+    dados.setdefault("pendentes", [])
+    dados.setdefault("relatos", [])
+    return dados
+
+
+def em_ausencia() -> bool:
+    """A ausência é a mesma do protocolo de presença: a série não tem regra própria."""
+    try:
+        import presenca
+
+        if presenca.estado().get("estado") == presenca.AUSENTE:
+            return True
+    except Exception:
+        pass
+    try:
+        import emergencia
+
+        return bool(emergencia.ativo())
+    except Exception:
+        return False
+
+
+def horarios_de_ausencia() -> tuple[str, ...]:
+    """A grade da ausência; dá para encurtar por variável se a infra não aguentar."""
+    bruto = (os.environ.get("EUGENIA_HORARIOS_AUSENCIA") or "").strip()
+    if not bruto:
+        return HORARIOS_DE_AUSENCIA
+    horas = tuple(h.strip() for h in bruto.split(",") if re.fullmatch(r"\d{1,2}:\d{2}", h.strip()))
+    return horas[:5] or HORARIOS_DE_AUSENCIA
+
+
+def slots_de_ausencia() -> list[dict]:
+    """Na ausência a série assume a grade: quatro ou cinco horários por dia."""
+    return [
+        {"hora": hora, "serie": SERIE, "papel": "estudo de caso", "episodio": 0}
+        for hora in horarios_de_ausencia()
+    ]
+
+
+def _documentos() -> list[dict]:
+    try:
+        import caso
+
+        itens = caso.documentos()
+    except Exception as exc:
+        print(f"[eugenia] acervo indisponível: {exc}", flush=True)
+        return []
+    return sorted(itens, key=lambda i: (i.get("data") or "", i.get("nome") or ""))
+
+
+def _por_fonte(fontes: tuple[str, ...], usados: list[str]) -> list[dict]:
+    """Documento que sustenta a etapa, preferindo o que ainda não foi usado."""
+    itens = _documentos()
+    if not itens:
+        return []
+    if fontes:
+        escolhidos = [i for i in itens if any(f.lower() in i["nome"].lower() for f in fontes)]
+    else:
+        escolhidos = itens
+    if not escolhidos:
+        escolhidos = itens
+    novos = [i for i in escolhidos if i["nome"] not in usados]
+    return (novos or escolhidos)[:2]
+
+
+def _limpar_linha(linha: str) -> str:
+    return re.sub(r"\s+", " ", linha or "").strip()
+
+
+def _prosa(linha: str) -> bool:
+    """Linha que se lê como texto, não como etiqueta de sistema."""
+    if len(linha) < 60 or _RUIDO.match(linha):
+        return False
+    etiquetas = len(re.findall(r"\b[A-ZÀ-Ú][\w ]{2,20}:", linha))
+    digitos = len(re.findall(r"\d", linha))
+    return etiquetas < 3 and digitos < len(linha) * 0.18
+
+
+def _trecho(texto: str, limite: int = 300) -> str:
+    """Pedaço do documento, palavra por palavra: nada é reescrito."""
+    for linha in (texto or "").splitlines():
+        linha = _limpar_linha(linha)
+        if not _prosa(linha):
+            continue
+        if len(linha) > limite:
+            corte = linha[:limite]
+            ponto = max(corte.rfind(". "), corte.rfind("; "))
+            linha = corte[: ponto + 1] if ponto > 120 else corte
+        return linha
+    return ""
+
+
+def _data_do_texto(item: dict) -> str:
+    """Data do documento: a do nome do arquivo ou a primeira data do próprio texto."""
+    achado = re.search(r"\b(\d{2})/(\d{2})/(\d{4})\b", item.get("texto") or "")
+    if not achado:
+        return ""
+    dia, mes, ano = achado.groups()
+    return f"{ano}-{mes}-{dia}"
+
+
+def _data_legivel(item: dict) -> str:
+    data = item.get("data") or _data_do_texto(item)
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", data or ""):
+        return "/".join(reversed(data.split("-")))
+    return "data não indicada no arquivo"
+
+
+def proximo_episodio() -> dict:
+    """Qual é o próximo episódio, com temporada, etapa e documentos."""
+    dados = estado()
+    temporada = int(dados.get("temporada") or 1)
+    numero = int(dados.get("episodio") or 0) + 1
+    if temporada == 1:
+        if numero > len(ETAPAS_DA_HISTORIA):
+            temporada, numero = 2, 1
+            dados["temporada"], dados["episodio"] = temporada, 0
+        etapa = ETAPAS_DA_HISTORIA[min(numero, len(ETAPAS_DA_HISTORIA)) - 1]
+        guia = {"etapa": etapa["etapa"], "titulo": etapa["titulo"], "pergunta": etapa["pergunta"]}
+        fontes = etapa["fontes"]
+    elif temporada == 2:
+        if numero > len(EIXOS_DA_AUDITORIA):
+            temporada, numero = 3, 1
+            dados["temporada"], dados["episodio"] = temporada, 0
+        eixo = EIXOS_DA_AUDITORIA[min(numero, len(EIXOS_DA_AUDITORIA)) - 1]
+        guia = {"etapa": eixo["eixo"], "titulo": eixo["titulo"], "pergunta": eixo["pergunta"]}
+        fontes = eixo["confronto"]
+    else:
+        if numero > len(EIXOS_DAS_CONSEQUENCIAS):
+            temporada, numero = temporada + 1, 1
+            dados["temporada"], dados["episodio"] = temporada, 0
+        eixo = EIXOS_DAS_CONSEQUENCIAS[(numero - 1) % len(EIXOS_DAS_CONSEQUENCIAS)]
+        guia = {"etapa": eixo["eixo"], "titulo": eixo["titulo"], "pergunta": eixo["pergunta"]}
+        fontes = eixo["confronto"]
+    documentos = _por_fonte(tuple(fontes), list(dados.get("usados") or []))
+    return {
+        "temporada": temporada,
+        "episodio": numero,
+        "temporada_titulo": TEMPORADAS.get(temporada, f"Temporada {temporada}"),
+        "etapa": guia["etapa"],
+        "titulo": guia["titulo"],
+        "pergunta": guia["pergunta"],
+        "documentos": [d["nome"] for d in documentos],
+    }
+
+
+def _cabecalho(ep: dict) -> str:
+    return (
+        f"Temporada {ep['temporada']}, episódio {ep['episodio']}: {ep['titulo']}.\n"
+        f"{ep['temporada_titulo']} · etapa: {ep['etapa']}."
+    )
+
+
+def legenda_do_episodio(ep: dict, documentos: list[dict]) -> str:
+    """Texto do post: documento, data e o que está escrito, sem inventar nada.
+
+    O corte é por bloco: o aviso do que não se afirma e a pergunta do episódio
+    nunca caem, mesmo quando o documento é longo.
+    """
+    citacoes = []
+    for item in documentos:
+        pedaco = _trecho(item["texto"])
+        if pedaco:
+            citacoes.append(f"“{pedaco}”\nDocumento: {item['nome']} · {_data_legivel(item)}.")
+
+    fixos = [ABERTURA, _cabecalho(ep), SEM_CONFIRMACAO, f"Pergunta do episódio: {ep['pergunta']}"]
+    if not citacoes:
+        corpo = [
+            "O acervo do processo não está disponível para este episódio. "
+            "Sem documento, não há afirmação: o episódio fica registrado como pendência."
+        ]
+    else:
+        corpo = ["O que os autos mostram (trecho transcrito do arquivo):"] + citacoes
+
+    blocos = [fixos[0], fixos[1]] + corpo + fixos[2:]
+    while sum(len(b) for b in blocos) + 2 * len(blocos) > LIMITE_DO_TEXTO and len(corpo) > 1:
+        corpo.pop()
+        blocos = [fixos[0], fixos[1]] + corpo + fixos[2:]
+    texto = "\n\n".join(blocos)
+    if sum(len(b) for b in blocos) + 2 * len(blocos) <= LIMITE_DO_TEXTO:
+        texto = "\n\n".join(blocos + [PEDIDO_DO_PUBLICO])
+    return texto
+
+
+def post_do_slot(hora: str = HORARIO) -> dict:
+    """A peça do horário, pronta para a fila."""
+    ep = proximo_episodio()
+    por_nome = {d["nome"]: d for d in _documentos()}
+    documentos = [por_nome[nome] for nome in ep["documentos"] if nome in por_nome]
+    return {
+        "titulo": ep["titulo"],
+        "legenda": legenda_do_episodio(ep, documentos),
+        "imagem": None,
+        "temporada": ep["temporada"],
+        "episodio": ep["episodio"],
+        "documentos": ep["documentos"],
+        "hora": hora,
+    }
+
+
+def _chave_do_slot(hora: str) -> str:
+    return f"{_agora().date().isoformat()}:{hora}"
+
+
+def publicar_slot(hora: str = HORARIO) -> dict | None:
+    """Monta o card, sobe e põe na fila. Registra o episódio no histórico."""
+    import posts
+    import questao
+
+    dados = estado()
+    chave = _chave_do_slot(hora)
+    if chave in (dados.get("slots") or []):
+        return None  # este horário já saiu hoje: o relógio bate a cada cinco minutos
+    peca = post_do_slot(hora)
+    try:
+        png = questao._card(peca["titulo"], KICKER, (peca["temporada"] + peca["episodio"]) % 5)
+        url = questao._subir(png)
+    except Exception as exc:
+        print(f"[eugenia] card não saiu: {exc}", flush=True)
+        url = ""
+    if not url:
+        _anotar_pendencia(peca, "card não subiu")
+        return None
+    posts.agendar(url, peca["legenda"], serie=SERIE)
+    dados = estado()
+    item = {
+        "temporada": peca["temporada"],
+        "episodio": peca["episodio"],
+        "etapa": peca["titulo"],
+        "documentos": peca["documentos"],
+        "hora": hora,
+        "quando": _agora().isoformat(timespec="seconds"),
+        "imagem": url,
+    }
+    dados["slots"] = ((dados.get("slots") or []) + [chave])[-200:]
+    dados["temporada"] = peca["temporada"]
+    dados["episodio"] = peca["episodio"]
+    dados["historico"].append(item)
+    dados["usados"] = sorted(set(dados.get("usados") or []) | set(peca["documentos"]))
+    _gravar(dados)
+    return item
+
+
+def _anotar_pendencia(peca: dict, motivo: str) -> None:
+    """Falha do card vira pendência, uma vez só: o relógio bate a cada cinco minutos."""
+    dados = estado()
+    for item in dados["pendentes"]:
+        if item.get("temporada") == peca["temporada"] and item.get("episodio") == peca["episodio"]:
+            return
+    dados["pendentes"].append(
+        {
+            "temporada": peca["temporada"],
+            "episodio": peca["episodio"],
+            "etapa": peca["titulo"],
+            "motivo": motivo,
+            "quando": _agora().isoformat(timespec="seconds"),
+        }
+    )
+    _gravar(dados)
+
+
+def registrar_inconsistencia(texto: str, documentos: list[str], episodio: int | None = None) -> dict:
+    """O que a auditoria achou, com o documento que sustenta."""
+    dados = estado()
+    item = {
+        "texto": (texto or "").strip()[:400],
+        "documentos": list(documentos or []),
+        "episodio": episodio,
+        "quando": _agora().isoformat(timespec="seconds"),
+        "confirmada": False,
+    }
+    dados["inconsistencias"].append(item)
+    _gravar(dados)
+    return item
+
+
+def registrar_relato(texto: str, autor: str = "", canal: str = "") -> dict:
+    """Contribuição do público: entra como não verificada até ter documento."""
+    dados = estado()
+    item = {
+        "texto": (texto or "").strip()[:500],
+        "autor": (autor or "").strip()[:80],
+        "canal": (canal or "").strip()[:40],
+        "verificado": False,
+        "quando": _agora().isoformat(timespec="seconds"),
+    }
+    dados["relatos"].append(item)
+    _gravar(dados)
+    return item
+
+
+def resumo() -> dict:
+    """Onde a investigação está: temporada, episódio, documentos e pendências."""
+    dados = estado()
+    return {
+        "serie": SERIE,
+        "kicker": KICKER,
+        "horario": HORARIO,
+        "em_ausencia": em_ausencia(),
+        "temporada": int(dados.get("temporada") or 1),
+        "temporada_titulo": TEMPORADAS.get(int(dados.get("temporada") or 1), ""),
+        "episodio": int(dados.get("episodio") or 0),
+        "proximo": proximo_episodio(),
+        "episodios": len(dados.get("historico") or []),
+        "documentos_no_acervo": len(_documentos()),
+        "documentos_usados": len(dados.get("usados") or []),
+        "inconsistencias": len(dados.get("inconsistencias") or []),
+        "pendentes": len(dados.get("pendentes") or []),
+        "relatos": len(dados.get("relatos") or []),
+        "historico": (dados.get("historico") or [])[-10:],
+    }

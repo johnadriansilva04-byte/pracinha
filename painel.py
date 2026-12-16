@@ -487,6 +487,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
     <button role="tab" data-aba="arco" aria-selected="false">Arco do dia</button>
     <button role="tab" data-aba="videos" aria-selected="false">Meus vídeos</button>
     <button role="tab" data-aba="presenca" aria-selected="false">Presença</button>
+    <button role="tab" data-aba="eugenia" aria-selected="false">Eugenia</button>
     <button role="tab" data-aba="emergencia" aria-selected="false">Emergência</button>
   </nav>
 </header>
@@ -519,7 +520,8 @@ const ICONE = {
   arco: '<path d="M4 20V8a8 8 0 0 1 16 0v12"/><path d="M4 14h16"/>',
   videos: '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 11l5-3v8l-5-3z"/>',
   presenca: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  emergencia: '<path d="M12 3l9 16H3z"/><path d="M12 9v5M12 16.5v.5"/>'
+  emergencia: '<path d="M12 3l9 16H3z"/><path d="M12 9v5M12 16.5v.5"/>',
+  eugenia: '<path d="M4 5h7v14H4z"/><path d="M13 5h7v14h-7z"/><path d="M7 9h1M7 13h1M16 9h1M16 13h1"/>'
 };
 
 function ico(nome) {
@@ -541,6 +543,7 @@ const ATALHOS = [
   ['arco', 'Arco do dia', 'a história de hoje', 0],
   ['videos', 'Meus vídeos', 'cortes prontos', 0],
   ['guarda', 'Guarda', 'chaves e portas', 0],
+  ['eugenia', 'Eugenia', 'o processo, episódio por episódio', 0],
   ['emergencia', 'Emergência', 'chaves e aviso público', 1]
 ];
 
@@ -1368,6 +1371,39 @@ async function telaSimples() {
   };
 }
 
+async function telaEugenia() {
+  const e = await dados('eugenia');
+  const prox = e.proximo || {};
+  const historico = (e.historico || []).slice().reverse().map(function (h) {
+    return '<div class="item"><span class="corpo"><span class="nome">T' + h.temporada + ' · ep ' + h.episodio +
+      ' — ' + esc(h.etapa || '') + '</span>' +
+      '<span class="previa">' + esc((h.documentos || []).join(' · ')) + '</span></span>' +
+      '<span class="lado">' + esc((h.quando || '').replace('T', ' ').slice(0, 16)) + '</span></div>';
+  }).join('') || '<p class="vazio">Nenhum episódio publicado ainda.</p>';
+
+  tela.innerHTML =
+    '<div class="cartao" style="margin-bottom:14px">' +
+    '<span class="rotulo">O estudo de caso da eugenia</span>' +
+    '<strong style="font-size:20px">T' + esc(e.temporada) + ' · ' +
+    (Number(e.episodio) > 0 ? 'ep ' + esc(e.episodio) + ' publicado' : 'ainda não começou') + '</strong>' +
+    '<small>' + esc(e.temporada_titulo || '') + '</small>' +
+    '<p class="previa" style="margin:10px 0 0">' +
+    (e.em_ausencia ? 'Ausência ativa: a série está com a grade inteira (4 a 5 horários por dia).'
+                   : 'Programação normal: um episódio por dia, às ' + esc(e.horario) + '.') + '</p></div>' +
+    '<h2>Próximo episódio</h2><div class="cartao">' +
+    '<span class="nome">' + esc(prox.titulo || '—') + '</span>' +
+    '<p class="previa" style="margin:6px 0 0">' + esc(prox.pergunta || '') + '</p>' +
+    '<p class="previa" style="margin:6px 0 0;font-size:12px;color:var(--muted)">Documentos: ' +
+    esc((prox.documentos || []).join(' · ') || 'nenhum disponível') + '</p></div>' +
+    '<h2>Acervo e memória</h2><div class="grade">' +
+    '<div class="cartao"><span class="rotulo">Documentos no acervo</span><strong>' + esc(e.documentos_no_acervo) + '</strong></div>' +
+    '<div class="cartao"><span class="rotulo">Já citados</span><strong>' + esc(e.documentos_usados) + '</strong></div>' +
+    '<div class="cartao"><span class="rotulo">Episódios</span><strong>' + esc(e.episodios) + '</strong></div>' +
+    '<div class="cartao"><span class="rotulo">Pendências</span><strong>' + esc(e.pendentes) + '</strong></div>' +
+    '</div>' +
+    '<h2>Últimos episódios</h2><div class="lista">' + historico + '</div>';
+}
+
 async function telaEmergencia() {
   const e = await dados('emergencia');
   const chaves = (e.chaves || []).map(function (c) {
@@ -1444,6 +1480,7 @@ document.querySelectorAll('nav button').forEach(function (b) {
     if (aba === 'arco') return await telaArco();
     if (aba === 'videos') return await telaVideos();
     if (aba === 'presenca') return await telaPresenca();
+    if (aba === 'eugenia') return await telaEugenia();
     if (aba === 'emergencia') return await telaEmergencia();
     return await telaResumo();
   } catch (erro) {

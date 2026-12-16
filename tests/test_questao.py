@@ -156,6 +156,7 @@ def test_series_tem_horario_e_formato_proprios():
         "14:00",
         "16:00",
         "18:00",
+        "13:00",
     ]
     assert series.SERIES["reversa"]["video"] is True
     assert series.SERIES["social"]["video"] is False
@@ -205,6 +206,7 @@ def test_painel_entrega_todas_as_series(client):
         "social",
         "reversa",
         "replica",
+        "eugenia",
     ]
     assert dados["series"][0]["kicker"] == "CINEMA DE ARQUIVO"
     assert dados["series"][1]["kicker"] == "O BRASIL QUE PODIA SER"

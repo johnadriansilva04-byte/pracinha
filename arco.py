@@ -128,6 +128,16 @@ def slots(dia: date | None = None) -> list[dict]:
     """
     import series
 
+    try:
+        import eugenia
+
+        if eugenia.em_ausencia():
+            # ausência: o Estudo de Caso da Eugenia assume a grade e as demais séries
+            # ficam suspensas (sem apagar nada: os agendamentos originais continuam lá)
+            return eugenia.slots_de_ausencia()
+    except Exception as exc:
+        print(f"[arco] ausência não conferida: {exc}", flush=True)
+
     hoje = dia or _dia(agora())
     area = AREAS[hoje.weekday()][0]
     itens = []
