@@ -33,6 +33,7 @@ import autonomia
 import audios
 import arco
 import ausencia
+import guarda
 import autor
 import musica
 import tese
@@ -1176,7 +1177,11 @@ async def mp_webhook(request: Request) -> dict:
 
 @app.get("/auth/callback")
 async def oauth_callback(request: Request) -> Response:
-    """Catches the redirect of the Login URL and swaps the code for a token."""
+    """Troca o code pelo token, só para quem já entrou no painel ou trouxe o state."""
+    combinado = (os.environ.get("OAUTH_STATE") or "").strip()
+    trouxe = (request.query_params.get("state") or "").strip()
+    if not (_autorizado(request) or (combinado and hmac.compare_digest(trouxe, combinado))):
+        raise HTTPException(status_code=403, detail="callback sem autorização")
     code = request.query_params.get("code")
     error = request.query_params.get("error_description")
     if not code:
@@ -1196,9 +1201,15 @@ async def oauth_callback(request: Request) -> Response:
     if not token:
         return HTMLResponse(f"<h1>Falhou</h1><pre>{data}</pre>", status_code=400)
 
-    Path(os.environ.get("TOKEN_FILE", ".token")).write_text(token)
+    arquivo_token = Path(os.environ.get("TOKEN_FILE", ".token"))
+    arquivo_token.write_text(token)
+    arquivo_token.chmod(0o600)
     return HTMLResponse("<h1>Autorizado</h1><p>Token salvo. Pode fechar esta janela.</p>")
 
+
+LIMITE_IMAGEM = 10 * 1024 * 1024
+LIMITE_VIDEO = 200 * 1024 * 1024
+EXTENSOES_VIDEO = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
 
 COOKIE_PAINEL = "pracinha_painel"
 VALIDADE_COOKIE = 30 * 24 * 3600
@@ -1214,7 +1225,8 @@ def _chave_ok(chave: str) -> bool:
 
 
 def _segredo_cookie() -> str:
-    return (os.environ.get("APP_SECRET") or _senha_painel() or "pracinha").strip()
+    """Sem segredo não há cookie: nunca assinar com valor conhecido."""
+    return (os.environ.get("APP_SECRET") or _senha_painel() or "").strip()
 
 
 def _assinar_cookie(expira: int) -> str:
@@ -1222,6 +1234,8 @@ def _assinar_cookie(expira: int) -> str:
 
 
 def _cookie_valido(valor: str) -> bool:
+    if not _segredo_cookie():
+        return False
     try:
         expira_txt, assinatura = (valor or "").split(".", 1)
         expira = int(expira_txt)
@@ -1333,7 +1347,10 @@ async def tique_posts(request: Request) -> dict:
     """Despertador externo (cron-job.org): acorda o Render e publica o que venceu."""
     chave = (request.query_params.get("chave") or "").strip()
     esperada = (os.environ.get("POSTS_SEGREDO") or "").strip()
-    if esperada and not hmac.compare_digest(chave, esperada):
+    if not esperada:
+        # sem chave configurada a porta fecha: qualquer um poderia disparar a grade
+        raise HTTPException(status_code=503, detail="POSTS_SEGREDO não configurado")
+    if not hmac.compare_digest(chave, esperada):
         raise HTTPException(status_code=403, detail="chave invalida")
     for slot in arco.slots():
         asyncio.create_task(_questao_do_dia(slot["serie"], slot["hora"]))
@@ -1557,14 +1574,18 @@ async def painel_acao_post(request: Request) -> dict:
 
 async def _subir_imagem(arquivo: UploadFile) -> str:
     """Sobe a foto para o bucket público 'posts' do Supabase e devolve a URL."""
+    if not (arquivo.content_type or "").startswith("image/"):
+        raise HTTPException(status_code=415, detail="só imagem entra aqui")
+    conteudo = await arquivo.read()
+    if not conteudo:
+        raise HTTPException(status_code=400, detail="arquivo vazio")
+    if len(conteudo) > LIMITE_IMAGEM:
+        raise HTTPException(status_code=413, detail="imagem maior que 10 MB")
     url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
     chave = (os.environ.get("SUPABASE_KEY") or "").strip()
     if not (url and chave):
         raise HTTPException(status_code=503, detail="Supabase não configurado — cole a URL da imagem")
-    conteudo = await arquivo.read()
-    if not conteudo:
-        raise HTTPException(status_code=400, detail="arquivo vazio")
-    nome = f"{int(time.time())}-{(arquivo.filename or 'foto').replace(' ', '_')}"
+    nome = f"{int(time.time())}-{Path(arquivo.filename or 'foto').name.replace(' ', '_')}"
     cabecalhos = {"apikey": chave, "Authorization": f"Bearer {chave}", "Content-Type": arquivo.content_type or "image/jpeg"}
     subida = await _http.post(f"{url}/storage/v1/object/posts/{nome}", headers=cabecalhos, content=conteudo)
     if subida.status_code == 404 or "Bucket not found" in subida.text:
@@ -1605,9 +1626,14 @@ async def painel_videos(request: Request) -> dict:
         if arquivo is None or not hasattr(arquivo, "read"):
             return {"ok": False, "erro": "manda o arquivo no campo video"}
         conteudo = await arquivo.read()
+        if len(conteudo) > LIMITE_VIDEO:
+            return {"ok": False, "erro": "vídeo maior que 200 MB"}
+        nome = Path(getattr(arquivo, "filename", "") or "video.mp4").name
+        if Path(nome).suffix.lower() not in EXTENSOES_VIDEO:
+            return {"ok": False, "erro": "formato de vídeo não aceito"}
         pasta = Path("videos_entrada")
         pasta.mkdir(exist_ok=True)
-        destino = pasta / (getattr(arquivo, "filename", "") or "video.mp4")
+        destino = pasta / nome
         destino.write_bytes(conteudo)
         item = await asyncio.to_thread(
             autor.enviar, str(destino), formulario.get("titulo") or "",
@@ -1795,6 +1821,8 @@ async def painel_dados(request: Request) -> dict:
             **await asyncio.to_thread(ausencia.resumo),
             **(await asyncio.to_thread(tese.tese)),
         }
+    if tipo == "guarda":
+        return await asyncio.to_thread(guarda.relatorio)
     if tipo == "tese":
         return {
             "secoes": [{"secao": s["secao"], "palavras": s.get("palavras")}
@@ -2015,17 +2043,17 @@ def _assinatura_valida(corpo: bytes, cabecalho: str, segredo: str) -> bool:
 
 @app.post("/webhook")
 async def webhook(request: Request) -> dict:
+    corpo = await request.body()
+    segredo = (os.environ.get("APP_SECRET") or "").strip()
+    if not segredo:
+        raise HTTPException(status_code=503, detail="APP_SECRET não configurado")
+    if not _assinatura_valida(corpo, request.headers.get("X-Hub-Signature-256", ""), segredo):
+        raise HTTPException(status_code=403, detail="assinatura invalida")
     try:
         await _processar_agenda()
         await _processar_posts()
     except Exception as exc:
         print(f"[agenda] falha ao processar no webhook: {exc}", flush=True)
-    corpo = await request.body()
-    segredo = (os.environ.get("APP_SECRET") or "").strip()
-    if segredo:
-        cabecalho = request.headers.get("X-Hub-Signature-256", "")
-        if not _assinatura_valida(corpo, cabecalho, segredo):
-            raise HTTPException(status_code=403, detail="assinatura invalida")
     body = json.loads(corpo or b"{}")
     for entry in body.get("entry", []):
         account_id = entry.get("id") or os.environ.get("IG_ID", "me")

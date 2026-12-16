@@ -1,0 +1,34 @@
+"""A guarda: porta sem segredo fecha, porta com segredo fraco é apontada."""
+
+import guarda
+
+
+def test_sem_nada_configurado_tudo_e_problema(monkeypatch):
+    for nome in ("POSTS_SEGREDO", "PAINEL_SENHA", "ADMIN_KEY", "META_VERIFY_TOKEN", "APP_SECRET", "MP_WEBHOOK_SECRET"):
+        monkeypatch.delenv(nome, raising=False)
+    achados = guarda.problemas()
+    assert any("POSTS_SEGREDO" in p for p in achados)
+    assert any("senha de painel" in p for p in achados)
+    assert guarda.relatorio()["ok"] is False
+
+
+def test_segredo_curto_e_apontado(monkeypatch):
+    monkeypatch.setenv("POSTS_SEGREDO", "curta")
+    assert any("menos de 16" in p for p in guarda.problemas())
+
+
+def test_tudo_configurado_fica_limpo(monkeypatch):
+    monkeypatch.setenv("POSTS_SEGREDO", "a" * 24)
+    monkeypatch.setenv("PAINEL_SENHA", "b" * 24)
+    monkeypatch.setenv("APP_SECRET", "c" * 40)
+    monkeypatch.setenv("MP_WEBHOOK_SECRET", "d" * 24)
+    monkeypatch.delenv("META_VERIFY_TOKEN", raising=False)
+    assert guarda.problemas() == []
+    assert guarda.relatorio()["ok"] is True
+
+
+def test_senha_do_painel_herdada_do_verify_token_vira_aviso(monkeypatch):
+    monkeypatch.setenv("META_VERIFY_TOKEN", "e" * 24)
+    monkeypatch.delenv("PAINEL_SENHA", raising=False)
+    monkeypatch.delenv("ADMIN_KEY", raising=False)
+    assert any("META_VERIFY_TOKEN" in a for a in guarda.avisos())

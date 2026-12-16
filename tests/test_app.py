@@ -17,7 +17,7 @@ def client(monkeypatch):
     monkeypatch.delenv("MODEL_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("FALLBACK_REPLY", raising=False)
-    monkeypatch.delenv("APP_SECRET", raising=False)
+    monkeypatch.setenv("APP_SECRET", "segredo-de-teste-1234567890")
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     monkeypatch.delenv("SUPABASE_KEY", raising=False)
     monkeypatch.setattr(app_module, "_seen_mids", type(app_module._seen_mids)())
@@ -125,13 +125,20 @@ def test_oauth_callback_stores_token(client, graph_calls, monkeypatch, tmp_path)
 
     monkeypatch.setattr(app_module, "_http", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
 
-    r = client.get("/auth/callback", params={"code": "abc"})
+    monkeypatch.setenv("OAUTH_STATE", "state-do-doutor")
+    r = client.get("/auth/callback", params={"code": "abc", "state": "state-do-doutor"})
     assert r.status_code == 200
     assert token_file.read_text() == "tok-from-meta"
 
 
-def test_oauth_callback_without_code_fails(client):
-    assert client.get("/auth/callback").status_code == 400
+def test_oauth_callback_sem_sessao_e_sem_state_e_recusado(client, monkeypatch):
+    monkeypatch.delenv("OAUTH_STATE", raising=False)
+    assert client.get("/auth/callback", params={"code": "abc"}).status_code == 403
+
+
+def test_oauth_callback_without_code_fails(client, monkeypatch):
+    monkeypatch.setenv("OAUTH_STATE", "state-do-doutor")
+    assert client.get("/auth/callback", params={"state": "state-do-doutor"}).status_code == 400
 
 
 def test_generate_reply_falls_back_without_key(monkeypatch):
@@ -348,3 +355,64 @@ def test_painel_exige_chave(client):
     assert resposta.status_code == 200
     assert "Painel do Pracinha" in resposta.text
     assert "pracinha-lab.vercel.app" in resposta.text
+
+
+def test_tique_posts_fecha_quando_nao_tem_segredo(client, monkeypatch):
+    monkeypatch.delenv("POSTS_SEGREDO", raising=False)
+    resposta = client.get("/tique/posts")
+    assert resposta.status_code == 503
+
+
+def test_tique_posts_recusa_chave_errada(client, monkeypatch):
+    monkeypatch.setenv("POSTS_SEGREDO", "s" * 24)
+    assert client.get("/tique/posts?chave=errada").status_code == 403
+
+
+def test_webhook_recusa_corpo_sem_assinatura(client, monkeypatch):
+    monkeypatch.setenv("APP_SECRET", "a" * 40)
+    resposta = client.post("/webhook", json={"entry": []},
+                           headers={"X-Hub-Signature-256": "sha256=assinatura-errada"})
+    assert resposta.status_code == 403
+
+
+def test_webhook_fecha_quando_falta_app_secret(client, monkeypatch):
+    monkeypatch.delenv("APP_SECRET", raising=False)
+    resposta = client.post("/webhook", json={"entry": []})
+    assert resposta.status_code == 503
+
+
+def test_cookie_do_painel_nao_vale_sem_segredo(monkeypatch):
+    import app as app_module
+
+    for nome in ("APP_SECRET", "PAINEL_SENHA", "ADMIN_KEY", "META_VERIFY_TOKEN"):
+        monkeypatch.delenv(nome, raising=False)
+    assert app_module._segredo_cookie() == ""
+    assert app_module._cookie_valido("9999999999.abc") is False
+
+
+def test_upload_de_video_nao_aceita_travessia_de_caminho(client, tmp_path, monkeypatch):
+    import app as app_module
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "videos_entrada").mkdir()
+    destino = tmp_path / "invasor.txt"
+
+    def falso_enviar(*a, **k):
+        return {"ok": True}
+
+    monkeypatch.setattr(app_module.autor, "enviar", falso_enviar)
+    resposta = client.post(
+        "/painel/videos?chave=tok",
+        files={"video": ("../../invasor.txt", b"x", "text/plain")},
+        data={"titulo": "teste"},
+    )
+    assert resposta.json()["ok"] is False
+    assert not destino.exists()
+
+
+def test_upload_de_imagem_recusa_o_que_nao_e_imagem(client):
+    resposta = client.post(
+        "/painel/posts/imagem?chave=tok",
+        files={"arquivo": ("nota.txt", b"x", "text/plain")},
+    )
+    assert resposta.status_code == 415

@@ -452,6 +452,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
     <button role="tab" data-aba="laboratorio" aria-selected="false">Laboratório</button>
     <button role="tab" data-aba="posts" aria-selected="false">Posts</button>
     <button role="tab" data-aba="agenda" aria-selected="false">Agenda</button>
+    <button role="tab" data-aba="guarda" aria-selected="false">Guarda</button>
     <button role="tab" data-aba="tese" aria-selected="false">Tese</button>
     <button role="tab" data-aba="arco" aria-selected="false">Arco do dia</button>
     <button role="tab" data-aba="videos" aria-selected="false">Meus vídeos</button>
@@ -1120,6 +1121,25 @@ async function telaPresenca() {
   };
 }
 
+async function telaGuarda() {
+  const g = await dados('guarda');
+  const porta = function (nome, aberta) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(nome) + '</span></span>' +
+      '<span class="lado">' + (aberta ? 'definida' : 'vazia') + '</span></div>';
+  };
+  const portas = Object.keys(g.portas || {}).map(function (n) { return porta(n, g.portas[n]); }).join('');
+  const problemas = (g.problemas || []).length
+    ? g.problemas.map(function (p) { return '<div class="item"><span class="corpo"><span class="previa">' + esc(p) + '</span></span></div>'; }).join('')
+    : '<p class="previa">Nada aberto. Toda porta tem segredo.</p>';
+  const avisos = (g.avisos || []).map(function (a) { return '<div class="item"><span class="corpo"><span class="previa">' + esc(a) + '</span></span></div>'; }).join('');
+  tela.innerHTML = '<h2>Guarda</h2>' +
+    '<div class="cartao" style="margin-bottom:14px"><p class="previa" style="margin:0">' +
+    (g.ok ? 'Tudo fechado.' : 'Tem porta aberta.') + '</p></div>' +
+    '<div class="lista">' + problemas + '</div>' +
+    (avisos ? '<h3>Avisos</h3><div class="lista">' + avisos + '</div>' : '') +
+    '<h3>Portas</h3><div class="lista">' + portas + '</div>';
+}
+
 async function telaTese() {
   const t = await dados('tese');
   const secoes = (t.secoes || []).map(function (s) {
@@ -1324,6 +1344,7 @@ document.querySelectorAll('nav button').forEach(function (b) {
     if (aba === 'laboratorio') return await telaLaboratorio();
     if (aba === 'posts') return await telaPosts();
     if (aba === 'agenda') return await telaAgenda();
+    if (aba === 'guarda') return await telaGuarda();
     if (aba === 'tese') return await telaTese();
     if (aba === 'arco') return await telaArco();
     if (aba === 'videos') return await telaVideos();

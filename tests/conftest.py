@@ -1,3 +1,7 @@
+import hashlib
+import hmac
+import json
+
 import httpx
 import pytest
 
@@ -56,3 +60,21 @@ def arquivo_de_estado_temporario(tmp_path, monkeypatch):
     import app as app_module
 
     monkeypatch.setattr(app_module, "ESPERANDO_ARQUIVO", tmp_path / "esperando.json")
+
+
+@pytest.fixture(autouse=True)
+def webhook_assinado(monkeypatch):
+    """Todo POST de teste em /webhook vai assinado, como a Meta faz de verdade."""
+    from starlette.testclient import TestClient
+
+    segredo = "segredo-de-teste-1234567890"
+    monkeypatch.setenv("APP_SECRET", segredo)
+    original = TestClient.send
+
+    def send_assinado(self, request, *args, **kwargs):
+        if "/webhook" in str(request.url) and "x-hub-signature-256" not in request.headers:
+            assinatura = "sha256=" + hmac.new(segredo.encode(), request.content, hashlib.sha256).hexdigest()
+            request.headers["X-Hub-Signature-256"] = assinatura
+        return original(self, request, *args, **kwargs)
+
+    monkeypatch.setattr(TestClient, "send", send_assinado)

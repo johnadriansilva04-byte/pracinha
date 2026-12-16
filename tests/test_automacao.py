@@ -26,7 +26,7 @@ def client(monkeypatch, tmp_path):
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     monkeypatch.delenv("SUPABASE_KEY", raising=False)
     monkeypatch.delenv("ALERTA_WEBHOOK", raising=False)
-    monkeypatch.delenv("APP_SECRET", raising=False)
+    monkeypatch.setenv("APP_SECRET", "segredo-de-teste-1234567890")
     monkeypatch.setattr(agenda, "ARQUIVO", tmp_path / "agenda.jsonl")
     monkeypatch.setattr(vendas, "LEADS", tmp_path / "leads.jsonl")
     monkeypatch.setattr(pagamento, "COMPRAS", tmp_path / "compras.jsonl")

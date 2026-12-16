@@ -224,10 +224,10 @@ def test_tique_posts_exige_chave_quando_configurada(client_posts, monkeypatch):
     assert client_posts.get("/tique/posts?chave=tique-segredo").status_code == 200
 
 
-def test_tique_posts_sem_segredo_so_publica_o_que_venceu(client_posts, monkeypatch):
-    """Sem POSTS_SEGREDO o tique é aberto: ele só publica post cuja hora já passou."""
-    monkeypatch.delenv("POSTS_SEGREDO", raising=False)
-    resposta = client_posts.get("/tique/posts")
+def test_tique_posts_com_segredo_so_publica_o_que_venceu(client_posts, monkeypatch):
+    """Com segredo certo, o tique só publica post cuja hora já passou."""
+    monkeypatch.setenv("POSTS_SEGREDO", "s" * 24)
+    resposta = client_posts.get("/tique/posts?chave=" + "s" * 24)
     assert resposta.status_code == 200
     assert resposta.json()["pendentes"] == 0
 
