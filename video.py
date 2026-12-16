@@ -1,13 +1,14 @@
 """Reels de 20 segundos: quatro cenas, voz do Pracinha e o card da questão."""
 
 import asyncio
+import io
 import re
 import subprocess
 import tempfile
 from pathlib import Path
 
 import imageio_ffmpeg
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 import fundo
 import questao
@@ -51,14 +52,10 @@ PALETAS = (
 def _cena(kicker: str, texto: str, rodape: str, estilo: int = 0, semente: int = 0) -> bytes:
     cor = PALETAS[estilo % len(PALETAS)]
     if cor.get("psico"):
-        imagem = fundo.psicodelico(LARGURA, ALTURA, semente, veu=0.62)
+        imagem = fundo.psicodelico(LARGURA, ALTURA, semente, veu=0.72)
     else:
         imagem = Image.new("RGB", (LARGURA, ALTURA), cor["fundo"])
     desenho = ImageDraw.Draw(imagem)
-    desenho.rectangle([30, 30, LARGURA - 30, ALTURA - 30], outline=cor["borda"], width=4)
-
-    fonte_kicker = questao._fonte_do_titulo(desenho, kicker.upper(), LARGURA - 160, 38)
-    desenho.text((80, 190), kicker.upper(), font=fonte_kicker, fill=cor["kicker"])
 
     margem, util = 80, LARGURA - 160
     tamanho = 84
@@ -70,14 +67,24 @@ def _cena(kicker: str, texto: str, rodape: str, estilo: int = 0, semente: int = 
         tamanho -= 6
     altura_linha = int(tamanho * 1.24)
     y = (ALTURA - altura_linha * len(linhas)) // 2
+
+    if cor.get("psico"):
+        # fundo colorido atrapalha a leitura: um véu escuro desfocado atrás do texto
+        veu = Image.new("L", (LARGURA, ALTURA), 0)
+        ImageDraw.Draw(veu).rectangle([40, y - 50, LARGURA - 40, y + altura_linha * len(linhas) + 50], fill=205)
+        imagem = Image.composite(Image.new("RGB", (LARGURA, ALTURA), (8, 11, 14)), imagem, veu.filter(ImageFilter.GaussianBlur(30)))
+        desenho = ImageDraw.Draw(imagem)
+
+    desenho.rectangle([30, 30, LARGURA - 30, ALTURA - 30], outline=cor["borda"], width=4)
+    fonte_kicker = questao._fonte_do_titulo(desenho, kicker.upper(), LARGURA - 160, 38)
+    desenho.text((margem, 190), kicker.upper(), font=fonte_kicker, fill=cor["kicker"])
+
     for linha in linhas:
         desenho.text((margem, y), linha, font=fonte, fill=cor["texto"])
         y += altura_linha
 
     fonte_rodape = questao._fonte("DejaVuSans.ttf", 28)
-    desenho.text((80, ALTURA - 190), rodape, font=fonte_rodape, fill=cor["rodape"])
-
-    import io
+    desenho.text((margem, ALTURA - 190), rodape, font=fonte_rodape, fill=cor["rodape"])
 
     saida = io.BytesIO()
     imagem.save(saida, format="PNG", optimize=True)
@@ -94,6 +101,37 @@ async def _voz(texto: str, destino: Path) -> bool:
         return False
 
 
+def _curto(texto: str, limite: int = 100) -> str:
+    """Card de reel se lê em três segundos: cabe a frase inteira, nunca palavra cortada."""
+    texto = " ".join((texto or "").split())
+    if len(texto) <= limite:
+        return texto
+    frases = re.findall(r"[^.!?]+[.!?]+|[^.!?]+$", texto)
+    escolhidas = ""
+    for frase in frases:
+        if len((escolhidas + frase).strip()) > limite:
+            break
+        escolhidas = (escolhidas + " " + frase).strip()
+    if escolhidas:
+        return escolhidas
+    # frase única e longa: corta na última vírgula, que é onde o sentido respira
+    corte = texto[:limite]
+    virgula = corte.rfind(", ")
+    if virgula > 40:
+        return corte[:virgula] + "."
+    return corte.rsplit(" ", 1)[0] + "."
+
+
+def _gancho(pronto: dict) -> str:
+    """A primeira cena é o dedo no scroll: pergunta curta e seca."""
+    pergunta = " ".join((pronto.get("pergunta") or "").split())
+    for marca in ("?", "."):
+        if marca in pergunta:
+            pergunta = pergunta.split(marca)[0] + marca
+            break
+    return _curto(pergunta, 62)
+
+
 def roteiro(
     pronto: dict, edicao: int = 1, kicker: str = "A questão do dia", bordao: str = ""
 ) -> list[tuple[str, str]]:
@@ -101,10 +139,11 @@ def roteiro(
     fato = pronto.get("fato") or ""
     dica = pronto.get("dica") or ""
     return [
-        (f"{kicker} · episódio {edicao}", pergunta),
-        ("O caso", fato or pergunta),
-        ("O que muda pra você", dica or pergunta),
-        ("Sua vez", f"{bordao} {CTA}.".strip()),
+        ("Olha isso", _gancho(pronto)),
+        (f"{kicker} · episódio {edicao}", _curto(pergunta)),
+        ("O caso", _curto(fato or pergunta)),
+        ("O que muda pra você", _curto(dica or pergunta)),
+        ("Sua vez", _curto(f"{bordao} Responde aqui embaixo: sim ou não?".strip(), 90)),
     ]
 
 
@@ -150,7 +189,7 @@ def montar(
         pedacos = []
         for indice, ((kicker, texto), duracao) in enumerate(zip(cenas, duracoes), start=1):
             imagem = pasta / f"cena{indice}.png"
-            imagem.write_bytes(_cena(kicker, texto, bordao or kicker, estilo, estilo * 13 + indice))
+            imagem.write_bytes(_cena(kicker, texto, bordao or kicker, estilo + indice, estilo * 13 + indice))
             pedaco = pasta / f"cena{indice}.mp4"
             quadros = int(duracao * FPS)
             _rodar(

@@ -16,7 +16,7 @@ import questao
 import series
 
 LARGURA, ALTURA, FPS = 720, 1280, 30
-DURACAO = 2.6
+DURACAO = 2.8
 FUNDO = "#080b0e"
 TITULO = "#f4f7f5"
 BORDAO = "#b6ffd2"
@@ -77,7 +77,8 @@ def gerar(serie: str, pasta: Path | None = None) -> Path:
 
     cartao = pasta / f"{serie}.png"
     cartao.write_bytes(quadro(serie))
-    torcao = f"0.55*sin(2.4*t)*max(0,1-t/{DURACAO})"
+    # a tela torce só no primeiro segundo; depois assenta reta para o título ser lido
+    torcao = "0.5*sin(2.4*t)*max(0,1-t/1.1)"
     filtro = (
         f"scale=1100:1956,rotate=a='{torcao}':fillcolor=black,scale={LARGURA}:{ALTURA},"
         f"fade=t=in:st=0:d=0.35,fade=t=out:st={DURACAO - 0.5:.2f}:d=0.5,fps={FPS},format=yuv420p"

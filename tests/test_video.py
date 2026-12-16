@@ -38,12 +38,22 @@ def test_nao_grava_com_memoria_curta(monkeypatch, tmp_path):
         video.montar(ROTEIRO, tmp_path / "x.mp4", voz=False)
 
 
-def test_roteiro_tem_quatro_cenas():
+def test_roteiro_comeca_pelo_gancho_e_fecha_pedindo_resposta():
     cenas = video.roteiro(ROTEIRO)
-    assert len(cenas) == 4
-    assert cenas[0][1] == ROTEIRO["pergunta"]
-    assert cenas[1][1] == ROTEIRO["fato"]
-    assert cenas[2][1] == ROTEIRO["dica"]
+    assert len(cenas) == 5
+    assert cenas[0][0] == "Olha isso"
+    assert cenas[1][1] == ROTEIRO["pergunta"]
+    assert cenas[2][1] == ROTEIRO["fato"]
+    assert cenas[3][1] == ROTEIRO["dica"]
+    assert "sim ou não" in cenas[4][1]
+
+
+def test_frase_longa_nao_termina_em_palavra_cortada():
+    longa = "A patente registrada em outubro mostra dobradiça nova e tela sem vinco, o que empurraria o lançamento."
+    curta = video._curto(longa)
+    assert len(curta) <= 100
+    assert curta.endswith((".", "?", "!"))
+    assert "empurraria o." not in curta
 
 
 def test_monta_mp4_sem_voz(reel_curto, tmp_path):
