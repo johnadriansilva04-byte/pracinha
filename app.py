@@ -1064,6 +1064,16 @@ def _link_do_manual() -> str:
     return (os.environ.get("OFFER_KIT_LINK") or os.environ.get("MANUAL_LINK") or "").strip()
 
 
+def _link_do_guia(serie: str) -> str:
+    """Endereço público do guia em PDF da série."""
+    import guia
+
+    if not guia.caminho(serie):
+        return ""
+    base = (os.environ.get("SITE_URL") or "https://pracinha.onrender.com").strip().rstrip("/")
+    return f"{base}/guia/{serie}.pdf"
+
+
 def _primeira_da_serie(serie: str) -> tuple[str, list[tuple[str, str]], bool]:
     """Quem comenta a palavra recebe o conteúdo da série e, no fim, a oferta."""
     dados = series.dados(serie)
@@ -1075,7 +1085,14 @@ def _primeira_da_serie(serie: str) -> tuple[str, list[tuple[str, str]], bool]:
     corpo = f"{abertura}\n\n{dados.get('bordao', '')}".strip()
     oferta = series.oferta(serie, link)
     texto = f"{corpo}\n\n{oferta}" if oferta else corpo
-    botoes = [("Ver o manual", link)] if link else []
+    guia_da_serie = _link_do_guia(serie)
+    if guia_da_serie:
+        texto = f"{texto}\n\nO guia em PDF é grátis: {guia_da_serie}"
+    botoes = []
+    if guia_da_serie:
+        botoes.append(("Guia grátis", guia_da_serie))
+    if link:
+        botoes.append(("Ver o manual", link))
     return texto, botoes, False
 
 
@@ -1214,7 +1231,11 @@ async def _handle_comment(value: dict) -> None:
     if escolhido:
         resposta = _publico_do_fluxo(escolhido)
         await reply_to_comment(value["id"], resposta)
-        await send_private_reply(value["id"], resposta)
+        if escolhido.startswith("serie:"):
+            texto, botoes, _ = _primeira_mensagem(escolhido, value["id"])
+            await send_private_reply_botao(value["id"], texto, botoes)
+        else:
+            await send_private_reply(value["id"], resposta)
         return
     reply = await generate_reply(text, channel="instagram")
     await reply_to_comment(value["id"], reply)
@@ -1234,6 +1255,20 @@ async def pesquisa_online(request: Request) -> Response:
     linhas = pesquisa.resumo(registros)
     total = pesquisa.termometro(registros)
     return Response(relatorio._tabela(linhas, total), media_type="text/plain; charset=utf-8")
+
+
+@app.get("/guia/{tema}.pdf")
+async def guia_em_pdf(tema: str) -> Response:
+    import guia
+
+    arquivo = guia.caminho(tema)
+    if not arquivo:
+        raise HTTPException(status_code=404, detail="sem guia")
+    return FileResponse(
+        arquivo,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="guia-{tema}.pdf"', "Cache-Control": "public, max-age=86400"},
+    )
 
 
 @app.get("/capa.png")
