@@ -36,6 +36,7 @@ import arco
 import ausencia
 import guarda
 import inspecao
+import lotes
 import mascote
 import autor
 import musica
@@ -1601,8 +1602,28 @@ def _slot_ja_tem(hora: str) -> bool:
     return any((item.get("quando") or "").startswith(alvo) for item in posts.fila())
 
 
+def _puxar_esteira() -> None:
+    """Cada série tem um lote no ar; quando ele acaba, o próximo fechado assume."""
+    publicados = {str(i.get("imagem") or "") for i in posts.publicados()}
+    for nome in series.ORDEM:
+        antes = lotes.no_ar(nome)
+        lote = lotes.puxar(nome, publicados)
+        if not lote or (antes and lote.get("id") == antes.get("id")):
+            continue
+        for corte in lote.get("cortes") or []:
+            try:
+                posts.agendar(str(corte.get("video") or ""), str(corte.get("legenda") or ""), serie=nome)
+            except Exception as exc:
+                print(f"[esteira] {nome}: episódio não entrou na fila: {exc}", flush=True)
+        print(f"[esteira] {nome}: lote {lote.get('id')} no ar com {len(lote.get('cortes') or [])} episódios", flush=True)
+
+
 async def _tique() -> None:
     """A roda do dia: monta os episódios do horário e publica o que venceu."""
+    try:
+        _puxar_esteira()
+    except Exception as exc:
+        print(f"[esteira] travou: {exc}", flush=True)
     for slot in arco.slots():
         if not arco.na_janela(slot["hora"]):
             continue
@@ -2131,29 +2152,26 @@ async def _soltar_vitrine(link: str, categoria: str, serie: str = "", ideia: str
     if not (endereco and chave):
         print("[vitrine] sem CORTES_URL/CORTES_CHAVE: o link não saiu daqui", flush=True)
         return
+    lote = lotes.abrir(serie, link, 10, ideia)
     try:
         async with httpx.AsyncClient(timeout=1800) as http:
             resposta = await http.post(
                 f"{endereco}/vitrine",
-                json={"chave": chave, "url": link, "categoria": categoria, "ideia": ideia},
+                json={"chave": chave, "url": link, "categoria": categoria, "ideia": ideia, "limite": 10},
             )
         print(f"[vitrine] motor respondeu {resposta.status_code}", flush=True)
         if resposta.status_code != 200:
+            lotes.marcar(lote["id"], "encerrada")
             return
         cortes = (resposta.json() or {}).get("cortes") or []
     except Exception as exc:
         print(f"[vitrine] o motor não atendeu: {exc}", flush=True)
+        lotes.marcar(lote["id"], "encerrada")
         return
+    fechado = lotes.fechar(lote["id"], cortes)
     for corte in cortes:
-        try:
-            post = posts.agendar(corte.get("video") or "", corte.get("legenda") or "", serie=serie)
-            if post.get("id"):
-                inventario.marcar(str(corte.get("numero") or ""), "na_fila")
-                print(f"[vitrine] {corte.get('numero')} na fila para {post.get('quando')}", flush=True)
-            else:
-                print(f"[vitrine] {corte.get('numero')} não entrou na fila: {post.get('motivo') or post}", flush=True)
-        except Exception as exc:
-            print(f"[vitrine] falha ao agendar {corte.get('numero')}: {exc}", flush=True)
+        inventario.marcar(str(corte.get("numero") or ""), "na_fila")
+    print(f"[vitrine] lote {lote['id']} de {serie or 'sem série'}: {len(fechado.get('cortes') or [])} episódios na reserva", flush=True)
 
 
 @app.post("/painel/vitrine")

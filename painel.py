@@ -66,6 +66,7 @@ async def _contar(tabela: str) -> int | None:
 def vitrine_do_painel() -> dict:
     """O que o painel mostra na aba de vídeos: espaço, fila numerada e por série."""
     import inventario
+    import lotes
     import nuvem
     import posts
     import series
@@ -79,6 +80,7 @@ def vitrine_do_painel() -> dict:
     publicados = posts.publicados()
     na_fila = posts.fila()
     meta = int(os.environ.get("EPISODIOS_POR_SERIE") or 10)
+    esteira = {c["serie"]: c for c in lotes.resumo()["por_serie"]}
     por_serie = []
     for posicao, nome in enumerate(series.ORDEM, 1):
         prontos = len([p for p in publicados if str(p.get("serie") or "") == nome])
@@ -92,6 +94,9 @@ def vitrine_do_painel() -> dict:
                 "na_fila": esperando,
                 "total": prontos + esperando,
                 "meta": meta,
+                "reserva": (esteira.get(nome) or {}).get("reserva", 0),
+                "reserva_episodios": (esteira.get(nome) or {}).get("reserva_episodios", 0),
+                "montando": (esteira.get(nome) or {}).get("montando", 0),
                 "restam": max(0, meta - prontos - esperando),
                 "acabando": max(0, meta - prontos - esperando) <= 2,
                 "so_um": (prontos + esperando) == 1,
@@ -1458,6 +1463,8 @@ async function telaVideos() {
     return '<div class="item"><span class="corpo"><span class="nome">' + esc(s.rotulo) + '</span>' +
       '<span class="previa">' + s.total + ' de ' + s.meta + ' · ' + s.publicados + ' publicado(s) · ' +
       s.na_fila + ' na fila' +
+      (s.reserva ? ' · reserva: ' + s.reserva + ' série(s), ' + s.reserva_episodios + ' episódios' : '') +
+      (s.montando ? ' · montando ' + s.montando : '') +
       (s.acabando ? ' · acabando, restam ' + s.restam : '') +
       (s.so_um ? ' · só um vídeo, manda link' : '') + '</span></span>' +
       '<span class="lado">' + esc(s.serie) + '</span></div>';
