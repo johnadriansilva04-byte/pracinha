@@ -404,7 +404,7 @@ async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "")
     estilo = _estilo_do_dia(serie)
     edicao = _edicao(serie)
     kicker = series.dados(serie)["kicker"]
-    if com_video:
+    if com_video and not _video_so_no_worker():
         url = await _video(texto, estilo, edicao, kicker, series.bordao(serie), serie)
     else:
         png = _card(texto["pergunta"], kicker=kicker, estilo=estilo, edicao=edicao)
@@ -422,6 +422,11 @@ async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "")
         "link": noticia["link"],
         "serie": serie,
     }
+
+
+def _video_so_no_worker() -> bool:
+    """O Render pequeno não aguenta renderizar: quem monta vídeo é o serviço de cortes."""
+    return (os.environ.get("VIDEO_NO_APP") or "").strip() == "1"
 
 
 async def _video(
@@ -545,7 +550,7 @@ async def do_piloto(serie: str) -> dict | None:
         return None
     piloto = series.piloto(serie)
     legenda = "\n".join([piloto["titulo"], "", *piloto["linhas"], "", series.dados(serie)["cta"]])
-    if series.dados(serie)["video"]:
+    if series.dados(serie)["video"] and not _video_so_no_worker():
         url = await _video_piloto(serie, len(posts.publicados()) % len(ESTILOS))
     else:
         png = _card(

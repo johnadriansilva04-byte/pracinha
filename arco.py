@@ -120,17 +120,30 @@ def plano(dia: date | None = None) -> list[dict]:
     return itens
 
 
-def slots() -> list[dict]:
-    """A grade de onze horários, cada um com a série que ocupa aquele slot."""
+def slots(dia: date | None = None) -> list[dict]:
+    """Um episódio por série por dia, no horário da própria série.
+
+    A temporada de cada série tem dez episódios e anda um por dia: o papel do
+    episódio (abertura, fio, caso...) segue o número dele, não a hora.
+    """
     import series
 
-    ordem = list(series.ORDEM)
+    hoje = dia or _dia(agora())
+    area = AREAS[hoje.weekday()][0]
     itens = []
-    for indice, item in enumerate(plano()):
-        item = dict(item)
-        item["serie"] = ordem[indice % len(ordem)]
-        itens.append(item)
-    return itens
+    for nome in series.ORDEM:
+        numero = series.episodio_do_dia(nome, hoje)
+        papel = PAPEIS[min(numero, len(PAPEIS)) - 1][0]
+        itens.append(
+            {
+                "hora": series.dados(nome)["horario"],
+                "serie": nome,
+                "papel": papel,
+                "area": area,
+                "episodio": numero,
+            }
+        )
+    return sorted(itens, key=lambda item: item["hora"])
 
 
 def _do_slot(hora: str) -> dict | None:

@@ -8,7 +8,8 @@ import series
 import temporada
 
 FILA = {
-    "07:00": ["cinema", "brasil"],
+    "02:00": ["cinema", "brasil"],
+    "07:00": ["questao", "social"],
     "09:00": ["brasil", "guerra"],
     "11:00": ["guerra", "cinema"],
     "12:00": ["questao", "social"],
@@ -18,7 +19,6 @@ FILA = {
     "20:00": ["cinema", "brasil"],
     "22:00": ["brasil", "guerra"],
     "00:00": ["guerra", "cinema"],
-    "02:00": ["questao", "social"],
 }
 
 TEMPORADAS = {"cinema": 5, "brasil": 5, "guerra": 15}

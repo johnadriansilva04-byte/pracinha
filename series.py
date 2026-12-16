@@ -1,5 +1,8 @@
 """As séries do perfil: cada uma tem seu horário, seu cabeçalho e seu jeito de perguntar."""
 
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
 REGRA_DO_FUTURO = """REGRA DO FUTURO, vale para toda pergunta:
 a pergunta olha para a FRENTE, nunca para o que já passou. Pergunte o que a pessoa acha
 que vai acontecer, o que ela espera, o que ela teme que aconteça. Nunca pergunte "você
@@ -134,7 +137,7 @@ SERIES = {
     },
     "cinema": {
         "kicker": "CINEMA DE ARQUIVO",
-        "horario": "07:00",
+        "horario": "02:00",
         "video": True,
         "instrucao": (
             "Você apresenta o Cinema de Arquivo: cenas de filmes brasileiros em domínio público "
@@ -288,6 +291,19 @@ PEDIDO_FINAL = (
     "Se você quer aprender a fazer a sua própria série, comenta QUERO. "
     "Começa pela metodologia de pesquisa, que é como eu analiso documento."
 )
+
+
+EPISODIOS = 10
+TEMPORADA_INICIO = date(2026, 12, 16)
+
+
+def episodio_do_dia(serie: str, dia: date | None = None) -> int:
+    """Cada série anda um episódio por dia: a temporada fecha em dez dias."""
+    hoje = dia or datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    if isinstance(hoje, datetime):
+        hoje = hoje.date()
+    dias = (hoje - TEMPORADA_INICIO).days
+    return dias % EPISODIOS + 1
 
 
 def piloto(serie: str) -> dict:

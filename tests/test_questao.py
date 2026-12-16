@@ -149,7 +149,7 @@ def test_series_tem_horario_e_formato_proprios():
     import series
 
     assert [series.SERIES[n]["horario"] for n in series.ORDEM] == [
-        "07:00",
+        "02:00",
         "09:00",
         "11:00",
         "12:00",
@@ -337,7 +337,7 @@ def test_horario_recebe_a_proxima_serie_quando_a_temporada_acaba(monkeypatch):
     monkeypatch.setattr(temporada, "proximo_episodio", lambda serie: episodios.get(serie, 1))
     monkeypatch.setattr(temporada, "definir_total", lambda serie, quantos: registros.append((serie, quantos)))
 
-    assert rodizio.da_vez("02:00") is None  # cinema acabou e brasil ainda não começou
+    assert rodizio.da_vez("03:00") is None  # horário sem série na grade
     assert rodizio.proxima("cinema") == "brasil"
     assert rodizio.assumir("cinema") == "brasil"
     assert registros == [("brasil", 5)]

@@ -49,10 +49,22 @@ def test_confere_nao_acha_problema():
     assert arco.confere() == []
 
 
-def test_slots_dao_serie_para_cada_horario():
+def test_slots_dao_uma_serie_por_horario():
+    import series
+
     itens = arco.slots()
-    assert len({i["hora"] for i in itens}) == 11
+    assert len(itens) == len(series.ORDEM)
+    assert len({i["hora"] for i in itens}) == len(itens)
     assert all(i["serie"] for i in itens)
+
+
+def test_cada_serie_anda_um_episodio_por_dia():
+    import series
+    from datetime import date
+
+    hoje = date(2026, 12, 16)
+    for passo in range(series.EPISODIOS):
+        assert series.episodio_do_dia("cinema", date(2026, 12, 16 + passo)) == passo + 1
 
 
 def test_cada_dia_tem_uma_area_so_e_ela_nao_muda_no_dia():
