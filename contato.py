@@ -19,8 +19,8 @@ CUMPRIMENTOS = (
 )
 
 IDENTIDADE = (
-    "Aqui é o Pracinha, batedor do Dr. John Adrian. Ele tá na pesquisa e eu seguro o direct. Como posso ajudar?",
-    "Sou o Pracinha, assistente do Dr. John Adrian da Silva do Rosário. Como posso ajudar?",
+    "Aqui é o Pracinha, batedor do Dr. John A. Ele tá na pesquisa e eu seguro o direct. Como posso ajudar?",
+    "Sou o Pracinha, assistente do Dr. John A. Como posso ajudar?",
 )
 BOT = (
     "Sou sim, o Pracinha: atendimento automático do Dr. John. Ele responde o que for de pesquisa.",

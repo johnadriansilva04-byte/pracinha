@@ -602,7 +602,7 @@ async def _avisar_publicado(item: dict, canais: list[str]) -> str:
         dica=f"O arquivo está aqui: {link}",
     )
     if canal and canal != alerta.SILENCIADO:
-        _liberar_espaco(item, link, canal)
+        _liberar_espaco(item, link, f"{canal}:{alerta.numero()}" if canal == "callmebot" else canal)
     return "texto" if canal and canal != alerta.SILENCIADO else "nada"
 
 
