@@ -105,7 +105,7 @@ def test_abertura_do_video_tem_saudacao_identificacao_e_assunto():
     cenas = video.roteiro(
         {"gancho": "O celular vai te delatar.", "pergunta": "P?", "fato": "F.", "dica": "D."}, 1, serie="cinema"
     )
-    assert cenas[0][0] == "Boa madrugada"
+    assert cenas[0][0] == "Bom dia"
     assert cenas[0][1] == "Aqui é o Pracinha. O celular vai te delatar."
 
 
@@ -134,7 +134,7 @@ def test_intervalo_comercial_tem_horario_fixo_e_link(monkeypatch, tmp_path):
     monkeypatch.setattr(questao, "_memoria", lambda: {})
     monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: None)
 
-    assert comercial.HORARIOS == ("08:00", "15:00", "22:00")
+    assert comercial.HORARIOS == ("08:00", "13:00", "23:00")
     texto = comercial.legenda(comercial.peca(0))
     assert "https://pagar.test/kit" in texto
     assert "Intervalo comercial" in texto

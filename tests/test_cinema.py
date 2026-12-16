@@ -63,7 +63,7 @@ def test_corte_pronto_vira_post_do_slot_da_madrugada(limpo):
     assert pronto["imagem"] == "https://x.test/corte.mp4"
     item = posts.listar()[0]
     assert item["serie"] == "cinema"
-    assert item["quando"].endswith("02:00:00-03:00")
+    assert item["quando"].endswith("07:00:00-03:00")
     assert cortes.prontos("cinema") == []
 
 
@@ -71,7 +71,7 @@ def test_sem_corte_pronto_vai_o_card_e_o_pedido_fica_na_fila(limpo):
     pronto = asyncio.run(questao.do_dia(serie="cinema"))
 
     assert pronto["corte"]
-    assert posts.listar()[0]["quando"].endswith("02:00:00-03:00")
+    assert posts.listar()[0]["quando"].endswith("07:00:00-03:00")
     assert len(cortes.pendentes()) == 1
     assert "Comente a frase da série: Imagem antiga é prova, não saudade." in posts.listar()[0]["legenda"]
 

@@ -90,7 +90,7 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
 
     async def falso_agendar(quando=None, com_video=False, serie="questao", hora=None):
         chamadas.append((quando, com_video))
-        memoria[f"ultimo_dia:{serie}:{hora or '07:00'}"] = posts._agora().date().isoformat()
+        memoria[f"ultimo_dia:{serie}:{hora or '12:00'}"] = posts._agora().date().isoformat()
         return {"pergunta": "vale?", "post": {"id": "x"}}
 
     monkeypatch.setattr(questao, "gerar_e_agendar", falso_agendar)
@@ -99,7 +99,7 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
     assert primeiro and segundo is None
     assert len(chamadas) == 1
     assert chamadas[0][1] is None  # quem decide imagem ou reel é a ficha da série
-    assert memoria["ultimo_dia:questao:07:00"] == posts._agora().date().isoformat()
+    assert memoria["ultimo_dia:questao:12:00"] == posts._agora().date().isoformat()
 
 
 def test_endpoint_da_questao_exige_login(monkeypatch, tmp_path):
@@ -149,13 +149,13 @@ def test_series_tem_horario_e_formato_proprios():
     import series
 
     assert [series.SERIES[n]["horario"] for n in series.ORDEM] == [
-        "02:00",
-        "21:00",
-        "09:00",
         "07:00",
+        "09:00",
+        "11:00",
         "12:00",
+        "14:00",
+        "16:00",
         "18:00",
-        "20:00",
     ]
     assert series.SERIES["reversa"]["video"] is True
     assert series.SERIES["social"]["video"] is False
@@ -185,7 +185,7 @@ def test_gerar_e_agendar_guarda_a_serie_e_usa_o_horario_dela(monkeypatch, fila_l
     pronto = asyncio.run(questao.gerar_e_agendar(serie="social"))
 
     assert pronto["post"]["serie"] == "social"
-    assert pronto["post"]["quando"].endswith("12:00:00-03:00")
+    assert pronto["post"]["quando"].endswith("14:00:00-03:00")
     assert series.SERIES["social"]["horario"] in pronto["post"]["quando"]
 
 

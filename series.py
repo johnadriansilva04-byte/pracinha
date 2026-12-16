@@ -119,7 +119,7 @@ pessoa, partido ou empresa."""
 SERIES = {
     "replica": {
         "kicker": "RÉPLICA DO PRACINHA",
-        "horario": "20:00",
+        "horario": "18:00",
         "video": True,
         "instrucao": (
             "Você responde a quem contestou o Pracinha nos comentários. Dá o salve pelo nome, "
@@ -134,7 +134,7 @@ SERIES = {
     },
     "cinema": {
         "kicker": "CINEMA DE ARQUIVO",
-        "horario": "02:00",
+        "horario": "07:00",
         "video": True,
         "instrucao": (
             "Você apresenta o Cinema de Arquivo: cenas de filmes brasileiros em domínio público "
@@ -147,7 +147,7 @@ SERIES = {
     },
     "guerra": {
         "kicker": "HISTÓRIA DA GUERRA",
-        "horario": "09:00",
+        "horario": "11:00",
         "video": True,
         "instrucao": (
             "Você conta a história da guerra na humanidade, do primeiro massacre da pré-história "
@@ -161,7 +161,7 @@ SERIES = {
     },
     "brasil": {
         "kicker": "O BRASIL QUE PODIA SER",
-        "horario": "21:00",
+        "horario": "09:00",
         "video": True,
         "instrucao": (
             "Você apresenta o Brasil que podia ser: cenas de filmes brasileiros em domínio público "
@@ -174,7 +174,7 @@ SERIES = {
     },
     "questao": {
         "kicker": "A QUESTÃO DO DIA",
-        "horario": "07:00",
+        "horario": "12:00",
         "video": False,
         "instrucao": INSTRUCAO_QUESTAO,
         # cada série tem a palavra que puxa a pessoa para um fluxo próprio
@@ -188,7 +188,7 @@ SERIES = {
     },
     "social": {
         "kicker": "ENGENHARIA SOCIAL",
-        "horario": "12:00",
+        "horario": "14:00",
         "video": False,
         "instrucao": INSTRUCAO_SOCIAL,
         "bordao": "Pressa é o cheiro do golpe.",
@@ -201,7 +201,7 @@ SERIES = {
     },
     "reversa": {
         "kicker": "ENGENHARIA REVERSA",
-        "horario": "18:00",
+        "horario": "16:00",
         "video": True,
         "instrucao": INSTRUCAO_REVERSA,
         "bordao": "Abre a caixa antes de confiar.",

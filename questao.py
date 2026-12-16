@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import arco
 import brain
+import voz
 import cinema
 import desafios
 import orientacoes
@@ -190,7 +191,7 @@ async def _formular(noticia: dict, serie: str = "questao", hora: str = "") -> di
     if fio:
         pedido = f"{pedido}\n\n{fio}"
     conversa = [
-        {"role": "system", "content": series.dados(serie)["instrucao"]},
+        {"role": "system", "content": series.dados(serie)["instrucao"] + "\n\n" + voz.VOZ},
         {"role": "user", "content": pedido},
     ]
     dados: dict = {}

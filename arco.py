@@ -8,7 +8,9 @@ sábado arte, domingo música.
 
 from datetime import date, datetime
 
-HORARIOS = ("07:00", "09:00", "11:00", "12:00", "14:00", "16:00", "18:00", "19:00", "20:00", "21:00", "23:00")
+# Horas fixas, de duas em duas, atravessando a madrugada: 7 da manhã abre,
+# meia-noite e 2 da manhã fecham o fio do mesmo dia.
+HORARIOS = ("07:00", "09:00", "11:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:00", "00:00", "02:00")
 
 PAPEIS = (
     ("abertura", "abre o fio do dia com o fato mais duro da manhã; quem lê aqui precisa querer saber o resto"),
@@ -130,6 +132,15 @@ def resumo(dia: date | None = None) -> str:
     return "\n".join(linhas)
 
 
+def _minutos(hora: str) -> int:
+    """Minuto do fio do dia: meia-noite e 2 da manhã contam depois das 22h."""
+    try:
+        h, m = (int(parte) for parte in hora.split(":"))
+    except (ValueError, AttributeError):
+        return -1
+    return (h + 24 if h < 7 else h) * 60 + m
+
+
 def confere(dia: date | None = None) -> list[str]:
     """Problemas do arco: horário repetido, área duplicada, dia sem funil."""
     problemas = []
@@ -140,6 +151,7 @@ def confere(dia: date | None = None) -> list[str]:
         problemas.append("o dia misturou mais de uma área")
     if sum(1 for i in itens if i["funil"]) != 1:
         problemas.append("o dia precisa fechar com um funil só")
-    if [i["hora"] for i in itens] != sorted(i["hora"] for i in itens):
+    minutos = [_minutos(i["hora"]) for i in itens]
+    if minutos != sorted(minutos):
         problemas.append("o arco está fora de ordem")
     return problemas

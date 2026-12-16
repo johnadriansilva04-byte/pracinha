@@ -12,7 +12,7 @@ import posts
 import questao
 import series
 
-HORARIOS = ("08:00", "15:00", "22:00")
+HORARIOS = ("08:00", "13:00", "23:00")
 KICKER = "INTERVALO COMERCIAL"
 
 SOBERANIA = (

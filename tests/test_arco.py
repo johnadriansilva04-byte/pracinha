@@ -5,10 +5,12 @@ from datetime import date
 import arco
 
 
-def test_onze_horarios_em_ordem():
+def test_onze_horarios_de_duas_em_duas_atravessando_a_madrugada():
     itens = arco.plano()
     assert len(itens) == 11
-    assert [i["hora"] for i in itens] == sorted(i["hora"] for i in itens)
+    assert [i["hora"] for i in itens] == [
+        "07:00", "09:00", "11:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:00", "00:00", "02:00"
+    ]
     assert itens[0]["hora"] == "07:00"
 
 
@@ -16,7 +18,7 @@ def test_abre_as_sete_e_fecha_no_funil():
     itens = arco.plano()
     assert itens[0]["papel"] == "abertura"
     assert itens[-1]["papel"] == "o funil"
-    assert [i["hora"] for i in itens if i["funil"]] == ["23:00"]
+    assert [i["hora"] for i in itens if i["funil"]] == ["02:00"]
 
 
 def test_uma_area_por_dia_e_rotacao_semanal():
@@ -39,8 +41,8 @@ def test_abertura_nao_retoma_nada():
 
 
 def test_funil_so_aparece_no_ultimo_horario():
-    assert "Fecha o dia chamando para o manual" in arco.contexto("23:00")
-    assert "Fecha o dia chamando para o manual" not in arco.contexto("21:00")
+    assert "Fecha o dia chamando para o manual" in arco.contexto("02:00")
+    assert "Fecha o dia chamando para o manual" not in arco.contexto("00:00")
 
 
 def test_confere_nao_acha_problema():

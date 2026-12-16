@@ -10,6 +10,7 @@ from openai import AsyncOpenAI
 import artigos
 import audios
 import tese as tese_completa
+import voz
 import musica
 import autor
 import emergencia
@@ -173,6 +174,7 @@ async def generate_reply(
     if dossie:
         system = f"{system}\n\n{dossie}"
     system = f"{system}\n\n{identidade.bloco()}"
+    system = f"{system}\n\n{voz.VOZ}"
     if emergencia.ativo():
         system = f"{system}\n\nMODO EMERGÊNCIA ATIVO. Responda com este texto, sem enfeitar:\n{emergencia.texto_emergencia()}"
     doutrina = tese_completa.contexto(text)

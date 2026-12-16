@@ -14,6 +14,8 @@ from pathlib import Path
 
 import httpx
 
+import voz
+
 ARQUIVO = "tese.json"
 TABELA = "pracinha_tese"
 ARQUIVO_COMPLETO = "tese_completa.json"
@@ -179,6 +181,7 @@ def post_do_dia(abertura: str = "") -> dict:
             f"Dia {dias} sem resposta. Cada dia que passa é dano novo contra quem não foi condenado."
         )
     partes.append("O que não está confirmado: paradeiro, estado de saúde e qualquer medida em curso.")
+    partes.append(voz.VOZ)
     partes.append("Quem falou com ele nos últimos dias, escreve aqui: quando, onde e como.")
 
     return {
