@@ -236,53 +236,36 @@ def por_id(post_id: str) -> dict | None:
 
 
 def _com_rodape(legenda: str, serie: str) -> str:
-    """Toda publicação termina pedindo a palavra da série; no sumiço, pede informação."""
+    """Legenda curta: o texto, o pedido da palavra, o convite e as etiquetas. Só isso."""
     if serie in ("ausencia", "emergencia"):
         return legenda
     try:
         import series as series_module
 
-        pedido = series_module.pedido_de_palavra(serie)
-        if pedido and pedido.lower() not in (legenda or "").lower():
-            legenda = f"{legenda}\n\n{pedido}"
-        if serie in ("cinema", "brasil", "guerra"):
-            fato = series_module.fato_do_caso()
-            if fato:
-                legenda = f"{legenda}\n\n{fato}"
-        alvo = series_module.publico(serie)
-        if alvo:
-            legenda = f"{legenda}\n\nPara quem é: {alvo}."
-        gancho = series_module.gancho_do_caso(serie)
-        if gancho:
-            legenda = f"{legenda}\n\n{gancho}"
+        blocos = [
+            series_module.pedido_de_palavra(serie),
+            _convite(serie),
+            series_module.gancho_do_caso(serie),
+            " ".join(series_module.hashtags(serie)),
+        ]
     except Exception:
-        pass
-    try:
-        import ausencia
+        blocos = []
+    for bloco in blocos:
+        if bloco and bloco.lower() not in (legenda or "").lower():
+            legenda = f"{legenda.rstrip()}\n\n{bloco}"
+    return legenda
 
-        if ausencia.ativa():
-            legenda = f"{legenda}\n\n{ausencia.rodape()}"
-    except Exception:
-        pass
+
+def _convite(serie: str) -> str:
+    """O convite para conferir o acervo, que é o que separa o Pracinha de um post qualquer."""
+    if serie not in ("questao", "cinema", "brasil", "guerra", "eugenia"):
+        return ""
     try:
         import eugenia
 
-        if serie in ("questao", "cinema", "brasil", "guerra", "eugenia"):
-            ja_escritos = " ".join((i.get("legenda") or "") for i in _ler() + _ler_publicados()[-20:])
-            convite = eugenia.pedido_de_auditoria(ja_escritos)
-            if convite and convite.lower() not in (legenda or "").lower():
-                legenda = f"{legenda}\n\n{convite}"
+        return eugenia.pedido_de_auditoria()
     except Exception:
-        pass
-    try:
-        import series as series_module
-
-        etiquetas = series_module.hashtags(serie)
-        if etiquetas:
-            legenda = f"{legenda}\n\n{' '.join(etiquetas)}"
-    except Exception:
-        pass
-    return legenda
+        return ""
 
 
 def _sem_espaco(texto: str) -> str:
@@ -301,12 +284,6 @@ def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> 
     if quando:
         instante = _instante(quando, _agora().tzinfo)
         quando = instante.isoformat(timespec="seconds") if instante else quando
-    try:
-        import autonomia
-
-        autonomia.registrar("videos" if imagem.endswith(".mp4") else "posts")
-    except Exception:
-        pass
     # Post já publicado (ou já na fila) não volta: a série não repete conteúdo.
     repetido = [i for i in _ler() + _ler_publicados() if i.get("imagem") == imagem]
     if not repetido and serie not in ("emergencia",) and corpo:
@@ -405,6 +382,13 @@ def marcar_publicado(post_id: str) -> None:
         historico = [i for i in _ler_publicados() if i.get("id") != post_id]
         historico.append(alvo)
         _gravar_publicados(historico[-500:])
+        # o teto do dia conta o que saiu, não o que entrou na fila
+        try:
+            import autonomia
+
+            autonomia.registrar("videos" if (alvo.get("imagem") or "").endswith(".mp4") else "posts")
+        except Exception:
+            pass
 
 
 def marcar_erro(post_id: str, erro: str) -> None:

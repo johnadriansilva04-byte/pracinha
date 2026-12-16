@@ -28,3 +28,10 @@ tese_completa.json
 eugenia.json
 eugenia.tmp
 registro/fonte_*.txt
+
+# autos do processo e material de trabalho: ficam no disco, fora do repositório
+_*.txt
+_mpf*.txt
+PETICAO-*.docx
+peticao-relatorio-*.md
+inspecao.jsonl

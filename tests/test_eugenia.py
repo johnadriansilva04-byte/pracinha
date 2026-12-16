@@ -247,13 +247,11 @@ def test_aviso_de_emergencia_so_mostra_contato_quando_o_alarme_liga():
     assert "Cíntia" in texto
 
 
-def test_post_de_serie_de_tema_cita_o_fato_do_dia():
+def test_post_de_serie_de_tema_leva_o_acervo_publico():
     import posts
-    import series
 
-    fato = eugenia.fato_do_dia()
     legenda = posts._com_rodape("corpo do post", "brasil")
-    assert fato["documento"] in legenda
+    assert "doi.org/10.5281/zenodo.24755871" in legenda
 
 
 def test_prazo_conta_de_fevereiro_e_nao_de_agosto():

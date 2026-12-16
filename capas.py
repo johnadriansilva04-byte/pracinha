@@ -26,6 +26,7 @@ CORES = {
     "social": ("#ff8fab", "#240a12"),
     "comercial": ("#ffd166", "#231a05"),
     "replica": ("#8fd3ff", "#06131c"),
+    "eugenia": ("#d7b45a", "#141005"),
     "ausencia": ("#9aa5b1", "#101418"),
 }
 PADRAO = ("#f4f7f5", "#101418")
@@ -102,7 +103,7 @@ def _desenhar(serie: str, variante: int) -> Image.Image:
     _central(desenho, bordao or kicker, 96, "#ffffff", 700, 1300, limite=4)
 
     marca = questao._fonte("DejaVuSans-Bold.ttf", 38)
-    rodape = "PRACINHA · Dr. John Adrian"
+    rodape = "Pracinha"
     largura_marca = desenho.textlength(rodape, font=marca)
     desenho.rectangle([(LARGURA - largura_marca) / 2 - 28, ALTURA - 172, (LARGURA + largura_marca) / 2 + 28, ALTURA - 104], fill=escuro)
     desenho.text(((LARGURA - largura_marca) / 2, ALTURA - 164), rodape, font=marca, fill=acento)

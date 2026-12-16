@@ -13,8 +13,9 @@ ordem que o público pediu nos comentários. Quando uma temporada acaba, a
 seguinte da fila assume o horário sem deixar buraco.
 """
 
+import asyncio
 import os
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 
 HORARIOS = ("09:00", "12:00", "15:00", "18:00", "21:00")
 COMERCIAL = "12:00"
@@ -93,6 +94,132 @@ def do_dia(dia: date | None = None) -> list[dict]:
         ficha = series.dados(serie) if serie not in ("comercial",) else {"kicker": "INTERVALO COMERCIAL"}
         itens.append({"hora": hora, "serie": serie, "kicker": ficha.get("kicker", "")})
     return itens
+
+
+def _alvo(dia: date, hora: str) -> datetime:
+    h, m = (int(parte) for parte in hora.split(":"))
+    return datetime.combine(dia, time(h, m), tzinfo=_agora().tzinfo)
+
+
+def arrumar(dias: int = 7) -> dict:
+    """Põe a fila nos cinco horários fixos: um post por slot, nada perdido.
+
+    O top das 02:30 fica onde está (é abertura de temporada, fora da grade).
+    Todo o resto é recolocado em ordem de chegada, respeitando a série do slot.
+    """
+    import posts
+
+    agora = _agora()
+    vagas: list[tuple[datetime, str]] = []
+    for passo in range(dias + 3):
+        dia = (agora + timedelta(days=passo)).date()
+        for hora, serie in zip(HORARIOS, (i["serie"] for i in do_dia(dia))):
+            instante = _alvo(dia, hora)
+            if instante > agora:
+                vagas.append((instante, serie))
+
+    pendentes = sorted(posts.fila(), key=lambda i: (i.get("criado_em") or "", i.get("quando") or ""))
+    intocaveis = [i for i in pendentes if (i.get("quando") or "")[11:16] == "02:30"]
+    fila = [i for i in pendentes if i not in intocaveis]
+
+    movidos = 0
+    for vaga in vagas:
+        if not fila:
+            break
+        escolhido = next((i for i in fila if (i.get("serie") or "") == vaga[1]), fila[0])
+        fila.remove(escolhido)
+        quando = vaga[0].isoformat(timespec="seconds")
+        if escolhido.get("quando") != quando:
+            posts._atualizar(escolhido["id"], quando=quando)
+            movidos += 1
+
+    return {
+        "movidos": movidos,
+        "intocados": len(intocaveis),
+        "sobrando": len(fila),
+        "slots": len(vagas),
+    }
+
+
+def _estudo() -> str:
+    try:
+        import eugenia
+
+        return eugenia.SERIE
+    except Exception:
+        return "eugenia"
+
+
+def _serie_do_slot(dia: date, hora: str) -> str:
+    for item in do_dia(dia):
+        if item["hora"] == hora:
+            return item["serie"]
+    return ""
+
+
+async def completar(dias: int = 2, limite: int = 6) -> dict:
+    """Enche os buracos da grade antes da hora: o slot não pode chegar vazio.
+
+    Quem não tem episódio passa o horário para a próxima série da fila (rodízio),
+    então nenhum slot fica órfão. O Estudo de Caso fica de fora: ele sai no relógio.
+    """
+    import comercial
+    import posts
+    import questao
+    import rodizio
+
+    feitos, falhas, pulados = [], [], []
+    for alvo in buracos(dias)[:limite]:
+        dia_txt, hora = alvo.split()
+        serie = _serie_do_slot(date.fromisoformat(dia_txt), hora)
+        quando = _alvo(date.fromisoformat(dia_txt), hora).isoformat(timespec="seconds")
+        if not serie:
+            continue
+        if serie == _estudo():
+            pulados.append(f"{alvo} {serie}")
+            continue
+        try:
+            if serie == "comercial":
+                item = await asyncio.to_thread(comercial.do_comercial, hora, quando)
+            elif serie in ("cinema", "brasil", "guerra"):
+                item = await questao.do_dia_cinema(serie, quando=quando, hora=hora)
+            else:
+                item = await questao.gerar_e_agendar(quando=quando, serie=serie, hora=hora)
+        except Exception as exc:
+            falhas.append(f"{alvo} {serie}: {exc}")
+            item = None
+        if item is None and serie != "comercial":
+            # arquivo sem episódio não deixa o horário vazio: a próxima da fila assume
+            nova = rodizio.assumir(serie) or serie
+            try:
+                item = await questao.gerar_e_agendar(quando=quando, serie=nova, hora=hora)
+                serie = nova
+            except Exception as exc:
+                falhas.append(f"{alvo} {nova}: {exc}")
+                item = None
+        if item:
+            feitos.append(f"{alvo} {serie}")
+        else:
+            falhas.append(f"{alvo} {serie}: sem episódio")
+    return {"feitos": feitos, "falhas": falhas, "pulados": pulados, "faltando": len(buracos(dias))}
+
+
+def buracos(dias: int = 7) -> list[str]:
+    """Dia e hora que vão sair vazios se ninguém gerar post até lá."""
+    import posts
+
+    agora = _agora()
+    ocupados = {(i.get("quando") or "")[:16] for i in posts.fila()}
+    faltando = []
+    for passo in range(dias):
+        dia = (agora + timedelta(days=passo)).date()
+        for hora in HORARIOS:
+            instante = _alvo(dia, hora)
+            if instante <= agora:
+                continue
+            if instante.isoformat(timespec="seconds")[:16] not in ocupados:
+                faltando.append(f"{dia.isoformat()} {hora}")
+    return faltando
 
 
 def confere() -> list[str]:

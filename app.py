@@ -343,7 +343,9 @@ _nomes: dict[str, str] = {}
 
 
 def _link_do_painel(sender: str) -> str:
-    base = (os.environ.get("PUBLIC_URL") or "https://pracinha.onrender.com").strip().rstrip("/")
+    base = (os.environ.get("PUBLIC_URL") or "").strip().rstrip("/")
+    if not base:
+        return ""
     return f"{base}/painel#conversa/{conversas.codigo(sender)}"
 
 
@@ -1536,10 +1538,18 @@ async def tique_posts(request: Request) -> dict:
     return {"ok": True, "pendentes": len(posts.pendentes())}
 
 
+def _slot_ja_tem(hora: str) -> bool:
+    """O horário já está preenchido na fila: não monta outro por cima."""
+    alvo = f"{posts._agora().date().isoformat()}T{hora}"
+    return any((item.get("quando") or "").startswith(alvo) for item in posts.fila())
+
+
 async def _tique() -> None:
     """A roda do dia: monta os episódios do horário e publica o que venceu."""
     for slot in arco.slots():
         if not arco.na_janela(slot["hora"]):
+            continue
+        if _slot_ja_tem(slot["hora"]):
             continue
         if slot["serie"] == "comercial":
             asyncio.create_task(_comercial(slot["hora"]))

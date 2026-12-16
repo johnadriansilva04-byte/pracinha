@@ -26,13 +26,14 @@ def test_pedido_de_ajuda_pede_informacao():
     assert "quando, onde e como" in texto
 
 
-def test_rodape_vai_em_toda_publicacao(arquivo):
-    assert "Comenta aqui se você sabe dele" in ausencia.rodape()
-
+def test_o_pedido_de_noticia_fica_na_serie_de_ausencia(arquivo):
+    """O texto do sumiço é do aviso de ausência: grudado num post comum vira frase solta."""
     import posts
 
+    assert "Comenta aqui se você sabe dele" in ausencia.rodape()
+
     legenda = posts._com_rodape("conteúdo da série", "cinema")
-    assert ausencia.rodape() in legenda  # as etiquetas vêm depois, no fim da legenda
+    assert ausencia.rodape() not in legenda
 
 
 def test_aviso_de_emergencia_nao_recebe_rodape(arquivo):

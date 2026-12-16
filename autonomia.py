@@ -105,6 +105,25 @@ def pode(tipo: str = "posts") -> bool:
     return int(dados["posts"]) < TETO_POSTS
 
 
+def recontar() -> dict:
+    """Refaz o número do dia a partir do que saiu de verdade.
+
+    A fila pode ter vinte posts esperando; o teto é sobre publicação. Se o contador
+    ficou inflado (fila contada como se fosse post), esta conta conserta.
+    """
+    import posts
+
+    hoje = _hoje()
+    saiu = [i for i in posts.publicados() if (i.get("publicado_em") or "").startswith(hoje)]
+    dados = {
+        "dia": hoje,
+        "posts": sum(1 for i in saiu if not (i.get("imagem") or "").endswith(".mp4")),
+        "videos": sum(1 for i in saiu if (i.get("imagem") or "").endswith(".mp4")),
+    }
+    _gravar(dados)
+    return dados
+
+
 def resumo() -> dict:
     dados = consumo()
     return {

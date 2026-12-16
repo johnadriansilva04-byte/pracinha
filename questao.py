@@ -52,7 +52,7 @@ COFRE, OBJETO = "docs", "questoes.json"
 KICKER = series.SERIES["questao"]["kicker"]
 # Cada post sai com um visual diferente: o feed não pode parecer cópia do anterior.
 ESTILOS = ("psico", "escuro", "psico-faixa", "papel", "carimbo")
-RODAPE = "Dr. John A. da Silva do Rosário · Pracinha"
+RODAPE = "Pracinha"
 LARGURA = ALTURA = 1080
 
 def _chave() -> tuple[str, str]:
@@ -369,7 +369,7 @@ def _card_carimbo(pergunta: str, kicker: str, rodape: str = RODAPE) -> bytes:
     desenho.rectangle([56, 56, LARGURA - 56, ALTURA - 56], outline="#f2c14e", width=2)
     desenho.text((92, 110), kicker, font=_fonte_do_titulo(desenho, kicker, LARGURA - 184, 34), fill="#f2c14e")
     _texto_central(desenho, pergunta, "DejaVuSerif-Bold.ttf", 88, "#f7f3e8", 92, 220, ALTURA - 240)
-    desenho.text((92, ALTURA - 130), "ARQUIVO PRACINHA · " + rodape, font=_fonte("DejaVuSans.ttf", 24), fill="#8fa3b5")
+    desenho.text((92, ALTURA - 130), rodape, font=_fonte("DejaVuSans.ttf", 24), fill="#8fa3b5")
     return _png(imagem)
 
 
