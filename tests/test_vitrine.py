@@ -76,3 +76,34 @@ def test_vitrine_json_quebrado_nao_derruba_o_bot(monkeypatch):
     monkeypatch.setenv("VITRINE_PALAVRA", "achadinho")
     assert len(vitrine.vitrines()) == 1
     assert vitrine.palavra() == "ACHADINHO"
+
+
+def test_comentario_da_categoria_abre_a_vitrine(monkeypatch):
+    import json
+
+    import assunto
+
+    monkeypatch.setenv(
+        "VITRINE_JSON",
+        json.dumps([{"nome": "pracinhafeb", "palavra": "VITRINE",
+                     "link": "https://collshp.com/pracinhafeb?view=storefront",
+                     "categorias": ["blusa", "roupa"]}]),
+    )
+    assert vitrine.por_palavra("quero ver a blusa") == "pracinhafeb"
+    assert vitrine.por_palavra("bom dia") == ""
+    assert assunto.classificar("blusa") == ("vitrine", "pracinhafeb")
+
+
+def test_resposta_do_direct_leva_o_link(monkeypatch):
+    monkeypatch.setenv("VITRINE_LINK", "https://collshp.com/pracinhafeb?view=storefront")
+    texto = vitrine.resposta()
+    assert "https://collshp.com/pracinhafeb?view=storefront" in texto
+    assert "gerente da loja de afiliados" in texto
+
+
+def test_sem_link_o_direct_nao_promete_o_que_nao_tem(monkeypatch):
+    monkeypatch.delenv("VITRINE_LINK", raising=False)
+    monkeypatch.delenv("VITRINE_JSON", raising=False)
+    texto = vitrine.resposta()
+    assert "http" not in texto
+    assert "me chama" in texto.lower() or "me chama" in texto.lower()

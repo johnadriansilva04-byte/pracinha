@@ -20,6 +20,7 @@ PRECEDENCIA = (
     "identidade",
     "inscricao",
     "serie",
+    "vitrine",
     "venda",
     "seguranca",
     "curso",
@@ -47,6 +48,8 @@ def classificar(texto: str, sender: str = "", comentario: bool = False) -> tuple
     fluxo = palavras.fluxo(texto, comentario=comentario)
     if fluxo and fluxo.startswith("serie:"):
         return "serie", fluxo.split(":", 1)[1]
+    if fluxo and fluxo.startswith("vitrine:"):
+        return "vitrine", fluxo.split(":", 1)[1]
     if fluxo == "brio" or brio.pediu(texto):
         return "brio", "novo"
     if vendas.detecta_intencao(texto):

@@ -60,6 +60,7 @@ import seguranca
 import assunto as assuntos
 import inscricao
 import vendas
+import vitrine
 from brain import generate_reply
 
 # Unified Login tokens (SUAT) only work on the Facebook host; Instagram Login
@@ -957,6 +958,8 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         reply = inscricao.guardar(platform, sender, text)
     elif assunto_da_vez == "brio":
         reply = brio.responder(sender, text if detalhe == "ativo" else None)
+    elif assunto_da_vez == "vitrine":
+        reply = vitrine.resposta(detalhe)
     elif assunto_da_vez in ("serie", "fluxo"):
         alvo = f"serie:{detalhe}" if assunto_da_vez == "serie" else detalhe
         await _abrir_fluxo(platform, sender, alvo)
@@ -1134,6 +1137,10 @@ async def _handle_comment(value: dict) -> None:
     if desafios.pediu_citacao(text) or desafios.contestou(text):
         desafios.registrar(autor, text)
     escolhido = palavras.fluxo(text, comentario=True)
+    if escolhido and escolhido.startswith("vitrine:"):
+        await reply_to_comment(value["id"], "Te mandei o link no direct.")
+        await send_private_reply(value["id"], vitrine.resposta(escolhido.split(":", 1)[1]))
+        return
     if escolhido:
         resposta = _publico_do_fluxo(escolhido)
         await reply_to_comment(value["id"], resposta)

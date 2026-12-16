@@ -37,6 +37,14 @@ def fluxo(texto: str, comentario: bool = False) -> str | None:
         da_serie = None
     if da_serie:
         return f"serie:{da_serie}"
+    try:
+        import vitrine
+
+        da_vitrine = vitrine.por_palavra(baixo)
+    except Exception:
+        da_vitrine = ""
+    if da_vitrine:
+        return f"vitrine:{da_vitrine}"
     gatilhos_da_vez = GATILHOS + (GATILHOS_COMENTARIO if comentario else ())
     for nome, gatilhos in gatilhos_da_vez:
         if any(gatilho == baixo or gatilho in baixo.split() or baixo.startswith(gatilho + " ") for gatilho in gatilhos):

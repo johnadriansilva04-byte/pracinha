@@ -114,6 +114,37 @@ def legenda(categoria: str = "") -> str:
     return "\n".join(linhas)
 
 
+def _por_nome(nome: str) -> dict:
+    lista = vitrines()
+    for item in lista:
+        if item["nome"] == nome:
+            return item
+    return lista[0]
+
+
+def por_palavra(texto: str) -> str:
+    """Qual vitrine o comentário pediu. Devolve o nome, ou vazio."""
+    baixo = " " + " ".join(str(texto or "").lower().split()) + " "
+    for item in vitrines():
+        for chave in [item["palavra"].lower(), *item["categorias"]]:
+            if f" {chave} " in baixo or f" {chave}s " in baixo:
+                return item["nome"]
+    return ""
+
+
+def resposta(nome: str = "") -> str:
+    """O que vai no direct: a apresentação e o link da vitrine."""
+    item = _por_nome(nome)
+    linhas = [ABERTURA, CORPO, ""]
+    if item["link"]:
+        linhas.append(f"A vitrine da {item['loja']} é esta: {item['link']}")
+        linhas.append("")
+        linhas.append("Link de afiliado: eu recebo comissão se você comprar por ele, e o preço é o mesmo pra você.")
+    else:
+        linhas.append("A vitrine está fechando agora. Me chama daqui a pouco que eu te mando o link.")
+    return "\n".join(linhas)
+
+
 def capa(titulo: str = "", categoria: str = "") -> bytes:
     """A capa do corte: fundo escuro, a palavra da vitrine em destaque."""
     imagem = Image.new("RGB", (LARGURA, ALTURA), FUNDO)
