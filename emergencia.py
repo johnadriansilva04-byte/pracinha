@@ -122,14 +122,10 @@ def _instagram() -> tuple[bool, str]:
 
 
 def _whatsapp() -> tuple[bool, str]:
-    telefone = _env("WA_PHONE_ID")
-    token = _env("WA_TOKEN")
-    if not (telefone and token):
-        return False, "faltando WA_PHONE_ID/WA_TOKEN"
-    return _checar_http(
-        f"https://graph.facebook.com/v21.0/{telefone}",
-        params={"fields": "verified_name", "access_token": token},
-    )
+    chave = _env("CALLMEBOT_KEY")
+    if not chave:
+        return False, "faltando CALLMEBOT_KEY"
+    return _checar_http("https://api.callmebot.com/whatsapp.php", params={"apikey": chave})
 
 
 def _mercado_pago() -> tuple[bool, str]:

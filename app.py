@@ -582,11 +582,6 @@ async def _avisar_publicado(item: dict, canais: list[str]) -> str:
     """Publicou, manda no zap do doutor o que foi ao ar e libera o espaço no Supabase."""
     legenda = (item.get("legenda") or "").strip()
     link = item.get("imagem") or ""
-    tipo = "video" if link.lower().endswith((".mp4", ".mov")) else "image"
-    canal = await alerta.mandar_midia(link, legenda, tipo)
-    if canal:
-        _liberar_espaco(item, link, canal)
-        return "midia"
     serie = series.dados(item.get("serie") or "questao")["kicker"]
     canal = await alerta.mandar(
         "Saiu na rua.",

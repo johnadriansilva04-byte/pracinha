@@ -44,8 +44,8 @@ def problemas() -> list[str]:
             achados.append(f"{nome} tem menos de {CURTO} caracteres: {papel}")
     if not senha_painel():
         achados.append("nenhuma senha de painel: o painel e o botão de emergência ficam bloqueados")
-    if not (os.environ.get("CALLMEBOT_KEY") or (os.environ.get("WA_PHONE_ID") and os.environ.get("WA_TOKEN")) or os.environ.get("ALERTA_WEBHOOK")):
-        achados.append("nenhum canal de aviso: configure CALLMEBOT_KEY ou WA_PHONE_ID com WA_TOKEN")
+    if not (os.environ.get("CALLMEBOT_KEY") or os.environ.get("ALERTA_WEBHOOK")):
+        achados.append("nenhum canal de aviso: configure CALLMEBOT_KEY")
     if _valor("APP_SECRET") and len(_valor("APP_SECRET")) < MINIMO_FORTE:
         achados.append("APP_SECRET curto: use 32 caracteres ou mais, é ele que assina o cookie do painel")
     return achados
@@ -57,8 +57,8 @@ def avisos() -> list[str]:
     for nome, papel in AVISOS.items():
         if not _valor(nome):
             achados.append(f"{nome} vazio: {papel}")
-    if not (_valor("WA_PHONE_ID") and _valor("WA_TOKEN")) and _valor("CALLMEBOT_KEY"):
-        achados.append("sem WA_PHONE_ID e WA_TOKEN o aviso sai em texto; o vídeo do post não vai")
+    if not _valor("CALLMEBOT_KEY"):
+        achados.append("sem CALLMEBOT_KEY o aviso do zap não sai; configure a chave do CallMeBot")
     senha = _valor("PAINEL_SENHA")
     if senha and len(senha) < MINIMO:
         achados.append("PAINEL_SENHA com menos de 16 caracteres: dá para adivinhar, aumente quando puder")

@@ -48,12 +48,10 @@ def test_relatorio_diz_onde_esta_rodando(monkeypatch):
 def test_aviso_no_zap_ja_vale_pelo_callmebot(monkeypatch):
     monkeypatch.setenv("CALLMEBOT_KEY", "k" * 10)
     monkeypatch.setenv("KIT_SEGREDO", "f" * 40)
-    monkeypatch.delenv("WA_PHONE_ID", raising=False)
-    monkeypatch.delenv("WA_TOKEN", raising=False)
-    assert any("texto" in a for a in guarda.avisos())
+    assert not any("CALLMEBOT_KEY" in a for a in guarda.avisos())
 
 
 def test_sem_nenhum_canal_de_aviso_e_problema(monkeypatch):
-    for nome in ("CALLMEBOT_KEY", "WA_PHONE_ID", "WA_TOKEN", "ALERTA_WEBHOOK"):
+    for nome in ("CALLMEBOT_KEY", "ALERTA_WEBHOOK"):
         monkeypatch.delenv(nome, raising=False)
     assert any("canal de aviso" in p for p in guarda.problemas())

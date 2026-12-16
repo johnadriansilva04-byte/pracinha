@@ -456,18 +456,20 @@ def test_publicou_avisa_o_doutor_com_o_arquivo_e_a_legenda(monkeypatch, fila):
     async def fake_pagina(_item):
         return "fb"
 
-    async def fake_midia(link, legenda="", tipo="video"):
-        enviados.append((link, legenda, tipo))
-        return True
+    async def fake_aviso(titulo, detalhe="", chave="geral", dica=""):
+        enviados.append((titulo, detalhe, dica))
+        return "callmebot"
 
     monkeypatch.setattr(app_module, "_publicar_post", fake_post)
     monkeypatch.setattr(app_module, "_publicar_na_pagina", fake_pagina)
-    monkeypatch.setattr(app_module.alerta, "mandar_midia", fake_midia)
+    monkeypatch.setattr(app_module.alerta, "mandar", fake_aviso)
     asyncio.run(app_module._processar_posts())
 
-    assert enviados == [
-        ("https://x.test/reel3.mp4", posts._com_rodape("legenda do reel", "reversa"), "video")
-    ]
+    assert len(enviados) == 1
+    titulo, detalhe, dica = enviados[0]
+    assert titulo == "Saiu na rua."
+    assert posts._com_rodape("legenda do reel", "reversa")[:600] in detalhe
+    assert "https://x.test/reel3.mp4" in dica
     assert posts.por_id(item["id"])["status"] == "publicado"
 
 
@@ -477,16 +479,15 @@ def test_endpoint_de_aviso_manda_o_ultimo_publicado(client_posts, monkeypatch, f
     posts.marcar_publicado(alvo["id"])
     enviados = []
 
-    async def fake_midia(link, legenda="", tipo="video"):
-        enviados.append((link, tipo))
-        return True
+    async def fake_aviso(titulo, detalhe="", chave="geral", dica=""):
+        enviados.append((dica, titulo))
+        return "callmebot"
 
-    monkeypatch.setattr(app_module.alerta, "mandar_midia", fake_midia)
+    monkeypatch.setattr(app_module.alerta, "mandar", fake_aviso)
     r = client_posts.post("/painel/avisar?chave=segredo")
     assert r.status_code == 200
     assert r.json()["ok"] is True
-    assert enviados and enviados[0][0] == "https://x.test/ultimo.png"
-    assert enviados[0][1] == "image"
+    assert enviados and "https://x.test/ultimo.png" in enviados[0][0]
 
 
 def test_criar_post_pelo_painel_aceita_a_serie(client_posts, fila):
