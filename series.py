@@ -124,7 +124,7 @@ SERIES = {
     "replica": {
         "palavra": "REPLICA",
         "oferta": (
-            "Fecho com o Método Pracinha: nove páginas de caso real, R$ 49,99. Te mando o link: {link}"
+            "Fecho com o Método Pracinha: nove páginas de caso real, {preco}. Te mando o link: {link}"
         ),
         "kicker": "RÉPLICA DO PRACINHA",
         "horario": "18:00",
@@ -143,7 +143,7 @@ SERIES = {
     "cinema": {
         "palavra": "ARQUIVO",
         "oferta": (
-            "Se você quer o método que eu uso para ler documento antigo, é o Método Pracinha, R$ 49,99. Te mando o link: {link}"
+            "Se você quer o método que eu uso para ler documento antigo, é o Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "CINEMA DE ARQUIVO",
         "horario": "02:00",
@@ -160,7 +160,7 @@ SERIES = {
     "guerra": {
         "palavra": "TRINCHEIRA",
         "oferta": (
-            "O que eu faço com documento de guerra está no Método Pracinha, R$ 49,99. Te mando o link: {link}"
+            "O que eu faço com documento de guerra está no Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "HISTÓRIA DA GUERRA",
         "horario": "11:00",
@@ -178,7 +178,7 @@ SERIES = {
     "brasil": {
         "palavra": "PAIS",
         "oferta": (
-            "O método para separar promessa de projeto está no Método Pracinha, R$ 49,99. Te mando o link: {link}"
+            "O método para separar promessa de projeto está no Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "O BRASIL QUE PODIA SER",
         "horario": "09:00",
@@ -195,7 +195,7 @@ SERIES = {
     "questao": {
         "palavra": "FUTURO",
         "oferta": (
-            "A resposta completa é o Método Pracinha, R$ 49,99. Te mando o link: {link}"
+            "A resposta completa é o Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "A QUESTÃO DO DIA",
         "horario": "12:00",
@@ -207,13 +207,13 @@ SERIES = {
         "cta": "Comenta a palavra FUTURO que eu te mando o resto no direct.",
         "resposta": (
             "Aqui é o Pracinha. O manual completo é o Método Pracinha: nove páginas de caso real, "
-            "R$ 49,99 no Pix ou cartão. Te mando o link: {link}"
+            "{preco} no Pix ou cartão. Te mando o link: {link}"
         ),
     },
     "social": {
         "palavra": "GOLPE",
         "oferta": (
-            "O passo a passo para não cair está no Método Pracinha, R$ 49,99. Te mando o link: {link}"
+            "O passo a passo para não cair está no Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "ENGENHARIA SOCIAL",
         "horario": "14:00",
@@ -230,7 +230,7 @@ SERIES = {
     "reversa": {
         "palavra": "CAIXA",
         "oferta": (
-            "Abrir a caixa antes de confiar é o Método Pracinha, R$ 49,99. Te mando o link: {link}"
+            "Abrir a caixa antes de confiar é o Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "ENGENHARIA REVERSA",
         "horario": "16:00",
@@ -247,7 +247,7 @@ SERIES = {
     "eugenia": {
         "palavra": "EUGENIA",
         "oferta": (
-            "Se você quer ler documento antigo como eu leio, é o Método Pracinha, R$ 49,99. Te mando o link: {link}"
+            "Se você quer ler documento antigo como eu leio, é o Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "O ESTUDO DE CASO DA EUGENIA",
         "horario": "21:00",
@@ -540,6 +540,14 @@ def oferta(serie: str, link: str = "") -> str:
     texto = (SERIES.get(serie) or {}).get("oferta") or ""
     if not texto:
         return ""
+    import pagamento
+
+    preco = pagamento.preco()
+    if preco > 0:
+        texto = texto.replace("{preco}", f"R$ {preco:.2f}".replace(".", ","))
+    else:
+        # sem preço autorizado a frase do valor sai inteira: melhor que dizer valor errado
+        texto = texto.replace(", {preco}", "").replace("{preco} no Pix", "No Pix")
     if not link:
         texto = texto.replace("Te mando o link:", "").replace("Te mando o link", "")
     return texto.replace("{link}", link).strip()

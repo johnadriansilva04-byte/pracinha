@@ -57,6 +57,7 @@ import questao
 import series
 import pesquisa
 import seguranca
+import assunto as assuntos
 import inscricao
 import vendas
 from brain import generate_reply
@@ -936,9 +937,10 @@ async def _handle_message(event: dict, platform: str, send) -> None:
     extra = []
     if resposta_story:
         extra.append("Esta mensagem é uma resposta a um story. Reconheça isso em meia frase e siga a conversa.")
-    if vendas.detecta_intencao(text) and not inscricao.quer_entrar(text):
+    assunto_da_vez, detalhe = assuntos.classificar(text, sender=sender)
+    if assunto_da_vez == "venda":
         brio.encerrar(sender)
-        extra.append(vendas.bloco_oferta())
+        extra.append(vendas.bloco_oferta(text))
         extra.append(
             "A pessoa está falando do manual. Fale do manual e do valor dele. "
             "Não ofereça curso grátis, não mande link de curso e não diga que é de graça."
@@ -947,26 +949,21 @@ async def _handle_message(event: dict, platform: str, send) -> None:
 
     turns = _history.setdefault(f"{platform}:{sender}", deque(maxlen=10))
     recentes = _recent.setdefault(sender, deque(maxlen=3))
-    fluxo = palavras.fluxo(text)
-    if fluxo == "metodo" and vendas.detecta_intencao(text):
-        fluxo = None  # a venda com link de pagamento rende mais que o bloco estático
-    if fluxo == "curso" and palavras.menciona_manual(text):
-        fluxo = None  # não troca a venda do manual pelo curso grátis
-
-    if contato.pergunta_se_e_bot(text):
+    if assunto_da_vez == "bot":
         reply = contato.resposta_bot()
-    elif contato.pergunta_quem_e(text):
+    elif assunto_da_vez == "identidade":
         reply = contato.resposta_identidade()
-    elif contato.saudacao(text):
-        reply = contato.resposta_saudacao()
-    elif inscricao.quer_entrar(text):
+    elif assunto_da_vez == "inscricao":
         reply = inscricao.guardar(platform, sender, text)
-    elif fluxo:
-        await _abrir_fluxo(platform, sender, fluxo)
+    elif assunto_da_vez == "brio":
+        reply = brio.responder(sender, text if detalhe == "ativo" else None)
+    elif assunto_da_vez in ("serie", "fluxo"):
+        alvo = f"serie:{detalhe}" if assunto_da_vez == "serie" else detalhe
+        await _abrir_fluxo(platform, sender, alvo)
         _seen_mids.append(key)
         return
-    elif brio.ativo(sender):
-        reply = brio.responder(sender, text)
+    elif assunto_da_vez == "saudacao":
+        reply = contato.resposta_saudacao()
     else:
         reply = await generate_reply(
             text, channel=platform, history=list(turns), recent=list(recentes), extra="\n\n".join(extra)
@@ -991,7 +988,7 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         turns.append({"role": "user", "content": text})
         turns.append({"role": "assistant", "content": reply})
         print(f"[{platform}] respondido: {reply}", flush=True)
-        if vendas.detecta_intencao(text) and pagamento.configurado():
+        if assunto_da_vez == "venda" and vendas.item_para_link(text) and pagamento.configurado():
             link = pagamento.criar_link(platform, sender)
             if link:
                 await _mandar_oferta(platform, sender, link)

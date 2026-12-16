@@ -135,9 +135,13 @@ def test_intervalo_comercial_tem_horario_fixo_e_link(monkeypatch, tmp_path):
     monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: None)
 
     assert comercial.HORARIOS == ("12:00",)
+    # peça de VPN com link do kit seria mentira: cada item leva o seu próprio link
     texto = comercial.legenda(comercial.peca(0))
-    assert "https://pagar.test/kit" in texto
-    assert "Intervalo comercial" in texto
+    assert "https://pagar.test/kit" not in texto
+    monkeypatch.setenv("OFFER_KIT_LINK", "https://pagar.test/kit")
+    do_kit = comercial.legenda(comercial.peca(1))
+    assert "https://pagar.test/kit" in do_kit
+    assert "Intervalo comercial" in do_kit
 
     pronto = comercial.do_comercial("08:00", quando="2026-12-16T08:00:00")
     assert pronto and pronto["post"]["serie"] == "comercial"

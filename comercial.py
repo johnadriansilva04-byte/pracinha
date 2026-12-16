@@ -11,6 +11,7 @@ import metodo
 import posts
 import questao
 import series
+import vendas
 
 HORARIOS = ("12:00",)  # uma pausa por dia: a grade tem cinco publicações no total
 KICKER = "INTERVALO COMERCIAL"
@@ -113,7 +114,8 @@ def trilha(hora: str = "") -> str:
 def legenda(item: dict) -> str:
     nome, preco = _oferta(item["chave"], item["padrao"])
     linhas = [item["titulo"], "", *item["linhas"], "", nome + (f" · {preco}" if preco else "")]
-    link = (os.environ.get(f"{item['chave']}_LINK") or os.environ.get("OFFER_KIT_LINK") or "").strip()
+    # cada peça leva o link do seu próprio item: link do kit em peça de VPN é mentira
+    link = vendas.link(vendas._item(item["chave"]) or {"link_env": (f"{item['chave']}_LINK",)})
     if link:
         linhas.append(link)
     linhas.append("")
@@ -131,6 +133,9 @@ def do_comercial(hora: str, quando: str | None = None) -> dict | None:
         return None
     edicao = len(posts.publicados())
     item = peca(edicao)
+    if not vendas.pronta(item["chave"]):
+        # peça de item que ainda não tem preço nem link não vai ao ar
+        item = peca(1)
     png = questao._card(item["titulo"], KICKER, edicao % len(questao.ESTILOS))
     url = questao._subir(png)
     alvo = quando or f"{hoje}T{hora}:00"

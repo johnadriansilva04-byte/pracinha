@@ -6,7 +6,7 @@ ZENODO = "https://zenodo.org/records/24577717"
 
 GATILHOS = (
     ("brio", ("brio", "brioooo", "brioo")),
-    ("seguranca", ("seguranca", "raio x", "raio-x", "exposicao", "to vazando", "me testa")),
+    ("seguranca", ("seguranca", "raio x", "raio-x", "exposicao", "to vazando")),
     ("curso", ("curso", "hackers", "hackers do bem")),
     ("metodo", ("metodo", "kit", "manual")),
     ("pesquisa", ("pesquisa", "artigo", "artigos", "dossie", "zenodo")),

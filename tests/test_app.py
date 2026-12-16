@@ -232,7 +232,8 @@ def test_pergunta_de_preco_recebe_orientacao_de_venda(client, graph_calls, monke
     fake_brain(monkeypatch, ["O Dr. John passa os valores."])
     client.post("/webhook", json=dm_payload(mid="mid.preco", text="quanto custa o kit?"))
     assert len(graph_calls) == 1
-    assert "quer comprar ou contratar" in fake_brain.ultimo_extra
+    assert "quer comprar" in fake_brain.ultimo_extra
+    assert "Manual analítico" in fake_brain.ultimo_extra
 
 
 def test_botao_manda_template_com_url(client, monkeypatch):
