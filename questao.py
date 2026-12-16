@@ -146,6 +146,14 @@ def _ler_json(bruto: str) -> dict:
         return {}
 
 
+_FUTURO = re.compile(r"\b(vai|vão|vamos|será|serão|daqui|futuro|futura|próxim[oa]s?|adiante|um dia|202[6-9]|20[3-9]\d)\b", re.I)
+
+
+def _olha_pra_frente(pergunta: str) -> bool:
+    """A pergunta da casa é sempre sobre o que vem: se ficou no passado, volta para o modelo."""
+    return bool(_FUTURO.search(pergunta or ""))
+
+
 async def _formular(noticia: dict, serie: str = "questao") -> dict:
     cliente = brain._client()
     if cliente is None:
@@ -156,16 +164,29 @@ async def _formular(noticia: dict, serie: str = "questao") -> dict:
         f"Manchete: {noticia['titulo']}\n"
         f"Resumo: {noticia['resumo']}"
     )
-    resposta = await modelo.chat.completions.create(
-        model=nome,
-        temperature=0.7,
-        max_tokens=400,
-        messages=[
-            {"role": "system", "content": series.dados(serie)["instrucao"]},
-            {"role": "user", "content": pedido},
-        ],
-    )
-    dados = _ler_json(resposta.choices[0].message.content or "")
+    conversa = [
+        {"role": "system", "content": series.dados(serie)["instrucao"]},
+        {"role": "user", "content": pedido},
+    ]
+    dados: dict = {}
+    for tentativa in range(2):
+        resposta = await modelo.chat.completions.create(
+            model=nome,
+            temperature=0.7,
+            max_tokens=400,
+            messages=conversa,
+        )
+        dados = _ler_json(resposta.choices[0].message.content or "")
+        pergunta = _limpar(dados.get("pergunta", ""))
+        if pergunta and _olha_pra_frente(pergunta):
+            break
+        conversa = conversa[:2] + [
+            {"role": "assistant", "content": json.dumps(dados, ensure_ascii=False)},
+            {"role": "user", "content": (
+                "Essa pergunta ficou no passado. Reescreva só a pergunta olhando para a frente: "
+                "o que vai acontecer, o que a pessoa acha que vem por aí. Devolva o JSON inteiro."
+            )},
+        ]
     pergunta = _limpar(dados.get("pergunta", ""))
     legenda = (dados.get("legenda") or "").strip()
     if not pergunta:
@@ -435,8 +456,8 @@ async def do_dia(
     """Um episódio por slot, por dia: se o slot de hoje já saiu, não repete."""
     hoje = posts._agora().date().isoformat()
     slot = hora or series.dados(serie)["horario"]
-    if serie == "cinema":
-        return await do_dia_cinema(quando, hora=slot)
+    if serie in cinema.OBJETOS:
+        return await do_dia_cinema(serie, quando, hora=slot)
     if _memoria().get(f"ultimo_dia:{serie}:{slot}") == hoje:
         return None
     if temporada.guardados(serie):
@@ -457,20 +478,20 @@ async def _pedir_corte(pedido: dict) -> None:
         print(f"[cinema] serviço de corte não respondeu: {exc}", flush=True)
 
 
-async def do_dia_cinema(quando: str | None = None, hora: str | None = None) -> dict | None:
-    """02:00: sai o próximo episódio da temporada do Cinema de Arquivo, na ordem."""
-    slot = hora or series.dados("cinema")["horario"]
+async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: str | None = None) -> dict | None:
+    """Sai o próximo episódio da temporada de arquivo, na ordem (Cinema de Arquivo ou Brasil)."""
+    slot = hora or series.dados(serie)["horario"]
     hoje = posts._agora().date().isoformat()
-    alvo = quando_da_serie("cinema", hora=slot)
+    alvo = quando_da_serie(serie, hora=slot)
     if alvo is None:
         return None
 
     # corte que ficou pronto depois do card entra no lugar do card, no mesmo horário
-    for corte in cortes.prontos("cinema"):
+    for corte in cortes.prontos(serie):
         if not corte.get("rotulo"):
             continue
         for item in posts.listar():
-            if item.get("serie") != "cinema" or item.get("status") != "fila":
+            if item.get("serie") != serie or item.get("status") != "fila":
                 continue
             if corte["rotulo"] in (item.get("legenda") or ""):
                 posts._atualizar(
@@ -478,53 +499,53 @@ async def do_dia_cinema(quando: str | None = None, hora: str | None = None) -> d
                 )
                 cortes.marcar_publicado(corte["id"])
                 if corte.get("episodio"):
-                    cinema.marcar_episodio(int(corte["episodio"]))
-                return {"pergunta": corte["rotulo"], "imagem": corte["imagem"], "serie": "cinema", "post": posts.por_id(item["id"])}
+                    cinema.marcar_episodio(int(corte["episodio"]), serie)
+                return {"pergunta": corte["rotulo"], "imagem": corte["imagem"], "serie": serie, "post": posts.por_id(item["id"])}
 
-    if _memoria().get(f"ultimo_dia:cinema:{slot}") == hoje:
+    if _memoria().get(f"ultimo_dia:{serie}:{slot}") == hoje:
         return None
-    if any(item.get("serie") == "cinema" and (item.get("quando") or "")[:10] == alvo[:10] for item in posts.listar()):
+    if any(item.get("serie") == serie and (item.get("quando") or "")[:10] == alvo[:10] for item in posts.listar()):
         return None
 
-    pronto = cortes.prontos("cinema")
+    pronto = cortes.prontos(serie)
     if pronto:
         corte = pronto[0]
-        item = posts.agendar(corte["imagem"], corte["legenda"], alvo, serie="cinema")
+        item = posts.agendar(corte["imagem"], corte["legenda"], alvo, serie=serie)
         cortes.marcar_publicado(corte["id"])
         if corte.get("episodio"):
-            cinema.marcar_episodio(int(corte["episodio"]))
-        _anotar_dia(slot, hoje)
-        return {"pergunta": corte.get("rotulo", ""), "imagem": corte["imagem"], "serie": "cinema", "post": item}
+            cinema.marcar_episodio(int(corte["episodio"]), serie)
+        _anotar_dia(slot, hoje, serie)
+        return {"pergunta": corte.get("rotulo", ""), "imagem": corte["imagem"], "serie": serie, "post": item}
 
-    passo = cinema.proximo_episodio()
+    passo = cinema.proximo_episodio(serie)
     if passo is None:
         return None
-    filme, episodio, fio = passo["filme"], passo["episodio"], passo["fio"]
+    filme, episodio = passo["filme"], passo["episodio"]
 
-    pedido = cortes.enfileirar(f"cinema:{filme['id']}", "cinema", 45, filme["titulo"], episodio=episodio)
+    pedido = cortes.enfileirar(f"{serie}:{filme['id']}", serie, 45, filme["titulo"], episodio=episodio)
     await _pedir_corte(pedido)
     pergunta = cinema.pergunta(filme)
     png = _card(
         pergunta,
-        kicker=series.dados("cinema")["kicker"],
-        estilo=_estilo_do_dia("cinema"),
+        kicker=series.dados(serie)["kicker"],
+        estilo=_estilo_do_dia(serie),
         edicao=episodio,
-        rodape=series.bordao("cinema"),
+        rodape=series.bordao(serie),
     )
     item = posts.agendar(
         _subir(png),
-        cinema.legenda(filme, episodio, series.dados("cinema")["cta"], fio),
+        cinema.legenda(filme, episodio, series.dados(serie)["cta"], cinema.fio(serie, episodio)),
         alvo,
-        serie="cinema",
+        serie=serie,
     )
-    cinema.marcar_episodio(episodio)
-    _anotar_dia(slot, hoje)
-    return {"pergunta": pergunta, "imagem": item["imagem"], "serie": "cinema", "post": item, "corte": pedido["id"]}
+    cinema.marcar_episodio(episodio, serie)
+    _anotar_dia(slot, hoje, serie)
+    return {"pergunta": pergunta, "imagem": item["imagem"], "serie": serie, "post": item, "corte": pedido["id"]}
 
 
-def _anotar_dia(slot: str, dia: str) -> None:
+def _anotar_dia(slot: str, dia: str, serie: str = "cinema") -> None:
     dados = _memoria()
-    dados[f"ultimo_dia:cinema:{slot}"] = dia
+    dados[f"ultimo_dia:{serie}:{slot}"] = dia
     _guardar_memoria(dados)
 
 

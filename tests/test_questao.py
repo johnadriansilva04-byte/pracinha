@@ -148,7 +148,7 @@ def test_fundo_psicodelico_muda_com_a_semente():
 def test_series_tem_horario_e_formato_proprios():
     import series
 
-    assert [series.SERIES[n]["horario"] for n in series.ORDEM] == ["02:00", "07:00", "12:00", "18:00"]
+    assert [series.SERIES[n]["horario"] for n in series.ORDEM] == ["02:00", "21:00", "07:00", "12:00", "18:00"]
     assert series.SERIES["reversa"]["video"] is True
     assert series.SERIES["social"]["video"] is False
     assert series.SERIES["social"]["kicker"] == "ENGENHARIA SOCIAL"
@@ -187,12 +187,13 @@ def test_cada_serie_usa_um_estilo_diferente_no_mesmo_dia(monkeypatch):
     assert len(estilos) == 3
 
 
-def test_painel_entrega_as_quatro_series(client):
+def test_painel_entrega_todas_as_series(client):
     dados = client.get("/painel/dados?chave=tok&tipo=posts").json()
-    assert [x["id"] for x in dados["series"]] == ["cinema", "questao", "social", "reversa"]
+    assert [x["id"] for x in dados["series"]] == ["cinema", "brasil", "questao", "social", "reversa"]
     assert dados["series"][0]["kicker"] == "CINEMA DE ARQUIVO"
-    assert dados["series"][2]["kicker"] == "ENGENHARIA SOCIAL"
-    assert dados["series"][3]["video"] is True
+    assert dados["series"][1]["kicker"] == "O BRASIL QUE PODIA SER"
+    assert dados["series"][3]["kicker"] == "ENGENHARIA SOCIAL"
+    assert dados["series"][4]["video"] is True
     assert "data-aba=\"posts\"" in client.get("/painel?chave=tok").text
 
 
@@ -275,3 +276,17 @@ def test_engenharia_social_inverte_os_personagens():
     import temporada
 
     assert "INVERTE os personagens" in temporada.PLANO
+
+def test_toda_serie_pergunta_pelo_futuro():
+    import series
+    for nome in ("questao", "social", "reversa"):
+        instrucao = series.dados(nome)["instrucao"]
+        assert instrucao.startswith("REGRA DO FUTURO")
+        assert "olha para a FRENTE" in instrucao
+
+
+def test_so_aceita_pergunta_que_olha_pra_frente():
+    import questao
+    assert questao._olha_pra_frente("O celular vai saber de você mais que sua família?")
+    assert questao._olha_pra_frente("Em 2030, quem decide o que é verdade?")
+    assert not questao._olha_pra_frente("Você confere quem pediu o PIX?")

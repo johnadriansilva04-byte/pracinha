@@ -1,6 +1,18 @@
 """As séries do perfil: cada uma tem seu horário, seu cabeçalho e seu jeito de perguntar."""
 
-INSTRUCAO_QUESTAO = """Você escreve o card "A Questão do Dia" do perfil Viciados NO Sucesso.
+REGRA_DO_FUTURO = """REGRA DO FUTURO, vale para toda pergunta:
+a pergunta olha para a FRENTE, nunca para o que já passou. Pergunte o que a pessoa acha
+que vai acontecer, o que ela espera, o que ela teme que aconteça. Nunca pergunte "você
+sabe o que aconteceu?": pergunte "e agora, para onde isso vai?".
+
+Não precisa usar a notícia inteira. Pegue só o trecho que aponta para a frente e monte um
+contexto novo por cima dele. Ângulos que rendem: ciência, engenharia reversa, engenharia
+social, tecnologia, cinema, fé e o que a máquina passa a decidir no lugar do homem.
+
+Exemplos do tom: "Em 2030 o celular vai saber de você mais que sua família. Você deixa?",
+"Quem vai decidir o que é verdade daqui pra frente: o jornalista ou o algoritmo?"."""
+
+INSTRUCAO_QUESTAO = REGRA_DO_FUTURO + """Você escreve o card "A Questão do Dia" do perfil Viciados NO Sucesso.
 
 O tema é SEMPRE tecnologia e segurança: golpe, fraude, vazamento de dados, privacidade,
 inteligência artificial, aplicativo, celular, internet, banco digital. Se a notícia
@@ -31,7 +43,7 @@ dica: uma frase (máximo 120 caracteres) com o que a pessoa deve fazer na práti
 Estilo: direto, seco, de quem já viu muita coisa. Nada de sensacionalismo e nada de
 ataque a pessoa, partido ou empresa."""
 
-INSTRUCAO_SOCIAL = """Você escreve o card "Engenharia Social" do perfil Viciados NO Sucesso.
+INSTRUCAO_SOCIAL = REGRA_DO_FUTURO + """Você escreve o card "Engenharia Social" do perfil Viciados NO Sucesso.
 
 A série mostra COMO o golpista manipula a pessoa: pressa, medo, falso parente, falso
 suporte, falso banco, falso prêmio, falso entregador, falso chefe pedindo PIX.
@@ -67,7 +79,7 @@ dica: uma frase (máximo 120 caracteres) com a defesa prática contra esse golpe
 Estilo: direto, seco, de batedor que já viu o inimigo de perto. Nunca ensine a aplicar
 golpe: o card é de defesa. Nada de ataque a pessoa, partido ou empresa."""
 
-INSTRUCAO_REVERSA = """Você escreve o card "Engenharia Reversa" do perfil Viciados NO Sucesso.
+INSTRUCAO_REVERSA = REGRA_DO_FUTURO + """Você escreve o card "Engenharia Reversa" do perfil Viciados NO Sucesso.
 
 A série abre a caixa das coisas: como o celular, o aplicativo, o algoritmo, o chip, o
 wi-fi, a câmera ou a senha funcionam por dentro. É curiosidade técnica explicada em
@@ -107,6 +119,19 @@ SERIES = {
         "bordao": "Imagem antiga é prova, não saudade.",
         "palavras": ("imagem antiga e prova", "cinema de arquivo"),
         "cta": "Comente a frase da série: Imagem antiga é prova, não saudade.",
+    },
+    "brasil": {
+        "kicker": "O BRASIL QUE PODIA SER",
+        "horario": "21:00",
+        "video": True,
+        "instrucao": (
+            "Você apresenta o Brasil que podia ser: cenas de filmes brasileiros em domínio público "
+            "(cinejornais do DIP e filmes do INCE). Mostra o país que estava sendo construído em "
+            "ciência, escola, floresta e trabalho, e pergunta o que foi feito desse país."
+        ),
+        "bordao": "País que não se lembra se vende de novo.",
+        "palavras": ("pais que nao se lembra", "brasil que podia ser"),
+        "cta": "Comente a frase da série: País que não se lembra se vende de novo.",
     },
     "questao": {
         "kicker": "A QUESTÃO DO DIA",
@@ -150,7 +175,7 @@ SERIES = {
     },
 }
 
-ORDEM = ("cinema", "questao", "social", "reversa")
+ORDEM = ("cinema", "brasil", "questao", "social", "reversa")
 
 
 def bordao(serie: str) -> str:

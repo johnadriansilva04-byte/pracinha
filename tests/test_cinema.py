@@ -24,8 +24,8 @@ def limpo(tmp_path, monkeypatch):
     monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: memoria.update(dados))
     monkeypatch.setattr(questao, "_subir", lambda dados, *a: "https://x.test/card.png")
     guardado = {"itens": []}
-    monkeypatch.setattr(cinema, "_ler", lambda: dict(guardado))
-    monkeypatch.setattr(cinema, "_gravar", lambda dados: guardado.update(dados))
+    monkeypatch.setattr(cinema, "_ler", lambda *a: dict(guardado))
+    monkeypatch.setattr(cinema, "_gravar", lambda dados, *a: guardado.update(dados))
     monkeypatch.setattr(cortes, "_ler", lambda: list(guardado["itens"]))
     monkeypatch.setattr(cortes, "_gravar", lambda itens: guardado.update(itens=itens))
     return guardado
@@ -194,7 +194,7 @@ def test_corte_pronto_troca_o_card_no_mesmo_horario(limpo):
     quando = "2026-12-21T02:00:00-03:00"
     card = posts.agendar(
         "https://x.test/card-orquideas.png",
-        cinema.legenda(cinema.FILMES[1], 2, "cta", cinema.FIOS[2]),
+        cinema.legenda(cinema.FILMES[1], 2, "cta", cinema.fio("cinema", 2)),
         quando,
         serie="cinema",
     )

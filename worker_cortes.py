@@ -69,23 +69,25 @@ def cortar_em_vertical(origem: Path, destino: Path, segundos: int = 45) -> Path:
 
 
 def _processar(pedido: dict) -> dict:
-    filme = next((f for f in cinema.FILMES if pedido["fonte"] == f"cinema:{f['id']}"), None)
+    serie, _, filme_id = (pedido.get("fonte") or "").partition(":")
+    filme = cinema.filme_por_id(serie, filme_id)
     if filme is None:
         raise RuntimeError(f"fonte desconhecida: {pedido['fonte']}")
+    episodio = int(pedido.get("episodio") or 1)
     with tempfile.TemporaryDirectory() as pasta:
         origem = Path(pasta) / "filme.mp4"
         cinema.baixar(filme, origem)
         segundos = int(pedido.get("duracao") or 45)
         corte = cortar_em_vertical(origem, Path(pasta) / "corte.mp4", segundos)
         narrado = narracao.narrar(
-            filme, corte, Path(pasta) / "corte-narrado.mp4", segundos, fio=cinema.FIOS.get(int(pedido.get("episodio") or 1), "")
+            filme, corte, Path(pasta) / "corte-narrado.mp4", segundos,
+            fio=cinema.fio(serie, episodio), fecho=cinema.fecho(serie),
         )
-        final = vinheta.aplicar(narrado, "cinema", Path(pasta) / "corte-com-vinheta.mp4")
+        final = vinheta.aplicar(narrado, serie, Path(pasta) / "corte-com-vinheta.mp4")
         url = questao._subir(final.read_bytes(), "mp4", "video/mp4")
-    episodio = int(pedido.get("episodio") or 1)
-    fio = cinema.FIOS.get(episodio, "")
-    cortes.concluir(pedido["id"], url, cinema.legenda(filme, episodio, series.dados("cinema")["cta"], fio))
-    cinema.marcar_episodio(episodio)
+    fio = cinema.fio(serie, episodio)
+    cortes.concluir(pedido["id"], url, cinema.legenda(filme, episodio, series.dados(serie)["cta"], fio))
+    cinema.marcar_episodio(episodio, serie)
     return {"ok": True, "corte": pedido["id"], "episodio": episodio, "video": url}
 
 
