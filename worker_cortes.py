@@ -89,6 +89,11 @@ def _processar(pedido: dict) -> dict:
     return {"ok": True, "corte": pedido["id"], "episodio": episodio, "video": url}
 
 
+@app.get("/")
+def raiz() -> dict:
+    return {"ok": True, "servico": "pracinha-cortes"}
+
+
 @app.get("/saude")
 def saude() -> dict:
     return {"ok": True, "filmes": len(cinema.FILMES)}
