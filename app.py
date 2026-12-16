@@ -71,6 +71,9 @@ GRAPH_URL = os.environ.get("IG_GRAPH_URL", "https://graph.facebook.com/v27.0")
 FB_GRAPH_URL = "https://graph.facebook.com/v27.0"
 
 _seen_mids: deque[str] = deque(maxlen=1000)
+# a Meta reentrega o mesmo comentário quando a resposta demora ou falha; sem esta
+# lista o bot respondia o mesmo comentário várias vezes
+_seen_comments: deque[str] = deque(maxlen=1000)
 # Short per-sender memory so the bot can follow a conversation.
 _history: dict[str, deque] = {}
 # Guards against loops, spam and unwanted contact.
@@ -874,11 +877,14 @@ async def reply_to_comment(comment_id: str, text: str) -> httpx.Response | None:
     if _dry_run():
         print(f"[DRY_RUN] comment reply -> {comment_id}: {text}", flush=True)
         return None
-    return await _http.post(
+    resposta = await _http.post(
         f"{GRAPH_URL}/{comment_id}/replies",
         headers={"Authorization": f"Bearer {_access_token()}"},
         data={"message": text},
     )
+    if not resposta.is_success:
+        print(f"[instagram] resposta ao comentário recusada {resposta.status_code}: {resposta.text[:200]}", flush=True)
+    return resposta
 
 
 async def _handle_message(event: dict, platform: str, send) -> None:
@@ -1170,6 +1176,9 @@ async def _handle_comment(value: dict) -> None:
     text = value.get("text")
     if not text or not value.get("id"):
         return
+    if value["id"] in _seen_comments:
+        return
+    _seen_comments.append(value["id"])
     autor = str(value.get("from", {}).get("username") or "anônimo")
     veredito = inspecao.analisar(text)
     if veredito["veredito"] == inspecao.BLOQUEADO:
@@ -1190,11 +1199,17 @@ async def _handle_comment(value: dict) -> None:
         desafios.registrar(autor, text)
     escolhido = palavras.fluxo(text, comentario=True)
     if escolhido and escolhido.startswith("vitrine:"):
-        await reply_to_comment(value["id"], "Te mandei o link no direct.")
         nome_da_vitrine = escolhido.split(":", 1)[1]
-        await send_private_reply_botao(
+        enviado = await send_private_reply_botao(
             value["id"], vitrine.resposta(nome_da_vitrine), vitrine.botoes(nome_da_vitrine)
         )
+        # só promete o direct depois que ele saiu: antes o bot dizia "te mandei" e
+        # o cliente ficava sem nada quando a Meta recusava a mensagem privada
+        if enviado is not None and enviado.is_success:
+            await reply_to_comment(value["id"], f"@{autor}, te mandei no direct.")
+        else:
+            print(f"[ig] direct não saiu para o comentário {value['id']}", flush=True)
+            await reply_to_comment(value["id"], f"@{autor} {vitrine.resposta(nome_da_vitrine)}")
         return
     if escolhido:
         resposta = _publico_do_fluxo(escolhido)
