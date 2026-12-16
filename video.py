@@ -212,7 +212,7 @@ def _gravar_cenas(
     cenas: list[tuple[str, str]], destino: Path, voz: bool, estilo: int, bordao: str, vinheta_serie: str
 ) -> Path:
     # O Render free tem 512 MB: sem folga o processo é morto no meio da gravação.
-    if _memoria_livre_mb() < 220:
+    if _memoria_livre_mb() < 320:
         raise RuntimeError("memória curta para gravar o reel agora")
     falas = " ".join(texto for _, texto in cenas)
 

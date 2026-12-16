@@ -404,9 +404,13 @@ async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "")
     estilo = _estilo_do_dia(serie)
     edicao = _edicao(serie)
     kicker = series.dados(serie)["kicker"]
+    url = ""
     if com_video and not _video_so_no_worker():
-        url = await _video(texto, estilo, edicao, kicker, series.bordao(serie), serie)
-    else:
+        try:
+            url = await _video(texto, estilo, edicao, kicker, series.bordao(serie), serie)
+        except Exception as exc:
+            print(f"[video] sem folga para gravar o reel: {exc}", flush=True)
+    if not url:
         png = _card(texto["pergunta"], kicker=kicker, estilo=estilo, edicao=edicao)
         url = _subir(png)
     _marcar_usado(noticia["link"])
