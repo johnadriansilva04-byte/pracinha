@@ -282,21 +282,22 @@ HISTORIA = (
 
 # O convite que fecha toda peça: em vez de acusar, pede auditoria e entrega o link.
 ROTEIRO_DE_AUDITORIA = (
-    "Doutor, deixa eu pedir uma coisa com jeito. Não sou eu que estou dizendo que está errado: "
-    "é o documento.",
-    "Faz favor, audita o meu serviço. Abre o processo inteiro, confere cada data, cada nome, cada folha. "
-    "Se eu estou errado, me corrige que eu peço desculpa na hora.",
-    "E se você não achar erro nenhum, aí não fui eu que escrevi: foi o Estado. "
-    "Confere tudo no link: doi.org/10.5281/zenodo.24755871.",
+    "O doutor me manda publicar o caso todo dia. Se eu errar uma data, ele fica bravo comigo. "
+    "Então confere aí pra mim, por favor.",
+    "Abre o processo inteiro, olha folha por folha. Se você achar um erro, me avisa que eu conserto. "
+    "Se eu não consertar, aí ele tem razão de ficar bravo.",
+    "E se não achar erro nenhum, eu fico tranquilo: o documento tá lá, do jeito que eu falei. "
+    "Confere no link: doi.org/10.5281/zenodo.24755871.",
 )
 
 
 def pedido_de_auditoria() -> str:
-    """A frase de fecho: quem duvida, confere na fonte."""
+    """A frase de fecho: o Pracinha pede conferência com medo de levar bronca."""
+    link = ACERVO.replace("https://doi.org/", "doi.org/")
     return (
-        "Não acredite em mim: confere. O processo inteiro está aberto em "
-        f"{ACERVO.replace('https://doi.org/', 'doi.org/')}. "
-        "Se eu estiver errado, me corrige."
+        f"Confere aí, por favor: o processo inteiro está aberto em {link}. "
+        "Se eu errei alguma coisa, me avisa que eu conserto — porque se eu não consertar, "
+        "o doutor fica bravo comigo, e com razão."
     )
 
 
