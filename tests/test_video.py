@@ -40,12 +40,26 @@ def test_nao_grava_com_memoria_curta(monkeypatch, tmp_path):
 
 def test_roteiro_comeca_pelo_gancho_e_fecha_pedindo_resposta():
     cenas = video.roteiro(ROTEIRO)
-    assert len(cenas) == 5
+    assert len(cenas) == 6
     assert cenas[0][0] == "Olha isso"
     assert cenas[1][1] == ROTEIRO["pergunta"]
     assert cenas[2][1] == ROTEIRO["fato"]
     assert cenas[3][1] == ROTEIRO["dica"]
     assert "sim ou não" in cenas[4][1]
+    assert cenas[5][0] == "Próxima edição"
+
+
+def test_ultimo_episodio_chama_quem_quer_aprender_a_fazer_serie():
+    cenas = video.roteiro(ROTEIRO, 15, final=True)
+    assert cenas[-1][0] == "Fim da temporada"
+    assert "comenta QUERO" in cenas[-1][1]
+
+
+def test_fecho_de_votacao_varia_a_cada_edicao():
+    import series
+
+    fechos = {series.pedido_de_voto(e) for e in range(1, len(series.PEDIDOS_DE_VOTO) + 1)}
+    assert len(fechos) > 1
 
 
 def test_frase_longa_nao_termina_em_palavra_cortada():

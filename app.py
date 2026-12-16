@@ -30,6 +30,7 @@ import conversas
 import contato
 import pagamento
 import painel
+import votos
 import palavras
 import posts
 import questao
@@ -957,6 +958,7 @@ async def _handle_comment(value: dict) -> None:
     text = value.get("text")
     if not text or not value.get("id"):
         return
+    votos.registrar(text)
     escolhido = palavras.fluxo(text, comentario=True)
     if escolhido:
         await reply_to_comment(value["id"], palavras.PUBLICO[escolhido])
@@ -1501,6 +1503,8 @@ async def painel_dados(request: Request) -> dict:
         return await painel.raio_x_resumido()
     if tipo == "nuvem":
         return {"nuvem": await asyncio.to_thread(nuvem.resumo)}
+    if tipo == "votos":
+        return {"votos": await asyncio.to_thread(votos.resumo)}
     if tipo == "posts":
         return {
             "series": [

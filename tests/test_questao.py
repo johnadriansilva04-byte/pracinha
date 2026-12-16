@@ -148,7 +148,14 @@ def test_fundo_psicodelico_muda_com_a_semente():
 def test_series_tem_horario_e_formato_proprios():
     import series
 
-    assert [series.SERIES[n]["horario"] for n in series.ORDEM] == ["02:00", "21:00", "07:00", "12:00", "18:00"]
+    assert [series.SERIES[n]["horario"] for n in series.ORDEM] == [
+        "02:00",
+        "21:00",
+        "09:00",
+        "07:00",
+        "12:00",
+        "18:00",
+    ]
     assert series.SERIES["reversa"]["video"] is True
     assert series.SERIES["social"]["video"] is False
     assert series.SERIES["social"]["kicker"] == "ENGENHARIA SOCIAL"
@@ -189,11 +196,12 @@ def test_cada_serie_usa_um_estilo_diferente_no_mesmo_dia(monkeypatch):
 
 def test_painel_entrega_todas_as_series(client):
     dados = client.get("/painel/dados?chave=tok&tipo=posts").json()
-    assert [x["id"] for x in dados["series"]] == ["cinema", "brasil", "questao", "social", "reversa"]
+    assert [x["id"] for x in dados["series"]] == ["cinema", "brasil", "guerra", "questao", "social", "reversa"]
     assert dados["series"][0]["kicker"] == "CINEMA DE ARQUIVO"
     assert dados["series"][1]["kicker"] == "O BRASIL QUE PODIA SER"
-    assert dados["series"][3]["kicker"] == "ENGENHARIA SOCIAL"
-    assert dados["series"][4]["video"] is True
+    assert dados["series"][2]["kicker"] == "HISTÓRIA DA GUERRA"
+    assert dados["series"][4]["kicker"] == "ENGENHARIA SOCIAL"
+    assert dados["series"][5]["video"] is True
     assert "data-aba=\"posts\"" in client.get("/painel?chave=tok").text
 
 

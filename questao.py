@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import brain
 import cinema
+import pesquisador
 import cortes
 import nuvem
 import posts
@@ -154,6 +155,17 @@ def _olha_pra_frente(pergunta: str) -> bool:
     return bool(_FUTURO.search(pergunta or ""))
 
 
+async def _material(tema: str) -> str:
+    """O que o pesquisador achou sobre o tema; se falhar, o post sai sem ele."""
+    import asyncio
+
+    try:
+        return await asyncio.to_thread(pesquisador.contexto, tema)
+    except Exception as exc:
+        print(f"[pesquisador] sem material: {exc}", flush=True)
+        return ""
+
+
 async def _formular(noticia: dict, serie: str = "questao") -> dict:
     cliente = brain._client()
     if cliente is None:
@@ -164,6 +176,9 @@ async def _formular(noticia: dict, serie: str = "questao") -> dict:
         f"Manchete: {noticia['titulo']}\n"
         f"Resumo: {noticia['resumo']}"
     )
+    material = await _material(noticia["titulo"])
+    if material:
+        pedido = f"{pedido}\n\n{material}"
     conversa = [
         {"role": "system", "content": series.dados(serie)["instrucao"]},
         {"role": "user", "content": pedido},
@@ -399,7 +414,13 @@ async def gerar(com_video: bool = False, serie: str = "questao") -> dict:
 
 
 async def _video(
-    texto: dict, estilo: int = 0, edicao: int = 1, kicker: str = KICKER, bordao: str = "", serie: str = ""
+    texto: dict,
+    estilo: int = 0,
+    edicao: int = 1,
+    kicker: str = KICKER,
+    bordao: str = "",
+    serie: str = "",
+    final: bool = False,
 ) -> str:
     import asyncio
     import tempfile
@@ -410,9 +431,46 @@ async def _video(
     with tempfile.TemporaryDirectory() as pasta:
         arquivo = Path(pasta) / "reel.mp4"
         await asyncio.to_thread(
-            video.montar, texto, arquivo, True, estilo, edicao, kicker, bordao, serie
+            video.montar, texto, arquivo, True, estilo, edicao, kicker, bordao, serie, final
         )
         return _subir(arquivo.read_bytes(), "mp4", "video/mp4")
+
+
+async def _video_piloto(serie: str, estilo: int = 0) -> str:
+    import asyncio
+    import tempfile
+    from pathlib import Path
+
+    import video
+
+    with tempfile.TemporaryDirectory() as pasta:
+        arquivo = Path(pasta) / "piloto.mp4"
+        await asyncio.to_thread(video.montar_piloto, serie, arquivo, True, estilo)
+        return _subir(arquivo.read_bytes(), "mp4", "video/mp4")
+
+
+async def do_piloto(serie: str) -> dict | None:
+    """Primeiro post da série: explica o que ela é antes da história começar."""
+    slot = series.dados(serie)["horario"]
+    alvo = quando_da_serie(serie, hora=slot)
+    if alvo is None:
+        return None
+    piloto = series.piloto(serie)
+    legenda = "\n".join([piloto["titulo"], "", *piloto["linhas"], "", series.dados(serie)["cta"]])
+    if series.dados(serie)["video"]:
+        url = await _video_piloto(serie, len(posts.publicados()) % len(ESTILOS))
+    else:
+        png = _card(
+            piloto["titulo"],
+            kicker=series.dados(serie)["kicker"],
+            estilo=len(posts.publicados()) % len(ESTILOS),
+            edicao=0,
+            rodape=series.bordao(serie),
+        )
+        url = _subir(png)
+    item = posts.agendar(url, legenda, alvo, serie=serie)
+    _anotar_dia(slot, posts._agora().date().isoformat(), serie)
+    return {"serie": serie, "imagem": url, "legenda": legenda, "post": item}
 
 
 def quando_da_serie(serie: str = "questao", dias: int = 0, hora: str | None = None) -> str | None:
@@ -458,6 +516,8 @@ async def do_dia(
     slot = hora or series.dados(serie)["horario"]
     if serie in cinema.OBJETOS:
         return await do_dia_cinema(serie, quando, hora=slot)
+    if temporada.acabou(serie):
+        return None
     if _memoria().get(f"ultimo_dia:{serie}:{slot}") == hoje:
         return None
     if temporada.guardados(serie):
@@ -534,13 +594,23 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
     )
     item = posts.agendar(
         _subir(png),
-        cinema.legenda(filme, episodio, series.dados(serie)["cta"], cinema.fio(serie, episodio)),
+        cinema.legenda(
+            filme, episodio, series.dados(serie)["cta"], cinema.fio(serie, episodio), series.pedido_de_voto(episodio)
+        ),
         alvo,
         serie=serie,
     )
     cinema.marcar_episodio(episodio, serie)
     _anotar_dia(slot, hoje, serie)
     return {"pergunta": pergunta, "imagem": item["imagem"], "serie": serie, "post": item, "corte": pedido["id"]}
+
+
+def _fim_de_temporada(serie: str, episodio: int) -> bool:
+    """Último episódio numerado da temporada: o fecho vira convite para aprender a fazer a sua."""
+    if serie in cinema.OBJETOS:
+        return episodio >= len(cinema.FILMES)
+    limite = temporada.total(serie)
+    return bool(limite) and episodio >= limite
 
 
 def _anotar_dia(slot: str, dia: str, serie: str = "cinema") -> None:
@@ -552,7 +622,12 @@ def _anotar_dia(slot: str, dia: str, serie: str = "cinema") -> None:
 def _legenda_do_episodio(ep: dict, serie: str) -> str:
     linhas = [ep.get("gancho"), ep.get("pergunta"), " ".join(p for p in (ep.get("fato"), ep.get("dica")) if p)]
     corpo = "\n".join(linha for linha in linhas if linha)
-    cta = series.dados(serie)["cta"]
+    final = _fim_de_temporada(serie, int(ep.get("ep") or 1))
+    cta = "\n".join(
+        parte
+        for parte in (series.dados(serie)["cta"], series.pedido_de_voto(int(ep.get("ep") or 1), final))
+        if parte
+    )
     return f"{corpo}\n\n{cta}" if cta else corpo
 
 
@@ -577,7 +652,9 @@ async def gerar_temporada(
         }
         estilo = (len(posts.publicados()) + indice) % len(ESTILOS)
         if com_video:
-            url = await _video(texto, estilo, ep["ep"], kicker, series.bordao(serie), serie)
+            url = await _video(
+                texto, estilo, ep["ep"], kicker, series.bordao(serie), serie, _fim_de_temporada(serie, int(ep["ep"]))
+            )
         else:
             png = _card(ep["pergunta"], kicker=kicker, estilo=estilo, edicao=ep["ep"], rodape=series.bordao(serie))
             url = _subir(png)

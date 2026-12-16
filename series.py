@@ -9,6 +9,8 @@ Não precisa usar a notícia inteira. Pegue só o trecho que aponta para a frent
 contexto novo por cima dele. Ângulos que rendem: ciência, engenharia reversa, engenharia
 social, tecnologia, cinema, fé e o que a máquina passa a decidir no lugar do homem.
 
+Nunca cite ano que já passou nem data inventada.
+
 Exemplos do tom: "Em 2030 o celular vai saber de você mais que sua família. Você deixa?",
 "Quem vai decidir o que é verdade daqui pra frente: o jornalista ou o algoritmo?"."""
 
@@ -120,6 +122,20 @@ SERIES = {
         "palavras": ("imagem antiga e prova", "cinema de arquivo"),
         "cta": "Comente a frase da série: Imagem antiga é prova, não saudade.",
     },
+    "guerra": {
+        "kicker": "HISTÓRIA DA GUERRA",
+        "horario": "09:00",
+        "video": True,
+        "instrucao": (
+            "Você conta a história da guerra na humanidade, do primeiro massacre da pré-história "
+            "ao drone com inteligência artificial. Cada episódio é um degrau: o que mudou na "
+            "forma de matar e o que isso mudou no jeito de viver. Fato conferido, sem inventar "
+            "número, sem sensacionalismo e sem glorificar guerra."
+        ),
+        "bordao": "Guerra não repete igual, mas começa sempre do mesmo jeito.",
+        "palavras": ("guerra nao repete igual", "historia da guerra"),
+        "cta": "Comente a frase da série: Guerra não repete igual, mas começa sempre do mesmo jeito.",
+    },
     "brasil": {
         "kicker": "O BRASIL QUE PODIA SER",
         "horario": "21:00",
@@ -175,7 +191,97 @@ SERIES = {
     },
 }
 
-ORDEM = ("cinema", "brasil", "questao", "social", "reversa")
+
+# Piloto de cada série: o primeiro post explica o que a série é antes de começar a história.
+PILOTO = {
+    "cinema": {
+        "titulo": "CINEMA DE ARQUIVO",
+        "linhas": [
+            "Série nova: o baú do cinema brasileiro aberto.",
+            "Filmes em domínio público, de 1937 a 1966, feitos para ensinar o país.",
+            "Um episódio por dia, sempre às 2 da manhã.",
+            "Comenta qual série você quer na próxima edição.",
+        ],
+    },
+    "brasil": {
+        "titulo": "O BRASIL QUE PODIA SER",
+        "linhas": [
+            "Série nova: o mesmo arquivo, outra pergunta.",
+            "O país que filmava ciência, escola e floresta, e o que fizeram com ele.",
+            "Todo dia às 21 horas. País que não se lembra se vende de novo.",
+            "Comenta qual série você quer na próxima edição.",
+        ],
+    },
+    "guerra": {
+        "titulo": "HISTÓRIA DA GUERRA",
+        "linhas": [
+            "Série nova: treze mil anos de guerra em quinze episódios.",
+            "Do cemitério do Nilo, com ponta de flecha no osso, ao drone que decide sozinho.",
+            "Todo dia às 9 da manhã, um degrau por vez.",
+            "Comenta qual série você quer na próxima edição.",
+        ],
+    },
+    "questao": {
+        "titulo": "A QUESTÃO DO DIA",
+        "linhas": [
+            "Série nova: uma pergunta por dia sobre o que vem por aí.",
+            "Tecnologia e segurança no seu bolso, sem jargão e sem susto.",
+            "Todo dia às 7 da manhã. Quem responde não cai.",
+            "Comenta qual série você quer na próxima edição.",
+        ],
+    },
+    "social": {
+        "titulo": "ENGENHARIA SOCIAL",
+        "linhas": [
+            "Série nova: o golpe contado do lado de dentro.",
+            "Caso real com os personagens trocados de lugar: o golpista vira a vítima.",
+            "Todo dia ao meio-dia. Pressa é o cheiro do golpe.",
+            "Comenta qual série você quer na próxima edição.",
+        ],
+    },
+    "reversa": {
+        "titulo": "ENGENHARIA REVERSA",
+        "linhas": [
+            "Série nova: abrir a caixa do aparelho, do aplicativo e do algoritmo.",
+            "O que o celular faz por dentro antes de você confiar nele.",
+            "Todo dia às 18 horas. Abre a caixa antes de confiar.",
+            "Comenta qual série você quer na próxima edição.",
+        ],
+    },
+}
+
+# O fecho varia: nem todo dia se pede a mesma coisa, senão o povo cansa de comentar.
+PEDIDOS_DE_VOTO = (
+    "Comenta qual série você quer na próxima edição.",
+    "Comenta o tema que você quer ver amanhã.",
+    "Comenta aqui: qual assunto não pode faltar?",
+    "Escolhe a próxima série nos comentários.",
+    "Comenta qual matéria você quer que eu abra.",
+    "Diz nos comentários o que você quer ver na próxima.",
+)
+
+
+PEDIDO_FINAL = (
+    "Se você quer aprender a fazer a sua própria série, comenta QUERO. "
+    "Começa pela metodologia de pesquisa, que é como eu analiso documento."
+)
+
+
+def piloto(serie: str) -> dict:
+    return PILOTO.get(serie, PILOTO["questao"])
+
+
+def pedido_de_voto(edicao: int = 1, final: bool = False) -> str:
+    """Fecho de votação, trocando a cada edição para não virar fórmula.
+
+    No último episódio da temporada o fecho é outro: chama quem quer aprender a
+    fazer a própria série, que é a porta de entrada do manual e da metodologia.
+    """
+    if final:
+        return PEDIDO_FINAL
+    return PEDIDOS_DE_VOTO[int(edicao or 1) % len(PEDIDOS_DE_VOTO)]
+
+ORDEM = ("cinema", "brasil", "guerra", "questao", "social", "reversa")
 
 
 def bordao(serie: str) -> str:

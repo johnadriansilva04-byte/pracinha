@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 import fundo
 import questao
+import series
 import vinheta
 
 LARGURA, ALTURA = 720, 1280
@@ -83,7 +84,12 @@ def _cena(kicker: str, texto: str, rodape: str, estilo: int = 0, semente: int = 
         desenho.text((margem, y), linha, font=fonte, fill=cor["texto"])
         y += altura_linha
 
-    fonte_rodape = questao._fonte("DejaVuSans.ttf", 28)
+    tamanho_rodape = 28
+    while tamanho_rodape > 13:
+        fonte_rodape = questao._fonte("DejaVuSans.ttf", tamanho_rodape)
+        if desenho.textlength(rodape, font=fonte_rodape) <= util:
+            break
+        tamanho_rodape -= 2
     desenho.text((margem, ALTURA - 190), rodape, font=fonte_rodape, fill=cor["rodape"])
 
     saida = io.BytesIO()
@@ -133,7 +139,7 @@ def _gancho(pronto: dict) -> str:
 
 
 def roteiro(
-    pronto: dict, edicao: int = 1, kicker: str = "A questão do dia", bordao: str = ""
+    pronto: dict, edicao: int = 1, kicker: str = "A questão do dia", bordao: str = "", final: bool = False
 ) -> list[tuple[str, str]]:
     pergunta = pronto.get("pergunta") or ""
     fato = pronto.get("fato") or ""
@@ -144,6 +150,7 @@ def roteiro(
         ("O caso", _curto(fato or pergunta)),
         ("O que muda pra você", _curto(dica or pergunta)),
         ("Sua vez", _curto(f"{bordao} Responde aqui embaixo: sim ou não?".strip(), 90)),
+        ("Fim da temporada" if final else "Próxima edição", series.pedido_de_voto(edicao, final)),
     ]
 
 
@@ -166,11 +173,25 @@ def montar(
     kicker: str = "A questão do dia",
     bordao: str = "",
     vinheta_serie: str = "",
+    final: bool = False,
+) -> Path:
+    cenas = roteiro(pronto, edicao, kicker, bordao, final)
+    return _gravar_cenas(cenas, destino, voz, estilo, bordao, vinheta_serie)
+
+
+def montar_piloto(serie: str, destino: Path, voz: bool = True, estilo: int = 0) -> Path:
+    """Episódio piloto: apresenta a série antes de começar a história."""
+    piloto = series.piloto(serie)
+    cenas = [("Série nova", piloto["titulo"])] + [(series.dados(serie)["kicker"], linha) for linha in piloto["linhas"]]
+    return _gravar_cenas(cenas, destino, voz, estilo, series.bordao(serie), serie)
+
+
+def _gravar_cenas(
+    cenas: list[tuple[str, str]], destino: Path, voz: bool, estilo: int, bordao: str, vinheta_serie: str
 ) -> Path:
     # O Render free tem 512 MB: sem folga o processo é morto no meio da gravação.
     if _memoria_livre_mb() < 220:
         raise RuntimeError("memória curta para gravar o reel agora")
-    cenas = roteiro(pronto, edicao, kicker, bordao)
     falas = " ".join(texto for _, texto in cenas)
 
     with tempfile.TemporaryDirectory() as pasta:

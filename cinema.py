@@ -244,7 +244,7 @@ def pergunta(filme: dict) -> str:
     return f"Você sabia que o Brasil de {filme['ano']} já filmava {filme['titulo'].lower()}?"
 
 
-def legenda(filme: dict, episodio: int, cta: str, fio: str = "") -> str:
+def legenda(filme: dict, episodio: int, cta: str, fio: str = "", voto: str = "") -> str:
     corpo = "\n".join(
         parte
         for parte in (
@@ -255,4 +255,5 @@ def legenda(filme: dict, episodio: int, cta: str, fio: str = "") -> str:
         )
         if parte
     )
-    return f"{corpo}\n\n{cta}" if cta else corpo
+    fecho = "\n".join(parte for parte in (cta, voto) if parte)
+    return f"{corpo}\n\n{fecho}" if fecho else corpo

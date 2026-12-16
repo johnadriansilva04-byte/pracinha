@@ -86,7 +86,11 @@ def _processar(pedido: dict) -> dict:
         final = vinheta.aplicar(narrado, serie, Path(pasta) / "corte-com-vinheta.mp4")
         url = questao._subir(final.read_bytes(), "mp4", "video/mp4")
     fio = cinema.fio(serie, episodio)
-    cortes.concluir(pedido["id"], url, cinema.legenda(filme, episodio, series.dados(serie)["cta"], fio))
+    cortes.concluir(
+        pedido["id"],
+        url,
+        cinema.legenda(filme, episodio, series.dados(serie)["cta"], fio, series.pedido_de_voto(episodio)),
+    )
     cinema.marcar_episodio(episodio, serie)
     return {"ok": True, "corte": pedido["id"], "episodio": episodio, "video": url}
 
