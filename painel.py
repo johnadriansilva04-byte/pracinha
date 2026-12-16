@@ -1069,9 +1069,10 @@ async function telaPosts() {
       return '<div style="text-align:center;width:74px">' +
         '<div style="width:62px;height:62px;border-radius:50%;margin:0 auto;background:conic-gradient(' + cor + ' ' + r.cheio + '%, var(--line) 0)">' +
         '<div style="width:42px;height:42px;border-radius:50%;background:var(--surface);margin:10px auto"></div></div>' +
-        '<div style="font-size:11px;color:var(--muted);margin-top:7px">' + esc(r.serie) + '</div></div>';
+        '<div style="font-size:11px;color:var(--muted);margin-top:7px">' + esc(r.serie) + '</div>' +
+        '<div style="font-size:10px;color:var(--muted)">até ' + esc((r.ate || '').slice(8, 10) + '/' + (r.ate || '').slice(5, 7)) + '</div></div>';
     }).join('') : '<p class="vazio" style="margin:0">Nenhum roteiro na reserva.</p>') + '</div>' +
-    '<p style="margin:12px 0 0;font-size:12px;color:var(--muted)">A roda é o que ainda tem roteiro pronto: cheia é reserva nova, vazia é hora de escrever mais. Cada roteiro vira uma série fechada e não volta.</p></div>' +
+    '<p style="margin:12px 0 0;font-size:12px;color:var(--muted)">A roda é o que ainda tem roteiro pronto e a data é até quando a reserva cobre, no ritmo de um episódio por dia. Cada roteiro vira uma série fechada e não volta. Quando a roda esvazia, o bot escreve roteiro novo sozinho.</p></div>' +
     '<h2>Fila e histórico (' + itens.length + ')</h2><div class="lista">' +
     (itens.length ? itens.map(linha).join('') : '<p class="vazio">Nenhum post ainda. Joga o primeiro acima.</p>') + '</div>';
   const botao = document.getElementById('enviar-post');

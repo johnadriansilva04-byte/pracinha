@@ -681,6 +681,13 @@ async def _midia_viva(endereco: str) -> bool:
 
 
 async def _processar_posts() -> None:
+    try:
+        import roteiros as roteiros_module
+
+        # só age quando a reserva está curta: sem chave de modelo ele apenas registra
+        await asyncio.to_thread(roteiros_module.repor_o_que_falta)
+    except Exception as exc:
+        print(f"[roteiros] reposição falhou: {exc}", flush=True)
     for item in posts.pendentes():
         if not posts.reservar(item["id"]):
             continue
