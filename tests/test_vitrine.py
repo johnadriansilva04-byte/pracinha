@@ -48,3 +48,31 @@ def test_legenda_avisa_que_e_link_de_afiliado_e_nao_cita_preco(monkeypatch):
     assert "afiliado" in texto.lower()
     assert "https://s.shopee.com.br/exemplo" in texto
     assert "R$" not in texto
+
+
+def test_varias_vitrines_escolhem_pela_categoria(monkeypatch):
+    import json
+
+    monkeypatch.setenv(
+        "VITRINE_JSON",
+        json.dumps(
+            [
+                {"nome": "moda", "palavra": "blusa", "link": "https://s.shopee.com.br/moda",
+                 "categorias": ["blusa", "vestido"]},
+                {"nome": "casa", "palavra": "casa", "link": "https://s.shopee.com.br/casa",
+                 "categorias": ["casa", "cozinha"]},
+            ]
+        ),
+    )
+    assert vitrine.link("blusa") == "https://s.shopee.com.br/moda"
+    assert vitrine.palavra("cozinha") == "CASA"
+    assert "CASA" in vitrine.chamada(0, "casa")
+    assert vitrine.escolher("bicicleta")["nome"] == "moda"
+    assert "https://s.shopee.com.br/casa" in vitrine.legenda("casa")
+
+
+def test_vitrine_json_quebrado_nao_derruba_o_bot(monkeypatch):
+    monkeypatch.setenv("VITRINE_JSON", "{isso não é json")
+    monkeypatch.setenv("VITRINE_PALAVRA", "achadinho")
+    assert len(vitrine.vitrines()) == 1
+    assert vitrine.palavra() == "ACHADINHO"

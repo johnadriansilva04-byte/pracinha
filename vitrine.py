@@ -1,10 +1,12 @@
 """Vitrine: o corte de afiliado abre com capa e fecha com a chamada da loja.
 
-O bot não vê produto nem preço: ele recebe só o endereço geral da vitrine. Então
-fala de categoria (roupa, blusa, calça) e nunca de item, preço ou desconto certo.
+Pode haver várias vitrines (moda, calçado, casa...), cada uma com a sua palavra e o
+seu link. O bot não vê produto nem preço: só o endereço geral. Então fala de
+categoria e nunca de item, preço ou desconto.
 """
 
 import io
+import json
 import os
 
 from PIL import Image, ImageDraw
@@ -28,42 +30,85 @@ CHAMADAS = (
 )
 
 
-def palavra() -> str:
-    return (os.environ.get("VITRINE_PALAVRA") or "VITRINE").strip().upper()
+def _limpa(item: dict, indice: int) -> dict:
+    return {
+        "nome": str(item.get("nome") or f"vitrine {indice + 1}").strip(),
+        "palavra": str(item.get("palavra") or "VITRINE").strip().upper(),
+        "link": str(item.get("link") or "").strip(),
+        "loja": str(item.get("loja") or "Shopee").strip(),
+        "categorias": [str(c).strip().lower() for c in (item.get("categorias") or CATEGORIAS)],
+    }
 
 
-def link() -> str:
-    return (os.environ.get("VITRINE_LINK") or "").strip()
+def vitrines() -> list[dict]:
+    """As vitrines cadastradas. `VITRINE_JSON` manda; sem ela, uma só, do ambiente."""
+    bruto = (os.environ.get("VITRINE_JSON") or "").strip()
+    if bruto:
+        try:
+            itens = json.loads(bruto)
+        except ValueError:
+            itens = []
+        if isinstance(itens, list) and itens:
+            return [_limpa(i, n) for n, i in enumerate(itens) if isinstance(i, dict)]
+    return [
+        {
+            "nome": "principal",
+            "palavra": (os.environ.get("VITRINE_PALAVRA") or "VITRINE").strip().upper(),
+            "link": (os.environ.get("VITRINE_LINK") or "").strip(),
+            "loja": (os.environ.get("VITRINE_LOJA") or "Shopee").strip(),
+            "categorias": list(CATEGORIAS),
+        }
+    ]
 
 
-def loja() -> str:
-    return (os.environ.get("VITRINE_LOJA") or "Shopee").strip()
+def escolher(categoria: str = "") -> dict:
+    """A vitrine que combina com o assunto do corte; sem combinar, a principal."""
+    lista = vitrines()
+    alvo = (categoria or "").strip().lower()
+    if alvo:
+        for item in lista:
+            if alvo in item["categorias"]:
+                return item
+    return lista[0]
 
 
-def chamada(indice: int = 0) -> str:
+def palavra(categoria: str = "") -> str:
+    return escolher(categoria)["palavra"]
+
+
+def link(categoria: str = "") -> str:
+    return escolher(categoria)["link"]
+
+
+def loja(categoria: str = "") -> str:
+    return escolher(categoria)["loja"]
+
+
+def chamada(indice: int = 0, categoria: str = "") -> str:
     """A saída de todo corte: a palavra que entrega o link da vitrine."""
-    return CHAMADAS[int(indice) % len(CHAMADAS)].format(palavra=palavra(), loja=loja())
+    item = escolher(categoria)
+    return CHAMADAS[int(indice) % len(CHAMADAS)].format(palavra=item["palavra"], loja=item["loja"])
 
 
-def roteiro(segundos: int = 30, indice: int = 0) -> str:
+def roteiro(segundos: int = 30, indice: int = 0, categoria: str = "") -> str:
     """O que o Pracinha narra no corte. 15 s não cabe a apresentação inteira."""
     if segundos < 25:
-        return f"Aqui é o Pracinha, gerente da loja de afiliados. {chamada(indice)}"
-    return f"{ABERTURA} {CORPO} {chamada(indice)}"
+        return f"Aqui é o Pracinha, gerente da loja de afiliados. {chamada(indice, categoria)}"
+    return f"{ABERTURA} {CORPO} {chamada(indice, categoria)}"
 
 
 def legenda(categoria: str = "") -> str:
     """Texto do post. Sem preço e sem nome de produto: o que está na vitrine muda."""
+    item = escolher(categoria)
     tema = categoria or "moda"
     linhas = [
         f"Olha o que apareceu na loja: {tema}.",
         "",
         ABERTURA,
-        f"{CORPO} Comenta {palavra()} que eu te mando o link da {loja()}.",
+        f"{CORPO} Comenta {item['palavra']} que eu te mando o link da {item['loja']}.",
     ]
-    endereco = link()
-    if endereco:
-        linhas.append(endereco)
+    if item["link"]:
+        linhas.append(item["link"])
     linhas.append("")
     linhas.append("Link de afiliado: eu recebo comissão se você comprar por ele, e o preço é o mesmo pra você.")
     return "\n".join(linhas)
@@ -86,7 +131,7 @@ def capa(titulo: str = "", categoria: str = "") -> bytes:
     largura = desenho.textlength(alto, font=fonte)
     desenho.text(((LARGURA - largura) / 2, meio - fonte.size * 1.2), alto, font=fonte, fill=TITULO)
 
-    convite = f"comenta {palavra()}"
+    convite = f"comenta {palavra(categoria)}"
     fonte_convite = questao._fonte("DejaVuSans.ttf", 38)
     largura = desenho.textlength(convite, font=fonte_convite)
     desenho.text(((LARGURA - largura) / 2, meio + 40), convite, font=fonte_convite, fill=DESTAQUE)
