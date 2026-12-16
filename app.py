@@ -2124,8 +2124,8 @@ async def painel_link_do_manual(request: Request) -> dict:
     return {"link": pagamento.link_entrega("painel:teste"), "supabase": no_supabase}
 
 
-async def _soltar_vitrine(link: str, categoria: str) -> None:
-    """Manda o link para o motor cortar. O painel não espera: isso leva minutos."""
+async def _soltar_vitrine(link: str, categoria: str, serie: str = "", ideia: str = "") -> None:
+    """Manda o link para o motor cortar e põe os cortes na fila da série escolhida."""
     endereco = (os.environ.get("CORTES_URL") or "").strip().rstrip("/")
     chave = (os.environ.get("CORTES_CHAVE") or _senha_painel() or "").strip()
     if not (endereco and chave):
@@ -2134,11 +2134,26 @@ async def _soltar_vitrine(link: str, categoria: str) -> None:
     try:
         async with httpx.AsyncClient(timeout=1800) as http:
             resposta = await http.post(
-                f"{endereco}/vitrine", json={"chave": chave, "url": link, "categoria": categoria}
+                f"{endereco}/vitrine",
+                json={"chave": chave, "url": link, "categoria": categoria, "ideia": ideia},
             )
-            print(f"[vitrine] motor respondeu {resposta.status_code}: {resposta.text[:200]}", flush=True)
+        print(f"[vitrine] motor respondeu {resposta.status_code}", flush=True)
+        if resposta.status_code != 200:
+            return
+        cortes = (resposta.json() or {}).get("cortes") or []
     except Exception as exc:
         print(f"[vitrine] o motor não atendeu: {exc}", flush=True)
+        return
+    for corte in cortes:
+        try:
+            post = posts.agendar(corte.get("video") or "", corte.get("legenda") or "", serie=serie)
+            if post.get("id"):
+                inventario.marcar(str(corte.get("numero") or ""), "na_fila")
+                print(f"[vitrine] {corte.get('numero')} na fila para {post.get('quando')}", flush=True)
+            else:
+                print(f"[vitrine] {corte.get('numero')} não entrou na fila: {post.get('motivo') or post}", flush=True)
+        except Exception as exc:
+            print(f"[vitrine] falha ao agendar {corte.get('numero')}: {exc}", flush=True)
 
 
 @app.post("/painel/vitrine")
@@ -2150,8 +2165,14 @@ async def painel_vitrine(request: Request) -> dict:
     if not link.startswith("http"):
         return {"ok": False, "erro": "cola o link do vídeo"}
     categoria = str(dados.get("categoria") or "").strip().lower()
-    asyncio.create_task(_soltar_vitrine(link, categoria))
-    return {"ok": True, "recado": "o motor vai cortar e numerar; atualiza em alguns minutos"}
+    serie = series.por_numero(str(dados.get("serie") or ""))
+    ideia = str(dados.get("ideia") or "").strip()[:2000]
+    asyncio.create_task(_soltar_vitrine(link, categoria, serie, ideia))
+    onde = f"série {series.numero(serie)}" if serie else "sem série"
+    return {
+        "ok": True,
+        "recado": f"o motor vai cortar e os cortes entram na fila ({onde}); atualiza em alguns minutos",
+    }
 
 
 @app.get("/painel/dados")

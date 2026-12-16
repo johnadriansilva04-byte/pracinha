@@ -115,3 +115,17 @@ def test_sem_link_o_direct_nao_promete_o_que_nao_tem(monkeypatch):
     texto = vitrine.resposta()
     assert "http" not in texto
     assert "me chama" in texto.lower() or "me chama" in texto.lower()
+
+
+def test_a_ideia_do_doutor_vira_um_pedaco_por_corte():
+    ideia = "Mostro a blusa branca. Depois a calça jeans. Fecho com o vestido."
+    assert vitrine.frases(ideia) == ["Mostro a blusa branca.", "Depois a calça jeans.", "Fecho com o vestido."]
+    assert "calça jeans" in vitrine.roteiro(15, 1, "blusa", ideia)
+    assert "vestido" in vitrine.roteiro(30, 5, "blusa", ideia)
+    assert vitrine.legenda("blusa", ideia, 2).splitlines()[0] == "Fecho com o vestido."
+
+
+def test_sem_ideia_o_pracinha_fala_sozinho():
+    texto = vitrine.roteiro(30, 0, "blusa")
+    assert "gerente da loja de afiliados" in texto
+    assert vitrine.frases("") == []

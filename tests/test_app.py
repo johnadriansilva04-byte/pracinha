@@ -564,3 +564,33 @@ def test_painel_mostra_a_vitrine_e_recusa_link_vazio(client):
     assert {"resumo", "espaco", "cabem", "fila", "series"} <= set(dados["vitrine"])
     assert client.post("/painel/vitrine", json={"link": "abc"}, headers={"X-Painel-Chave": "tok"}).json()["ok"] is False
     assert client.post("/painel/vitrine", json={"link": "https://x.com/a.mp4"}).status_code == 403
+
+
+def test_vitrine_exige_serie_e_devolve_onde_vai_entrar(client):
+    resposta = client.post(
+        "/painel/vitrine",
+        json={"link": "https://youtu.be/abc", "serie": "1"},
+        headers={"X-Painel-Chave": "tok"},
+    ).json()
+    assert resposta["ok"] is True
+    assert "série 1" in resposta["recado"]
+
+
+def test_serie_aceita_numero_ou_nome():
+    import series
+
+    assert series.por_numero("1") == series.ORDEM[0]
+    assert series.por_numero("série 3") == series.ORDEM[2]
+    assert series.por_numero("guerra") == "guerra"
+    assert series.por_numero("99") == ""
+    assert series.numero("guerra") == 3
+
+
+def test_serie_avisa_quando_esta_acabando():
+    import painel
+
+    dados = painel.vitrine_do_painel()
+    for serie in dados["series"]:
+        assert serie["restam"] == max(0, serie["meta"] - serie["total"])
+        assert serie["acabando"] == (serie["restam"] <= 2)
+        assert serie["rotulo"].startswith("série ")

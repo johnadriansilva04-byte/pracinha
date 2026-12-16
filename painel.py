@@ -78,15 +78,22 @@ def vitrine_do_painel() -> dict:
 
     publicados = posts.publicados()
     na_fila = posts.fila()
+    meta = int(os.environ.get("EPISODIOS_POR_SERIE") or 10)
     por_serie = []
-    for nome in series.ORDEM:
+    for posicao, nome in enumerate(series.ORDEM, 1):
         prontos = len([p for p in publicados if str(p.get("serie") or "") == nome])
         esperando = len([p for p in na_fila if str(p.get("serie") or "") == nome])
         por_serie.append(
             {
+                "numero": posicao,
+                "rotulo": f"série {posicao}",
                 "serie": nome,
                 "publicados": prontos,
                 "na_fila": esperando,
+                "total": prontos + esperando,
+                "meta": meta,
+                "restam": max(0, meta - prontos - esperando),
+                "acabando": max(0, meta - prontos - esperando) <= 2,
                 "so_um": (prontos + esperando) == 1,
             }
         )
@@ -1448,9 +1455,15 @@ async function telaVideos() {
       '<span class="previa">' + esc(i.situacao || '') + ' · ' + esc(i.nome || '') + '</span></span></div>';
   }).join('') || '<p class="vazio">nada na fila</p>';
   const vtSeries = (vt.series || []).map(function (s) {
-    return '<div class="item"><span class="corpo"><span class="nome">' + esc(s.serie) + '</span>' +
-      '<span class="previa">' + s.publicados + ' publicado(s) · ' + s.na_fila + ' na fila' +
-      (s.so_um ? ' · só um vídeo, manda link' : '') + '</span></span></div>';
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(s.rotulo) + '</span>' +
+      '<span class="previa">' + s.total + ' de ' + s.meta + ' · ' + s.publicados + ' publicado(s) · ' +
+      s.na_fila + ' na fila' +
+      (s.acabando ? ' · acabando, restam ' + s.restam : '') +
+      (s.so_um ? ' · só um vídeo, manda link' : '') + '</span></span>' +
+      '<span class="lado">' + esc(s.serie) + '</span></div>';
+  }).join('');
+  const vtOpcoes = '<option value="">escolhe a série</option>' + (vt.series || []).map(function (s) {
+    return '<option value="' + s.numero + '">' + esc(s.rotulo) + ' · ' + s.total + '/' + s.meta + '</option>';
   }).join('');
 
   tela.innerHTML =
@@ -1458,8 +1471,10 @@ async function telaVideos() {
     '<p class="previa" style="margin:0 0 10px">Cola o link do vídeo. O motor baixa, corta em 30 s e 15 s, põe capa e chamada, e numera.</p>' +
     '<div class="compor-linha">' +
     '<input id="vit-link" placeholder="cola o link aqui" style="flex:1;min-width:180px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px">' +
-    '<input id="vit-cat" placeholder="categoria" style="max-width:120px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px">' +
+    '<input id="vit-cat" placeholder="categoria" style="max-width:110px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px">' +
+    '<select id="vit-serie" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px">' + vtOpcoes + '</select>' +
     '<button id="vit-soltar" type="button">soltar</button></div>' +
+    '<textarea id="vit-ideia" rows="2" placeholder="a ideia: o que mostrar e em que ordem (uma frase por corte). Sem isso, ele faz sozinho." style="width:100%;margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;resize:vertical"></textarea>' +
     '<p id="vit-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p>' +
     '<p class="previa" style="margin:10px 0 0">' + (vtResumo.prontos || 0) + ' prontos · ' +
     (vtResumo.publicados || 0) + ' publicados · faltam ' + (vtResumo.faltam || 0) +
@@ -1493,14 +1508,24 @@ async function telaVideos() {
     const st = document.getElementById('vit-status');
     const link = document.getElementById('vit-link').value.trim();
     if (!link) { st.textContent = 'cola o link primeiro'; return; }
+    if (!document.getElementById('vit-serie').value) { st.textContent = 'escolhe a série primeiro'; return; }
     st.textContent = 'mandando pro motor...';
     const r = await pedir('/painel/vitrine', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ link: link, categoria: document.getElementById('vit-cat').value })
+      body: JSON.stringify({
+        link: link,
+        categoria: document.getElementById('vit-cat').value,
+        serie: document.getElementById('vit-serie').value,
+        ideia: document.getElementById('vit-ideia').value
+      })
     });
     const j = await r.json();
     st.textContent = j.ok ? (j.recado || 'foi') : (j.erro || 'não deu');
-    if (j.ok) { document.getElementById('vit-link').value = ''; setTimeout(desenhar, 5000); }
+    if (j.ok) {
+      document.getElementById('vit-link').value = '';
+      document.getElementById('vit-ideia').value = '';
+      setTimeout(desenhar, 5000);
+    }
   };
 
   document.getElementById('aud-salvar').onclick = async function () {
