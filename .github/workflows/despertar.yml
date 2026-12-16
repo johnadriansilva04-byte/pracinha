@@ -20,7 +20,9 @@ jobs:
       - name: Acordar o site e publicar o que venceu
         run: |
           for tentativa in 1 2 3; do
-            if resposta=$(curl -fsS --max-time 100 "https://pracinha.onrender.com/tique/posts"); then
+            if resposta=$(curl -fsS --max-time 100 \
+              -H "X-Posts-Chave: ${{ secrets.POSTS_SEGREDO || secrets.PAINEL_SENHA }}" \
+              "https://pracinha.onrender.com/tique/posts"); then
               echo "tique ok: $resposta"
               exit 0
             fi
