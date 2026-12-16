@@ -13,6 +13,7 @@ PORTAS = {
     "PAINEL_SENHA": "senha do painel e do botão de emergência",
     "APP_SECRET": "assinatura dos webhooks da Meta e do cookie do painel",
     "MP_WEBHOOK_SECRET": "assinatura do webhook de pagamento",
+    "PAINEL_SEGREDO": "assinatura do cookie do painel, separada do APP_SECRET da Meta",
 }
 
 AVISOS = {

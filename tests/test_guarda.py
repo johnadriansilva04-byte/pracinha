@@ -22,6 +22,7 @@ def test_tudo_configurado_fica_limpo(monkeypatch):
     monkeypatch.setenv("PAINEL_SENHA", "b" * 24)
     monkeypatch.setenv("APP_SECRET", "c" * 40)
     monkeypatch.setenv("MP_WEBHOOK_SECRET", "d" * 24)
+    monkeypatch.setenv("PAINEL_SEGREDO", "e" * 40)
     monkeypatch.delenv("META_VERIFY_TOKEN", raising=False)
     assert guarda.problemas() == []
     assert guarda.relatorio()["ok"] is True

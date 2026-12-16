@@ -1225,8 +1225,11 @@ def _chave_ok(chave: str) -> bool:
 
 
 def _segredo_cookie() -> str:
-    """Sem segredo não há cookie: nunca assinar com valor conhecido."""
-    return (os.environ.get("APP_SECRET") or _senha_painel() or "").strip()
+    """Sem segredo não há cookie: nunca assinar com valor conhecido.
+
+    Separado do APP_SECRET porque este é da Meta: trocar um não pode derrubar o outro.
+    """
+    return (os.environ.get("PAINEL_SEGREDO") or os.environ.get("APP_SECRET") or _senha_painel() or "").strip()
 
 
 def _assinar_cookie(expira: int) -> str:

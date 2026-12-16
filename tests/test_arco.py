@@ -53,3 +53,43 @@ def test_slots_dao_serie_para_cada_horario():
     itens = arco.slots()
     assert len({i["hora"] for i in itens}) == 11
     assert all(i["serie"] for i in itens)
+
+
+def test_cada_dia_tem_uma_area_so_e_ela_nao_muda_no_dia():
+    import arco
+    from datetime import date
+
+    for dia in range(7):
+        data = date(2026, 12, 14 + dia)
+        areas = {item["area"] for item in arco.plano(data)}
+        assert len(areas) == 1
+        assert areas == {arco.area_do_dia(data)[0]}
+
+
+def test_a_mesma_area_entra_de_jeitos_diferentes_ao_longo_do_fio():
+    import arco
+    from datetime import date
+
+    itens = arco.plano(date(2026, 12, 15))
+    jeitos = [item["como_ensinar"] for item in itens]
+    assert len(set(jeitos)) == 3
+    assert jeitos[0] != jeitos[1] != jeitos[2]
+
+
+def test_semana_troca_de_area_a_cada_dia():
+    import arco
+    from datetime import date
+
+    areas = [arco.area_do_dia(date(2026, 12, 14 + dia))[0] for dia in range(7)]
+    assert len(set(areas)) == 7
+    assert areas[0] == "matemática"
+    assert areas[1] == "filosofia"
+
+
+def test_o_prompt_do_slot_leva_a_area_e_a_tese():
+    import arco
+
+    texto = arco.contexto("12:00")
+    assert "Área de estudo de hoje" in texto
+    assert "triagem burocrática" in texto
+    assert "sem citar outra área" in texto

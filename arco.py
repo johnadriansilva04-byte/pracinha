@@ -26,15 +26,50 @@ PAPEIS = (
     ("o funil", "fecha a venda: manual, preço, link e o convite para responder a frase da série"),
 )
 
+# Cada dia tem UMA área, e a área entra de três jeitos diferentes ao longo do fio:
+# contar, comparar e apostar. O mesmo dia nunca publica duas áreas.
 AREAS = {
-    0: ("matemática", "use número, contagem, prazo, proporção — quanto tempo, quantas horas, quantos dias"),
-    1: ("filosofia", "use a ideia de justiça, de tempo e de culpa sem citar autor de enfeite"),
-    2: ("história", "use o paralelo histórico brasileiro, sempre datado"),
-    3: ("direito", "use o artigo e o que ele exige na prática"),
-    4: ("ciência", "use método: o que foi medido, o que foi concluído, o que ficou sem resposta"),
-    5: ("arte", "use imagem, cinema, música ou literatura como espelho do caso"),
-    6: ("música", "use o silêncio e o som: o que a trilha diz quando a fala para"),
+    0: ("matemática", (
+        "conte: quantos dias, quantos autos, quantas horas entre o fato e a resposta",
+        "compare: o prazo que a lei manda com o prazo que aconteceu, lado a lado",
+        "aposte: qual a chance de aquilo se repetir com a próxima pessoa",
+    )),
+    1: ("filosofia", (
+        "separe: quem decide e quem obedece, e por que os dois chamam isso de normal",
+        "pergunte: o que sobra da culpa quando ninguém assina a ordem",
+        "feche: o que é justo aqui, sem citar autor de enfeite",
+    )),
+    2: ("história", (
+        "date: o mesmo procedimento em outro ano, com nome e lei da época",
+        "compare: o que mudou de lá para cá, e o que não mudou nada",
+        "conclua: de onde vem esse hábito de triar gente",
+    )),
+    3: ("direito", (
+        "cite: o artigo, o inciso e o que ele exige na prática",
+        "confronte: o que a norma pede e o que o documento mostra",
+        "diga: qual o efeito jurídico de descumprir isso",
+    )),
+    4: ("ciência", (
+        "meça: o que foi contado, com número e período",
+        "teste: o que a hipótese previa e o que o dado mostrou",
+        "admita: o que ficou sem resposta e por quê",
+    )),
+    5: ("arte", (
+        "mostre: a imagem, o filme ou a música que diz o mesmo sem palavra técnica",
+        "aproxime: o que aquela cena tem a ver com o documento de hoje",
+        "corte: o que a arte vê e o relatório não vê",
+    )),
+    6: ("música", (
+        "escute: o que a trilha diz quando a fala para",
+        "marque: o compasso do dia — quando acelera e quando cala",
+        "feche: o silêncio que ficou depois do anúncio",
+    )),
 }
+
+TESE = (
+    "O fio do dia inteiro serve à tese: a seleção estatal que vira triagem burocrática, "
+    "o Estado escolhendo quem entra e quem espera. A área é ferramenta de leitura, nunca o assunto."
+)
 
 FUNIL = (
     "Fecha o dia chamando para o manual: Método Pracinha, nove páginas de caso real, "
@@ -46,16 +81,17 @@ def _dia(dia: date | None = None) -> date:
     return dia or date.today()
 
 
-def area_do_dia(dia: date | None = None) -> tuple[str, str]:
-    """A área daquele dia da semana, para não repetir duas áreas no mesmo texto."""
+def area_do_dia(dia: date | None = None) -> tuple[str, tuple[str, ...]]:
+    """A área daquele dia da semana: uma só por dia, com três jeitos de entrar."""
     return AREAS[_dia(dia).weekday()]
 
 
 def plano(dia: date | None = None) -> list[dict]:
     """Os onze slots do dia, com papel, área e se fecham o funil."""
-    nome_area, como = area_do_dia(dia)
+    nome_area, movimentos = area_do_dia(dia)
     itens = []
     for indice, (hora, (papel, objetivo)) in enumerate(zip(HORARIOS, PAPEIS), start=1):
+        como = movimentos[(indice - 1) % len(movimentos)]
         itens.append({
             "hora": hora,
             "indice": indice,
@@ -63,6 +99,7 @@ def plano(dia: date | None = None) -> list[dict]:
             "objetivo": objetivo,
             "area": nome_area,
             "como_ensinar": como,
+            "movimento": (indice - 1) % len(movimentos),
             "funil": papel == "o funil",
         })
     return itens
@@ -115,9 +152,11 @@ def contexto(hora: str = "", serie: str = "") -> str:
     else:
         linhas.append("Esta é a abertura do dia: ela começa o fio, então nada de retomar.")
     linhas.append(
-        f"Área de estudo de hoje: {item['area']}. Ensine dentro do texto ({item['como_ensinar']}), "
-        "sem virar aula e sem publicar duas áreas no mesmo texto."
+        f"Área de estudo de hoje: {item['area']}, e a de hoje é só essa. "
+        f"Nesta peça a área entra assim: {item['como_ensinar']}. "
+        "Ensine dentro do texto, sem virar aula e sem citar outra área."
     )
+    linhas.append(TESE)
     if item["funil"]:
         linhas.append(f"Esta peça fecha o dia: {FUNIL}")
     return "\n".join(linhas)
