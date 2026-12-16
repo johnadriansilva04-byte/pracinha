@@ -18,6 +18,7 @@ OBJETO = "entradas.json"
 ARQUIVO = Path("entradas.json")
 PASTA = "cortes"
 CORTES = int(os.environ.get("ENTRADA_CORTES", "10"))
+EPISODIOS = int(os.environ.get("SERIE_EPISODIOS", "10"))
 DURACAO = float(os.environ.get("ENTRADA_DURACAO", "30"))
 COFRE = os.environ.get("POSTS_BUCKET", "docs")
 
@@ -137,6 +138,59 @@ def limpar(item_id: str) -> bool:
     return True
 
 
+def prontos(serie: str) -> int:
+    """Quantos episódios a série já tem prontos, contando os blocos cortados."""
+    total = 0
+    for item in todas():
+        if str(item.get("serie") or "") != str(serie or ""):
+            continue
+        total += len(item.get("cortes") or [])
+    return total
+
+
+def falta(serie: str) -> int:
+    return max(0, EPISODIOS - prontos(serie))
+
+
+def fechar(item_id: str) -> dict | None:
+    """O dono decidiu encerrar a série com o que já tem."""
+    itens = todas()
+    item = next((i for i in itens if i.get("id") == item_id), None)
+    if not item:
+        return None
+    item = {**item, "fechada": True}
+    _gravar([item if i.get("id") == item_id else i for i in itens])
+    return item
+
+
+def aviso_da_serie(item: dict) -> str:
+    """A pergunta que fecha a conta: encerra com o que tem ou manda mais vídeo?"""
+    serie = str(item.get("serie") or "?")
+    blocos = len(item.get("cortes") or [])
+    faltam = falta(serie)
+    if faltam <= 0:
+        return f"Série {serie} fechou os {EPISODIOS} episódios. Vai ao ar em {item.get('publica_em') or 'breve'}."
+    return (
+        f"Cortei {blocos} bloco(s) deste vídeo. Faltam {faltam} pra fechar "
+        f"os {EPISODIOS} da série {serie}.\n"
+        "1 mandar mais um vídeo\n"
+        f"2 encerrar a série com {prontos(serie)}"
+    )
+
+
+def _avisar(texto: str, serie: str = "") -> None:
+    """O dono recebe a conta no canal que ele usa."""
+    import telegram
+    import zap
+
+    dono = (os.environ.get("TELEGRAM_DONO") or "").strip()
+    if dono and telegram.token():
+        telegram.enviar(dono, texto)
+        zap.guardar_passo(dono, "fechar_serie", {"serie": serie})
+        return
+    zap.enviar(dono, texto)
+
+
 def trabalhar() -> dict:
     """Uma passada: corta o próximo da fila e apaga o bruto."""
     item = proxima()
@@ -150,4 +204,5 @@ def trabalhar() -> dict:
         _gravar([item if i.get("id") == item["id"] else i for i in itens])
         return {"ok": False, "erro": str(exc)[:300]}
     limpar(str(item["id"]))
+    _avisar(aviso_da_serie(cortado), str(cortado.get("serie") or ""))
     return {"ok": True, "id": item["id"], "cortes": len(cortado.get("cortes") or [])}

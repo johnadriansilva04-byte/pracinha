@@ -292,7 +292,23 @@ def tratar(numero: str, texto: str) -> str:
         guardar_passo(numero, "legenda", {**dados, "link": limpo})
         return "Link anotado. Legenda: 1 escrever o roteiro ou 2 pegar um roteiro pronto?"
 
+    if passo == "fechar_serie":
+        import entrada as fila_do_dono
+
+        if limpo.startswith("1"):
+            guardar_passo(numero, "video", {"quando": "fila", "serie_fixa": dados.get("serie")})
+            return "Beleza. Manda o próximo vídeo da série."
+        if limpo.startswith("2"):
+            limpar_passo(numero)
+            return "Série encerrada com o que já foi cortado. Eu aviso quando for ao ar."
+        return "1 mandar mais um vídeo ou 2 encerrar a série?"
+
     if passo == "legenda":
+        fixa = str(dados.get("serie_fixa") or "")
+        if limpo.startswith("1") and fixa:
+            return _fechar_registro(numero, {**dados, "roteiro": "escrever"}, fixa)
+        if limpo.startswith("2") and fixa:
+            return _fechar_registro(numero, {**dados, "roteiro": "pronto"}, fixa)
         if limpo.startswith("1"):
             guardar_passo(numero, "serie", {**dados, "roteiro": "escrever"})
             return "Qual série? " + lista_de_series()
@@ -366,6 +382,20 @@ def proximo_do_serie(serie: str) -> str:
         print(f"[zap] não consegui ver a grade: {exc}", flush=True)
         return ""
     return quando or ""
+
+
+def _fechar_registro(numero: str, dados: dict, serie: str) -> str:
+    """Vídeo que continua uma série já escolhida: não pergunta a série de novo."""
+    registro = registrar(numero, dados, serie)
+    limpar_passo(numero)
+    if not registro:
+        return "Perdi o vídeo no caminho. Manda de novo, por favor."
+    quando = _horario_do_dia(registro.get("publica_em") or "")
+    return (
+        f"Guardado na série {serie}, roteiro {registro['roteiro']}.\n"
+        f"{'Vai ao ar em ' + quando if quando else 'Entra no próximo horário livre da grade.'}\n"
+        "Eu te aviso quando estiver cortado."
+    )
 
 
 def registrar(numero: str, dados: dict, serie: str) -> dict | None:

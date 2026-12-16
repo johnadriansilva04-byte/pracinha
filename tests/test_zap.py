@@ -87,5 +87,28 @@ def test_sem_grade_avisa_proximo_livre(monkeypatch):
     assert "próximo horário livre" in zap.tratar(numero, "cinema")
 
 
+def test_video_seguinte_da_serie_nao_pergunta_a_serie(monkeypatch):
+    memoria: list[dict] = []
+    monkeypatch.setattr(zap, "entradas", lambda: memoria)
+    monkeypatch.setattr(zap, "_gravar", lambda itens: memoria.extend(itens))
+    monkeypatch.setattr(zap, "proximo_do_serie", lambda serie: "")
+    numero = "5511222222222"
+    zap.guardar_passo(numero, "legenda", {"arquivo": "videos/e.mp4", "serie_fixa": "guerra"})
+    recado = zap.tratar(numero, "2")
+    assert "guardado na série guerra" in recado.lower()
+    assert memoria[0]["serie"] == "guerra"
+    assert zap.passo_de(numero) is None
+
+
+def test_fechar_serie_aceita_mandar_mais_um(monkeypatch):
+    numero = "5511111111111"
+    zap.guardar_passo(numero, "fechar_serie", {"serie": "cinema"})
+    recado = zap.tratar(numero, "1")
+    assert "manda o próximo vídeo" in recado.lower()
+    passo, dados = zap.passo_de(numero)
+    assert passo == "video"
+    assert dados["serie_fixa"] == "cinema"
+
+
 def test_fila_vazia_avisa():
     assert "vazia" in zap.resumo_fila().lower()

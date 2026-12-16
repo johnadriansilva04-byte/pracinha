@@ -65,3 +65,34 @@ def test_erro_marca_a_entrada(monkeypatch):
 def test_fila_vazia_nao_faz_nada(monkeypatch):
     _fila(monkeypatch, [])
     assert entrada.trabalhar()["recado"] == "fila vazia"
+
+
+def test_conta_da_serie_avisa_quanto_falta(monkeypatch):
+    _fila(
+        monkeypatch,
+        [
+            {"id": "a", "serie": "cinema", "cortes": [{"arquivo": "x"}] * 3},
+            {"id": "b", "serie": "cinema", "cortes": [{"arquivo": "y"}] * 2},
+            {"id": "c", "serie": "guerra", "cortes": [{"arquivo": "z"}] * 9},
+        ],
+    )
+    assert entrada.prontos("cinema") == 5
+    assert entrada.falta("cinema") == 5
+    assert entrada.falta("guerra") == 1
+    aviso = entrada.aviso_da_serie({"serie": "cinema", "cortes": [{"arquivo": "x"}] * 3})
+    assert "Faltam 5" in aviso
+    assert "1 mandar mais um vídeo" in aviso
+    assert "2 encerrar a série com 5" in aviso
+
+
+def test_serie_cheia_nao_pergunta(monkeypatch):
+    _fila(monkeypatch, [{"id": "a", "serie": "cinema", "cortes": [{"arquivo": "x"}] * 10}])
+    aviso = entrada.aviso_da_serie({"serie": "cinema", "cortes": [{"arquivo": "x"}] * 10})
+    assert "fechou os 10 episódios" in aviso
+    assert "mandar mais um vídeo" not in aviso
+
+
+def test_fechar_marca_a_serie(monkeypatch):
+    memoria = _fila(monkeypatch, [{"id": "a", "serie": "cinema", "cortes": []}])
+    entrada.fechar("a")
+    assert memoria[0]["fechada"] is True
