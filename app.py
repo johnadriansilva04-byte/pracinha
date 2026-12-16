@@ -1351,11 +1351,16 @@ async def painel_atender(request: Request) -> dict:
 @app.get("/tique/posts")
 async def tique_posts(request: Request) -> dict:
     """Despertador externo (cron-job.org): acorda o Render e publica o que venceu."""
-    chave = (request.query_params.get("chave") or "").strip()
-    esperada = (os.environ.get("POSTS_SEGREDO") or "").strip()
+    chave = (
+        request.headers.get("X-Posts-Chave")
+        or request.query_params.get("chave")
+        or ""
+    ).strip()
+    # POSTS_SEGREDO é a chave própria do tique; sem ela vale a senha do painel, como antes.
+    esperada = (os.environ.get("POSTS_SEGREDO") or _senha_painel() or "").strip()
     if not esperada:
         # sem chave configurada a porta fecha: qualquer um poderia disparar a grade
-        raise HTTPException(status_code=503, detail="POSTS_SEGREDO não configurado")
+        raise HTTPException(status_code=503, detail="configure POSTS_SEGREDO para o tique funcionar")
     if not hmac.compare_digest(chave, esperada):
         raise HTTPException(status_code=403, detail="chave invalida")
     for slot in arco.slots():

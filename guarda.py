@@ -17,9 +17,9 @@ PORTAS = {
     "PAINEL_SEGREDO": "assinatura do cookie do painel, separada do APP_SECRET da Meta",
 }
 
+# O aviso ao dono sai pelo primeiro canal que responder: Cloud API (WA_*),
+# depois CallMeBot, depois webhook. WhatsApp é entrada e saída; o robô não responde por lá.
 AVISOS = {
-    "WA_PHONE_ID": "sem isto o sistema publica e não te avisa no WhatsApp",
-    "WA_TOKEN": "sem isto o aviso de publicação não sai",
     "ALERTA_WHATSAPP": "sem isto o aviso vai para o número padrão",
 }
 
@@ -43,6 +43,8 @@ def problemas() -> list[str]:
             achados.append(f"{nome} tem menos de {CURTO} caracteres: {papel}")
     if not senha_painel():
         achados.append("nenhuma senha de painel: o painel e o botão de emergência ficam bloqueados")
+    if not (os.environ.get("CALLMEBOT_KEY") or (os.environ.get("WA_PHONE_ID") and os.environ.get("WA_TOKEN")) or os.environ.get("ALERTA_WEBHOOK")):
+        achados.append("nenhum canal de aviso: configure CALLMEBOT_KEY ou WA_PHONE_ID com WA_TOKEN")
     if _valor("APP_SECRET") and len(_valor("APP_SECRET")) < MINIMO_FORTE:
         achados.append("APP_SECRET curto: use 32 caracteres ou mais, é ele que assina o cookie do painel")
     return achados
@@ -54,6 +56,8 @@ def avisos() -> list[str]:
     for nome, papel in AVISOS.items():
         if not _valor(nome):
             achados.append(f"{nome} vazio: {papel}")
+    if not (_valor("WA_PHONE_ID") and _valor("WA_TOKEN")) and _valor("CALLMEBOT_KEY"):
+        achados.append("sem WA_PHONE_ID e WA_TOKEN o aviso sai em texto; o vídeo do post não vai")
     senha = _valor("PAINEL_SENHA")
     if senha and len(senha) < MINIMO:
         achados.append("PAINEL_SENHA com menos de 16 caracteres: dá para adivinhar, aumente quando puder")
@@ -62,10 +66,18 @@ def avisos() -> list[str]:
     return achados
 
 
+def ambiente() -> str:
+    """Onde este processo está rodando: o Render ou uma máquina local."""
+    if os.environ.get("RENDER") or os.environ.get("RENDER_SERVICE_ID"):
+        return "render"
+    return "local"
+
+
 def relatorio() -> dict:
     achados = problemas()
     return {
         "ok": not achados,
+        "ambiente": ambiente(),
         "problemas": achados,
         "avisos": avisos(),
         "portas": {nome: bool(_valor(nome)) for nome in PORTAS},
@@ -76,5 +88,5 @@ def resumo() -> str:
     """Texto curto para o WhatsApp do dono."""
     dados = relatorio()
     if dados["ok"]:
-        return "Portas fechadas: todo segredo configurado."
+        return f"Portas fechadas ({dados['ambiente']}): todo segredo configurado."
     return "Falta fechar: " + "; ".join(dados["problemas"][:4])

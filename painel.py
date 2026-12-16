@@ -1140,9 +1140,10 @@ async function telaGuarda() {
     ? g.problemas.map(function (p) { return '<div class="item"><span class="corpo"><span class="previa">' + esc(p) + '</span></span></div>'; }).join('')
     : '<p class="previa">Nada aberto. Toda porta tem segredo.</p>';
   const avisos = (g.avisos || []).map(function (a) { return '<div class="item"><span class="corpo"><span class="previa">' + esc(a) + '</span></span></div>'; }).join('');
+  const onde = g.ambiente === 'render' ? 'no Render' : 'nesta máquina (as variáveis são as daqui, não as do Render)';
   tela.innerHTML = '<h2>Guarda</h2>' +
     '<div class="cartao" style="margin-bottom:14px"><p class="previa" style="margin:0">' +
-    (g.ok ? 'Tudo fechado.' : 'Tem porta aberta.') + '</p></div>' +
+    (g.ok ? 'Tudo fechado.' : 'Tem porta aberta.') + ' Lendo ' + onde + '.</p></div>' +
     '<div class="lista">' + problemas + '</div>' +
     (avisos ? '<h3>Avisos</h3><div class="lista">' + avisos + '</div>' : '') +
     '<h3>Portas</h3><div class="lista">' + portas + '</div>';

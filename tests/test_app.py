@@ -358,7 +358,8 @@ def test_painel_exige_chave(client):
 
 
 def test_tique_posts_fecha_quando_nao_tem_segredo(client, monkeypatch):
-    monkeypatch.delenv("POSTS_SEGREDO", raising=False)
+    for nome in ("POSTS_SEGREDO", "PAINEL_SENHA", "ADMIN_KEY", "META_VERIFY_TOKEN"):
+        monkeypatch.delenv(nome, raising=False)
     resposta = client.get("/tique/posts")
     assert resposta.status_code == 503
 
@@ -366,6 +367,27 @@ def test_tique_posts_fecha_quando_nao_tem_segredo(client, monkeypatch):
 def test_tique_posts_recusa_chave_errada(client, monkeypatch):
     monkeypatch.setenv("POSTS_SEGREDO", "s" * 24)
     assert client.get("/tique/posts?chave=errada").status_code == 403
+
+
+def test_tique_posts_aceita_a_chave_no_cabecalho(client, monkeypatch):
+    monkeypatch.setenv("POSTS_SEGREDO", "s" * 24)
+    resposta = client.get("/tique/posts", headers={"X-Posts-Chave": "s" * 24})
+    assert resposta.status_code == 200
+
+
+def test_tique_posts_usa_a_senha_do_painel_quando_nao_tem_chave_propria(client, monkeypatch):
+    monkeypatch.delenv("POSTS_SEGREDO", raising=False)
+    monkeypatch.setenv("PAINEL_SENHA", "senha-do-painel-1234")
+    resposta = client.get("/tique/posts", headers={"X-Posts-Chave": "senha-do-painel-1234"})
+    assert resposta.status_code == 200
+
+
+def test_o_relogio_do_github_manda_a_chave_do_tique():
+    from pathlib import Path
+
+    fluxo = Path(".github/workflows/despertar.yml").read_text()
+    assert "X-Posts-Chave" in fluxo
+    assert "secrets.POSTS_SEGREDO" in fluxo
 
 
 def test_webhook_recusa_corpo_sem_assinatura(client, monkeypatch):
