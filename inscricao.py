@@ -108,7 +108,7 @@ def oferta_beta() -> str:
 def pedir_nome() -> str:
     return (
         f"{oferta_beta()}\n\n"
-        "Quer um Pracinha trabalhando no seu WhatsApp? Eu te ponho na fila. Me diz seu nome."
+        "Quer um Pracinha trabalhando pra você? Eu te ponho na fila. Me diz seu nome."
     )
 
 
@@ -199,8 +199,9 @@ def aviso_pc(nome: str = "") -> str:
         "guia da série.\n\n"
         "Três coisas para já ir preparando: um computador simples, ligado e com internet (não "
         "precisa ser máquina forte, precisa ficar ligado); um agente de inteligência artificial "
-        "instalado, que o manual ensina a baixar; e uma conta de Instagram ou WhatsApp Business, "
-        f"porque ele trabalha com a sua conta. Quando liberar, eu te chamo aqui. Dúvida no meio "
+        "instalado, que o manual ensina a baixar; uma conta de Instagram, que é a cara dele; e "
+        "um WhatsApp seu, que é onde ele te avisa e recebe ordem — ele não atende ninguém por "
+        f"lá. Quando liberar, eu te chamo aqui. Dúvida no meio "
         f"do caminho: {INSTAGRAM}."
     )
 

@@ -1,0 +1,271 @@
+"""Canal de comando do dono: o Pracinha fala com você no WhatsApp.
+
+O WhatsApp aqui é a sua linha direta com o robô, não o balcão do público: o robô
+não atende ninguém no seu número, ele te avisa e recebe ordem. Quem chega de fora
+continua sendo atendido no Instagram.
+
+Fluxo: "oi" abre o menu, o vídeo enviado é baixado, guardado no cofre e entra na
+fila de corte com a série e a escolha de roteiro.
+"""
+
+import os
+import threading
+import time
+import uuid
+from datetime import datetime
+
+from pathlib import Path
+
+import httpx
+import posts
+
+OBJETO = "entradas.json"
+ARQUIVO = Path("entradas.json")
+PASTA_VIDEOS = "videos"
+
+GRAPH = "https://graph.facebook.com/v21.0"
+
+MENU = (
+    "Pracinha na linha. O que você quer?\n"
+    "1 publicar vídeo\n"
+    "2 ver a fila\n"
+    "3 status do robô\n"
+    "4 falar com o Dr. John"
+)
+
+SERIES = ("replica", "cinema", "guerra", "brasil", "questao", "social", "reversa", "eugenia")
+
+_PASSOS: dict[str, tuple[str, dict, float]] = {}
+_TRAVA = threading.Lock()
+VALIDADE = 60 * 60
+
+
+def _agora() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def _digitos(numero: str) -> str:
+    return "".join(c for c in str(numero or "") if c.isdigit())
+
+
+def autorizado(numero: str) -> bool:
+    """Só o dono manda no robô; qualquer outro número segue o fluxo de presença."""
+    dono = _digitos(os.environ.get("CRIADOR_WHATSAPP") or os.environ.get("WA_DONO") or "")
+    if not dono:
+        return True
+    return _digitos(numero).endswith(dono[-8:])
+
+
+def _token() -> str:
+    return (
+        os.environ.get("WA_TOKEN")
+        or os.environ.get("META_TOKEN")
+        or os.environ.get("IG_TOKEN")
+        or ""
+    ).strip()
+
+
+def enviar(numero: str, texto: str) -> bool:
+    """Manda texto para o dono pelo WhatsApp Cloud API."""
+    telefone = (os.environ.get("WA_PHONE_ID") or "").strip()
+    token = _token()
+    if not telefone or not token:
+        print("[zap] sem WA_PHONE_ID ou token: não consegui responder", flush=True)
+        return False
+    try:
+        resposta = httpx.post(
+            f"{GRAPH}/{telefone}/messages",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "messaging_product": "whatsapp",
+                "to": _digitos(numero),
+                "type": "text",
+                "text": {"body": texto[:4000]},
+            },
+            timeout=20,
+        )
+    except Exception as exc:
+        print(f"[zap] falha ao responder: {exc}", flush=True)
+        return False
+    if resposta.status_code >= 300:
+        print(f"[zap] resposta recusada: {resposta.status_code} {resposta.text[:200]}", flush=True)
+        return False
+    return True
+
+
+def baixar_video(media_id: str) -> bytes | None:
+    """O WhatsApp manda o id da mídia; o arquivo vem em duas chamadas."""
+    token = _token()
+    if not token or not media_id:
+        return None
+    try:
+        meta = httpx.get(
+            f"{GRAPH}/{media_id}", headers={"Authorization": f"Bearer {token}"}, timeout=20
+        )
+        if meta.status_code >= 300:
+            print(f"[zap] mídia não encontrada: {meta.status_code}", flush=True)
+            return None
+        url = (meta.json() or {}).get("url") or ""
+        if not url:
+            return None
+        arquivo = httpx.get(url, headers={"Authorization": f"Bearer {token}"}, timeout=120)
+        if arquivo.status_code >= 300:
+            print(f"[zap] download recusado: {arquivo.status_code}", flush=True)
+            return None
+        return arquivo.content
+    except Exception as exc:
+        print(f"[zap] falha no download: {exc}", flush=True)
+        return None
+
+
+def guardar_passo(numero: str, passo: str, dados: dict | None = None) -> None:
+    _PASSOS[numero] = (passo, dados or {}, time.time())
+
+
+def passo_de(numero: str) -> tuple[str, dict] | None:
+    guardado = _PASSOS.get(numero)
+    if not guardado:
+        return None
+    passo, dados, quando = guardado
+    if time.time() - quando > VALIDADE:
+        _PASSOS.pop(numero, None)
+        return None
+    return passo, dados
+
+
+def limpar_passo(numero: str) -> None:
+    _PASSOS.pop(numero, None)
+
+
+def entradas() -> list[dict]:
+    return posts._ler_de(OBJETO, ARQUIVO)
+
+
+def _gravar(itens: list[dict]) -> None:
+    with _TRAVA:
+        posts._gravar_em(OBJETO, ARQUIVO, itens)
+
+
+def na_fila() -> list[dict]:
+    return [item for item in entradas() if item.get("situacao") == "na fila"]
+
+
+def resumo_fila() -> str:
+    fila = na_fila()
+    if not fila:
+        return "A fila de corte está vazia."
+    linhas = [f"{len(fila)} vídeo(s) na fila:"]
+    for item in fila[-5:]:
+        linhas.append(
+            f"- {item.get('serie', '?')} · {item.get('roteiro', '?')} · "
+            f"{int(item.get('tamanho') or 0) // 1024} KB"
+        )
+    return "\n".join(linhas)
+
+
+def tratar(numero: str, texto: str) -> str:
+    """Responde o menu e conduz até o vídeo entrar na fila."""
+    limpo = " ".join((texto or "").lower().split())
+    if limpo in {"oi", "olá", "ola", "menu", "bom dia", "boa tarde", "boa noite", "start"}:
+        guardar_passo(numero, "menu")
+        return MENU
+
+    guardado = passo_de(numero)
+    if not guardado:
+        return f"Não entendi. {MENU}"
+    passo, dados = guardado
+
+    if passo == "menu":
+        if limpo.startswith("1"):
+            guardar_passo(numero, "quando")
+            return "Publicar agora ou entrar na fila?\n1 agora\n2 entrar na fila"
+        if limpo.startswith("2"):
+            guardar_passo(numero, "menu")
+            return f"{resumo_fila()}\n\n{MENU}"
+        if limpo.startswith("3"):
+            guardar_passo(numero, "menu")
+            return f"Robô de pé. {resumo_fila()}\n\n{MENU}"
+        if limpo.startswith("4"):
+            guardar_passo(numero, "menu")
+            return "Anotado. O Dr. John te chama aqui mesmo.\n\n" + MENU
+        return f"Escolhe pelo número.\n{MENU}"
+
+    if passo == "quando":
+        if limpo.startswith("1"):
+            guardar_passo(numero, "video", {"quando": "agora"})
+            return "Manda o vídeo que eu publico assim que estiver cortado."
+        if limpo.startswith("2"):
+            guardar_passo(numero, "video", {"quando": "fila"})
+            return "Manda o vídeo. Ele entra na fila e eu te aviso quando sair."
+        return "1 agora ou 2 entrar na fila?"
+
+    if passo == "legenda":
+        if limpo.startswith("1"):
+            guardar_passo(numero, "serie", {**dados, "roteiro": "escrever"})
+            return "Qual série? " + ", ".join(SERIES)
+        if limpo.startswith("2"):
+            guardar_passo(numero, "serie", {**dados, "roteiro": "pronto"})
+            return "Qual série? " + ", ".join(SERIES)
+        return "1 escrever o roteiro ou 2 pegar um roteiro pronto?"
+
+    if passo == "serie":
+        serie = next((s for s in SERIES if s in limpo), "")
+        if not serie:
+            return "Não achei essa série. " + ", ".join(SERIES)
+        registro = registrar(numero, dados, serie)
+        limpar_passo(numero)
+        if not registro:
+            return "Perdi o vídeo no caminho. Manda de novo, por favor."
+        return (
+            f"Guardado: {serie}, roteiro {registro['roteiro']}, "
+            f"{registro['tamanho'] // 1024} KB no cofre.\n"
+            "O corte entra na fila e eu te aviso quando sair."
+        )
+
+    return MENU
+
+
+def receber_video(numero: str, media_id: str, legenda: str = "") -> str:
+    """Chegou vídeo do dono: guarda o arquivo e pede a escolha de legenda."""
+    guardado = passo_de(numero)
+    dados = guardado[1] if guardado and guardado[0] == "video" else {"quando": "fila"}
+    bytes_do_video = baixar_video(media_id)
+    if not bytes_do_video:
+        return "Não consegui baixar o vídeo. Tenta mandar de novo."
+    nome = f"{PASTA_VIDEOS}/{uuid.uuid4().hex[:12]}.mp4"
+    caminho = posts.subir_bytes(nome, bytes_do_video, "video/mp4")
+    guardar_passo(
+        numero,
+        "legenda",
+        {**dados, "arquivo": caminho or nome, "tamanho": len(bytes_do_video), "legenda": legenda[:200]},
+    )
+    return (
+        f"Vídeo recebido ({len(bytes_do_video) // 1024} KB).\n"
+        "Legenda: 1 escrever o roteiro ou 2 pegar um roteiro pronto?"
+    )
+
+
+def registrar(numero: str, dados: dict, serie: str) -> dict | None:
+    if not dados.get("arquivo"):
+        return None
+    itens = entradas()
+    registro = {
+        "id": uuid.uuid4().hex[:12],
+        "numero": _digitos(numero),
+        "serie": serie,
+        "roteiro": dados.get("roteiro", "pronto"),
+        "quando": dados.get("quando", "fila"),
+        "legenda": dados.get("legenda", ""),
+        "arquivo": dados.get("arquivo"),
+        "tamanho": int(dados.get("tamanho") or 0),
+        "situacao": "na fila",
+        "criado_em": _agora(),
+    }
+    itens.append(registro)
+    _gravar(itens)
+    return registro
+
+
+def ultimo_recado(numero: str, texto: str) -> str:
+    """Atalho para o aviso de publicação ir no mesmo canal."""
+    return texto

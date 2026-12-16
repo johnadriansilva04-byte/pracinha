@@ -531,7 +531,9 @@ CAPITULO = [
         "O Pracinha é uma sentinela de pesquisa autônoma. Ele fica de guarda no lugar de uma "
         "equipe: vigia as fontes, guarda o que importa, transforma em conteúdo e responde quem "
         "chega. Você não precisa estar junto — ele trabalha no seu computador, com o seu "
-        "WhatsApp e o seu perfil, inclusive quando você está dormindo.",
+        "perfil, e te avisa no seu WhatsApp, inclusive quando você está dormindo. O WhatsApp "
+        "é a sua linha direta com ele: você manda ordem e ele responde a você. Quem chega de "
+        "fora é atendido no Instagram, não no seu número.",
         "Não é chatbot. Chatbot espera pergunta. O Pracinha tem rotina: acorda, pesquisa, "
         "escreve, grava, publica, atende e anota o que aconteceu. Quando algo dá errado, ele "
         "avisa em vez de fingir que deu certo.",
@@ -545,6 +547,7 @@ CAPITULO = [
         "Publica no horário, todos os dias, sem você abrir o aplicativo.",
         "Responde comentário citando o autor e manda o material no direct.",
         "Leva a conversa até a vitrine e até a venda, com botão.",
+        "Te chama no WhatsApp quando termina, quando falha e quando precisa de decisão.",
         "Repõe roteiro quando a reserva baixa, para a série não parar no meio.",
         "Registra tudo: quem comentou, o que pediu e o que ficou sem resposta.",
     ]),
@@ -558,7 +561,8 @@ CAPITULO = [
     ("O que você precisa ter", [
         "Um computador simples, ligado e com internet. Não precisa ser máquina forte: precisa "
         "ficar ligado.",
-        "Uma conta de Instagram (ou WhatsApp Business) que vai ser a cara do Pracinha.",
+        "Uma conta de Instagram, que vai ser a cara do Pracinha, e um WhatsApp seu, que é "
+        "onde ele te avisa e recebe ordem.",
         "Um agente de inteligência artificial instalado — o manual ensina a baixar e configurar.",
         "Uns vinte minutos para a instalação, seguindo o manual, e paciência com a primeira "
         "semana: ele aprende a sua voz.",

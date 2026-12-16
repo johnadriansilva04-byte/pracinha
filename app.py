@@ -61,6 +61,7 @@ import seguranca
 import assunto as assuntos
 import inscricao
 import inventario
+import zap
 import vendas
 import vitrine
 from brain import generate_reply
@@ -2587,10 +2588,21 @@ async def whatsapp_webhook(request: Request) -> dict:
         for mudanca in entrada.get("changes") or []:
             valor = mudanca.get("value") or {}
             for mensagem in valor.get("messages") or []:
-                texto = ((mensagem.get("text") or {}).get("body") or "").strip()
-                if mensagem.get("type") != "text" or not texto:
-                    continue
-                await _tratar_whatsapp(texto, str(mensagem.get("from") or ""))
+                numero = str(mensagem.get("from") or "")
+                tipo = mensagem.get("type")
+                if tipo == "text":
+                    texto = ((mensagem.get("text") or {}).get("body") or "").strip()
+                    if not texto:
+                        continue
+                    if zap.autorizado(numero):
+                        await asyncio.to_thread(zap.enviar, numero, zap.tratar(numero, texto))
+                    else:
+                        await _tratar_whatsapp(texto, numero)
+                elif tipo == "video" and zap.autorizado(numero):
+                    midia = str((mensagem.get("video") or {}).get("id") or "")
+                    legenda = str((mensagem.get("video") or {}).get("caption") or "")
+                    recado = await asyncio.to_thread(zap.receber_video, numero, midia, legenda)
+                    await asyncio.to_thread(zap.enviar, numero, recado)
     return {"ok": True}
 
 

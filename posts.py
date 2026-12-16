@@ -409,3 +409,29 @@ def reordenar(post_id: str) -> str | None:
             return None
         _atualizar_sem_trava(post_id, status="fila", quando=novo, erro="")
         return novo
+
+
+def subir_bytes(objeto: str, dados: bytes, tipo: str = "application/octet-stream") -> str:
+    """Sobe um arquivo binário no cofre e devolve o caminho lógico."""
+    url, chave = _cofre()
+    if not url:
+        return ""
+    try:
+        resposta = httpx.post(
+            f"{url}/storage/v1/object/{COFRE}/{objeto}",
+            content=dados,
+            headers={
+                "apikey": chave,
+                "Authorization": f"Bearer {chave}",
+                "Content-Type": tipo,
+                "x-upsert": "true",
+            },
+            timeout=60,
+        )
+        if resposta.status_code >= 300:
+            print(f"[cofre] upload recusado: {resposta.status_code} {resposta.text[:160]}", flush=True)
+            return ""
+    except Exception as exc:
+        print(f"[cofre] falha no upload: {exc}", flush=True)
+        return ""
+    return objeto
