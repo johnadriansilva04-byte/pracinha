@@ -11,6 +11,7 @@ import artigos
 import inspecao
 import audios
 import tese as tese_completa
+import vendas
 import voz
 import musica
 import autor
@@ -178,6 +179,12 @@ async def _contexto_do_acervo(text: str) -> str:
         return ""
 
 
+FORMATO = (
+    "Formato da resposta no chat: no máximo três linhas curtas, uma ideia por linha. "
+    "Se for lista, comece a linha com hífen. Sem parágrafo grande, sem apresentação, sem despedida."
+)
+
+
 async def generate_reply(
     text: str,
     channel: str = "instagram",
@@ -202,6 +209,10 @@ async def generate_reply(
         system = f"{system}\n\n{dossie}"
     system = f"{system}\n\n{identidade.bloco()}"
     system = f"{system}\n\n{voz.VOZ}"
+    system = f"{system}\n\n{FORMATO}"
+    ofertas = vendas.ofertas()
+    if ofertas:
+        system = f"{system}\n\n{ofertas}"
     if emergencia.ativo():
         system = f"{system}\n\nMODO EMERGÊNCIA ATIVO. Responda com este texto, sem enfeitar:\n{emergencia.texto_emergencia()}"
     doutrina = tese_completa.contexto(text)

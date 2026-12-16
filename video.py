@@ -21,6 +21,7 @@ VOZ = "pt-BR-AntonioNeural"
 MINIMO = 18.0
 CENA_MINIMA = 3.2
 CTA = "Comente a frase da série"
+ASSINATURA = "Pracinha"
 
 
 def _ffmpeg() -> str:
@@ -50,9 +51,14 @@ PALETAS = (
 )
 
 
-def _cena(kicker: str, texto: str, rodape: str, estilo: int = 0, semente: int = 0) -> bytes:
+def _cena(kicker: str, texto: str, rodape: str, estilo: int = 0, semente: int = 0, veu: bool = False) -> bytes:
+    """O cartão da cena. Com `veu`, sai transparente para ir por cima do filme."""
     cor = PALETAS[estilo % len(PALETAS)]
-    if cor.get("psico"):
+    if veu:
+        imagem = Image.new("RGBA", (LARGURA, ALTURA), (0, 0, 0, 0))
+        desenho = ImageDraw.Draw(imagem)
+        cor = {"fundo": None, "borda": "#ffffff", "kicker": "#b6ffd2", "texto": "#ffffff", "rodape": "#eaf3ec"}
+    elif cor.get("psico"):
         imagem = fundo.psicodelico(LARGURA, ALTURA, semente, veu=0.72)
     else:
         imagem = Image.new("RGB", (LARGURA, ALTURA), cor["fundo"])
@@ -71,9 +77,17 @@ def _cena(kicker: str, texto: str, rodape: str, estilo: int = 0, semente: int = 
 
     if cor.get("psico"):
         # fundo colorido atrapalha a leitura: um véu escuro desfocado atrás do texto
-        veu = Image.new("L", (LARGURA, ALTURA), 0)
-        ImageDraw.Draw(veu).rectangle([40, y - 50, LARGURA - 40, y + altura_linha * len(linhas) + 50], fill=205)
-        imagem = Image.composite(Image.new("RGB", (LARGURA, ALTURA), (8, 11, 14)), imagem, veu.filter(ImageFilter.GaussianBlur(30)))
+        mascara = Image.new("L", (LARGURA, ALTURA), 0)
+        ImageDraw.Draw(mascara).rectangle([40, y - 50, LARGURA - 40, y + altura_linha * len(linhas) + 50], fill=205)
+        imagem = Image.composite(Image.new("RGB", (LARGURA, ALTURA), (8, 11, 14)), imagem, mascara.filter(ImageFilter.GaussianBlur(30)))
+        desenho = ImageDraw.Draw(imagem)
+    elif veu:
+        # o filme passa por baixo: faixa escura atrás do texto para o olho não brigar com a imagem
+        faixa = Image.new("RGBA", (LARGURA, ALTURA), (0, 0, 0, 0))
+        ImageDraw.Draw(faixa).rectangle(
+            [0, max(0, y - 70), LARGURA, min(ALTURA, y + altura_linha * len(linhas) + 70)], fill=(6, 9, 12, 175)
+        )
+        imagem = Image.alpha_composite(imagem, faixa)
         desenho = ImageDraw.Draw(imagem)
 
     desenho.rectangle([30, 30, LARGURA - 30, ALTURA - 30], outline=cor["borda"], width=4)
@@ -208,6 +222,48 @@ def montar_piloto(serie: str, destino: Path, voz: bool = True, estilo: int = 0) 
     return _gravar_cenas(cenas, destino, voz, estilo, series.bordao(serie), serie)
 
 
+def _bruto(pasta: Path, indice: int, duracao: float, semente: int) -> Path | None:
+    """Pedaço curto de filme real, em 9:16, para a narração correr por cima.
+
+    Não precisa da imagem inteira: cinco a dez segundos já dão movimento e cara de
+    documento. O ffmpeg busca só o trecho, sem baixar o filme.
+    """
+    import random
+
+    import cinema
+
+    filmes = list(cinema.FILMES)
+    if not filmes:
+        return None
+    sorte = random.Random(semente)
+    filme = filmes[sorte.randrange(len(filmes))]
+    try:
+        endereco, total = cinema.dados_do_arquivo(filme)
+    except Exception as exc:
+        print(f"[video] sem filme para o fundo: {exc}", flush=True)
+        return None
+    if not total or total < duracao + 10:
+        return None
+    inicio = sorte.uniform(5.0, max(6.0, total - duracao - 5.0))
+    saida = pasta / f"bruto{indice}.mp4"
+    try:
+        _rodar(
+            [
+                "-ss", f"{inicio:.1f}", "-i", endereco, "-t", f"{duracao:.2f}",
+                "-vf", (
+                    f"scale={LARGURA}:{ALTURA}:force_original_aspect_ratio=increase,"
+                    f"crop={LARGURA}:{ALTURA},fps={FPS},format=yuv420p"
+                ),
+                "-an", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30",
+                "-threads", "1", str(saida),
+            ]
+        )
+    except Exception as exc:
+        print(f"[video] trecho de filme falhou: {exc}", flush=True)
+        return None
+    return saida
+
+
 def _gravar_cenas(
     cenas: list[tuple[str, str]], destino: Path, voz: bool, estilo: int, bordao: str, vinheta_serie: str
 ) -> Path:
@@ -231,18 +287,36 @@ def _gravar_cenas(
 
         pedacos = []
         for indice, ((kicker, texto), duracao) in enumerate(zip(cenas, duracoes), start=1):
-            imagem = pasta / f"cena{indice}.png"
-            imagem.write_bytes(_cena(kicker, texto, bordao or kicker, estilo + indice, estilo * 13 + indice))
             pedaco = pasta / f"cena{indice}.mp4"
-            quadros = int(duracao * FPS)
-            _rodar(
-                [
-                    "-loop", "1", "-i", str(imagem), "-t", f"{duracao:.2f}",
-                    "-vf", f"zoompan=z='min(zoom+0.0005,1.07)':d={quadros}:s={LARGURA}x{ALTURA}:fps={FPS},format=yuv420p",
-                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30",
-                    "-threads", "1", str(pedaco),
-                ]
-            )
+            # a primeira e a última cena fecham no cartão; o miolo mostra o documento em movimento
+            bruto = None
+            if 1 < indice < len(cenas):
+                bruto = _bruto(pasta, indice, duracao, estilo * 31 + indice)
+            if bruto is not None:
+                camada = pasta / f"cena{indice}.png"
+                camada.write_bytes(
+                    _cena(kicker, texto, ASSINATURA, estilo + indice, estilo * 13 + indice, veu=True)
+                )
+                _rodar(
+                    [
+                        "-i", str(bruto), "-i", str(camada),
+                        "-filter_complex", "[0:v][1:v]overlay=0:0,format=yuv420p",
+                        "-t", f"{duracao:.2f}", "-c:v", "libx264", "-preset", "ultrafast",
+                        "-crf", "30", "-threads", "1", str(pedaco),
+                    ]
+                )
+            else:
+                imagem = pasta / f"cena{indice}.png"
+                imagem.write_bytes(_cena(kicker, texto, ASSINATURA, estilo + indice, estilo * 13 + indice))
+                quadros = int(duracao * FPS)
+                _rodar(
+                    [
+                        "-loop", "1", "-i", str(imagem), "-t", f"{duracao:.2f}",
+                        "-vf", f"zoompan=z='min(zoom+0.0005,1.07)':d={quadros}:s={LARGURA}x{ALTURA}:fps={FPS},format=yuv420p",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30",
+                        "-threads", "1", str(pedaco),
+                    ]
+                )
             pedacos.append(pedaco)
 
         lista = pasta / "lista.txt"

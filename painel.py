@@ -187,6 +187,7 @@ async def resumo() -> dict:
             receita += float(linha.get("valor") or 0)
         except (TypeError, ValueError):
             continue
+    inscritos = len(await _linhas("leads", {"select": "contato", "motivo": "eq.inscricao", "limit": "1000"}) or [])
     respostas = await raio_x()
     return {
         "bot": "pausado" if pausado() else "ativo",
@@ -197,6 +198,7 @@ async def resumo() -> dict:
         "pessoas": len(lista),
         "ultima": lista[0]["quando"] if lista else "",
         "leads": leads,
+        "inscritos": inscritos,
         "compras": compras,
         "receita": round(receita, 2),
         "conversao": round(100 * compras / leads) if leads and compras else 0,

@@ -537,3 +537,21 @@ def test_senha_certa_entra_mesmo_com_o_freio_estourado(client, monkeypatch):
         assert resposta.headers["location"] == "/painel"
     finally:
         app_module.TENTATIVAS.clear()
+
+
+def test_pedido_de_inscricao_recebe_o_formulario_sem_chamar_o_modelo(client, graph_calls, monkeypatch):
+    fake_brain(monkeypatch, ["o modelo não devia ser chamado"])
+    client.post("/webhook", json=dm_payload(mid="mid.insc", text="quero receber os posts todo dia"))
+    assert len(graph_calls) == 1
+    texto = json.loads(graph_calls[0].content)["message"]["text"]
+    assert "WhatsApp com DDD" in texto
+
+
+def test_inscricao_com_telefone_responde_que_entrou(client, graph_calls, monkeypatch, tmp_path):
+    import vendas
+
+    monkeypatch.setattr(vendas, "LEADS", tmp_path / "leads.jsonl")
+    client.post("/webhook", json=dm_payload(mid="mid.insc2", text="me inscreve: Ana, 48 98888-1122"))
+    assert len(graph_calls) == 1
+    texto = json.loads(graph_calls[0].content)["message"]["text"]
+    assert "entrou na lista" in texto

@@ -23,13 +23,16 @@ def detecta_intencao(texto: str) -> bool:
     return any(palavra in baixo for palavra in INTENCOES)
 
 
-def bloco_oferta() -> str:
+OFERTAS = (
+    ("OFFER_KIT", "Manual analítico do Método Pracinha (método + checklist + modelo de dossiê)"),
+    ("OFFER_AUDITORIA", "Auditoria documental (organização da trajetória em A/B¹/B₂/D)"),
+    ("OFFER_BOT", "Atendimento automático para advogados e coletivos"),
+)
+
+
+def _itens() -> list[str]:
     itens = []
-    for chave, rotulo in (
-        ("OFFER_KIT", "Manual analítico do Método Pracinha (método + checklist + modelo de dossiê)"),
-        ("OFFER_AUDITORIA", "Auditoria documental (organização da trajetória em A/B¹/B₂/D)"),
-        ("OFFER_BOT", "Atendimento automático para advogados e coletivos"),
-    ):
+    for chave, rotulo in OFERTAS:
         nome = os.environ.get(f"{chave}_NOME") or rotulo
         preco = os.environ.get(f"{chave}_PRECO")
         if not preco and chave == "OFFER_KIT" and pagamento.preco() > 0:
@@ -40,6 +43,19 @@ def bloco_oferta() -> str:
             if link:
                 linha += f" — {link}"
             itens.append(linha)
+    return itens
+
+
+def ofertas() -> str:
+    """O que a casa vende, para o chat saber responder sem inventar."""
+    itens = _itens()
+    if not itens:
+        return ""
+    return "O que a casa oferece hoje (só estes itens e só estes preços):\n" + "\n".join(itens)
+
+
+def bloco_oferta() -> str:
+    itens = _itens()
 
     if not itens:
         return (

@@ -145,6 +145,50 @@ async def cortar(request: Request) -> dict:
     return resultado
 
 
+def _montar_reel(texto: dict, pedido: dict) -> str:
+    """Grava o reel aqui: o Render do bot não tem memória para isso."""
+    import video
+
+    with tempfile.TemporaryDirectory() as pasta:
+        arquivo = Path(pasta) / "reel.mp4"
+        if pedido.get("piloto"):
+            video.montar_piloto(
+                str(pedido.get("serie") or ""), arquivo, bool(pedido.get("voz", True)), int(pedido.get("estilo") or 0)
+            )
+            return questao._subir(arquivo.read_bytes(), "mp4", "video/mp4")
+        video.montar(
+            texto,
+            arquivo,
+            bool(pedido.get("voz", True)),
+            int(pedido.get("estilo") or 0),
+            int(pedido.get("edicao") or 1),
+            str(pedido.get("kicker") or ""),
+            str(pedido.get("bordao") or ""),
+            str(pedido.get("serie") or ""),
+            bool(pedido.get("final")),
+        )
+        return questao._subir(arquivo.read_bytes(), "mp4", "video/mp4")
+
+
+@app.post("/reel")
+async def reel(request: Request) -> dict:
+    """Recebe o texto do episódio e devolve o endereço do reel pronto."""
+    dados = await request.json()
+    if not _chave_ok(str(dados.get("chave") or "")):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    texto = dados.get("texto")
+    if not dados.get("piloto"):
+        if not isinstance(texto, dict) or not str(texto.get("pergunta") or "").strip():
+            raise HTTPException(status_code=422, detail="sem pergunta para gravar")
+    try:
+        endereco = await asyncio.to_thread(_montar_reel, texto, dados)
+    except Exception as exc:
+        print(f"[reel] falhou: {exc}", flush=True)
+        return {"ok": False, "erro": str(exc)[:300]}
+    print(f"[reel] pronto: {endereco}", flush=True)
+    return {"ok": True, "video": endereco}
+
+
 @app.get("/trabalhar")
 @app.post("/trabalhar")
 async def trabalhar(request: Request) -> dict:

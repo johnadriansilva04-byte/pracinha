@@ -104,3 +104,14 @@ def test_monta_mp4_com_voz(reel_curto, tmp_path, monkeypatch):
         [imageio_ffmpeg.get_ffmpeg_exe(), "-i", str(destino)], capture_output=True, text=True
     ).stderr
     assert "Audio: aac" in saida
+
+
+def test_a_cena_assina_pracinha_por_cima_do_filme():
+    import io
+
+    from PIL import Image
+
+    imagem = Image.open(io.BytesIO(video._cena("Cinema de arquivo", "O que o filme mostra?", video.ASSINATURA, 1, 2, veu=True)))
+    assert imagem.mode == "RGBA"
+    assert imagem.size == (video.LARGURA, video.ALTURA)
+    assert video.ASSINATURA == "Pracinha"

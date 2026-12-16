@@ -57,6 +57,7 @@ import questao
 import series
 import pesquisa
 import seguranca
+import inscricao
 import vendas
 from brain import generate_reply
 
@@ -935,7 +936,7 @@ async def _handle_message(event: dict, platform: str, send) -> None:
     extra = []
     if resposta_story:
         extra.append("Esta mensagem é uma resposta a um story. Reconheça isso em meia frase e siga a conversa.")
-    if vendas.detecta_intencao(text):
+    if vendas.detecta_intencao(text) and not inscricao.quer_entrar(text):
         brio.encerrar(sender)
         extra.append(vendas.bloco_oferta())
         extra.append(
@@ -958,6 +959,8 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         reply = contato.resposta_identidade()
     elif contato.saudacao(text):
         reply = contato.resposta_saudacao()
+    elif inscricao.quer_entrar(text):
+        reply = inscricao.guardar(platform, sender, text)
     elif fluxo:
         await _abrir_fluxo(platform, sender, fluxo)
         _seen_mids.append(key)

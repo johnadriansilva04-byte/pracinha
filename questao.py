@@ -425,11 +425,11 @@ async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "")
     edicao = _edicao(serie)
     kicker = series.dados(serie)["kicker"]
     url = ""
-    if com_video and not _video_so_no_worker():
+    if com_video:
         try:
-            url = await _video(texto, estilo, edicao, kicker, series.bordao(serie), serie)
+            url = await _video_no_motor(texto, estilo, edicao, kicker, series.bordao(serie), serie)
         except Exception as exc:
-            print(f"[video] sem folga para gravar o reel: {exc}", flush=True)
+            print(f"[video] o motor não gravou o reel: {exc}", flush=True)
     if not url:
         png = _card(texto["pergunta"], kicker=kicker, estilo=estilo, edicao=edicao)
         url = _subir(png)
@@ -451,6 +451,44 @@ async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "")
 def _video_so_no_worker() -> bool:
     """O Render pequeno não aguenta renderizar: quem monta vídeo é o serviço de cortes."""
     return (os.environ.get("VIDEO_NO_APP") or "").strip() == "1"
+
+
+async def _video_no_motor(
+    texto: dict,
+    estilo: int = 0,
+    edicao: int = 1,
+    kicker: str = KICKER,
+    bordao: str = "",
+    serie: str = "",
+    final: bool = False,
+    piloto: bool = False,
+) -> str:
+    """Quem grava é o serviço de cortes; aqui só se pede e se recebe o endereço."""
+    import httpx
+
+    endereco = (os.environ.get("CORTES_URL") or "").strip().rstrip("/")
+    chave = (os.environ.get("CORTES_CHAVE") or os.environ.get("PAINEL_SENHA") or "").strip()
+    if not (endereco and chave):
+        raise RuntimeError("sem CORTES_URL/CORTES_CHAVE")
+    pedido = {
+        "chave": chave,
+        "texto": texto,
+        "estilo": estilo,
+        "edicao": edicao,
+        "kicker": kicker,
+        "bordao": bordao,
+        "serie": serie,
+        "final": final,
+        "piloto": piloto,
+    }
+    async with httpx.AsyncClient(timeout=600) as http:
+        resposta = await http.post(f"{endereco}/reel", json=pedido)
+    if resposta.status_code >= 300:
+        raise RuntimeError(f"motor recusou: {resposta.status_code} {resposta.text[:120]}")
+    dados = resposta.json()
+    if not dados.get("ok") or not dados.get("video"):
+        raise RuntimeError(dados.get("erro") or "motor não devolveu vídeo")
+    return dados["video"]
 
 
 async def _video(
@@ -574,9 +612,13 @@ async def do_piloto(serie: str) -> dict | None:
         return None
     piloto = series.piloto(serie)
     legenda = "\n".join([piloto["titulo"], "", *piloto["linhas"], "", series.dados(serie)["cta"]])
-    if series.dados(serie)["video"] and not _video_so_no_worker():
-        url = await _video_piloto(serie, len(posts.publicados()) % len(ESTILOS))
-    else:
+    url = ""
+    if series.dados(serie)["video"]:
+        try:
+            url = await _video_no_motor({}, serie=serie, piloto=True, estilo=len(posts.publicados()) % len(ESTILOS))
+        except Exception as exc:
+            print(f"[video] o motor não gravou o piloto: {exc}", flush=True)
+    if not url:
         png = _card(
             piloto["titulo"],
             kicker=series.dados(serie)["kicker"],
