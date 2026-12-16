@@ -46,12 +46,12 @@ async def _pela_cloud_api(texto: str) -> bool:
     return True
 
 
-async def mandar_midia(link: str, legenda: str = "", tipo: str = "video") -> bool:
+async def mandar_midia(link: str, legenda: str = "", tipo: str = "video") -> str:
     """Manda o vídeo ou a foto publicada no zap, com a legenda do post."""
     telefone_id = (os.environ.get("WA_PHONE_ID") or "").strip()
     token = (os.environ.get("WA_TOKEN") or "").strip()
     if not (telefone_id and token and link):
-        return False
+        return ""
     try:
         async with httpx.AsyncClient(timeout=30) as http:
             resposta = await http.post(
@@ -66,11 +66,11 @@ async def mandar_midia(link: str, legenda: str = "", tipo: str = "video") -> boo
             )
     except Exception as exc:
         print(f"[alerta] mídia não saiu: {exc}", flush=True)
-        return False
+        return ""
     if resposta.status_code >= 300:
         print(f"[alerta] mídia recusada {resposta.status_code}: {resposta.text[:200]}", flush=True)
-        return False
-    return True
+        return ""
+    return "cloud_api"
 
 
 async def _pelo_callmebot(texto: str) -> bool:
@@ -100,22 +100,22 @@ async def _pelo_webhook(texto: str) -> bool:
 _ultimo: dict[str, float] = {}
 
 
-async def mandar(titulo: str, detalhe: str = "", chave: str = "geral", dica: str = "") -> bool:
+async def mandar(titulo: str, detalhe: str = "", chave: str = "geral", dica: str = "") -> str:
     """Tenta WhatsApp (Cloud API, depois CallMeBot) e por fim o webhook. Evita repetir."""
     agora = time.time()
     if agora - _ultimo.get(chave, 0) < ESPERA:
-        return False
+        return ""
     _ultimo[chave] = agora
 
     texto = _texto(titulo, detalhe, dica)
     for transporte in (_pela_cloud_api, _pelo_callmebot, _pelo_webhook):
         try:
             if await transporte(texto):
-                return True
+                return transporte.__name__.replace("_pelo_", "")
         except Exception as exc:  # transporte fora do ar não pode derrubar o atendimento
             print(f"[alerta] {transporte.__name__} falhou: {exc}", flush=True)
     print(f"[alerta] nenhum canal configurado para: {texto[:200]}", flush=True)
-    return False
+    return ""
 
 
 async def testar() -> dict:

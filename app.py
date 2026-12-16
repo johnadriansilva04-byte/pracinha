@@ -583,26 +583,26 @@ async def _avisar_publicado(item: dict, canais: list[str]) -> str:
     legenda = (item.get("legenda") or "").strip()
     link = item.get("imagem") or ""
     tipo = "video" if link.lower().endswith((".mp4", ".mov")) else "image"
-    enviado = await alerta.mandar_midia(link, legenda, tipo)
-    if enviado:
-        _liberar_espaco(item, link)
+    canal = await alerta.mandar_midia(link, legenda, tipo)
+    if canal:
+        _liberar_espaco(item, link, canal)
         return "midia"
     serie = series.dados(item.get("serie") or "questao")["kicker"]
-    enviado = await alerta.mandar(
+    canal = await alerta.mandar(
         "Saiu na rua.",
         f"Onde: {', '.join(canais)}\nSérie: {serie}\n\n{legenda[:600]}",
         chave=f"publicado:{item.get('id')}",
         dica=f"O arquivo está aqui: {link}",
     )
-    if enviado:
-        _liberar_espaco(item, link)
-    return "texto" if enviado else "nada"
+    if canal:
+        _liberar_espaco(item, link, canal)
+    return "texto" if canal else "nada"
 
 
-def _liberar_espaco(item: dict, link: str) -> None:
+def _liberar_espaco(item: dict, link: str, canal: str = "") -> None:
     """Marcado para limpeza: o arquivo sai do servidor depois que as redes terminam de baixar."""
     if nuvem.nome_do_link(link):
-        posts.atualizar_publicado(item["id"], avisado=True)
+        posts.atualizar_publicado(item["id"], avisado=True, avisado_por=canal)
 
 
 def _limpar_publicados(minutos: int = 15) -> int:
