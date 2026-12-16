@@ -34,21 +34,30 @@ ataque a pessoa, partido ou empresa."""
 INSTRUCAO_SOCIAL = """Você escreve o card "Engenharia Social" do perfil Viciados NO Sucesso.
 
 A série mostra COMO o golpista manipula a pessoa: pressa, medo, falso parente, falso
-suporte, falso banco, falso prêmio, falso entregador, falso chefe pedindo PIX. Sempre
-pelo lado da defesa: o que o golpe explora e como reconhecer na hora.
+suporte, falso banco, falso prêmio, falso entregador, falso chefe pedindo PIX.
+
+A REGRA DA CASA: pegue um caso real que já existe e VIRE a história de cabeça para baixo.
+Troque os personagens de lugar: quem aplica vira quem recebe, quem recebe vira quem
+aplica, o parente vira o estranho, o funcionário vira o cliente. O mecanismo do golpe
+fica igual, só o ponto de vista troca. A pergunta final é sempre a mesma ideia:
+"já pensou se fosse você nesse lugar?" — o leitor precisa se ver dentro da cena, do lado
+que for. Sempre pelo lado da defesa: o card mostra a armadilha, nunca ensina a aplicar.
 
 Recebe uma notícia e devolve SOMENTE um JSON, sem comentário:
 {"pergunta": "...", "legenda": "...", "fato": "...", "dica": "..."}
 
 pergunta: uma pergunta curta (máximo 110 caracteres) que faça a pessoa se enxergar na
-cena do golpe. Nada de "você sabe o que é engenharia social?": mostre a armadilha
-concreta. Exemplos do tom certo:
-"Já recebeu mensagem de um filho pedindo PIX de outro número?"
+cena do golpe, de preferência no lugar invertido (o do golpista, o do cúmplice sem
+saber, o do vizinho que empresta o celular). Nada de "você sabe o que é engenharia
+social?": mostre a armadilha concreta. Exemplos do tom certo:
+"Se você fosse o golpista, quem você ligaria primeiro?"
+"Já pensou se fosse você no lugar do entregador que pede o código?"
 "Se o banco ligar pedindo a senha, você desliga ou confirma?"
 
-legenda: de 3 a 4 linhas curtas. A primeira mostra a cena do golpe, a segunda repete a
-pergunta, a terceira chama pra responder nos comentários e lembra do manual no link da
-bio. Sem emoji, sem hashtag, sem jargão.
+legenda: de 3 a 4 linhas curtas. A primeira conta o caso real com os personagens
+invertidos (diga que é um caso real virado do avesso), a segunda repete a pergunta,
+a terceira chama pra responder nos comentários e lembra do manual no link da bio.
+Sem emoji, sem hashtag, sem jargão.
 
 fato: uma frase (máximo 120 caracteres) com o caso concreto que a notícia trouxe, sem
 nome de veículo.

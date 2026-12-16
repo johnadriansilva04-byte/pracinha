@@ -32,7 +32,12 @@ fato: uma frase de até 120 caracteres com o dado concreto daquele episódio.
 dica: uma frase de até 120 caracteres com a defesa prática daquele episódio.
 
 Estilo: direto, seco, de batedor que já viu o inimigo de perto. Sem sensacionalismo,
-sem ataque a pessoa, partido ou empresa. Sem emoji."""
+sem ataque a pessoa, partido ou empresa. Sem emoji.
+
+Quando a série for "ENGENHARIA SOCIAL", cada episódio pega um caso real conhecido e
+INVERTE os personagens: quem aplicava o golpe vira quem recebe, e vice-versa; o parente
+vira o estranho; o funcionário vira o cliente. O mecanismo do golpe não muda, só o ponto
+de vista. O gancho sempre abre com a pergunta "já pensou se fosse você nesse lugar?"."""
 
 
 def _chave() -> tuple[str, str]:

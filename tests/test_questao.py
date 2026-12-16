@@ -262,3 +262,16 @@ def test_legenda_do_post_chama_a_palavra_da_serie(monkeypatch, fila_limpa):
 
     pronto = asyncio.run(questao.gerar(serie="social"))
     assert pronto["legenda"].endswith("Comente a frase da série: Pressa é o cheiro do golpe.")
+
+
+def test_engenharia_social_inverte_os_personagens():
+    import series
+
+    instrucao = series.dados("social")["instrucao"]
+    assert "VIRE a história" in instrucao
+    assert "já pensou se fosse você nesse lugar" in instrucao
+    assert "invertid" in instrucao
+
+    import temporada
+
+    assert "INVERTE os personagens" in temporada.PLANO
