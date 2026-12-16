@@ -494,3 +494,14 @@ def test_criar_post_pelo_painel_aceita_a_serie(client_posts, fila):
     )
     assert r.status_code == 200
     assert r.json()["post"]["serie"] == "cinema"
+
+
+def test_trocar_o_arquivo_do_post_na_fila(client_posts, fila):
+    posts.agendar("https://x.test/velho.mp4", "legenda", serie="cinema")
+    alvo = posts.listar()[0]
+    r = client_posts.post(
+        "/painel/posts/acao?chave=segredo",
+        json={"id": alvo["id"], "acao": "trocar", "imagem": "https://x.test/novo.mp4"},
+    )
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert posts.por_id(alvo["id"])["imagem"] == "https://x.test/novo.mp4"

@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw
 
 import fundo
 import questao
+import vinheta
 
 LARGURA, ALTURA = 720, 1280
 FPS = 30
@@ -125,6 +126,7 @@ def montar(
     edicao: int = 1,
     kicker: str = "A questão do dia",
     bordao: str = "",
+    vinheta_serie: str = "",
 ) -> Path:
     # O Render free tem 512 MB: sem folga o processo é morto no meio da gravação.
     if _memoria_livre_mb() < 220:
@@ -177,4 +179,8 @@ def montar(
             )
         else:
             _rodar(["-i", str(mudo), "-c", "copy", str(destino)])
+    if vinheta_serie:
+        com_vinheta = destino.with_name(destino.stem + "-vinheta.mp4")
+        vinheta.aplicar(destino, vinheta_serie, com_vinheta)
+        destino = com_vinheta
     return destino

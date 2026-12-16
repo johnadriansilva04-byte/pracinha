@@ -14,9 +14,11 @@ from fastapi import FastAPI, HTTPException, Request
 
 import cinema
 import cortes
+import narracao
 import posts
 import questao
 import series
+import vinheta
 
 app = FastAPI(title="Pracinha — cortes")
 
@@ -73,8 +75,11 @@ def _processar(pedido: dict) -> dict:
     with tempfile.TemporaryDirectory() as pasta:
         origem = Path(pasta) / "filme.mp4"
         cinema.baixar(filme, origem)
-        corte = cortar_em_vertical(origem, Path(pasta) / "corte.mp4", int(pedido.get("duracao") or 45))
-        url = questao._subir(corte.read_bytes(), "mp4", "video/mp4")
+        segundos = int(pedido.get("duracao") or 45)
+        corte = cortar_em_vertical(origem, Path(pasta) / "corte.mp4", segundos)
+        narrado = narracao.narrar(filme, corte, Path(pasta) / "corte-narrado.mp4", segundos)
+        final = vinheta.aplicar(narrado, "cinema", Path(pasta) / "corte-com-vinheta.mp4")
+        url = questao._subir(final.read_bytes(), "mp4", "video/mp4")
     episodio = questao._edicao("cinema")
     cortes.concluir(pedido["id"], url, cinema.legenda(filme, episodio, series.dados("cinema")["cta"]))
     cinema.marcar_usado(filme)

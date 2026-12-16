@@ -356,7 +356,7 @@ async def gerar(com_video: bool = False, serie: str = "questao") -> dict:
     edicao = _edicao(serie)
     kicker = series.dados(serie)["kicker"]
     if com_video:
-        url = await _video(texto, estilo, edicao, kicker, series.bordao(serie))
+        url = await _video(texto, estilo, edicao, kicker, series.bordao(serie), serie)
     else:
         png = _card(texto["pergunta"], kicker=kicker, estilo=estilo, edicao=edicao)
         url = _subir(png)
@@ -375,7 +375,9 @@ async def gerar(com_video: bool = False, serie: str = "questao") -> dict:
     }
 
 
-async def _video(texto: dict, estilo: int = 0, edicao: int = 1, kicker: str = KICKER, bordao: str = "") -> str:
+async def _video(
+    texto: dict, estilo: int = 0, edicao: int = 1, kicker: str = KICKER, bordao: str = "", serie: str = ""
+) -> str:
     import asyncio
     import tempfile
     from pathlib import Path
@@ -384,7 +386,9 @@ async def _video(texto: dict, estilo: int = 0, edicao: int = 1, kicker: str = KI
 
     with tempfile.TemporaryDirectory() as pasta:
         arquivo = Path(pasta) / "reel.mp4"
-        await asyncio.to_thread(video.montar, texto, arquivo, True, estilo, edicao, kicker, bordao)
+        await asyncio.to_thread(
+            video.montar, texto, arquivo, True, estilo, edicao, kicker, bordao, serie
+        )
         return _subir(arquivo.read_bytes(), "mp4", "video/mp4")
 
 
@@ -515,7 +519,7 @@ async def gerar_temporada(
         }
         estilo = (len(posts.publicados()) + indice) % len(ESTILOS)
         if com_video:
-            url = await _video(texto, estilo, ep["ep"], kicker, series.bordao(serie))
+            url = await _video(texto, estilo, ep["ep"], kicker, series.bordao(serie), serie)
         else:
             png = _card(ep["pergunta"], kicker=kicker, estilo=estilo, edicao=ep["ep"], rodape=series.bordao(serie))
             url = _subir(png)

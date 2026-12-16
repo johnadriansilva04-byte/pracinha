@@ -1389,6 +1389,11 @@ async def painel_acao_post(request: Request) -> dict:
         novo = posts.reordenar(post_id)
         if novo is None:
             return {"ok": False, "erro": "nenhum horário livre"}
+    elif acao == "trocar":
+        imagem = (dados.get("imagem") or "").strip()
+        if not imagem.startswith(("http://", "https://")):
+            return {"ok": False, "erro": "informa a URL nova do arquivo"}
+        posts._atualizar(post_id, imagem=imagem, tentativas=0, erro="")
     elif acao == "remarcar":
         quando = (dados.get("quando") or "").strip()
         if not quando:
