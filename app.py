@@ -108,9 +108,14 @@ _http = httpx.AsyncClient(timeout=15)
 async def lifespan(_: FastAPI):
     _esperando_zap.update(_ler_zap())
     tarefa = asyncio.create_task(_loop_agenda())
+    relogio = None
+    if (os.environ.get("TICK_LOCAL") or "0").strip() == "1":
+        relogio = asyncio.create_task(_relogio_de_casa())
     await configurar_menu()
     yield
     tarefa.cancel()
+    if relogio:
+        relogio.cancel()
     await _http.aclose()
 
 
@@ -1448,6 +1453,12 @@ async def tique_posts(request: Request) -> dict:
         raise HTTPException(status_code=503, detail="configure POSTS_SEGREDO para o tique funcionar")
     if not hmac.compare_digest(chave, esperada):
         raise HTTPException(status_code=403, detail="chave invalida")
+    await _tique()
+    return {"ok": True, "pendentes": len(posts.pendentes())}
+
+
+async def _tique() -> None:
+    """A roda do dia: monta os episódios do horário e publica o que venceu."""
     for slot in arco.slots():
         asyncio.create_task(_questao_do_dia(slot["serie"], slot["hora"]))
     for hora in comercial.HORARIOS:
@@ -1457,7 +1468,16 @@ async def tique_posts(request: Request) -> dict:
         asyncio.create_task(asyncio.to_thread(emergencia.publicar_agora))
         asyncio.create_task(_pedido_de_ajuda())
     await _processar_posts()
-    return {"ok": True, "pendentes": len(posts.pendentes())}
+
+
+async def _relogio_de_casa(intervalo: int = 300) -> None:
+    """Relógio interno: o cron de fora falha, e sem ele a grade para."""
+    while True:
+        await asyncio.sleep(intervalo)
+        try:
+            await _tique()
+        except Exception as exc:
+            print(f"[relogio] tique não rodou: {exc}", flush=True)
 
 
 async def _pedido_de_ajuda() -> None:
