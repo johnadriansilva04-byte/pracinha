@@ -408,6 +408,7 @@ main{padding:18px 16px 40px;max-width:1080px;margin:0 auto}
 h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:26px 0 10px;font-weight:600}
 h2:first-child{margin-top:4px}
 .grade{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:619px){.dock .atalho:not([data-aba="posts"]):not([data-aba="mais"]){display:none}}
 @media(min-width:680px){.grade{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:960px){.grade{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .cartao{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 15px}
@@ -611,12 +612,12 @@ function ico(nome) {
 // [aba, título, linha de contexto, alerta, principal]
 // Principal fica na tela inicial; o resto vive na aba "Outros", cada um na própria aba.
 const ATALHOS = [
-  ['central', 'Comando', 'pausar, retomar, testar', 0, 1],
+  ['central', 'Comando', 'pausar, retomar, testar', 0, 0],
   ['conversas', 'Conversas', 'quem falou e o que pediu', 0, 1],
   ['chamados', 'Me responder', 'gente esperando o doutor', 1, 1],
-  ['presenca', 'Presença', 'conferência e ausência', 0, 1],
-  ['eugenia', 'Eugenia', 'o processo, episódio por episódio', 0, 1],
-  ['emergencia', 'Emergência', 'chaves e aviso público', 1, 1],
+  ['presenca', 'Presença', 'conferência e ausência', 0, 0],
+  ['eugenia', 'Eugenia', 'o processo, episódio por episódio', 0, 0],
+  ['emergencia', 'Emergência', 'chaves e aviso público', 1, 0],
   ['posts', 'Posts', 'o que vai ao ar e quando', 0, 0],
   ['agenda', 'Agenda', 'horários livres e marcados', 0, 0],
   ['raiox', 'Raio-x', 'números do dia', 0, 0],
@@ -628,7 +629,7 @@ const ATALHOS = [
 ];
 
 function cartaoDeAtalho(a) {
-  return '<a class="atalho' + (a[3] ? ' alerta' : '') + '" href="#' + a[0] + '" target="_blank" rel="noopener"' +
+  return '<a class="atalho' + (a[3] ? ' alerta' : '') + '" data-aba="' + a[0] + '" href="#' + a[0] + '" target="_blank" rel="noopener"' +
     ' title="' + a[1] + ': ' + a[2] + '">' +
     '<span class="seta">\u2197</span>' +
     '<span class="topo"><span class="ico">' + ico(a[0]) + '</span><b>' + a[1] + '</b></span>' +
@@ -636,12 +637,13 @@ function cartaoDeAtalho(a) {
 }
 
 function atalhos() {
+  const posts = ATALHOS.filter(function (a) { return a[0] === 'posts'; }).map(cartaoDeAtalho).join('');
   const principais = ATALHOS.filter(function (a) { return a[4]; }).map(cartaoDeAtalho).join('');
-  const outros = '<a class="atalho" href="#mais" title="Ver os outros: todas as outras opções">' +
+  const outros = '<a class="atalho" data-aba="mais" href="#mais" title="Ver os outros: todas as outras opções">' +
     '<span class="seta">\u2197</span>' +
     '<span class="topo"><span class="ico">' + ico('mais') + '</span><b>Ver os outros</b></span>' +
     '<span class="txt">todas as outras opções, cada uma na sua aba</span></a>';
-  return principais + outros;
+  return posts + principais + outros;
 }
 
 document.querySelectorAll('nav button').forEach(function (b) {
@@ -1483,14 +1485,15 @@ async function telaVideos() {
     '<button id="vit-soltar" type="button">soltar</button></div>' +
     '<textarea id="vit-ideia" rows="2" placeholder="a ideia: o que mostrar e em que ordem (uma frase por corte). Sem isso, ele faz sozinho." style="width:100%;margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;resize:vertical"></textarea>' +
     '<p id="vit-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p>' +
-    '<p class="previa" style="margin:10px 0 0">' + (vtResumo.prontos || 0) + ' prontos · ' +
-    (vtResumo.publicados || 0) + ' publicados · faltam ' + (vtResumo.faltam || 0) +
-    ' · cabem mais ' + (vt.cabem || 0) + ' cortes (' + (vtEspaco.livre_mb || 0) + ' MB livres)' +
-    (vt.tem_link ? '' : ' · sem link da vitrine') + '</p>' +
     '<details><summary>fila: ' + (vt.fila || []).length + '</summary><div class="lista">' + vtFila + '</div></details>' +
-    '<details><summary>por série</summary><div class="lista">' + vtSeries + '</div></details>' +
+    '<details><summary>por série</summary>' +
+    '<p class="previa" style="margin:6px 0">' + (vtResumo.prontos || 0) + ' prontos · ' +
+    (vtResumo.publicados || 0) + ' publicados · faltam ' + (vtResumo.faltam || 0) +
+    ' · cabem ' + (vt.cabem || 0) + ' cortes (' + (vtEspaco.livre_mb || 0) + ' MB livres)' +
+    (vt.tem_link ? '' : ' · sem link da vitrine') + '</p>' +
+    '<div class="lista">' + vtSeries + '</div></details>' +
     '</div>' +
-    '<h2>Meus vídeos</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<details><summary>meus vídeos (' + (v.videos || []).length + ')</summary><div class="cartao" style="margin-bottom:14px">' +
     '<p class="previa" style="margin:0 0 10px">Acervo separado: só o que você gravou. Os agentes leem para contextualizar.</p>' +
     '<div class="compor-linha" style="flex-wrap:wrap">' +
     '<input id="vid-arquivo" type="file" accept="video/*,audio/*">' +
@@ -1499,8 +1502,8 @@ async function telaVideos() {
     '<input id="vid-tags" placeholder="tags, separadas" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
     '<button id="vid-enviar" type="button">subir</button></div>' +
     '<p id="vid-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p></div>' +
-    '<div class="lista">' + linhas + '</div>' +
-    '<h2>Áudios salvos</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<div class="lista">' + linhas + '</div></details>' +
+    '<details><summary>áudios salvos (' + (v.audios || []).length + ')</summary><div class="cartao" style="margin-bottom:14px">' +
     '<p class="previa" style="margin:0 0 10px">O Instagram não deixa baixar o áudio. Aqui fica a referência para usar no app; se você tiver o id do áudio, ele vai junto na publicação.</p>' +
     '<div class="compor-linha" style="flex-wrap:wrap">' +
     '<input id="aud-nome" placeholder="nome do áudio" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
@@ -1508,8 +1511,9 @@ async function telaVideos() {
     '<input id="aud-id" placeholder="id do áudio (opcional)" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
     '<button id="aud-salvar" type="button">salvar</button></div>' +
     '<p id="aud-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p></div>' +
-    '<div class="lista">' + sons + '</div>' +
-    '<h2>Música clássica de uso livre</h2><div class="lista">' + classica + '</div>';
+    '<div class="lista">' + sons + '</div></details>' +
+    '<details><summary>música clássica de uso livre (' + (v.classica || []).length + ')</summary>' +
+    '<div class="lista">' + classica + '</div></details>';
 
   document.getElementById('vit-soltar').onclick = async function () {
     const st = document.getElementById('vit-status');
@@ -1585,9 +1589,7 @@ async function telaSimples() {
     (solto ? 'RECOLHER OS CACHORROS' : 'SOLTAR OS CACHORROS') +
     '<small>' + (solto ? 'volta ao normal e encerra a ausência' : 'avisa que você sumiu, publica e pede ajuda') + '</small></button>' +
     '<p id="simples-status" style="margin:10px 0 0;font-size:12px;color:var(--muted)"></p>' +
-    '</div>' +
-    '<p class="previa" style="font-size:12px;color:var(--muted)">Para ver tudo, abre <a href="#central">Comando</a> · ' +
-    '<a href="#presenca">Presença</a> · <a href="#emergencia">Emergência</a></p>';
+    '</div>';
 
   const st = document.getElementById('simples-status');
   document.getElementById('botao-solta').onclick = async function () {
