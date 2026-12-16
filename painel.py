@@ -302,6 +302,119 @@ async def raio_x_resumido() -> dict:
     }
 
 
+
+def _esc(texto: object) -> str:
+    import html
+
+    return html.escape(str(texto or ""), quote=True)
+
+
+def _mb(bytes_: int) -> str:
+    return f"{bytes_ / 1024 / 1024:.1f} MB" if bytes_ else "—"
+
+
+def fila_do_dono(itens: list[dict], uso_mb: float = 0.0) -> str:
+    """A fila do dono: o que ele mandou, o que furou a fila e o que já está cortado."""
+    def selo(item: dict) -> tuple[str, str]:
+        situacao = item.get("situacao") or "na fila"
+        if situacao == "cortado":
+            return "cortado", "ok"
+        if situacao == "erro":
+            return "erro", "ruim"
+        if situacao == "publicado":
+            return "publicado", "ok"
+        return "na fila", "espera"
+
+    cartoes = []
+    for item in itens:
+        texto_selo, classe = selo(item)
+        urgente = item.get("quando") == "agora"
+        cortes = item.get("cortes") or []
+        barra = min(100, round(100 * len(cortes) / 10)) if cortes else 0
+        cartoes.append(
+            f'''<article class="ficha {'urgente' if urgente else ''}">
+  <header>
+    <span class="serie">{_esc(item.get("serie") or "?")}</span>
+    <span class="selo {classe}">{texto_selo}</span>
+  </header>
+  {"<p class='fura'>Furou a fila — publica primeiro</p>" if urgente else ""}
+  <dl>
+    <div><dt>roteiro</dt><dd>{_esc(item.get("roteiro") or "pronto")}</dd></div>
+    <div><dt>tamanho</dt><dd>{_mb(int(item.get("tamanho") or 0))}</dd></div>
+    <div><dt>chegou</dt><dd>{_esc((item.get("criado_em") or "")[11:16] or "—")}</dd></div>
+    <div><dt>cortes</dt><dd>{len(cortes)} de 10</dd></div>
+  </dl>
+  <div class="barra"><i style="width:{barra}%"></i></div>
+  {f'<p class="falha">{_esc(item.get("erro") or "")}</p>' if item.get("erro") else ""}
+  <footer>
+    <form method="post" action="/painel/fila/cortar">
+      <input type="hidden" name="id" value="{_esc(item.get("id") or "")}">
+      <button type="submit">Cortar agora</button>
+    </form>
+    <form method="post" action="/painel/fila/apagar">
+      <input type="hidden" name="id" value="{_esc(item.get("id") or "")}">
+      <button type="submit" class="leve">Apagar bruto</button>
+    </form>
+  </footer>
+</article>'''
+        )
+
+    corpo = "".join(cartoes) or (
+        '<div class="vazio"><b>Nada na fila.</b>'
+        "<p>Manda um vídeo no Telegram: oi, 1, 2, o vídeo, 2, e a série. Ele cai aqui.</p></div>"
+    )
+    return f"""<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fila do dono · Pracinha</title>
+<style>
+:root{{--bg:#0a0d0b;--surface:#111613;--surface2:#171e1a;--line:#243029;--text:#eaf3ec;
+--muted:#8fa096;--accent:#35d07f;--warn:#ffd166;--danger:#ff6b6b;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}}
+*{{box-sizing:border-box}}
+body{{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#12251a 0%,var(--bg) 55%);
+color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px 18px 60px}}
+.cabeca{{max-width:1080px;margin:0 auto 22px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}}
+.cabeca h1{{font-size:26px;margin:0;letter-spacing:-.02em}}
+.cabeca .sub{{color:var(--muted);font:12px/1 var(--mono);text-transform:uppercase;letter-spacing:.08em}}
+.cabeca a{{margin-left:auto;color:var(--accent);text-decoration:none;font-size:13px}}
+.grade{{max-width:1080px;margin:0 auto;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}}
+.ficha{{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;position:relative}}
+.ficha.fura{{border-color:rgba(53,208,127,.45);background:linear-gradient(160deg,rgba(53,208,127,.12),rgba(53,208,127,.02))}}
+.ficha header{{display:flex;align-items:center;justify-content:space-between;gap:10px}}
+.serie{{font:700 17px/1 var(--mono);text-transform:uppercase;letter-spacing:.04em}}
+.selo{{font:700 10px/1 var(--mono);text-transform:uppercase;letter-spacing:.08em;padding:5px 8px;border-radius:999px;
+border:1px solid var(--line);color:var(--muted)}}
+.selo.ok{{color:#062d18;background:var(--accent);border-color:var(--accent)}}
+.selo.espera{{color:var(--warn);border-color:rgba(255,209,102,.4)}}
+.selo.ruim{{color:#2a0509;background:var(--danger);border-color:var(--danger)}}
+.fura-txt,.fura{{color:var(--accent);font:700 11px/1 var(--mono);text-transform:uppercase;letter-spacing:.08em;margin:10px 0 0}}
+dl{{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:14px 0 0}}
+dt{{font:11px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}}
+dd{{margin:4px 0 0;font:600 14px/1 var(--mono)}}
+.barra{{height:6px;border-radius:999px;background:var(--surface2);overflow:hidden;margin-top:14px}}
+.barra i{{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .3s}}
+.falha{{color:var(--danger);font-size:12px;margin:10px 0 0}}
+footer{{display:flex;gap:8px;margin-top:16px}}
+form{{margin:0}}
+button{{font:600 13px/1 inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--accent);
+background:var(--accent);color:#062d18;cursor:pointer}}
+button.leve{{background:transparent;color:var(--muted);border-color:var(--line)}}
+button:hover{{filter:brightness(1.08)}}
+.vazio{{grid-column:1/-1;background:var(--surface);border:1px dashed var(--line);border-radius:16px;padding:26px;text-align:center;color:var(--muted)}}
+.vazio b{{color:var(--text);display:block;margin-bottom:6px}}
+.uso{{max-width:1080px;margin:0 auto 18px;color:var(--muted);font:12px/1 var(--mono)}}
+</style></head>
+<body>
+<div class="cabeca">
+  <h1>Fila do dono</h1>
+  <span class="sub">{len(itens)} vídeo(s) · cofre {uso_mb:.1f} MB</span>
+  <a href="/painel">voltar ao painel</a>
+</div>
+<div class="uso">Ordem de saída: "agora" primeiro, depois os seus por chegada. O bruto é apagado depois do corte.</div>
+<div class="grade">{corpo}</div>
+</body></html>"""
+
+
 def pagina() -> str:
     return PAGINA
 

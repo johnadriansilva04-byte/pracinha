@@ -435,3 +435,23 @@ def subir_bytes(objeto: str, dados: bytes, tipo: str = "application/octet-stream
         print(f"[cofre] falha no upload: {exc}", flush=True)
         return ""
     return objeto
+
+
+def baixar_bytes(objeto: str) -> bytes | None:
+    """Traz de volta o que está no cofre."""
+    url, chave = _cofre()
+    if not url:
+        return None
+    try:
+        resposta = httpx.get(
+            f"{url}/storage/v1/object/{COFRE}/{objeto}",
+            headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
+            timeout=300,
+        )
+        if resposta.status_code >= 300:
+            print(f"[cofre] download recusado: {resposta.status_code}", flush=True)
+            return None
+        return resposta.content
+    except Exception as exc:
+        print(f"[cofre] falha no download: {exc}", flush=True)
+        return None

@@ -288,6 +288,10 @@ def tratar(numero: str, texto: str) -> str:
             return "Manda o vídeo. Ele entra na fila e eu te aviso quando sair."
         return "1 agora ou 2 entrar na fila?"
 
+    if passo == "video" and limpo.startswith(("http://", "https://")):
+        guardar_passo(numero, "legenda", {**dados, "link": limpo})
+        return "Link anotado. Legenda: 1 escrever o roteiro ou 2 pegar um roteiro pronto?"
+
     if passo == "legenda":
         if limpo.startswith("1"):
             guardar_passo(numero, "serie", {**dados, "roteiro": "escrever"})
@@ -336,7 +340,7 @@ def receber_video(numero: str, media_id: str, legenda: str = "", baixar=None) ->
 
 
 def registrar(numero: str, dados: dict, serie: str) -> dict | None:
-    if not dados.get("arquivo"):
+    if not dados.get("arquivo") and not dados.get("link"):
         return None
     itens = entradas()
     registro = {
@@ -346,7 +350,8 @@ def registrar(numero: str, dados: dict, serie: str) -> dict | None:
         "roteiro": dados.get("roteiro", "pronto"),
         "quando": dados.get("quando", "fila"),
         "legenda": dados.get("legenda", ""),
-        "arquivo": dados.get("arquivo"),
+        "arquivo": dados.get("arquivo") or "",
+        "link": dados.get("link") or "",
         "tamanho": int(dados.get("tamanho") or 0),
         "situacao": "na fila",
         "criado_em": _agora(),

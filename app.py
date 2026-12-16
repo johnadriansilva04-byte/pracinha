@@ -1705,6 +1705,28 @@ async def tique_posts(request: Request) -> dict:
     return {"ok": True, "pendentes": len(posts.pendentes())}
 
 
+@app.get("/tique/entrada")
+async def tique_entrada(request: Request) -> dict:
+    """Despertador do cortador: pega o próximo vídeo do dono e corta."""
+    autorizacao = (request.headers.get("Authorization") or "").strip()
+    if autorizacao.lower().startswith("bearer "):
+        autorizacao = autorizacao[7:]
+    chave = (
+        request.headers.get("X-Posts-Chave")
+        or autorizacao
+        or request.query_params.get("chave")
+        or ""
+    ).strip()
+    esperada = (os.environ.get("POSTS_SEGREDO") or _senha_painel() or "").strip()
+    if not esperada:
+        raise HTTPException(status_code=503, detail="configure POSTS_SEGREDO para o tique funcionar")
+    if not hmac.compare_digest(chave, esperada):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    import entrada as fila_do_dono
+
+    return await asyncio.to_thread(fila_do_dono.trabalhar)
+
+
 def _slot_ja_tem(hora: str) -> bool:
     """O horário já está preenchido na fila: não monta outro por cima."""
     alvo = f"{posts._agora().date().isoformat()}T{hora}"
@@ -2228,6 +2250,52 @@ async def painel_emergencia(request: Request) -> dict:
         else:
             return {"ok": False, "erro": "acao desconhecida"}
     return {"ok": True, **await asyncio.to_thread(emergencia.estado)}
+
+
+@app.get("/painel/fila")
+async def painel_fila(request: Request) -> Response:
+    """A fila do dono, com botão de cortar e apagar o bruto."""
+    if not _autorizado(request):
+        return RedirectResponse("/entrar", status_code=303)
+    import entrada as fila_do_dono
+
+    itens = await asyncio.to_thread(fila_do_dono.todas)
+    uso = 0.0
+    try:
+        import nuvem
+
+        uso = await asyncio.to_thread(nuvem.uso_mb)
+    except Exception as exc:
+        print(f"[fila] não consegui medir o cofre: {exc}", flush=True)
+    return HTMLResponse(painel.fila_do_dono(itens, uso))
+
+
+@app.post("/painel/fila/cortar")
+async def painel_fila_cortar(request: Request) -> Response:
+    if not _autorizado(request):
+        return RedirectResponse("/entrar", status_code=303)
+    form = await request.form()
+    import entrada as fila_do_dono
+
+    try:
+        await asyncio.to_thread(fila_do_dono.cortar, str(form.get("id") or ""))
+    except Exception as exc:
+        print(f"[fila] falha ao cortar: {exc}", flush=True)
+    return RedirectResponse("/painel/fila", status_code=303)
+
+
+@app.post("/painel/fila/apagar")
+async def painel_fila_apagar(request: Request) -> Response:
+    if not _autorizado(request):
+        return RedirectResponse("/entrar", status_code=303)
+    form = await request.form()
+    import entrada as fila_do_dono
+
+    try:
+        await asyncio.to_thread(fila_do_dono.limpar, str(form.get("id") or ""))
+    except Exception as exc:
+        print(f"[fila] falha ao apagar: {exc}", flush=True)
+    return RedirectResponse("/painel/fila", status_code=303)
 
 
 @app.get("/painel/zap")
