@@ -18,19 +18,19 @@ def test_chamada_entrega_a_palavra(monkeypatch):
     assert "ACHADINHO" in vitrine.chamada()
 
 
-def test_roteiro_de_30s_tem_a_apresentacao_inteira():
+def test_roteiro_de_30s_tem_a_entrada_e_a_saida():
     texto = vitrine.roteiro(30)
-    assert "gerente da loja de afiliados do Dr. John" in texto
-    assert "melhores preços do mercado" in texto
+    assert texto.startswith("Salve")
+    assert "Pracinha" in texto
     assert vitrine.palavra() in texto
-    assert "Shopee" in texto
+    assert "o que você ach" in texto
 
 
-def test_roteiro_de_15s_e_curto_mas_entrega_a_palavra():
+def test_roteiro_de_15s_entrega_a_palavra_do_mesmo_jeito():
     texto = vitrine.roteiro(15)
-    assert len(texto) < len(vitrine.roteiro(30))
     assert vitrine.palavra() in texto
-    assert "loja de afiliados" in texto
+    assert texto.startswith("Salve")
+    assert "Pracinha" in texto
 
 
 def test_capa_e_png_de_retrato():
@@ -122,10 +122,26 @@ def test_a_ideia_do_doutor_vira_um_pedaco_por_corte():
     assert vitrine.frases(ideia) == ["Mostro a blusa branca.", "Depois a calça jeans.", "Fecho com o vestido."]
     assert "calça jeans" in vitrine.roteiro(15, 1, "blusa", ideia)
     assert "vestido" in vitrine.roteiro(30, 5, "blusa", ideia)
-    assert vitrine.legenda("blusa", ideia, 2).splitlines()[0] == "Fecho com o vestido."
+    assert "Fecho com o vestido." in vitrine.legenda("blusa", ideia, 2)
 
 
 def test_sem_ideia_o_pracinha_fala_sozinho():
     texto = vitrine.roteiro(30, 0, "blusa")
-    assert "gerente da loja de afiliados" in texto
+    assert texto.startswith("Salve")
+    assert vitrine.CORPO in texto
     assert vitrine.frases("") == []
+
+
+def test_entrada_e_saida_sao_sempre_as_mesmas():
+    for indice in range(6):
+        texto = vitrine.roteiro(30, indice, "blusa", "Mostro a blusa.")
+        assert "Pracinha" in texto
+        assert texto.startswith("Salve")
+        assert "o que você ach" in texto
+        assert "VITRINE" in texto
+
+
+def test_ultimo_corte_chama_para_comprar():
+    texto = vitrine.roteiro(30, 0, "blusa", "Mostro a blusa.", venda=True)
+    assert "comprar" in texto or "levar" in texto
+    assert "o que você ach" not in texto

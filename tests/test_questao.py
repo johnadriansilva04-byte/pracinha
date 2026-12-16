@@ -368,3 +368,37 @@ def test_pesquisador_procura_o_que_contradiz_a_tese(monkeypatch):
     monkeypatch.setattr(pesquisador, "_wikitexto", lambda termo: f"trecho de {termo}" if "Críticas" in termo else "")
     achados = pesquisador._contra("eugenia burocrática")
     assert achados and "Críticas a eugenia burocrática" in achados[0]["trecho"]
+
+
+def test_rumor_de_produto_nao_vira_episodio():
+    import questao
+
+    assert questao._e_rumor({"titulo": "Galaxy Z Flip 9 pode ser lançado em 2027", "resumo": ""})
+    assert questao._e_rumor({"titulo": "Especulação sobre o próximo modelo", "resumo": ""})
+    assert not questao._e_rumor({"titulo": "Vazamento de dados expõe clientes", "resumo": "privacidade"})
+    assert not questao._e_rumor({"titulo": "Aranhas, 1938, do INCE", "resumo": "Filme educativo"})
+
+
+def test_sem_video_nao_publica_card_no_lugar(monkeypatch):
+    import asyncio
+
+    import questao
+
+    async def sem_video(*args, **kwargs):
+        raise RuntimeError("motor fora")
+
+    monkeypatch.setattr(questao, "_video_no_motor", sem_video)
+    monkeypatch.setattr(
+        questao, "_escolher_noticia", lambda: {"titulo": "Fato do acervo", "link": "http://x", "fonte": "INCE", "resumo": ""}
+    )
+
+    async def formular(*args, **kwargs):
+        return {"pergunta": "O que foi?", "legenda": "texto"}
+
+    monkeypatch.setattr(questao, "_formular", formular)
+    try:
+        asyncio.run(questao.gerar(com_video=True, serie="questao", hora="12:00"))
+    except RuntimeError as exc:
+        assert "vídeo" in str(exc)
+    else:
+        raise AssertionError("publicou card no lugar do vídeo")

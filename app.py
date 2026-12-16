@@ -511,7 +511,9 @@ async def _publicar_post(item: dict) -> str:
         if audio:
             dados["audio_config"] = json.dumps(audio)
         try:
-            dados["cover_url"] = capas.url(item.get("serie") or "", capas.variante_do_post(item))
+            dados["cover_url"] = item.get("capa") or capas.url(
+                item.get("serie") or "", capas.variante_do_post(item)
+            )
         except Exception as exc:
             print(f"[capas] este post sai sem capa: {exc}", flush=True)
     else:
@@ -1612,7 +1614,12 @@ def _puxar_esteira() -> None:
             continue
         for corte in lote.get("cortes") or []:
             try:
-                posts.agendar(str(corte.get("video") or ""), str(corte.get("legenda") or ""), serie=nome)
+                posts.agendar(
+                    str(corte.get("video") or ""),
+                    str(corte.get("legenda") or ""),
+                    serie=nome,
+                    capa=str(corte.get("capa") or ""),
+                )
             except Exception as exc:
                 print(f"[esteira] {nome}: episódio não entrou na fila: {exc}", flush=True)
         print(f"[esteira] {nome}: lote {lote.get('id')} no ar com {len(lote.get('cortes') or [])} episódios", flush=True)
