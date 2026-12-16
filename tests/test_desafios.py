@@ -145,3 +145,45 @@ def test_intervalo_comercial_tem_horario_fixo_e_link(monkeypatch, tmp_path):
 
 def test_grade_anuncia_o_comercial():
     assert "Comercial fixo às 08h" in series.resposta_horarios()
+
+
+def test_artigos_do_autor_sao_a_fonte_primaria(monkeypatch):
+    import artigos
+    import pesquisador
+
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+
+    titulos = [a["titulo"] for a in artigos.listar()]
+    assert any("eugenia burocrática" in t for t in titulos)
+
+    escolhido = artigos.para_tema("eugenia burocrática no Brasil")
+    assert "eugenia" in escolhido[0]["titulo"].lower()
+    bloco = artigos.contexto("eugenia burocrática")
+    assert bloco.startswith("OBRA DO AUTOR")
+    assert "zenodo.org" in bloco
+
+    monkeypatch.setattr(pesquisador, "fontes", lambda tema: [])
+    contexto = pesquisador.contexto("eugenia burocrática", validade=0)
+    assert contexto.startswith("OBRA DO AUTOR")
+
+
+def test_metodo_tem_onze_comandos_em_botoes():
+    import metodo
+
+    assert metodo.total() == 11
+    for indice in range(metodo.paginas()):
+        texto, botoes = metodo.pagina(indice)
+        assert len(botoes) <= 3
+        assert all(len(titulo) <= 20 for titulo, _ in botoes)
+    texto, botoes = metodo.resposta(4)
+    assert "Comando 4" in texto
+    assert len(botoes) <= 3
+
+
+def test_comercial_cita_o_metodo_e_a_soberania():
+    import comercial
+
+    texto = comercial.legenda(comercial.peca(1))
+    assert "11 comandos" in texto
+    assert "Soberania intelectual" in texto

@@ -31,6 +31,7 @@ import contato
 import pagamento
 import autonomia
 import comercial
+import metodo
 import desafios
 import orientacoes
 import painel
@@ -915,6 +916,9 @@ async def _handle_message(event: dict, platform: str, send) -> None:
 
 def _primeira_mensagem(fluxo: str, sender: str) -> tuple[str, list[tuple[str, str]], bool]:
     link_curso = (os.environ.get("HACKERS_LINK") or "").strip()
+    if fluxo == "metodo":
+        texto, botoes = metodo.pagina(0)
+        return texto, botoes, True
     if fluxo == "brio":
         return brio.responder(sender, None), [], False
     if fluxo == "seguranca":
@@ -963,6 +967,17 @@ async def _handle_postback(event: dict, platform: str) -> None:
         return
     if payload in MENU:
         await _abrir_fluxo(platform, sender, MENU[payload])
+        return
+    if payload.startswith("met:"):
+        partes = payload.split(":")
+        if len(partes) == 3 and partes[1] == "pag":
+            texto, botoes = metodo.pagina(int(partes[2]))
+        else:
+            achado = metodo.resposta(int(partes[1]))
+            if achado is None:
+                return
+            texto, botoes = achado
+        await send_botao(platform, sender, texto, botoes, postback=True)
         return
     if payload == "MENU_FALAR":
         await avisar_lead(platform, sender, "apertou \"Falar com o Dr. John\" no menu")

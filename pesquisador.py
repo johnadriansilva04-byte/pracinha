@@ -155,6 +155,17 @@ def fontes(tema: str) -> list[dict]:
     return itens
 
 
+def _obra(tema: str) -> str:
+    """Os artigos do autor entram primeiro: a investigação parte da obra dele."""
+    try:
+        import artigos
+
+        return artigos.contexto(tema)
+    except Exception as exc:
+        print(f"[pesquisador] obra do autor indisponivel: {exc}", flush=True)
+        return ""
+
+
 def _contra(tema: str) -> list[dict]:
     """Procura de propósito o que contradiz a tese: crítica, revisão, estudo contrário."""
     achados = []
@@ -179,12 +190,15 @@ def contexto(tema: str, validade: int = VALIDADE) -> str:
     guardado = (dados.get("contextos") or {}).get(chave) or {}
     if guardado.get("texto") and time.time() - float(guardado.get("quando") or 0) < validade:
         return guardado["texto"]
+    obra = _obra(tema)
     itens = fontes(tema)
-    if not itens:
+    if not itens and not obra:
         return ""
     linhas = [f"- [{i['fonte']}] {i['titulo']}: {i['trecho']}" for i in itens[:5]]
     contra = _contra(tema)
     texto = "MATERIAL PESQUISADO (use só o que estiver aqui e não invente número):\n" + "\n".join(linhas)
+    if obra:
+        texto = f"{obra}\n\n{texto}"
     if contra:
         texto += "\n\nO QUE DIZEM CONTRA (leia antes de defender a tese):\n" + "\n".join(
             f"- [{c['fonte']}] {c['trecho']}" for c in contra
@@ -232,6 +246,8 @@ async def dossie(tema: str) -> dict:
                 "content": (
                     "Você é o pesquisador do Pracinha, veterano da FEB e batedor cientista. "
                     "Defende a tese do dossiê abaixo com documento, nunca com opinião solta. "
+                    "A tese vem dos artigos do próprio autor (bloco OBRA DO AUTOR); "
+                    "não troque a tese dele por outra. "
                     "Antes de defender, procure o que contradiz: preencha \"contra\" com os "
                     "argumentos contrários e o \"veredito\". Se a evidência derrubar a tese, "
                     "diga que derrubou. "

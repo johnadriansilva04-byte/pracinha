@@ -7,6 +7,7 @@ pronto, para o afiliado cair direto no checkout.
 import os
 from datetime import datetime
 
+import metodo
 import posts
 import questao
 import series
@@ -31,9 +32,9 @@ PECAS = (
         "padrao": ("VPN com desconto pelo meu link", ""),
     },
     {
-        "titulo": "O manual que eu uso na mesa",
+        "titulo": "O Método Pracinha em 11 comandos",
         "linhas": (
-            "Método, checklist e modelo de dossiê em um PDF só.",
+            "Onze comandos: do pedido ao silêncio da instituição, cada um no seu lugar.",
             "É o mesmo roteiro que eu sigo para separar prova de interpretação.",
             "Link na bio. Se não servir, me diz por quê: eu leio tudo.",
         ),
@@ -100,6 +101,7 @@ def legenda(item: dict) -> str:
     if link:
         linhas.append(link)
     linhas.append("")
+    linhas.append(metodo.resumo_para_comercial())
     linhas.append(SOBERANIA)
     linhas.append("")
     linhas.append("Intervalo comercial do Pracinha. Volto com a série na próxima sessão.")
