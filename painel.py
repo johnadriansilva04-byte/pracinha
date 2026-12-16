@@ -449,6 +449,20 @@ h2:first-child{margin-top:4px}
 .esqueleto{height:64px;border-radius:var(--radius);background:linear-gradient(90deg,var(--surface),var(--surface-2),var(--surface));
   background-size:200% 100%;animation:pulso 1.2s infinite}
 @keyframes pulso{0%{background-position:0 0}100%{background-position:-200% 0}}
+#cara{background:transparent;border:0;width:34px;height:34px;overflow:hidden}
+#cara svg{width:34px;height:34px;display:block}
+#cara.tenso svg{animation:respira 1.6s ease-in-out infinite}
+#cara.fervendo svg{animation:respira .9s ease-in-out infinite}
+@keyframes respira{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+.instalar{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,rgba(53,208,127,.10),rgba(53,208,127,.03));
+  border:1px solid rgba(53,208,127,.35);border-radius:16px;padding:14px;margin:0 0 16px}
+.instalar .fala{flex:1;min-width:0}
+.instalar b{display:block;font-size:14px;margin:0 0 4px}
+.instalar span{display:block;font-size:12.5px;color:var(--muted);line-height:1.45}
+.instalar .acoes{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.instalar button{border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);
+  font:600 12.5px/1 ui-sans-serif;padding:9px 12px;cursor:pointer}
+.instalar button.forte{background:var(--accent);border-color:var(--accent);color:#04120a}
 footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34px}
 @media (max-width:760px){
   nav#abas button:not([data-aba="simples"]){display:none}
@@ -463,7 +477,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
 <body>
 <header>
   <div class="linha-topo">
-    <div class="marca">P</div>
+    <div class="marca" id="cara" title="como o Pracinha está agora"></div>
     <div>
       <h1>Painel do Pracinha</h1>
       <p class="sub" id="subtitulo">carregando…</p>
@@ -571,6 +585,74 @@ function atalhos() {
 document.querySelectorAll('nav button').forEach(function (b) {
   b.innerHTML = ico(b.dataset.aba) + '<span>' + b.textContent + '</span>';
 });
+let convite = null;
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault();
+  convite = e;
+  if (document.getElementById('instalar-cartao')) document.getElementById('instalar-cartao').style.display = '';
+});
+window.addEventListener('appinstalled', function () {
+  localStorage.setItem('pracinha-instalado', '1');
+  const c = document.getElementById('instalar-cartao');
+  if (c) c.remove();
+});
+
+function ehIphone() {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+}
+function jaInstalado() {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+    navigator.standalone === true || localStorage.getItem('pracinha-instalado') === '1';
+}
+function cartaoDeInstalar() {
+  if (jaInstalado()) return '';
+  const adiado = Number(localStorage.getItem('pracinha-instalar-depois') || 0);
+  if (adiado && Date.now() - adiado < 7 * 24 * 3600 * 1000) return '';
+  const iphone = ehIphone();
+  const dica = iphone
+    ? 'No iPhone: toca em Compartilhar (o quadradinho com a flecha) e escolhe <b>Adicionar à Tela de Início</b>.'
+    : 'Se o botão não aparecer, abre o menu do navegador (os três pontinhos) e toca em <b>Instalar aplicativo</b>.';
+  return '<div class="instalar" id="instalar-cartao">' +
+    '<div class="fala"><b>Mano, deixa eu morar no teu celular?</b>' +
+    '<span>Fico aqui com a minha cara de mau, mas juro que sou bonzinho. Abro em tela cheia, sem barra de endereço, ' +
+    'e não peço senha de novo.</span>' +
+    '<div class="acoes">' +
+    (iphone ? '' : '<button class="forte" id="botao-instalar">instalar agora</button>') +
+    '<button id="botao-depois">depois</button></div>' +
+    (iphone ? '<span style="margin-top:8px">' + dica + '</span>' : '') +
+    '</div></div>';
+}
+
+async function pintarCara() {
+  const alvo = document.getElementById('cara');
+  if (!alvo) return;
+  try {
+    const r = await dados('mascote');
+    alvo.innerHTML = r.svg || '';
+    alvo.className = 'marca ' + (r.mascote.estado || 'calmo');
+    alvo.title = (r.mascote.recado || '') + ' · nível ' + r.mascote.nivel;
+  } catch (e) {
+    alvo.innerHTML = '';
+  }
+}
+
+function ligarInstalar() {
+  const instalar = document.getElementById('botao-instalar');
+  const depois = document.getElementById('botao-depois');
+  if (depois) depois.onclick = function () {
+    localStorage.setItem('pracinha-instalar-depois', String(Date.now()));
+    const c = document.getElementById('instalar-cartao');
+    if (c) c.remove();
+  };
+  if (instalar) instalar.onclick = async function () {
+    if (!convite) { alert('O navegador não deixou eu abrir o convite agora. Usa o menu ⋮ → Instalar aplicativo.'); return; }
+    convite.prompt();
+    const escolha = await convite.userChoice;
+    if (escolha.outcome === 'accepted') localStorage.setItem('pracinha-instalado', '1');
+    convite = null;
+  };
+}
+
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hora = (iso) => iso ? String(iso).slice(11,16) : '';
 const dia = (iso) => iso ? String(iso).slice(8,10) + '/' + String(iso).slice(5,7) : '';
@@ -1356,6 +1438,7 @@ async function telaSimples() {
   const solto = !!e.ativo;
   const desde = (p.ultima_confirmacao || '').replace('T', ' ').slice(0, 16);
   tela.innerHTML =
+    cartaoDeInstalar() +
     '<h2>Atalhos</h2><div class="dock">' + atalhos() + '</div>' +
     '<h2>O botão do cachorro</h2>' +
     '<div class="cartao" style="margin-bottom:14px">' +
@@ -1510,6 +1593,9 @@ document.querySelectorAll('nav button').forEach(function (b) {
     return await telaResumo();
   } catch (erro) {
     tela.innerHTML = '<p class="aviso">Não consegui carregar: ' + esc(erro.message) + '. Recarregue a página.</p>';
+  } finally {
+    ligarInstalar();
+    pintarCara();
   }
 }
 
@@ -1522,6 +1608,7 @@ document.getElementById('pausar').onclick = async function () {
   if (r.ok) desenhar();
 };
 window.addEventListener('hashchange', desenhar);
+setInterval(pintarCara, 60000);
 desenhar();
 </script>
 </body>

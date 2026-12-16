@@ -245,6 +245,10 @@ def _com_rodape(legenda: str, serie: str) -> str:
         pedido = series_module.pedido_de_palavra(serie)
         if pedido and pedido.lower() not in (legenda or "").lower():
             legenda = f"{legenda}\n\n{pedido}"
+        if serie in ("cinema", "brasil", "guerra"):
+            fato = series_module.fato_do_caso()
+            if fato:
+                legenda = f"{legenda}\n\n{fato}"
         alvo = series_module.publico(serie)
         if alvo:
             legenda = f"{legenda}\n\nPara quem é: {alvo}."
@@ -271,6 +275,10 @@ def _com_rodape(legenda: str, serie: str) -> str:
     return legenda
 
 
+def _sem_espaco(texto: str) -> str:
+    return " ".join((texto or "").split()).lower()
+
+
 def agendar(imagem: str, legenda: str, quando: str | None = None, serie: str = "") -> dict:
     """Entra na fila. Sem horário, pega o próximo slot livre."""
     with _TRAVA:
@@ -278,6 +286,7 @@ def agendar(imagem: str, legenda: str, quando: str | None = None, serie: str = "
 
 
 def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> dict:
+    corpo = _sem_espaco(legenda)[:160]
     legenda = _com_rodape(legenda, serie)
     if quando:
         instante = _instante(quando, _agora().tzinfo)
@@ -290,6 +299,16 @@ def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> 
         pass
     # Post já publicado (ou já na fila) não volta: a série não repete conteúdo.
     repetido = [i for i in _ler() + _ler_publicados() if i.get("imagem") == imagem]
+    if not repetido and serie not in ("emergencia",) and corpo:
+        recente = _agora() - timedelta(hours=24)
+        for item in _ler() + _ler_publicados():
+            # o rodapé muda de série para série; o corpo do texto é que não pode repetir
+            if not _sem_espaco(item.get("legenda") or "").startswith(corpo):
+                continue
+            quando = _instante(item.get("quando") or item.get("publicado_em") or "", _agora().tzinfo)
+            if quando and quando >= recente:
+                repetido = [item]
+                break
     if repetido:
         estado = "já foi publicado" if repetido[0].get("status") == "publicado" else "já está na fila"
         raise ValueError(f"essa imagem {estado}")

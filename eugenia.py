@@ -188,6 +188,137 @@ EIXOS_DAS_CONSEQUENCIAS = (
     },
 )
 
+# A história em ordem, do jeito que os documentos contam. Cada linha aponta o
+# documento de onde saiu: é daqui que todas as séries citam, sem inventar nada.
+HISTORIA = (
+    {
+        "quando": "05/05/2025",
+        "fato": "A Defensoria Pública da União em Curitiba informa ao Ministério Público Federal que o "
+                "acordo foi aceito, pelo ofício 8010445/2025, assinado em 08/05/2025.",
+        "documento": "ofício da DPU (autos, seq. 1.1)",
+    },
+    {
+        "quando": "22/08/2025",
+        "fato": "É autuada a execução do acordo de não persecução penal: prestação de serviços comunitários "
+                "de 360 horas, fiscalização deprecada à 7ª Vara Federal de Florianópolis.",
+        "documento": "capa da execução (autos, mov. 1.0)",
+    },
+    {
+        "quando": "fevereiro de 2026",
+        "fato": "O executado passa a ter trabalho formal de segunda a sábado, o que reduz a disponibilidade "
+                "para a prestação nos horários da entidade indicada.",
+        "documento": "defesa da DPU (seq. 31)",
+    },
+    {
+        "quando": "06/04/2026",
+        "fato": "Registro de admissão como motorista entregador; o exame admissional de 13/04/2026 anota "
+                "acuidade visual 20/50 em um olho e 20/100 no outro, sem lentes corretivas.",
+        "documento": "ficha de exame juntada pela entidade (seq. 63.4)",
+    },
+    {
+        "quando": "02/02, 30/03 e 01/04/2026",
+        "fato": "São registradas 5 horas e 32 minutos de prestação, em três dias.",
+        "documento": "decisão de 11/11/2026 e manifestação do MPF (seq. 66.1)",
+    },
+    {
+        "quando": "seq. 17",
+        "fato": "O executado pede mudança do local para a Biblioteca Pública Central de Florianópolis e "
+                "propõe converter as 360 horas em 720 horas de auditoria e pesquisa aplicada, sem custo "
+                "para o Estado, pedindo ciência sobre a exclusão documental do pai.",
+        "documento": "relatório da decisão de 11/11/2026",
+    },
+    {
+        "quando": "12/05/2026",
+        "fato": "A entidade comunica que não aceita mais o executado e junta carta escrita por ele, com "
+                "firma reconhecida, em que pede a ruptura do acordo.",
+        "documento": "anotação da entidade (seq. 63.5 e 63.6)",
+    },
+    {
+        "quando": "13/05/2026",
+        "fato": "O Ministério Público Federal em Joinville pede a intimação do executado para justificar o "
+                "descumprimento, sob pena de rescisão; o documento é assinado em 14/05 e juntado em 15/05.",
+        "documento": "manifestação 4081/2026 (seq. 66.1)",
+    },
+    {
+        "quando": "15/05/2026",
+        "fato": "A 7ª Vara Federal de Florianópolis devolve a carta precatória ao juízo deprecante para "
+                "análise do prosseguimento da execução.",
+        "documento": "decisão da carta precatória (seq. 69.1)",
+    },
+    {
+        "quando": "seq. 31",
+        "fato": "A Defensoria sustenta que a carta foi reação pontual a um momento de estresse e de "
+                "dificuldade familiar, que houve problema de saúde em abril e que o executado cuida do pai, "
+                "pessoa com deficiência; pede nova entidade com horário compatível.",
+        "documento": "defesa da DPU (seq. 31)",
+    },
+    {
+        "quando": "11/11/2026",
+        "fato": "A 12ª Vara Federal de Curitiba declara rescindido o acordo e determina que se informe a 13ª "
+                "Vara para o prosseguimento; a conversão em 720 horas é rejeitada.",
+        "documento": "decisão interlocutória de mérito (seq. 34.1)",
+    },
+    {
+        "quando": "16/11/2026",
+        "fato": "O Ministério Público Federal em Londrina pede a retomada da ação penal e o recebimento da "
+                "denúncia contra o executado.",
+        "documento": "manifestação 28912/2026",
+    },
+)
+
+# Frente civil, contada no artigo: os autos dessa frente não estão neste arquivo.
+HISTORIA_CIVIL = {
+    "quando": "2026",
+    "fato": "O pai do pesquisador, pessoa com deficiência visual monocular, tem nome e data de nascimento "
+            "divergentes em registros oficiais e pede retificação; a tutela de urgência foi indeferida e o "
+            "feito segue na fila comum.",
+    "documento": "artigo A eugenia burocrática (a peça do TJSC não está neste arquivo)",
+}
+
+PROCESSOS = (
+    ("5082258-76.2023.4.04.7000", "inquérito policial de origem, 13ª Vara Federal de Curitiba"),
+    ("5024832-38.2025.4.04.7000", "acordo de não persecução penal"),
+    ("9000673-60.2025.4.04.7000", "execução do acordo, 12ª Vara Federal de Curitiba"),
+    ("9000424-91.2025.4.04.7200", "carta precatória da prestação de serviços, 7ª Vara Federal de Florianópolis"),
+    ("5020980-06.2025.4.04.7000", "ação penal retomada, 13ª Vara Federal de Curitiba"),
+)
+
+# Primeiro nome e o que cada um assinou, para quem quiser cobrar pelo canal oficial.
+FICHAS = (
+    ("Cíntia", "procuradora da República em Londrina: assinou o acordo e pediu a retomada da ação penal", "MPF"),
+    ("Ivan", "procurador da República em Joinville: pediu a justificativa do descumprimento", "MPF"),
+    ("Rita Cristina", "defensora pública federal em Curitiba: informou o aceite e apresentou a defesa", "DPU"),
+    ("Bianca", "juíza federal da 12ª Vara de Curitiba: declarou rescindido o acordo em 11/11/2026", "Justiça Federal"),
+    ("Micheli", "juíza federal substituta da 7ª Vara de Florianópolis: devolveu a carta precatória", "Justiça Federal"),
+)
+
+
+def historia() -> list[dict]:
+    return [dict(item) for item in HISTORIA]
+
+
+def fato_do_dia(dia=None) -> dict:
+    """Um fato por dia, em rodízio: é o que as outras séries podem citar."""
+    dia = dia or _agora().date()
+    return dict(HISTORIA[dia.toordinal() % len(HISTORIA)])
+
+
+def bloco_de_contato() -> str:
+    """Números e nomes que já estão nos autos. Só entra quando o alarme está ligado."""
+    if not HISTORIA:
+        return ""
+    linhas = ["Processos citados neste arquivo:"]
+    linhas += [f"- {numero}: {oque}." for numero, oque in PROCESSOS]
+    linhas.append("")
+    linhas.append("Quem assinou cada ato, pelo primeiro nome:")
+    linhas += [f"- {nome} ({orgao}): {papel}." for nome, papel, orgao in FICHAS]
+    linhas.append("")
+    linhas.append(
+        "Cobre pelo canal oficial, com o número do processo na mão e respeito: é o protocolo que "
+        "produz efeito. Ataque pessoal não produz nada e desqualifica o pedido."
+    )
+    return "\n".join(linhas)
+
 ABERTURA = "Aqui é o Pracinha, e este é o Estudo de Caso da Eugenia."
 
 SEM_CONFIRMACAO = (

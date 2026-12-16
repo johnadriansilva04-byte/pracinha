@@ -190,6 +190,16 @@ def contato() -> str:
     return _env("CONTATO_EMERGENCIA") or "resposta por este mesmo número e pelo direct do perfil"
 
 
+def _quem_procurar() -> str:
+    """Números de processo e nomes que já estão nos autos, só quando o alarme está ligado."""
+    try:
+        import eugenia
+
+        return eugenia.bloco_de_contato()
+    except Exception:
+        return ""
+
+
 def texto_emergencia() -> str:
     """O que o sistema fala quando assume o caso: contato, estado, pedido de ajuda e limite do que sabe."""
     linhas = [
@@ -205,6 +215,8 @@ def texto_emergencia() -> str:
         "",
         "Este aviso foi programado pelo próprio autor antes da ausência. O sistema não acusa ninguém: "
         "ele registra que existe uma pessoa que precisa de revisão.",
+        "",
+        _quem_procurar(),
         "",
         "Se você falou com ele nos últimos dias, escreve no direct ou comenta aqui: cada informação "
         "ajuda a revisão. Quem tiver notícia, avisa.",

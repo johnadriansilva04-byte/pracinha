@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 
 import app as app_module
 import posts
+import questao
+import series
 
 
 @pytest.fixture
@@ -564,3 +566,24 @@ def test_limpeza_apaga_so_depois_de_avisar_e_esperar(monkeypatch, fila):
     assert app._limpar_publicados() == 1
     assert apagados == [link]
     assert posts.por_id(novo["id"]) is None or posts.publicados()[0].get("arquivado") is True
+
+
+def test_texto_igual_nao_entra_duas_vezes_na_fila(tmp_path, monkeypatch):
+    posts.ARQUIVO = tmp_path / "posts.jsonl"
+    posts.PUBLICADOS = tmp_path / "publicados.jsonl"
+    monkeypatch.setattr(posts, "_ler_de", lambda objeto, arquivo: posts._ler_local(arquivo))
+
+    posts.agendar("https://x/1.png", "mesma legenda do post", serie="cinema")
+    with pytest.raises(ValueError, match="já"):
+        posts.agendar("https://x/2.png", "mesma   legenda do post", serie="brasil")
+
+
+def test_rodape_do_card_nao_mostra_url():
+    assert "onrender" not in questao.RODAPE
+    assert "http" not in questao.RODAPE
+
+
+def test_resposta_sem_link_nao_inventa_endereco():
+    texto = series.resposta("questao", "")
+    assert "onrender" not in texto and "http" not in texto
+    assert "Método Pracinha" in texto

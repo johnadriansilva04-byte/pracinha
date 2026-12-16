@@ -35,6 +35,7 @@ import audios
 import arco
 import ausencia
 import guarda
+import mascote
 import autor
 import musica
 import tese
@@ -654,6 +655,21 @@ async def _ja_publicado(canal: str, item: dict, token: str) -> bool:
     return False
 
 
+async def _midia_viva(endereco: str) -> bool:
+    """A imagem ainda existe no cofre? Sem isso o post sai só com texto."""
+    if not endereco.startswith("http"):
+        return True
+    try:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as http:
+            resposta = await http.head(endereco)
+            if resposta.status_code == 405:
+                resposta = await http.get(endereco, headers={"Range": "bytes=0-1024"})
+            return resposta.status_code < 400
+    except Exception as exc:
+        print(f"[posts] não consegui conferir a mídia: {exc}", flush=True)
+        return True
+
+
 async def _processar_posts() -> None:
     for item in posts.pendentes():
         if not posts.reservar(item["id"]):
@@ -661,6 +677,18 @@ async def _processar_posts() -> None:
         if _dry_run():
             print(f"[posts] DRY_RUN publicaria {item['id']} ({item.get('quando')})", flush=True)
             posts.marcar_publicado(item["id"])
+            continue
+        if item.get("imagem") and not await _midia_viva(item["imagem"]):
+            # sem imagem o Instagram publica só o texto: melhor segurar do que sair pela metade
+            print(f"[posts] mídia sumiu do cofre, segurando {item['id']}", flush=True)
+            tentativas = int(item.get("tentativas") or 0) + 1
+            posts._atualizar(
+                item["id"],
+                erro="mídia indisponível",
+                tentativas=tentativas,
+                status="falha" if tentativas >= 3 else "fila",
+                quando=(posts._agora() + timedelta(minutes=20)).isoformat(timespec="seconds"),
+            )
             continue
         feitos = set(item.get("canais_ok") or [])
         erros = []
@@ -860,10 +888,9 @@ async def _handle_message(event: dict, platform: str, send) -> None:
 
     serie_pedida = series.por_palavra(text)
     if serie_pedida:
-        ficha = series.dados(serie_pedida)
         link = (os.environ.get("OFFER_KIT_LINK") or "").strip()
         vendas.registrar_lead(platform, sender, text, f"serie_{serie_pedida}")
-        await send(sender, ficha["resposta"].format(link=link or "pracinha.onrender.com"))
+        await send(sender, series.resposta(serie_pedida, link))
         _seen_mids.append(key)
         return
 
@@ -1503,6 +1530,8 @@ async def tique_posts(request: Request) -> dict:
 async def _tique() -> None:
     """A roda do dia: monta os episódios do horário e publica o que venceu."""
     for slot in arco.slots():
+        if not arco.na_janela(slot["hora"]):
+            continue
         if slot["serie"] == "comercial":
             asyncio.create_task(_comercial(slot["hora"]))
         else:
@@ -1864,15 +1893,30 @@ async def painel_simples(request: Request) -> dict:
 @app.get("/manifest.webmanifest")
 async def manifest() -> Response:
     corpo = {
+        "id": "/painel",
         "name": "Painel do Pracinha",
         "short_name": "Pracinha",
+        "description": "O bot do doutor: conversas, posts, presença e o estudo de caso.",
+        "lang": "pt-BR",
+        "dir": "ltr",
         "start_url": "/painel",
+        "scope": "/",
         "display": "standalone",
+        "display_override": ["standalone", "minimal-ui"],
+        "orientation": "portrait-primary",
         "background_color": "#080c0d",
         "theme_color": "#080c0d",
+        "categories": ["productivity", "business"],
+        "prefer_related_applications": False,
         "icons": [
-            {"src": "/icone-192.png", "sizes": "192x192", "type": "image/png"},
-            {"src": "/icone-512.png", "sizes": "512x512", "type": "image/png"},
+            {"src": "/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+        "shortcuts": [
+            {"name": "Soltar os cachorros", "url": "/painel#emergencia"},
+            {"name": "Conversas", "url": "/painel#conversas"},
+            {"name": "Presença", "url": "/painel#presenca"},
         ],
     }
     return Response(json.dumps(corpo), media_type="application/manifest+json")
@@ -1900,11 +1944,34 @@ async def icone(tamanho: int) -> Response:
     from PIL import Image, ImageDraw
 
     lado = 512 if tamanho >= 512 else 192
+    verde = "#35d07f"
+    traco = max(4, lado // 40)
     imagem = Image.new("RGB", (lado, lado), "#080c0d")
     desenho = ImageDraw.Draw(imagem)
-    margem = lado // 8
-    desenho.rectangle([margem, margem, lado - margem, lado - margem], outline="#35d07f", width=max(4, lado // 40))
-    desenho.rectangle([lado // 3, lado // 3, lado // 3 + lado // 6, lado - margem], fill="#35d07f")
+    margem = lado // 6
+    desenho.rounded_rectangle(
+        [margem, margem, lado - margem, lado - margem - lado // 12],
+        radius=lado // 10, outline=verde, width=traco,
+    )
+    olho_y = lado // 3
+    desenho.rounded_rectangle(
+        [lado // 3 - lado // 8, olho_y, lado // 3 + lado // 24, olho_y + lado // 12],
+        radius=lado // 60, fill=verde,
+    )
+    desenho.rounded_rectangle(
+        [lado - lado // 3 - lado // 24, olho_y, lado - lado // 3 + lado // 8, olho_y + lado // 12],
+        radius=lado // 60, fill=verde,
+    )
+    desenho.line([lado // 3, lado // 3 + lado // 12, lado // 3 + lado // 5, lado // 3 + lado // 12 - lado // 40],
+                 fill=verde, width=traco)
+    desenho.line([lado - lado // 3, lado // 3 + lado // 12, lado - lado // 3 - lado // 5, lado // 3 + lado // 12 - lado // 40],
+                 fill=verde, width=traco)
+    boca_y = lado - margem - lado // 6
+    desenho.line([lado // 3, boca_y, lado - lado // 3, boca_y], fill=verde, width=traco)
+    for passo in range(3):
+        x = lado // 3 + passo * (lado // 6)
+        desenho.line([x, boca_y, x, boca_y + lado // 22], fill=verde, width=traco)
+    desenho.line([lado // 2, margem, lado // 2, margem - lado // 24], fill=verde, width=traco)
     buffer = BytesIO()
     imagem.save(buffer, format="PNG")
     return Response(buffer.getvalue(), media_type="image/png")
@@ -2042,6 +2109,13 @@ async def painel_dados(request: Request) -> dict:
     if tipo == "chamados":
         pendentes = await painel.fila_de_gente()
         return {"chamados": pendentes, "abertos": len(pendentes)}
+    if tipo == "mascote":
+        try:
+            fila = await painel.fila_de_gente()
+        except Exception:
+            fila = []
+        cara = await asyncio.to_thread(mascote.do_sistema, len(fila))
+        return {"mascote": cara, "svg": mascote.svg(cara["cor"], cara["estado"], 64)}
     return await painel.resumo()
 
 

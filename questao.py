@@ -51,7 +51,7 @@ COFRE, OBJETO = "docs", "questoes.json"
 KICKER = series.SERIES["questao"]["kicker"]
 # Cada post sai com um visual diferente: o feed não pode parecer cópia do anterior.
 ESTILOS = ("psico", "escuro", "psico-faixa", "papel", "carimbo")
-RODAPE = "Dr. John A. da Silva do Rosário · pracinha.onrender.com"
+RODAPE = "Dr. John A. da Silva do Rosário · Pracinha"
 LARGURA = ALTURA = 1080
 
 def _chave() -> tuple[str, str]:
@@ -380,11 +380,26 @@ def _card_faixa(pergunta: str, kicker: str, rodape: str = RODAPE) -> bytes:
     return _png(imagem)
 
 
+def _midia_da_fila() -> set[str]:
+    """Nomes de arquivo que a fila ainda vai publicar e que a limpeza não pode apagar."""
+    try:
+        import posts
+
+        nomes = set()
+        for item in posts.fila():
+            endereco = (item.get("imagem") or "").split("?")[0].rstrip("/")
+            if endereco:
+                nomes.add(endereco.rsplit("/", 1)[-1])
+        return nomes
+    except Exception:
+        return set()
+
+
 def _subir(png: bytes, extensao: str = "png", tipo: str = "image/png") -> str:
     url, chave = _chave()
     if not (url and chave):
         raise RuntimeError("Supabase não configurado")
-    nuvem.abrir_espaco(len(png) / (1024 * 1024))
+    nuvem.abrir_espaco(len(png) / (1024 * 1024), protegidos=_midia_da_fila())
     # dois uploads no mesmo segundo se sobrescreviam e um post ficava sem mídia
     nome = f"questao-{int(time.time())}-{uuid.uuid4().hex[:8]}.{extensao}"
     cabecalhos = {"apikey": chave, "Authorization": f"Bearer {chave}", "Content-Type": tipo}

@@ -464,6 +464,15 @@ def texto_publico(dados: dict | None = None) -> str:
     if arquivo:
         linhas.append("")
         linhas.append(arquivo)
+    try:
+        import eugenia
+
+        contato = eugenia.bloco_de_contato()
+    except Exception:
+        contato = ""
+    if contato:
+        linhas.append("")
+        linhas.append(contato)
     return "\n".join(linhas)
 
 

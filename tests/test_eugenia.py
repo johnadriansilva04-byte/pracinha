@@ -217,3 +217,40 @@ def test_proxima_verificacao_vencida_sai_na_proxima_batida():
     })
     agora = datetime(2026, 12, 16, 9, 0, tzinfo=fuso)
     assert presenca.proxima_verificacao(agora) == agora
+
+
+def test_historia_do_caso_tem_documento_em_cada_fato():
+    fatos = eugenia.historia()
+    assert len(fatos) >= 10
+    for fato in fatos:
+        assert fato["quando"] and fato["fato"] and fato["documento"]
+
+
+def test_fato_do_dia_roda_e_vem_dos_autos():
+    fato = eugenia.fato_do_dia()
+    assert fato["fato"] in [f["fato"] for f in eugenia.historia()]
+
+
+def test_bloco_de_contato_tem_processo_e_primeiro_nome():
+    bloco = eugenia.bloco_de_contato()
+    assert "9000673-60.2025.4.04.7000" in bloco
+    assert "5020980-06.2025.4.04.7000" in bloco
+    assert "Cíntia" in bloco and "Rita Cristina" in bloco
+    assert "canal oficial" in bloco
+
+
+def test_aviso_de_emergencia_so_mostra_contato_quando_o_alarme_liga():
+    import emergencia
+
+    texto = emergencia.texto_emergencia()
+    assert "9000673-60.2025.4.04.7000" in texto
+    assert "Cíntia" in texto
+
+
+def test_post_de_serie_de_tema_cita_o_fato_do_dia():
+    import posts
+    import series
+
+    fato = eugenia.fato_do_dia()
+    legenda = posts._com_rodape("corpo do post", "brasil")
+    assert fato["documento"] in legenda

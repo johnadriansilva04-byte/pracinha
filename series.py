@@ -1,5 +1,6 @@
 """As séries do perfil: cada uma tem seu horário, seu cabeçalho e seu jeito de perguntar."""
 
+import re
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -493,6 +494,32 @@ def gancho_do_caso(serie: str) -> str:
     if serie == "eugenia":
         return GANCHO_DO_ESTUDO
     return GANCHO if serie in SERIES else ""
+
+
+def fato_do_caso() -> str:
+    """O fato do dia, do jeito que está nos autos, para as séries que não são a Eugenia."""
+    try:
+        import eugenia
+
+        fato = eugenia.fato_do_dia()
+    except Exception:
+        return ""
+    return f"O caso que eu acompanho: {fato['quando']}, {fato['fato']} Fonte: {fato['documento']}."
+
+
+SEM_LINK = "Me chama no direct que eu te mando o resto."
+
+
+def resposta(serie: str, link: str = "") -> str:
+    """A resposta do direct. Sem link de verdade, a frase do link não sai."""
+    texto = (dados(serie).get("resposta") or "").strip()
+    if not texto:
+        return ""
+    if link:
+        return texto.format(link=link)
+    limpo = re.sub(r"[^.\n]*\{link\}[^.\n]*\.?", "", texto)
+    limpo = re.sub(r"\s+", " ", limpo).strip(" .")
+    return (limpo + ".") if limpo else SEM_LINK
 
 
 def palavra(serie: str) -> str:

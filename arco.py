@@ -114,6 +114,17 @@ def plano(dia: date | None = None) -> list[dict]:
     return itens
 
 
+def na_janela(hora: str, agora: datetime | None = None, minutos: int = 30) -> bool:
+    """O slot é desta hora? Fora da janela, o tique não mexe: evita backfill de dia inteiro."""
+    agora = agora or datetime.now(FUSO)
+    try:
+        h, m = (int(parte) for parte in hora.split(":"))
+    except (ValueError, AttributeError):
+        return False
+    alvo = agora.replace(hour=h, minute=m, second=0, microsecond=0)
+    return abs((agora - alvo).total_seconds()) <= minutos * 60
+
+
 def slots(dia: date | None = None) -> list[dict]:
     """As cinco publicações do dia, na ordem do relógio.
 
