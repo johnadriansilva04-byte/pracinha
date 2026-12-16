@@ -151,7 +151,7 @@ CHAVES = (
     ("Serviço de cortes", _cortes),
 )
 
-CONFIGURADAS = ("META_VERIFY_TOKEN", "APP_SECRET", "APP_ID", "POSTS_SEGREDO", "ALERTA_WHATSAPP", "PAINEL_CHAVE")
+CONFIGURADAS = ("META_VERIFY_TOKEN", "APP_SECRET", "APP_ID", "POSTS_SEGREDO", "ALERTA_WHATSAPP", "PAINEL_SENHA")
 
 
 def diagnostico(com_rede: bool = True) -> dict:

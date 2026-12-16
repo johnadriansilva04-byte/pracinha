@@ -307,11 +307,41 @@ h1{margin:0;font-size:16px;letter-spacing:-.01em}
 #pausar{margin-left:auto;flex:0 0 auto;border:1px solid var(--line);background:var(--surface);
   color:var(--text);font:600 12px/1 ui-sans-serif;padding:9px 12px;border-radius:10px;cursor:pointer}
 #pausar:hover{border-color:var(--accent);color:var(--accent)}
-nav{display:flex;gap:4px;overflow-x:auto;margin:12px -16px 0;padding:0 16px;scrollbar-width:none}
+nav{display:flex;gap:7px;overflow-x:auto;margin:12px -16px 0;padding:0 16px 12px;scrollbar-width:none;
+  scroll-snap-type:x proximity}
 nav::-webkit-scrollbar{display:none}
-nav button{flex:0 0 auto;background:none;border:none;color:var(--muted);font:600 13px/1 ui-sans-serif;
-  padding:11px 12px;border-bottom:2px solid transparent;cursor:pointer}
-nav button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
+nav button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;scroll-snap-align:start;
+  background:var(--surface);border:1px solid var(--line);color:var(--muted);font:600 12.5px/1 ui-sans-serif;
+  padding:9px 13px;border-radius:999px;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+nav button svg{width:15px;height:15px;flex:0 0 auto}
+nav button:hover{color:var(--text);border-color:rgba(53,208,127,.4)}
+nav button[aria-selected="true"]{color:#08120d;background:var(--accent);border-color:var(--accent);
+  box-shadow:0 8px 20px -12px rgba(53,208,127,.9)}
+
+.dock{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:620px){.dock{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:900px){.dock{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.atalho{position:relative;display:block;padding:14px 15px;border-radius:15px;min-height:100px;
+  border:1px solid var(--line);color:var(--text);text-decoration:none;overflow:hidden;
+  background:radial-gradient(120% 90% at 0% 0%,rgba(53,208,127,.09),transparent 62%),var(--surface);
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.atalho:hover{transform:translateY(-3px);border-color:rgba(53,208,127,.5);
+  box-shadow:0 18px 34px -22px rgba(53,208,127,.65)}
+.atalho:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.atalho .topo{display:flex;align-items:center;gap:10px}
+.atalho .ico{width:33px;height:33px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;
+  background:var(--accent-soft);border:1px solid rgba(53,208,127,.28);color:var(--accent)}
+.atalho .ico svg{width:17px;height:17px}
+.atalho b{font:600 13.5px/1.2 ui-sans-serif}
+.atalho span.txt{display:block;margin-top:9px;font-size:11.5px;color:var(--muted);line-height:1.4}
+.atalho .seta{position:absolute;top:13px;right:13px;font-size:12px;color:var(--muted);opacity:.5;
+  transition:opacity .18s,transform .18s,color .18s}
+.atalho:hover .seta{opacity:1;color:var(--accent);transform:translate(1px,-1px)}
+.atalho.alerta{background:radial-gradient(120% 90% at 0% 0%,rgba(240,97,109,.16),transparent 62%),var(--surface);
+  border-color:rgba(240,97,109,.35)}
+.atalho.alerta .ico{background:rgba(240,97,109,.16);border-color:rgba(240,97,109,.42);color:#ffd7db}
+.atalho.alerta:hover{border-color:rgba(240,97,109,.7);box-shadow:0 18px 34px -22px rgba(240,97,109,.7)}
+@media(prefers-reduced-motion:reduce){.atalho{transition:none}.atalho:hover{transform:none}}
 main{padding:18px 16px 40px;max-width:1080px;margin:0 auto}
 h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:26px 0 10px;font-weight:600}
 h2:first-child{margin-top:4px}
@@ -473,6 +503,60 @@ function pedir(caminho, opcoes) {
   return fetch(caminho, o);
 }
 const tela = document.getElementById('tela');
+
+const ICONE = {
+  simples: '<path d="M12 3.5v3M12 17.5v3M4.5 12h3M16.5 12h3M7 7l2 2M15 15l2 2M17 7l-2 2M9 15l-2 2"/>',
+  central: '<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="12" r="2"/><circle cx="14" cy="17" r="2"/>',
+  resumo: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
+  conversas: '<path d="M21 12a8 8 0 1 1-3.2-6.4"/><path d="M3 21l3-3"/><path d="M8 11h8M8 15h5"/>',
+  chamados: '<path d="M12 3a6 6 0 0 0-6 6v4l-2 4h16l-2-4V9a6 6 0 0 0-6-6z"/><path d="M10 21h4"/>',
+  raiox: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+  laboratorio: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 18l-5-9V3"/><path d="M7 15h10"/>',
+  posts: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 15l5-5 4 4 3-3 6 6"/>',
+  agenda: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+  guarda: '<path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  tese: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h4"/>',
+  arco: '<path d="M4 20V8a8 8 0 0 1 16 0v12"/><path d="M4 14h16"/>',
+  videos: '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 11l5-3v8l-5-3z"/>',
+  presenca: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  emergencia: '<path d="M12 3l9 16H3z"/><path d="M12 9v5M12 16.5v.5"/>'
+};
+
+function ico(nome) {
+  const traco = ICONE[nome] || ICONE.resumo;
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+    'stroke-linecap="round" stroke-linejoin="round">' + traco + '</svg>';
+}
+
+const ATALHOS = [
+  ['central', 'Comando', 'pausar, retomar, testar', 0],
+  ['conversas', 'Conversas', 'quem falou e o que pediu', 0],
+  ['chamados', 'Me responder', 'gente esperando o doutor', 1],
+  ['posts', 'Posts', 'o que vai ao ar e quando', 0],
+  ['agenda', 'Agenda', 'horários livres e marcados', 0],
+  ['presenca', 'Presença', 'conferência e ausência', 0],
+  ['raiox', 'Raio-x', 'números do dia', 0],
+  ['laboratorio', 'Laboratório', 'testes das peças', 0],
+  ['tese', 'Tese', 'o caso e os relatos', 0],
+  ['arco', 'Arco do dia', 'a história de hoje', 0],
+  ['videos', 'Meus vídeos', 'cortes prontos', 0],
+  ['guarda', 'Guarda', 'chaves e portas', 0],
+  ['emergencia', 'Emergência', 'chaves e aviso público', 1]
+];
+
+function atalhos() {
+  return ATALHOS.map(function (a) {
+    return '<a class="atalho' + (a[3] ? ' alerta' : '') + '" href="#' + a[0] + '" target="_blank" rel="noopener"' +
+      ' title="' + a[1] + ': ' + a[2] + '">' +
+      '<span class="seta">\u2197</span>' +
+      '<span class="topo"><span class="ico">' + ico(a[0]) + '</span><b>' + a[1] + '</b></span>' +
+      '<span class="txt">' + a[2] + '</span></a>';
+  }).join('');
+}
+
+document.querySelectorAll('nav button').forEach(function (b) {
+  b.innerHTML = ico(b.dataset.aba) + '<span>' + b.textContent + '</span>';
+});
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hora = (iso) => iso ? String(iso).slice(11,16) : '';
 const dia = (iso) => iso ? String(iso).slice(8,10) + '/' + String(iso).slice(5,7) : '';
@@ -1255,6 +1339,8 @@ async function telaSimples() {
   const solto = !!e.ativo;
   const desde = (p.ultima_confirmacao || '').replace('T', ' ').slice(0, 16);
   tela.innerHTML =
+    '<h2>Atalhos</h2><div class="dock">' + atalhos() + '</div>' +
+    '<h2>O botão do cachorro</h2>' +
     '<div class="cartao" style="margin-bottom:14px">' +
     '<p class="nome" style="font-size:17px;margin:0 0 4px">' +
     (solto ? 'Os cachorros estão soltos.' : 'Tudo calmo.') + '</p>' +
