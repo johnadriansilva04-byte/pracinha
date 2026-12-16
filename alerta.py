@@ -118,6 +118,22 @@ async def mandar(titulo: str, detalhe: str = "", chave: str = "geral", dica: str
     return False
 
 
+async def testar() -> dict:
+    """Diz, canal por canal, o que está funcionando no zap do doutor."""
+    texto = _texto("Teste do aviso", "Se isso chegou, o zap do Pracinha está de pé.", "")
+    saida: dict = {"numero": numero()}
+    for nome, transporte in (
+        ("cloud_api", _pela_cloud_api),
+        ("callmebot", _pelo_callmebot),
+        ("webhook", _pelo_webhook),
+    ):
+        try:
+            saida[nome] = await transporte(texto)
+        except Exception as exc:
+            saida[nome] = f"erro: {exc}"
+    return saida
+
+
 def configurado() -> bool:
     return bool(
         os.environ.get("CALLMEBOT_KEY")

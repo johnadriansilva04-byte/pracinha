@@ -26,6 +26,7 @@ import alerta
 import nuvem
 import banco
 import brio
+import capas
 import conversas
 import contato
 import pagamento
@@ -499,6 +500,10 @@ async def _publicar_post(item: dict) -> str:
         audio = audios.config_do_post(item.get("serie") or "")
         if audio:
             dados["audio_config"] = json.dumps(audio)
+        try:
+            dados["cover_url"] = capas.url(item.get("serie") or "", capas.variante_do_post(item))
+        except Exception as exc:
+            print(f"[capas] este post sai sem capa: {exc}", flush=True)
     else:
         dados = {"image_url": item["imagem"], "caption": item.get("legenda", "")[:2200]}
     criacao = await _http.post(f"{GRAPH_URL}/{conta}/media", headers=cabecalhos, data=dados)
@@ -1881,6 +1886,14 @@ async def painel_emergencia(request: Request) -> dict:
         else:
             return {"ok": False, "erro": "acao desconhecida"}
     return {"ok": True, **await asyncio.to_thread(emergencia.estado)}
+
+
+@app.get("/painel/zap")
+async def painel_zap(request: Request) -> dict:
+    """Teste do aviso no WhatsApp: mostra qual canal entregou."""
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    return await alerta.testar()
 
 
 @app.api_route("/painel/presenca", methods=["GET", "POST"])
