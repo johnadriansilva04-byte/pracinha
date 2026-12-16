@@ -176,7 +176,7 @@ def fila_limpa(tmp_path, monkeypatch):
 def test_gerar_e_agendar_guarda_a_serie_e_usa_o_horario_dela(monkeypatch, fila_limpa):
     import series
 
-    async def falso_gerar(com_video=False, serie="questao"):
+    async def falso_gerar(com_video=False, serie="questao", hora=""):
         return {"imagem": f"https://x.test/{serie}.png", "legenda": "legenda", "pergunta": "vale?", "serie": serie}
 
     monkeypatch.setattr(questao, "gerar", falso_gerar)
@@ -270,7 +270,7 @@ def test_fluxo_da_serie_responde_e_anota_o_lead(client, monkeypatch):
 
 
 def test_legenda_do_post_chama_a_palavra_da_serie(monkeypatch, fila_limpa):
-    async def falso_formular(noticia, serie="questao"):
+    async def falso_formular(noticia, serie="questao", hora=""):
         return {"pergunta": "vale?", "legenda": "linha um\nlinha dois", "fato": "", "dica": ""}
 
     monkeypatch.setattr(questao, "_escolher_noticia", lambda: {"fonte": "X", "titulo": "t", "link": "https://x.test/n", "resumo": "r"})

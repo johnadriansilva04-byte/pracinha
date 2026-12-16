@@ -16,6 +16,7 @@ import httpx
 import fundo
 from PIL import Image, ImageDraw, ImageFont
 
+import arco
 import brain
 import cinema
 import desafios
@@ -169,7 +170,7 @@ async def _material(tema: str) -> str:
         return ""
 
 
-async def _formular(noticia: dict, serie: str = "questao") -> dict:
+async def _formular(noticia: dict, serie: str = "questao", hora: str = "") -> dict:
     cliente = brain._client()
     if cliente is None:
         raise RuntimeError("sem modelo configurado (CF_API_TOKEN ou MODEL_API_KEY)")
@@ -185,6 +186,9 @@ async def _formular(noticia: dict, serie: str = "questao") -> dict:
         pedido = f"{pedido}\n\n{material}"
     if recado:
         pedido = f"{pedido}\n\nORIENTAÇÃO DO DONO PARA ESTA SÉRIE: {recado}"
+    fio = arco.contexto(hora, serie)
+    if fio:
+        pedido = f"{pedido}\n\n{fio}"
     conversa = [
         {"role": "system", "content": series.dados(serie)["instrucao"]},
         {"role": "user", "content": pedido},
@@ -390,12 +394,12 @@ def _subir(png: bytes, extensao: str = "png", tipo: str = "image/png") -> str:
     return f"{url}/storage/v1/object/public/posts/{nome}"
 
 
-async def gerar(com_video: bool = False, serie: str = "questao") -> dict:
+async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "") -> dict:
     """Monta um card da série sem agendar: devolve imagem (ou vídeo), pergunta e legenda."""
     noticia = _escolher_noticia()
     if noticia is None:
         raise RuntimeError("nenhuma notícia nova nos feeds")
-    texto = await _formular(noticia, serie)
+    texto = await _formular(noticia, serie, hora)
     estilo = _estilo_do_dia(serie)
     edicao = _edicao(serie)
     kicker = series.dados(serie)["kicker"]
@@ -583,7 +587,7 @@ async def gerar_e_agendar(
     if com_video is None:
         com_video = series.dados(serie)["video"]
     slot = hora or series.dados(serie)["horario"]
-    pronto = await gerar(com_video=com_video, serie=serie)
+    pronto = await gerar(com_video=com_video, serie=serie, hora=slot)
     item = posts.agendar(pronto["imagem"], pronto["legenda"], quando or quando_da_serie(serie, hora=slot), serie=serie)
     dados = _memoria()
     dados[f"ultimo_dia:{serie}:{slot}"] = posts._agora().date().isoformat()

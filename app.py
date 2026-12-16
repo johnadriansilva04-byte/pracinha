@@ -31,6 +31,7 @@ import contato
 import pagamento
 import autonomia
 import audios
+import arco
 import ausencia
 import autor
 import musica
@@ -1334,8 +1335,8 @@ async def tique_posts(request: Request) -> dict:
     esperada = (os.environ.get("POSTS_SEGREDO") or "").strip()
     if esperada and not hmac.compare_digest(chave, esperada):
         raise HTTPException(status_code=403, detail="chave invalida")
-    for nome in series.ORDEM:
-        asyncio.create_task(_questao_do_dia(nome))
+    for slot in arco.slots():
+        asyncio.create_task(_questao_do_dia(slot["serie"], slot["hora"]))
     for hora in comercial.HORARIOS:
         asyncio.create_task(_comercial(hora))
     asyncio.create_task(presenca.checar())
@@ -1793,6 +1794,12 @@ async def painel_dados(request: Request) -> dict:
             **await asyncio.to_thread(presenca.estado),
             **await asyncio.to_thread(ausencia.resumo),
             **(await asyncio.to_thread(tese.tese)),
+        }
+    if tipo == "arco":
+        return {
+            "arco": await asyncio.to_thread(arco.plano),
+            "linha": await asyncio.to_thread(arco.resumo),
+            "problemas": await asyncio.to_thread(arco.confere),
         }
     if tipo == "videos":
         return {"videos": await asyncio.to_thread(autor.listar),

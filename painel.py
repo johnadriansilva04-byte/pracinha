@@ -452,6 +452,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
     <button role="tab" data-aba="laboratorio" aria-selected="false">Laboratório</button>
     <button role="tab" data-aba="posts" aria-selected="false">Posts</button>
     <button role="tab" data-aba="agenda" aria-selected="false">Agenda</button>
+    <button role="tab" data-aba="arco" aria-selected="false">Arco do dia</button>
     <button role="tab" data-aba="videos" aria-selected="false">Meus vídeos</button>
     <button role="tab" data-aba="presenca" aria-selected="false">Presença</button>
     <button role="tab" data-aba="emergencia" aria-selected="false">Emergência</button>
@@ -1118,6 +1119,20 @@ async function telaPresenca() {
   };
 }
 
+async function telaArco() {
+  const a = await dados('arco');
+  const linhas = (a.arco || []).map(function (i) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(i.hora) + ' · ' + esc(i.papel) + '</span>' +
+      '<span class="previa">' + esc(i.objetivo) + (i.funil ? ' · fecha a venda' : '') + '</span></span>' +
+      '<span class="lado">' + esc(i.area) + '</span></div>';
+  }).join('');
+  const alerta = (a.problemas || []).length
+    ? '<p class="previa" style="color:#e8a33d">' + esc(a.problemas.join(' · ')) + '</p>'
+    : '<p class="previa">Arco conferido: onze horários, uma área por dia e um funil no fecho.</p>';
+  tela.innerHTML = '<h2>Arco do dia</h2><div class="cartao" style="margin-bottom:14px">' + alerta + '</div>' +
+    '<div class="lista">' + linhas + '</div>';
+}
+
 async function telaVideos() {
   const v = await dados('videos');
   const classica = (v.classica || []).map(function (c) {
@@ -1297,6 +1312,7 @@ document.querySelectorAll('nav button').forEach(function (b) {
     if (aba === 'laboratorio') return await telaLaboratorio();
     if (aba === 'posts') return await telaPosts();
     if (aba === 'agenda') return await telaAgenda();
+    if (aba === 'arco') return await telaArco();
     if (aba === 'videos') return await telaVideos();
     if (aba === 'presenca') return await telaPresenca();
     if (aba === 'emergencia') return await telaEmergencia();
