@@ -311,6 +311,12 @@ def tratar(numero: str, texto: str) -> str:
 
     if passo == "legenda":
         fixa = str(dados.get("serie_fixa") or "")
+        if limpo.startswith("3"):
+            escolha = "audio"
+            if fixa:
+                return _fechar_registro(numero, {**dados, "roteiro": escolha}, fixa)
+            guardar_passo(numero, "serie", {**dados, "roteiro": escolha})
+            return "Sem narração, fica o som do vídeo. Qual série? " + lista_de_series()
         if limpo.startswith("1") and fixa:
             return _fechar_registro(numero, {**dados, "roteiro": "escrever"}, fixa)
         if limpo.startswith("2") and fixa:
@@ -321,7 +327,7 @@ def tratar(numero: str, texto: str) -> str:
         if limpo.startswith("2"):
             guardar_passo(numero, "serie", {**dados, "roteiro": "pronto"})
             return "Qual série? " + lista_de_series()
-        return "1 escrever o roteiro ou 2 pegar um roteiro pronto?"
+        return "1 escrever o roteiro, 2 pegar um roteiro pronto ou 3 usar o áudio do vídeo?"
 
     if passo == "serie":
         procurado = _sem_acento(limpo)
@@ -353,7 +359,7 @@ def _repetir(passo: str) -> str:
     if passo == "video":
         return "Manda o vídeo (até 19 MB) ou o link. Se quiser sair, manda menu."
     if passo == "legenda":
-        return "1 escrever o roteiro ou 2 pegar um roteiro pronto?"
+        return "1 escrever o roteiro, 2 pegar um roteiro pronto ou 3 usar o áudio do vídeo?"
     if passo == "serie":
         return "Qual série? " + lista_de_series()
     if passo == "fechar_serie":
@@ -377,7 +383,7 @@ def receber_video(numero: str, media_id: str, legenda: str = "", baixar=None) ->
     )
     return (
         f"Vídeo recebido ({len(bytes_do_video) // 1024} KB).\n"
-        "Legenda: 1 escrever o roteiro ou 2 pegar um roteiro pronto?"
+        "Legenda: 1 escrever o roteiro, 2 pegar um roteiro pronto ou 3 usar o áudio do próprio vídeo?"
     )
 
 

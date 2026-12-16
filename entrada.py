@@ -147,6 +147,12 @@ def limpar(item_id: str) -> bool:
 
 def _legenda(serie: str, episodio: int, roteiro: str) -> str:
     """A legenda do corte: série, número e convite, sem promessa."""
+    if roteiro == "audio":
+        return (
+            f"Episódio {episodio} da série {serie}.\n"
+            "Som do próprio vídeo, sem narração por cima.\n"
+            "A história está na pesquisa, o arquivo é público."
+        )
     return (
         f"Episódio {episodio} da série {serie}.\n"
         "A história está na pesquisa, o arquivo é público.\n"

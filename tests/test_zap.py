@@ -127,5 +127,31 @@ def test_texto_solto_no_passo_da_serie_repete_a_lista():
     assert zap.passo_de(numero)[0] == "serie"
 
 
-def test_fila_vazia_avisa():
+def test_opcao_de_audio_do_video_dispensa_roteiro(monkeypatch):
+    memoria: list[dict] = []
+    monkeypatch.setattr(zap, "entradas", lambda: memoria)
+    monkeypatch.setattr(zap, "_gravar", lambda itens: memoria.extend(itens))
+    monkeypatch.setattr(zap, "proximo_do_serie", lambda serie: "")
+    numero = "5511777777777"
+    zap.guardar_passo(numero, "legenda", {"arquivo": "videos/g.mp4"})
+    recado = zap.tratar(numero, "3")
+    assert "sem narração" in recado.lower()
+    assert "Qual série?" in recado
+    assert zap.passo_de(numero)[1]["roteiro"] == "audio"
+
+
+def test_audio_em_serie_ja_escolhida(monkeypatch):
+    memoria: list[dict] = []
+    monkeypatch.setattr(zap, "entradas", lambda: memoria)
+    monkeypatch.setattr(zap, "_gravar", lambda itens: memoria.extend(itens))
+    monkeypatch.setattr(zap, "proximo_do_serie", lambda serie: "")
+    numero = "5511666666666"
+    zap.guardar_passo(numero, "legenda", {"arquivo": "videos/h.mp4", "serie_fixa": "comercial"})
+    zap.tratar(numero, "3")
+    assert memoria[0]["serie"] == "comercial"
+    assert memoria[0]["roteiro"] == "audio"
+
+
+def test_fila_vazia_avisa(monkeypatch):
+    monkeypatch.setattr(zap, "entradas", lambda: [])
     assert "vazia" in zap.resumo_fila().lower()
