@@ -114,9 +114,32 @@ def vitrine_do_painel() -> dict:
         "cabem": cabem,
         "fila": fila,
         "series": por_serie,
+        "roteiros": _roteiros_por_serie(),
         "tem_link": bool(os.environ.get("VITRINE_LINK")),
         "motor": bool((os.environ.get("CORTES_URL") or "").strip()),
     }
+
+
+def _roteiros_por_serie() -> list[dict]:
+    """Quanto cada série ainda tem de roteiro pronto — o painel desenha em pizza."""
+    try:
+        import roteiros as roteiros_module
+
+        resumo = roteiros_module.resumo()
+    except Exception as exc:
+        print(f"[painel] sem roteiros: {exc}", flush=True)
+        return []
+    linhas = []
+    for serie, conta in sorted(resumo.items()):
+        total = conta.get("total") or 0
+        restam = conta.get("restam") or 0
+        linhas.append({
+            "serie": serie,
+            "total": total,
+            "restam": restam,
+            "cheio": round(100 * restam / total) if total else 0,
+        })
+    return linhas
 
 
 def pausado() -> bool:
@@ -1039,6 +1062,16 @@ async function telaPosts() {
         esc(x.kicker.toLowerCase()) + ' · ' + esc(x.horario) + '</button>' +
         '<button class="temporada" type="button" data-serie="' + esc(x.id) + '">5 episódios</button>';
     }).join('') + '</div></div>' +
+    '<h2>Roteiros na reserva</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<div style="display:flex;gap:12px;flex-wrap:wrap">' +
+    ((s.roteiros || []).length ? (s.roteiros || []).map(function (r) {
+      const cor = r.cheio > 50 ? 'var(--accent)' : (r.cheio > 20 ? '#ffd166' : 'var(--danger)');
+      return '<div style="text-align:center;width:74px">' +
+        '<div style="width:62px;height:62px;border-radius:50%;margin:0 auto;background:conic-gradient(' + cor + ' ' + r.cheio + '%, var(--line) 0)">' +
+        '<div style="width:42px;height:42px;border-radius:50%;background:var(--surface);margin:10px auto"></div></div>' +
+        '<div style="font-size:11px;color:var(--muted);margin-top:7px">' + esc(r.serie) + '</div></div>';
+    }).join('') : '<p class="vazio" style="margin:0">Nenhum roteiro na reserva.</p>') + '</div>' +
+    '<p style="margin:12px 0 0;font-size:12px;color:var(--muted)">A roda é o que ainda tem roteiro pronto: cheia é reserva nova, vazia é hora de escrever mais. Cada roteiro vira uma série fechada e não volta.</p></div>' +
     '<h2>Fila e histórico (' + itens.length + ')</h2><div class="lista">' +
     (itens.length ? itens.map(linha).join('') : '<p class="vazio">Nenhum post ainda. Joga o primeiro acima.</p>') + '</div>';
   const botao = document.getElementById('enviar-post');

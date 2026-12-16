@@ -2184,6 +2184,17 @@ async def _soltar_vitrine(link: str, categoria: str, serie: str = "", ideia: str
             dica="Sem isso o link que você cola no painel não sai do bot.",
         )
         return
+    roteiro = None
+    if serie and not ideia:
+        try:
+            import roteiros as roteiros_module
+
+            roteiro = roteiros_module.sortear(serie)
+            if roteiro:
+                ideia = roteiro.get("fala") or ""
+                print(f"[vitrine] roteiro {roteiro.get('id')} da série {serie}", flush=True)
+        except Exception as exc:
+            print(f"[vitrine] sem roteiro para {serie}: {exc}", flush=True)
     lote = lotes.abrir(serie, link, 10, ideia)
     try:
         async with httpx.AsyncClient(timeout=1800) as http:
@@ -2201,6 +2212,11 @@ async def _soltar_vitrine(link: str, categoria: str, serie: str = "", ideia: str
         lotes.marcar(lote["id"], "encerrada")
         return
     fechado = lotes.fechar(lote["id"], cortes)
+    if roteiro:
+        try:
+            roteiros_module.usar(roteiro["id"], lote["id"])
+        except Exception as exc:
+            print(f"[vitrine] não marquei o roteiro: {exc}", flush=True)
     for corte in cortes:
         inventario.marcar(str(corte.get("numero") or ""), "na_fila")
     print(f"[vitrine] lote {lote['id']} de {serie or 'sem série'}: {len(fechado.get('cortes') or [])} episódios na reserva", flush=True)
