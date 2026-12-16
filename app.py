@@ -1374,6 +1374,11 @@ async def _questao_do_dia(serie: str = "questao", hora: str | None = None) -> No
         return
     _GERANDO.add(marca)
     try:
+        if ausencia.ativa():
+            trocado = await asyncio.to_thread(ausencia.publicar_slot)
+            if trocado:
+                print(f"[{serie}] ausência ativa: slot virou pedido de informação", flush=True)
+            return
         pronto = await questao.do_dia(serie=serie, hora=hora)
         if pronto:
             print(f"[{serie}] agendada: {pronto['pergunta'][:60]}", flush=True)
@@ -1392,6 +1397,9 @@ async def _comercial(hora: str) -> None:
         return
     _GERANDO.add(marca)
     try:
+        if ausencia.ativa():
+            print(f"[comercial] {hora} suspenso: ausência ativa", flush=True)
+            return
         pronto = await asyncio.to_thread(comercial.do_comercial, hora)
         if pronto:
             print(f"[comercial] {hora} na fila: {pronto['peca']}", flush=True)

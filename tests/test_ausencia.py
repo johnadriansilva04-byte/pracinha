@@ -12,6 +12,7 @@ def arquivo(monkeypatch, tmp_path):
     monkeypatch.setattr(ausencia, "ARQUIVO", str(tmp_path / "relatos.jsonl"))
     monkeypatch.setattr(ausencia, "ARQUIVO_EVENTOS", str(tmp_path / "eventos.jsonl"))
     monkeypatch.setattr(ausencia, "ativa", lambda: True)
+    monkeypatch.setattr(ausencia, "ARQUIVO_MEMORIA", str(tmp_path / "angulo.json"))
     return tmp_path
 
 
@@ -63,3 +64,24 @@ def test_sem_ausencia_nada_e_arquivado(monkeypatch, tmp_path):
     monkeypatch.setattr(ausencia, "ativa", lambda: False)
     monkeypatch.setattr(ausencia, "ARQUIVO_EVENTOS", str(tmp_path / "e.jsonl"))
     assert ausencia.anotar_comentario("oi", "x") is None
+
+
+def test_slots_viram_pedido_de_informacao(arquivo, monkeypatch):
+    monkeypatch.setattr(ausencia, "ARQUIVO_MEMORIA", str(arquivo / "angulo.json"))
+    primeiro = ausencia.post_do_slot()
+    segundo = ausencia.post_do_slot()
+    assert primeiro["titulo"] != segundo["titulo"]
+    assert primeiro["titulo"] in [titulo for titulo, _ in ausencia.ANGULOS]
+    assert ausencia.rodape() in primeiro["legenda"]
+
+
+def test_angulos_giram_e_voltam_ao_comeco(arquivo, monkeypatch):
+    monkeypatch.setattr(ausencia, "ARQUIVO_MEMORIA", str(arquivo / "angulo.json"))
+    vistos = [ausencia.post_do_slot()["angulo"] for _ in range(len(ausencia.ANGULOS) + 1)]
+    assert vistos[: len(ausencia.ANGULOS)] == list(range(len(ausencia.ANGULOS)))
+    assert vistos[-1] == 0
+
+
+def test_publicar_slot_so_com_ausencia(monkeypatch):
+    monkeypatch.setattr(ausencia, "ativa", lambda: False)
+    assert ausencia.publicar_slot() is None

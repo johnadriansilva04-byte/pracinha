@@ -16,6 +16,7 @@ TABELA = "pracinha_ausencia_relatos"
 EVENTOS = "pracinha_ausencia_eventos"
 ARQUIVO = "ausencia.jsonl"
 ARQUIVO_EVENTOS = "ausencia_eventos.jsonl"
+ARQUIVO_MEMORIA = "ausencia_angulo.json"
 
 SINAIS = (
     "falei", "falamos", "vi ele", "vi o john", "encontrei", "ligou", "liguei", "mandou mensagem",
@@ -34,6 +35,79 @@ PEDIDO = (
     "Quem tiver qualquer notícia, escreve. Cada informação ajuda a revisão — inclusive para dizer "
     "que ele está bem."
 )
+
+
+ANGULOS = (
+    ("Quem falou com o doutor?",
+     "O doutor não respondeu à conferência de presença.\n\n"
+     "Se você falou com ele nos últimos dias, comenta: quando, onde e como.\n"
+     "Qualquer notícia serve — inclusive para dizer que ele está bem."),
+    ("O que está registrado",
+     "Desde a última confirmação, o sistema registra cada dia sem resposta.\n\n"
+     "O que se sabe: ele não respondeu.\n"
+     "O que não se sabe: onde está e em que situação.\n\n"
+     "Quem tiver informação, escreve aqui."),
+    ("Ele é gente da gente",
+     "Veterano da Força Expedicionária Brasileira, pesquisador independente, "
+     "morador de Florianópolis.\n\n"
+     "Um homem que sumiu do próprio canal não é estatística.\n"
+     "Se você o conhece, comenta. Se conhece alguém que fala com ele, marca essa pessoa."),
+    ("O documento que ele carregava",
+     "O doutor pesquisa exclusão documental porque viveu isso dentro de casa: "
+     "o pai dele está sem documentação civil há quase trinta anos.\n\n"
+     "Agora é ele que está sem resposta.\n"
+     "Quem souber de qualquer coisa, escreve aqui. O registro é para revisão, não para boato."),
+    ("O sistema pede ajuda",
+     "Fui programado para isto: se ele ficasse sem responder por 24 horas, eu avisaria e pediria ajuda.\n\n"
+     "Não acuso ninguém e não sei o que aconteceu.\n"
+     "Se você tem notícia dele, comenta ou manda no direct. Tudo fica arquivado."),
+)
+
+MEMORIA = "ausencia:angulo"
+
+
+def _proximo_indice() -> int:
+    try:
+        with open(ARQUIVO_MEMORIA, encoding="utf-8") as arquivo:
+            atual = int((json.load(arquivo) or {}).get("indice") or 0)
+    except Exception:
+        atual = 0
+    indice = atual % len(ANGULOS)
+    try:
+        with open(ARQUIVO_MEMORIA, "w", encoding="utf-8") as arquivo:
+            json.dump({"indice": (indice + 1) % len(ANGULOS)}, arquivo)
+    except Exception:
+        pass
+    return indice
+
+
+def post_do_slot() -> dict:
+    """A publicação do horário, enquanto a ausência dura: sempre sobre ele."""
+    indice = _proximo_indice()
+    titulo, texto = ANGULOS[indice]
+    return {
+        "titulo": titulo,
+        "legenda": f"{texto}\n\n{RODAPE}",
+        "imagem": None,
+        "angulo": indice,
+        "pedido": PEDIDO,
+    }
+
+
+def publicar_slot() -> dict | None:
+    """Monta a arte e põe na fila. Substitui a série normal do horário."""
+    if not ativa():
+        return None
+    import posts
+    import questao
+
+    peca = post_do_slot()
+    png = questao._card(peca["titulo"], "AUSÊNCIA DO AUTOR", peca["angulo"] + 1)
+    url = questao._subir(png)
+    posts.agendar(url, peca["legenda"], serie="ausencia")
+    arquivar("publicacao", peca["legenda"], canal="instagram", autor="sistema",
+             meta={"angulo": peca["angulo"]})
+    return {"post": peca["titulo"], "imagem": url}
 
 
 def _cfg() -> tuple[str, str]:
