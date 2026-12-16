@@ -55,21 +55,21 @@ CATEGORIAS = (
     },
 )
 
+# Cada pergunta mora na sua categoria: pergunta e artigo sempre combinam.
 PERGUNTAS = (
-    "Se o acordo previa rescisão por descumprimento, onde está a descrição de qual condição foi "
-    "descumprida e em que medida?",
-    "Quem fiscalizou o cumprimento das horas e por que a fiscalização não apontou a inviabilidade de "
-    "locomoção antes da rescisão?",
-    "Se ele pediu mudança de local e readequação de modalidade, por que o pedido não foi decidido antes "
-    "da rescisão?",
-    "O relato de violência institucional foi apurado em algum procedimento próprio? Se não, por quê?",
-    "Como se exige documento de quem nasceu em família sem documentação civil há três décadas?",
-    "Quantas pessoas estão hoje sem registro civil no Brasil, e qual é o número no estado onde ele mora?",
-    "Quem responde pelo dano causado a uma pessoa inocente enquanto o processo se arrasta?",
-    "A rescisão foi comunicada com prazo para defesa antes de virar decisão?",
-    "O que a Defensoria pediu e o que foi respondido, por escrito, sobre o caso?",
-    "Se a denúncia dele é falsa, onde está o procedimento que provou isso? Se é verdadeira, onde está "
-    "a apuração?",
+    (0, "Se o acordo previa rescisão por descumprimento, onde está a descrição de qual condição foi "
+        "descumprida e em que medida?"),
+    (0, "A rescisão foi comunicada com prazo para defesa antes de virar decisão?"),
+    (1, "O relato de violência institucional foi apurado em algum procedimento próprio? Se não, por quê?"),
+    (1, "Quem atendeu a família dele e o que foi registrado por escrito nesse atendimento?"),
+    (2, "Como se exige documento de quem nasceu em família sem documentação civil há três décadas?"),
+    (2, "Quantas pessoas estão hoje sem registro civil no Brasil, e qual é o número no estado onde ele mora?"),
+    (3, "Rescisão de acordo é condenação? Se não é, por que o tratamento público virou sentença?"),
+    (3, "Quem responde pelo dano causado a uma pessoa inocente enquanto o processo se arrasta?"),
+    (4, "Por que mais de um ano de execução para 5 horas e 32 minutos cumpridas?"),
+    (4, "Quem fiscalizou o cumprimento das horas e por que a inviabilidade de locomoção não foi apontada antes?"),
+    (5, "O que a Defensoria pediu e o que foi respondido, por escrito, sobre o caso?"),
+    (5, "Quem pediu informação sobre o processo recebeu resposta clara, ou recebeu silêncio?"),
 )
 
 TESE = (
@@ -105,20 +105,14 @@ def tese() -> dict:
     }
 
 
-def _proxima_pergunta() -> tuple[int, str]:
+def _proximo_item() -> tuple[dict, str]:
+    """Pergunta e categoria saem juntas, no mesmo passo, sem desencontrar."""
     dados = _memoria()
     indice = int(dados.get("pergunta") or 0) % len(PERGUNTAS)
     dados["pergunta"] = (indice + 1) % len(PERGUNTAS)
     _guardar(dados)
-    return indice, PERGUNTAS[indice]
-
-
-def _proxima_categoria() -> dict:
-    dados = _memoria()
-    indice = int(dados.get("categoria") or 0) % len(CATEGORIAS)
-    dados["categoria"] = (indice + 1) % len(CATEGORIAS)
-    _guardar(dados)
-    return CATEGORIAS[indice]
+    categoria, pergunta = PERGUNTAS[indice]
+    return CATEGORIAS[categoria], pergunta
 
 
 def _documento(fragmento: str) -> str:
@@ -152,8 +146,7 @@ def dias_sem_resposta() -> int:
 
 def post_do_dia(abertura: str = "") -> dict:
     """Tese + categoria + pergunta nova + dano do dia, tudo com fonte."""
-    categoria = _proxima_categoria()
-    _, pergunta = _proxima_pergunta()
+    categoria, pergunta = _proximo_item()
     fonte = _documento(categoria["fonte"])
     dias = dias_sem_resposta()
 

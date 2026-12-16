@@ -25,6 +25,15 @@ def test_pergunta_nova_a_cada_dia_sem_repetir(memoria):
     assert tese.post_do_dia()["pergunta"] == vistas[0]
 
 
+def test_pergunta_combina_com_a_categoria(memoria):
+    import tese as modulo
+
+    for _ in range(len(modulo.PERGUNTAS)):
+        peca = modulo.post_do_dia()
+        indice = [c["nome"] for c in modulo.CATEGORIAS].index(peca["categoria"])
+        assert (indice, peca["pergunta"]) in modulo.PERGUNTAS
+
+
 def test_post_traz_categoria_fonte_e_pergunta(memoria):
     peca = tese.post_do_dia("abertura")
     assert "Base legal:" in peca["legenda"]
