@@ -279,7 +279,7 @@ def test_legenda_do_post_chama_a_palavra_da_serie(monkeypatch, fila_limpa):
     monkeypatch.setattr(questao, "_marcar_usado", lambda link: None)
 
     pronto = asyncio.run(questao.gerar(serie="social"))
-    assert pronto["legenda"].endswith("Comente a frase da série: Pressa é o cheiro do golpe.")
+    assert pronto["legenda"].endswith("Comenta a palavra GOLPE que eu te mando o resto no direct.")
 
 
 def test_engenharia_social_inverte_os_personagens():

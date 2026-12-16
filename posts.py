@@ -236,9 +236,17 @@ def por_id(post_id: str) -> dict | None:
 
 
 def _com_rodape(legenda: str, serie: str) -> str:
-    """Depois do sumiço, toda publicação pede informação no fim."""
+    """Toda publicação termina pedindo a palavra da série; no sumiço, pede informação."""
     if serie in ("ausencia", "emergencia"):
         return legenda
+    try:
+        import series as series_module
+
+        pedido = series_module.pedido_de_palavra(serie)
+        if pedido and pedido.lower() not in (legenda or "").lower():
+            legenda = f"{legenda}\n\n{pedido}"
+    except Exception:
+        pass
     try:
         import ausencia
 

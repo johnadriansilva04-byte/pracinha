@@ -29,6 +29,14 @@ def fluxo(texto: str, comentario: bool = False) -> str | None:
     baixo = _normaliza(texto)
     if not baixo:
         return None
+    try:
+        import series
+
+        da_serie = series.por_palavra_curta(baixo)
+    except Exception:
+        da_serie = None
+    if da_serie:
+        return f"serie:{da_serie}"
     gatilhos_da_vez = GATILHOS + (GATILHOS_COMENTARIO if comentario else ())
     for nome, gatilhos in gatilhos_da_vez:
         if any(gatilho == baixo or gatilho in baixo.split() or baixo.startswith(gatilho + " ") for gatilho in gatilhos):
@@ -76,6 +84,17 @@ def quer_saber_da_grade(texto: str) -> bool:
 def menciona_manual(texto: str) -> bool:
     baixo = _normaliza(texto)
     return any(palavra in baixo for palavra in ("manual", "metodo", "comprar"))
+
+
+PUBLICO_DE_SERIE = {
+    "replica": "Te chamei no direct com a réplica e a fonte.",
+    "cinema": "Te chamei no direct com o arquivo e o resto da história.",
+    "guerra": "Te chamei no direct com o documento da guerra.",
+    "brasil": "Te chamei no direct com o Brasil que podia ser.",
+    "questao": "Te chamei no direct com a resposta da questão.",
+    "social": "Te chamei no direct com o passo a passo do golpe.",
+    "reversa": "Te chamei no direct para abrir a caixa.",
+}
 
 
 PUBLICO = {

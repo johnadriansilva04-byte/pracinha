@@ -973,6 +973,31 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         print(f"[{platform}] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
 
 
+def _link_do_manual() -> str:
+    return (os.environ.get("OFFER_KIT_LINK") or os.environ.get("MANUAL_LINK") or "").strip()
+
+
+def _primeira_da_serie(serie: str) -> tuple[str, list[tuple[str, str]], bool]:
+    """Quem comenta a palavra recebe o conteúdo da série e, no fim, a oferta."""
+    dados = series.dados(serie)
+    link = _link_do_manual()
+    abertura = (
+        f"Aqui é o Pracinha. Você comentou {series.palavra(serie)}, então vem o resto de "
+        f"{dados.get('kicker', serie)}."
+    )
+    corpo = f"{abertura}\n\n{dados.get('bordao', '')}".strip()
+    oferta = series.oferta(serie, link)
+    texto = f"{corpo}\n\n{oferta}" if oferta else corpo
+    botoes = [("Ver o manual", link)] if link else []
+    return texto, botoes, False
+
+
+def _publico_do_fluxo(fluxo: str) -> str:
+    if fluxo.startswith("serie:"):
+        return palavras.PUBLICO_DE_SERIE.get(fluxo.split(":", 1)[1], "Te chamei no direct.")
+    return palavras.PUBLICO.get(fluxo, "Te chamei no direct.")
+
+
 def _primeira_mensagem(fluxo: str, sender: str) -> tuple[str, list[tuple[str, str]], bool]:
     link_curso = (os.environ.get("HACKERS_LINK") or "").strip()
     if fluxo == "metodo":
@@ -991,6 +1016,8 @@ def _primeira_mensagem(fluxo: str, sender: str) -> tuple[str, list[tuple[str, st
     if fluxo == "curso":
         botoes = [("Curso grátis", link_curso)] if link_curso else []
         return seguranca.convite_curso(), botoes, False
+    if fluxo.startswith("serie:"):
+        return _primeira_da_serie(fluxo.split(":", 1)[1])
     if fluxo == "metodo":
         link = (os.environ.get("OFFER_KIT_LINK") or "").strip()
         botoes = [("Ver o manual", link)] if link else []
@@ -1069,8 +1096,9 @@ async def _handle_comment(value: dict) -> None:
         desafios.registrar(str(value.get("from", {}).get("username") or "anônimo"), text)
     escolhido = palavras.fluxo(text, comentario=True)
     if escolhido:
-        await reply_to_comment(value["id"], palavras.PUBLICO[escolhido])
-        await send_private_reply(value["id"], palavras.PUBLICO[escolhido])
+        resposta = _publico_do_fluxo(escolhido)
+        await reply_to_comment(value["id"], resposta)
+        await send_private_reply(value["id"], resposta)
         return
     reply = await generate_reply(text, channel="instagram")
     await reply_to_comment(value["id"], reply)

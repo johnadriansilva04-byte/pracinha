@@ -74,7 +74,7 @@ def test_sem_corte_pronto_vai_o_card_e_o_pedido_fica_na_fila(limpo):
     assert pronto["corte"]
     assert posts.listar()[0]["quando"].endswith("02:00:00-03:00")
     assert len(cortes.pendentes()) == 1
-    assert "Comente a frase da série: Imagem antiga é prova, não saudade." in posts.listar()[0]["legenda"]
+    assert "Comenta a palavra ARQUIVO" in posts.listar()[0]["legenda"]
 
 
 def test_cinema_nao_repete_no_mesmo_dia(limpo):

@@ -65,7 +65,7 @@ def test_cada_episodio_cita_o_numero_e_chama_a_palavra(limpo, monkeypatch):
 
     for ep in feitos:
         assert f"Episódio {ep['ep']}" in ep["pergunta"]
-        assert "Comente a frase da série: Abre a caixa antes de confiar." in ep["legenda"]
+        assert "Comenta a palavra CAIXA" in ep["legenda"]
 
 
 def test_card_mostra_o_episodio():

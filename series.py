@@ -121,6 +121,10 @@ pessoa, partido ou empresa."""
 
 SERIES = {
     "replica": {
+        "palavra": "REPLICA",
+        "oferta": (
+            "Fecho com o Método Pracinha: nove páginas de caso real, R$ 49,99. Te mando o link: {link}"
+        ),
         "kicker": "RÉPLICA DO PRACINHA",
         "horario": "18:00",
         "video": True,
@@ -133,9 +137,13 @@ SERIES = {
         ),
         "bordao": "Quem me contesta com fonte me faz melhorar.",
         "palavras": ("réplica do pracinha", "quem me contesta"),
-        "cta": "Se você tem a fonte que me derruba, comenta aqui: eu leio e respondo no próximo.",
+        "cta": "Comenta a palavra REPLICA que eu te mando o resto no direct.",
     },
     "cinema": {
+        "palavra": "ARQUIVO",
+        "oferta": (
+            "Se você quer o método que eu uso para ler documento antigo, é o Método Pracinha, R$ 49,99. Te mando o link: {link}"
+        ),
         "kicker": "CINEMA DE ARQUIVO",
         "horario": "02:00",
         "video": True,
@@ -146,9 +154,13 @@ SERIES = {
         ),
         "bordao": "Imagem antiga é prova, não saudade.",
         "palavras": ("imagem antiga e prova", "cinema de arquivo"),
-        "cta": "Comente a frase da série: Imagem antiga é prova, não saudade.",
+        "cta": "Comenta a palavra ARQUIVO que eu te mando o resto no direct.",
     },
     "guerra": {
+        "palavra": "TRINCHEIRA",
+        "oferta": (
+            "O que eu faço com documento de guerra está no Método Pracinha, R$ 49,99. Te mando o link: {link}"
+        ),
         "kicker": "HISTÓRIA DA GUERRA",
         "horario": "11:00",
         "video": True,
@@ -160,9 +172,13 @@ SERIES = {
         ),
         "bordao": "Guerra não repete igual, mas começa sempre do mesmo jeito.",
         "palavras": ("guerra nao repete igual", "historia da guerra"),
-        "cta": "Comente a frase da série: Guerra não repete igual, mas começa sempre do mesmo jeito.",
+        "cta": "Comenta a palavra TRINCHEIRA que eu te mando o resto no direct.",
     },
     "brasil": {
+        "palavra": "PAIS",
+        "oferta": (
+            "O método para separar promessa de projeto está no Método Pracinha, R$ 49,99. Te mando o link: {link}"
+        ),
         "kicker": "O BRASIL QUE PODIA SER",
         "horario": "09:00",
         "video": True,
@@ -173,9 +189,13 @@ SERIES = {
         ),
         "bordao": "País que não se lembra se vende de novo.",
         "palavras": ("pais que nao se lembra", "brasil que podia ser"),
-        "cta": "Comente a frase da série: País que não se lembra se vende de novo.",
+        "cta": "Comenta a palavra PAIS que eu te mando o resto no direct.",
     },
     "questao": {
+        "palavra": "FUTURO",
+        "oferta": (
+            "A resposta completa é o Método Pracinha, R$ 49,99. Te mando o link: {link}"
+        ),
         "kicker": "A QUESTÃO DO DIA",
         "horario": "12:00",
         "video": False,
@@ -183,33 +203,41 @@ SERIES = {
         # cada série tem a palavra que puxa a pessoa para um fluxo próprio
         "bordao": "Quem responde não cai.",
         "palavras": ("quem responde nao cai", "questao do dia"),
-        "cta": "Comente a frase da série: Quem responde não cai.",
+        "cta": "Comenta a palavra FUTURO que eu te mando o resto no direct.",
         "resposta": (
             "Aqui é o Pracinha. O manual completo é o Método Pracinha: nove páginas de caso real, "
             "R$ 49,99 no Pix ou cartão. Te mando o link: {link}"
         ),
     },
     "social": {
+        "palavra": "GOLPE",
+        "oferta": (
+            "O passo a passo para não cair está no Método Pracinha, R$ 49,99. Te mando o link: {link}"
+        ),
         "kicker": "ENGENHARIA SOCIAL",
         "horario": "14:00",
         "video": False,
         "instrucao": INSTRUCAO_SOCIAL,
         "bordao": "Pressa é o cheiro do golpe.",
         "palavras": ("pressa e o cheiro do golpe", "engenharia social"),
-        "cta": "Comente a frase da série: Pressa é o cheiro do golpe.",
+        "cta": "Comenta a palavra GOLPE que eu te mando o resto no direct.",
         "resposta": (
             "Aqui é o Pracinha. Pressa é o cheiro do golpe: quem tem pressa é o inimigo, nunca você. "
             "Desliga, espera e confere por outro canal. A defesa passo a passo tá no manual: {link}"
         ),
     },
     "reversa": {
+        "palavra": "CAIXA",
+        "oferta": (
+            "Abrir a caixa antes de confiar é o Método Pracinha, R$ 49,99. Te mando o link: {link}"
+        ),
         "kicker": "ENGENHARIA REVERSA",
         "horario": "16:00",
         "video": True,
         "instrucao": INSTRUCAO_REVERSA,
         "bordao": "Abre a caixa antes de confiar.",
         "palavras": ("abre a caixa antes de confiar", "engenharia reversa"),
-        "cta": "Comente a frase da série: Abre a caixa antes de confiar.",
+        "cta": "Comenta a palavra CAIXA que eu te mando o resto no direct.",
         "resposta": (
             "Aqui é o Pracinha. Engenharia reversa é abrir a caixa: entender o que o aparelho faz "
             "por dentro antes de confiar nele. O manual mostra como eu faço: {link}"
@@ -384,5 +412,38 @@ def por_palavra(texto: str) -> str | None:
         return None
     for nome in ORDEM:
         if any(p in baixo for p in SERIES[nome]["palavras"]):
+            return nome
+    return None
+
+
+def palavra(serie: str) -> str:
+    """A palavra que o post pede para comentar."""
+    return (SERIES.get(serie) or {}).get("palavra") or ""
+
+
+def pedido_de_palavra(serie: str) -> str:
+    """Fecha a legenda pedindo a palavra: é ela que abre o direct."""
+    escolhida = palavra(serie)
+    if not escolhida:
+        return ""
+    return f"Comenta a palavra {escolhida} que eu te mando o resto no direct."
+
+
+def oferta(serie: str, link: str = "") -> str:
+    """Toda conversa termina em venda, e toda série vende a mesma coisa."""
+    texto = (SERIES.get(serie) or {}).get("oferta") or ""
+    if not texto:
+        return ""
+    if not link:
+        texto = texto.replace("Te mando o link:", "").replace("Te mando o link", "")
+    return texto.replace("{link}", link).strip()
+
+
+def por_palavra_curta(texto: str) -> str | None:
+    """Palavra solta no comentário abre o fluxo da série, sem depender da frase inteira."""
+    baixo = " ".join((texto or "").lower().split())
+    for nome, dados in SERIES.items():
+        escolhida = (dados.get("palavra") or "").lower()
+        if escolhida and escolhida in baixo.split():
             return nome
     return None

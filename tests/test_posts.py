@@ -465,7 +465,9 @@ def test_publicou_avisa_o_doutor_com_o_arquivo_e_a_legenda(monkeypatch, fila):
     monkeypatch.setattr(app_module.alerta, "mandar_midia", fake_midia)
     asyncio.run(app_module._processar_posts())
 
-    assert enviados == [("https://x.test/reel3.mp4", "legenda do reel", "video")]
+    assert enviados == [
+        ("https://x.test/reel3.mp4", posts._com_rodape("legenda do reel", "reversa"), "video")
+    ]
     assert posts.por_id(item["id"])["status"] == "publicado"
 
 
