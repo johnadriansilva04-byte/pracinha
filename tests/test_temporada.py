@@ -45,6 +45,7 @@ def test_temporada_enche_a_fila_um_episodio_por_dia(limpo, monkeypatch):
         return _plano(serie, quantos)
 
     monkeypatch.setattr(temporada, "planejar", falso_planejar)
+    monkeypatch.setattr(posts, "_agora", lambda: datetime(2026, 12, 16, 9, 0, tzinfo=posts.FUSO))
     feitos = asyncio.run(questao.gerar_temporada("social", 5))
 
     assert [e["ep"] for e in feitos] == [1, 2, 3, 4, 5]

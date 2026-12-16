@@ -54,6 +54,11 @@ def problemas() -> list[str]:
         achados.append("nenhum canal de aviso: configure CALLMEBOT_KEY")
     if _valor("APP_SECRET") and len(_valor("APP_SECRET")) < MINIMO_FORTE:
         achados.append("APP_SECRET curto: use 32 caracteres ou mais, é ele que assina o cookie do painel")
+    if _valor("CORTES_URL") and not _valor("CORTES_CHAVE"):
+        achados.append(
+            "CORTES_URL definida sem CORTES_CHAVE: o motor de cortes recusa a chamada se a senha do painel "
+            "for diferente — copie o CORTES_CHAVE do Render de cortes"
+        )
     return achados
 
 

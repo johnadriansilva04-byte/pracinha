@@ -2,6 +2,8 @@ import asyncio
 import io
 
 import httpx
+from datetime import datetime
+
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -183,6 +185,7 @@ def test_gerar_e_agendar_guarda_a_serie_e_usa_o_horario_dela(monkeypatch, fila_l
     monkeypatch.setattr(questao, "gerar", falso_gerar)
     monkeypatch.setattr(questao, "_memoria", lambda: {})
     monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: None)
+    monkeypatch.setattr(posts, "_agora", lambda: datetime(2026, 12, 16, 9, 0, tzinfo=posts.FUSO))
     pronto = asyncio.run(questao.gerar_e_agendar(serie="social"))
 
     assert pronto["post"]["serie"] == "social"
