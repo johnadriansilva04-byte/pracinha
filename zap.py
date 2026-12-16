@@ -39,6 +39,7 @@ SERIES = ("replica", "cinema", "guerra", "brasil", "questao", "social", "reversa
 _PASSOS: dict[str, tuple[str, dict, float]] = {}
 _TRAVA = threading.Lock()
 VALIDADE = 60 * 60
+ESTADO = "estado_zap.json"
 
 
 def _agora() -> str:
@@ -119,23 +120,54 @@ def baixar_video(media_id: str) -> bytes | None:
         return None
 
 
+def _ler_estado() -> dict[str, dict]:
+    """O passo fica no cofre: o Render reinicia e a conversa não pode se perder."""
+    try:
+        bruto = posts._ler_de(ESTADO, Path(ESTADO))
+    except Exception:
+        return {}
+    if not isinstance(bruto, list):
+        return {}
+    return {
+        str(item.get("numero")): item
+        for item in bruto
+        if isinstance(item, dict) and item.get("numero")
+    }
+
+
+def _gravar_estado(estado: dict[str, dict]) -> None:
+    posts._gravar_em(ESTADO, Path(ESTADO), list(estado.values()))
+
+
 def guardar_passo(numero: str, passo: str, dados: dict | None = None) -> None:
     _PASSOS[numero] = (passo, dados or {}, time.time())
+    with _TRAVA:
+        estado = _ler_estado()
+        estado[numero] = {"numero": numero, "passo": passo, "dados": dados or {}, "quando": time.time()}
+        _gravar_estado(estado)
 
 
 def passo_de(numero: str) -> tuple[str, dict] | None:
     guardado = _PASSOS.get(numero)
     if not guardado:
-        return None
+        salvo = _ler_estado().get(numero)
+        if not salvo:
+            return None
+        guardado = (str(salvo.get("passo")), salvo.get("dados") or {}, float(salvo.get("quando") or 0))
+        _PASSOS[numero] = guardado
     passo, dados, quando = guardado
     if time.time() - quando > VALIDADE:
-        _PASSOS.pop(numero, None)
+        limpar_passo(numero)
         return None
     return passo, dados
 
 
 def limpar_passo(numero: str) -> None:
     _PASSOS.pop(numero, None)
+    with _TRAVA:
+        estado = _ler_estado()
+        if estado.pop(numero, None) is not None:
+            _gravar_estado(estado)
 
 
 def entradas() -> list[dict]:
@@ -198,6 +230,10 @@ def tratar(numero: str, texto: str) -> str:
         return MENU
 
     guardado = passo_de(numero)
+    if not guardado and limpo[:1] in {"1", "2", "3", "4", "5"}:
+        # número solto sem menu aberto: trata como escolha do menu
+        guardar_passo(numero, "menu")
+        guardado = ("menu", {})
     if not guardado:
         return f"Não entendi. {MENU}"
     passo, dados = guardado
