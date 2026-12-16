@@ -37,6 +37,7 @@ CINZA = colors.HexColor("#8ba19b")
 LINHA = colors.HexColor("#243033")
 
 LIBERA = os.environ.get("GUIA_LIBERA", "4 de maio")
+INSTAGRAM = os.environ.get("INSTAGRAM_ARROBA", "el_john_john04")
 VAGAS = os.environ.get("GUIA_VAGAS", "11")
 
 GUIAS = {
@@ -527,21 +528,34 @@ def _quebrar(texto: str, tela, fonte: str, tamanho: int, largura: float) -> list
 
 
 def _pagina_da_chamada(estilos: dict, palavra: str) -> list:
+    import pagamento
+
+    cheio = pagamento.reais(pagamento.preco_cheio())
+    antecipado = pagamento.reais(pagamento.preco_inscricao())
     dentro = [
         Paragraph("ADOTE UM PRACINHA", estilos["chamada"]),
+        Paragraph(
+            f"<b>De {cheio} por {antecipado} por mês</b> para quem entra antes do lançamento.",
+            estilos["chamada_corpo"],
+        ),
         Paragraph(
             f"O beta é fechado e limitado a {VAGAS} Pracinhas, cada um trabalhando no seu "
             f"WhatsApp. A fila abre em {LIBERA} e anda por ordem de entrada.",
             estilos["chamada_corpo"],
         ),
         Paragraph(
-            "Se você quer aprender a fazer vendas automatizadas e ter um Pracinha "
-            "trabalhando pra você, entre na fila e aguarde a liberação.",
+            "O Pracinha roda num computador simples, ligado e com internet. Não precisa ser "
+            "máquina forte — precisa ficar ligado.",
             estilos["chamada_corpo"],
         ),
         Paragraph(
-            f"Para se cadastrar, comenta a palavra <b>{palavra}</b> no último vídeo — "
-            "a mesma que te trouxe até aqui. Ela é a sua senha na fila.",
+            f"Para entrar na fila, comenta a palavra <b>{palavra}</b> no último vídeo e me "
+            "manda o nome e o e-mail que eu te devolvo a chave. A palavra é a sua senha.",
+            estilos["chamada_corpo"],
+        ),
+        Paragraph(
+            f'Falar comigo: <link href="https://instagram.com/{INSTAGRAM}" color="#8a6d12">'
+            f"@{INSTAGRAM}</link>",
             estilos["chamada_corpo"],
         ),
     ]
@@ -557,7 +571,7 @@ def _pagina_da_chamada(estilos: dict, palavra: str) -> list:
         ]),
     )
     return [
-        Spacer(1, 6 * mm),
+        Spacer(1, 4 * mm),
         Paragraph("O QUE É O MÉTODO PRACINHA", estilos["titulo_secao"]),
         Paragraph(FECHO, estilos["corpo"]),
         Spacer(1, 3 * mm),
@@ -567,9 +581,9 @@ def _pagina_da_chamada(estilos: dict, palavra: str) -> list:
             "conversa para o direct. Você só decide o assunto e aprova o que sai.",
             estilos["corpo"],
         ),
-        Spacer(1, 6 * mm),
-        painel,
         Spacer(1, 5 * mm),
+        painel,
+        Spacer(1, 4 * mm),
         Paragraph("Pesquisa e acervo: doi.org/10.5281/zenodo.24755871", estilos["credito"]),
     ]
 

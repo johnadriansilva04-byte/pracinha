@@ -5,8 +5,14 @@ A tabela `leads` do Supabase já existe e recebe tudo: a inscrição entra com m
 """
 
 import re
+import threading
+import time
+import uuid
+from datetime import datetime
+from pathlib import Path
 
 import banco
+import pagamento
 import vendas
 
 PALAVRAS = (
@@ -70,3 +76,130 @@ def guardar(plataforma: str, contato: str, texto: str) -> str:
 
 def lista() -> list[dict]:
     return [i for i in (banco.listar("leads") or []) if (i.get("motivo") or "") == "inscricao"]
+
+
+# --- fila do beta: nome, e-mail, chave de R$ 19,99 e o aviso do computador ---
+
+OBJETO = "inscritos.json"
+ARQUIVO = Path("inscritos.json")
+INSTAGRAM = "@el_john_john04"
+VALIDADE_PASSO = 60 * 30
+
+_PASSOS: dict[str, tuple[str, dict, float]] = {}
+_TRAVA = threading.Lock()
+
+
+def oferta_beta() -> str:
+    """O card do beta: valor cheio e valor da inscrição antecipada."""
+    cheio = pagamento.reais(pagamento.preco_cheio())
+    antecipado = pagamento.reais(pagamento.preco_inscricao())
+    return (
+        f"Beta do Pracinha: de {cheio} por {antecipado} por mês, só para quem entra "
+        "antes do lançamento."
+    )
+
+
+def pedir_nome() -> str:
+    return (
+        f"{oferta_beta()}\n\n"
+        "Quer um Pracinha trabalhando no seu WhatsApp? Eu te ponho na fila. Me diz seu nome."
+    )
+
+
+def pedir_email(nome: str) -> str:
+    primeiro = (nome or "").split()[0] if nome else ""
+    return f"Prazer{', ' + primeiro if primeiro else ''}. Agora me passa seu e-mail, que é onde a chave chega."
+
+
+def email_valido(texto: str) -> bool:
+    return bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}", (texto or "").strip()))
+
+
+def guardar_passo(sender: str, passo: str, dados: dict | None = None) -> None:
+    _PASSOS[sender] = (passo, dados or {}, time.time())
+
+
+def passo_de(sender: str) -> tuple[str, dict] | None:
+    guardado = _PASSOS.get(sender)
+    if not guardado:
+        return None
+    passo, dados, quando = guardado
+    if time.time() - quando > VALIDADE_PASSO:
+        _PASSOS.pop(sender, None)
+        return None
+    return passo, dados
+
+
+def limpar_passo(sender: str) -> None:
+    _PASSOS.pop(sender, None)
+
+
+def _ler_inscritos() -> list[dict]:
+    import posts
+
+    return posts._ler_de(OBJETO, ARQUIVO)
+
+
+def _gravar_inscritos(itens: list[dict]) -> None:
+    import posts
+
+    with _TRAVA:
+        posts._gravar_em(OBJETO, ARQUIVO, itens)
+
+
+def abrir_beta(sender: str, nome: str, email: str, plataforma: str = "instagram") -> dict:
+    """Entra na fila aguardando o pagamento da chave."""
+    itens = _ler_inscritos()
+    for antigo in itens:
+        if antigo.get("remetente") == sender and antigo.get("situacao") == "aguardando":
+            antigo["situacao"] = "substituida"
+    registro = {
+        "id": uuid.uuid4().hex[:12],
+        "nome": (nome or "").strip()[:80],
+        "email": (email or "").strip().lower()[:120],
+        "plataforma": plataforma,
+        "remetente": sender,
+        "situacao": "aguardando",
+        "valor": pagamento.preco_inscricao(),
+        "criado_em": datetime.now().isoformat(timespec="seconds"),
+    }
+    itens.append(registro)
+    _gravar_inscritos(itens)
+    return registro
+
+
+def aprovar_beta(referencia: str) -> dict | None:
+    """O pagamento caiu: a pessoa passa para a lista de quem vai receber o Pracinha."""
+    _, _, resto = referencia.partition(":")
+    _, _, remetente = resto.partition(":")
+    itens = _ler_inscritos()
+    alvo = None
+    for item in itens:
+        if item.get("remetente") == remetente and item.get("situacao") == "aguardando":
+            alvo = item
+    if not alvo:
+        return None
+    alvo["situacao"] = "aprovado"
+    alvo["aprovado_em"] = datetime.now().isoformat(timespec="seconds")
+    _gravar_inscritos(itens)
+    return alvo
+
+
+def aviso_pc(nome: str = "") -> str:
+    primeiro = (nome or "").split()[0] if nome else ""
+    return (
+        f"{primeiro + ', ' if primeiro else ''}pagamento confirmado e você está na lista de "
+        "quem recebe o Pracinha. Duas coisas importantes: ele roda num computador simples, "
+        "ligado e com internet — não precisa ser máquina forte, precisa ficar ligado. E ele "
+        f"trabalha no seu WhatsApp, então a conta é a sua. Quando liberar, eu te chamo aqui. "
+        f"Dúvida no meio do caminho: {INSTAGRAM}."
+    )
+
+
+def fila_beta() -> dict:
+    itens = _ler_inscritos()
+    return {
+        "total": len(itens),
+        "aprovados": len([i for i in itens if i.get("situacao") == "aprovado"]),
+        "esperando": len([i for i in itens if i.get("situacao") == "aguardando"]),
+    }

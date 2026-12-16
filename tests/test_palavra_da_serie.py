@@ -34,7 +34,7 @@ def test_fluxo_da_serie_entrega_conteudo_e_termina_na_oferta(monkeypatch):
     assert "TRINCHEIRA" in texto
     assert series.SERIES["guerra"]["bordao"] in texto
     assert "R$ 49,99" in texto
-    assert botoes == []
+    assert [titulo for titulo, _ in botoes] == ["Guia grátis"]
 
 
 def test_fluxo_da_serie_manda_botao_do_manual_quando_ha_link(monkeypatch):
@@ -42,7 +42,8 @@ def test_fluxo_da_serie_manda_botao_do_manual_quando_ha_link(monkeypatch):
 
     texto, botoes, _ = app._primeira_da_serie("social")
 
-    assert botoes == [("Ver o manual", "https://exemplo/pagar")]
+    assert ("Ver o manual", "https://exemplo/pagar") in botoes
+    assert ("Guia grátis", "https://pracinha.onrender.com/guia/social.pdf") in botoes
     assert "https://exemplo/pagar" in texto
 
 

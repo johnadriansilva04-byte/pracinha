@@ -914,6 +914,42 @@ async def _handle_message(event: dict, platform: str, send) -> None:
         _seen_mids.append(key)
         return
 
+    passo_do_beta = inscricao.passo_de(sender)
+    if passo_do_beta and not painel.pausado():
+        etapa, dados = passo_do_beta
+        if etapa == "nome":
+            nome = " ".join(text.split())[:60]
+            inscricao.guardar_passo(sender, "email", {"nome": nome})
+            await send(sender, inscricao.pedir_email(nome))
+            _seen_mids.append(key)
+            return
+        if etapa == "email":
+            if not inscricao.email_valido(text):
+                await send(sender, "Esse e-mail não fechou. Me manda de novo, tipo nome@dominio.com.")
+                _seen_mids.append(key)
+                return
+            nome = str(dados.get("nome") or "")
+            inscricao.abrir_beta(sender, nome, text, platform)
+            link = pagamento.criar_link_inscricao(platform, sender, nome, text)
+            inscricao.limpar_passo(sender)
+            if link:
+                await send(
+                    sender,
+                    f"Fechado, {nome.split()[0] if nome else ''}. {inscricao.oferta_beta()}\n\n"
+                    f"Sua chave: {link}\n\n"
+                    "Assim que o pagamento cair, você entra na lista de quem recebe o Pracinha "
+                    "e eu te aviso aqui.",
+                )
+            else:
+                await send(
+                    sender,
+                    "Anotei seu nome e e-mail na fila. O pagamento está fora do ar agora; "
+                    "eu te chamo aqui com a chave assim que voltar.",
+                )
+            await avisar_lead(platform, sender, "entrou na fila do beta", text, extra=f"nome: {nome}")
+            _seen_mids.append(key)
+            return
+
     if sender in _esperando_zap:
         zap = _so_digitos(text)
         if zap:
@@ -1121,7 +1157,9 @@ def _primeira_mensagem(fluxo: str, sender: str) -> tuple[str, list[tuple[str, st
         botoes = [("Curso grátis", link_curso)] if link_curso else []
         return seguranca.convite_curso(), botoes, False
     if fluxo.startswith("serie:"):
-        return _primeira_da_serie(fluxo.split(":", 1)[1])
+        texto, botoes, postback = _primeira_da_serie(fluxo.split(":", 1)[1])
+        inscricao.guardar_passo(sender, "nome")
+        return f"{texto}\n\n{inscricao.pedir_nome()}", botoes, postback
     if fluxo == "metodo":
         link = (os.environ.get("OFFER_KIT_LINK") or "").strip()
         botoes = [("Ver o manual", link)] if link else []
@@ -1383,6 +1421,17 @@ async def mp_webhook(request: Request) -> dict:
         return {"recebido": True, "status": info.get("status")}
 
     referencia = str(info.get("external_reference") or "")
+    if referencia.startswith("inscricao:"):
+        if pagamento.ja_processado(recurso):
+            return {"recebido": True, "duplicado": True}
+        pago = inscricao.aprovar_beta(referencia)
+        if not pago:
+            return {"recebido": True, "erro": "inscrição não encontrada"}
+        pagamento.registrar_compra(referencia, recurso, float(info.get("transaction_amount") or 0))
+        _, _, resto = referencia.partition(":")
+        plataforma, _, remetente = resto.partition(":")
+        await send_botao(plataforma, remetente, inscricao.aviso_pc(pago.get("nome") or ""), [])
+        return {"recebido": True, "inscricao": "aprovada"}
     plataforma, _, remetente = referencia.partition(":")
     if plataforma not in {"instagram", "messenger"} or not remetente:
         return {"recebido": True, "erro": "referência inválida"}
