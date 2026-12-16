@@ -48,12 +48,18 @@ def _duracao(arquivo: Path) -> float:
         return 0.0
 
 
-def cortar_em_vertical(origem: Path, destino: Path, segundos: int = 45) -> Path:
-    """Tira um pedaço do meio do filme e entrega em 9:16, sem tarja preta."""
-    total = _duracao(origem)
-    if total < segundos + 5:
-        raise RuntimeError("filme curto demais para cortar")
-    inicio = max(5.0, total * 0.35)
+def cortar_em_vertical(
+    origem: Path | str, destino: Path, segundos: int = 45, inicio: float | None = None
+) -> Path:
+    """Tira um pedaço do meio do filme e entrega em 9:16, sem tarja preta.
+
+    Aceita URL: o ffmpeg busca só o trecho, sem baixar o filme inteiro.
+    """
+    if inicio is None:
+        total = _duracao(origem) if isinstance(origem, Path) else 0.0
+        if total < segundos + 5:
+            raise RuntimeError("filme curto demais para cortar")
+        inicio = max(5.0, total * 0.35)
     filtro = (
         f"scale={LARGURA}:{ALTURA}:force_original_aspect_ratio=increase,"
         f"crop={LARGURA}:{ALTURA},fps=30,format=yuv420p"
@@ -75,10 +81,15 @@ def _processar(pedido: dict) -> dict:
         raise RuntimeError(f"fonte desconhecida: {pedido['fonte']}")
     episodio = int(pedido.get("episodio") or 1)
     with tempfile.TemporaryDirectory() as pasta:
-        origem = Path(pasta) / "filme.mp4"
-        cinema.baixar(filme, origem)
         segundos = int(pedido.get("duracao") or 45)
-        corte = cortar_em_vertical(origem, Path(pasta) / "corte.mp4", segundos)
+        url_filme, duracao = cinema.dados_do_arquivo(filme)
+        inicio = max(5.0, duracao * 0.35) if duracao > segundos + 5 else None
+        try:
+            corte = cortar_em_vertical(url_filme, Path(pasta) / "corte.mp4", segundos, inicio)
+        except RuntimeError:
+            origem = Path(pasta) / "filme.mp4"
+            cinema.baixar(filme, origem)
+            corte = cortar_em_vertical(origem, Path(pasta) / "corte.mp4", segundos)
         narrado = narracao.narrar(
             filme, corte, Path(pasta) / "corte-narrado.mp4", segundos,
             fio=cinema.fio(serie, episodio), fecho=cinema.fecho(serie),

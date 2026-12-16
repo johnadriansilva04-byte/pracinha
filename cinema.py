@@ -230,6 +230,18 @@ def arquivo(filme: dict) -> str:
     raise RuntimeError(f"o acervo não tem mp4 para {filme['id']}")
 
 
+def dados_do_arquivo(filme: dict) -> tuple[str, float]:
+    """URL do mp4 e duração em segundos, sem baixar o filme inteiro."""
+    with httpx.Client(timeout=30) as http:
+        meta = http.get(f"{ACERVO}/metadata/{filme['id']}").json()
+    for item in meta.get("files") or []:
+        nome = item.get("name") or ""
+        if nome.lower().endswith(".mp4") and not nome.endswith(".ia.mp4"):
+            url = f"{ACERVO}/download/{filme['id']}/{nome.replace(' ', '%20')}"
+            return url, float(item.get("length") or 0)
+    raise RuntimeError(f"o acervo não tem mp4 para {filme['id']}")
+
+
 def baixar(filme: dict, destino: Path) -> Path:
     destino.parent.mkdir(parents=True, exist_ok=True)
     with httpx.stream("GET", arquivo(filme), timeout=300, follow_redirects=True) as resposta:
