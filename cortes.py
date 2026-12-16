@@ -62,7 +62,7 @@ def _gravar(itens: list[dict]) -> None:
         pass
 
 
-def enfileirar(fonte: str, serie: str, duracao: int = 45, rotulo: str = "") -> dict:
+def enfileirar(fonte: str, serie: str, duracao: int = 45, rotulo: str = "", episodio: int = 0) -> dict:
     itens = _ler()
     for item in itens:
         if item.get("fonte") == fonte and item.get("status") in {"pedido", "cortando", "pronto"}:
@@ -73,6 +73,7 @@ def enfileirar(fonte: str, serie: str, duracao: int = 45, rotulo: str = "") -> d
         "serie": serie,
         "duracao": duracao,
         "rotulo": rotulo,
+        "episodio": episodio,
         "status": "pedido",
         "pedido_em": posts._agora().isoformat(timespec="seconds"),
     }

@@ -456,35 +456,50 @@ async def _pedir_corte(pedido: dict) -> None:
 
 
 async def do_dia_cinema(quando: str | None = None, hora: str | None = None) -> dict | None:
-    """02:00: corta um filme brasileiro de domínio público. Sem corte pronto, vai o card."""
+    """02:00: sai o próximo episódio da temporada do Cinema de Arquivo, na ordem."""
     slot = hora or series.dados("cinema")["horario"]
     hoje = posts._agora().date().isoformat()
     if _memoria().get(f"ultimo_dia:cinema:{slot}") == hoje:
         return None
+    alvo = quando_da_serie("cinema", hora=slot)
+    if alvo is None:
+        return None
+    if any(item.get("serie") == "cinema" and (item.get("quando") or "")[:10] == alvo[:10] for item in posts.listar()):
+        return None
+
+    passo = cinema.proximo_episodio()
+    if passo is None:
+        return None
+    filme, episodio, fio = passo["filme"], passo["episodio"], passo["fio"]
+
     pronto = cortes.prontos("cinema")
     if pronto:
         corte = pronto[0]
-        item = posts.agendar(corte["imagem"], corte["legenda"], quando_da_serie("cinema", hora=slot), serie="cinema")
+        item = posts.agendar(corte["imagem"], corte["legenda"], alvo, serie="cinema")
         cortes.marcar_publicado(corte["id"])
+        cinema.marcar_episodio(episodio)
         dados = _memoria()
         dados[f"ultimo_dia:cinema:{slot}"] = hoje
         _guardar_memoria(dados)
         return {"pergunta": corte.get("legenda", "")[:80], "imagem": corte["imagem"], "serie": "cinema", "post": item}
 
-    filme = cinema.escolher()
-    pedido = cortes.enfileirar(f"cinema:{filme['id']}", "cinema", 45, filme["titulo"])
+    pedido = cortes.enfileirar(f"cinema:{filme['id']}", "cinema", 45, filme["titulo"], episodio=episodio)
     await _pedir_corte(pedido)
-    episodio = _edicao("cinema")
     pergunta = cinema.pergunta(filme)
-    png = _card(pergunta, kicker=series.dados("cinema")["kicker"], estilo=episodio, edicao=episodio,
-                rodape=series.bordao("cinema"))
+    png = _card(
+        pergunta,
+        kicker=series.dados("cinema")["kicker"],
+        estilo=_estilo_do_dia("cinema"),
+        edicao=episodio,
+        rodape=series.bordao("cinema"),
+    )
     item = posts.agendar(
         _subir(png),
-        cinema.legenda(filme, episodio, series.dados("cinema")["cta"]),
-        quando_da_serie("cinema", hora=slot),
+        cinema.legenda(filme, episodio, series.dados("cinema")["cta"], fio),
+        alvo,
         serie="cinema",
     )
-    cinema.marcar_usado(filme)
+    cinema.marcar_episodio(episodio)
     dados = _memoria()
     dados[f"ultimo_dia:cinema:{slot}"] = hoje
     _guardar_memoria(dados)

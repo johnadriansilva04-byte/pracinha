@@ -27,16 +27,17 @@ def _rodar(argumentos: list[str]) -> None:
         raise RuntimeError(resultado.stderr[-400:] or "ffmpeg falhou")
 
 
-def roteiro(filme: dict, segundos: int = 45) -> str:
-    """Fala do corte: o que o filme é, o que ele mostra e por que aquilo importa."""
+def roteiro(filme: dict, segundos: int = 45, fio: str = "") -> str:
+    """Fala do corte: o fio da temporada, o que o filme é e por que aquilo importa."""
     partes = [
+        fio,
         filme["gancho"],
         f"{filme['titulo']}, {filme['ano']}, acervo {filme['acervo']}.",
         filme["fato"],
         filme["dica"],
         "Olha a cena. Isso é o Brasil de antes da televisão, filmado para durar.",
     ]
-    texto = " ".join(partes)
+    texto = " ".join(parte for parte in partes if parte)
     limite = int(segundos * 13)
     return texto if len(texto) <= limite else texto[: limite - 1].rsplit(" ", 1)[0] + "."
 
@@ -83,12 +84,12 @@ def misturar(video: Path, voz: Path, destino: Path) -> Path:
     return destino
 
 
-def narrar(filme: dict, corte: Path, destino: Path | None = None, segundos: int = 45) -> Path:
+def narrar(filme: dict, corte: Path, destino: Path | None = None, segundos: int = 45, fio: str = "") -> Path:
     """Corta, fala e entrega o vídeo com a narração do Pracinha por cima."""
     destino = destino or corte.with_name(corte.stem + "-narrado.mp4")
     with tempfile.TemporaryDirectory() as pasta:
         voz = Path(pasta) / "voz.mp3"
-        texto = roteiro(filme, segundos)
+        texto = roteiro(filme, segundos, fio)
         if not asyncio.run(falar(texto, voz)):
             return corte
         return misturar(corte, voz, destino)

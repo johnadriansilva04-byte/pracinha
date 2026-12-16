@@ -77,13 +77,16 @@ def _processar(pedido: dict) -> dict:
         cinema.baixar(filme, origem)
         segundos = int(pedido.get("duracao") or 45)
         corte = cortar_em_vertical(origem, Path(pasta) / "corte.mp4", segundos)
-        narrado = narracao.narrar(filme, corte, Path(pasta) / "corte-narrado.mp4", segundos)
+        narrado = narracao.narrar(
+            filme, corte, Path(pasta) / "corte-narrado.mp4", segundos, fio=cinema.FIOS.get(int(pedido.get("episodio") or 1), "")
+        )
         final = vinheta.aplicar(narrado, "cinema", Path(pasta) / "corte-com-vinheta.mp4")
         url = questao._subir(final.read_bytes(), "mp4", "video/mp4")
-    episodio = questao._edicao("cinema")
-    cortes.concluir(pedido["id"], url, cinema.legenda(filme, episodio, series.dados("cinema")["cta"]))
-    cinema.marcar_usado(filme)
-    return {"ok": True, "corte": pedido["id"], "video": url}
+    episodio = int(pedido.get("episodio") or 1)
+    fio = cinema.FIOS.get(episodio, "")
+    cortes.concluir(pedido["id"], url, cinema.legenda(filme, episodio, series.dados("cinema")["cta"], fio))
+    cinema.marcar_episodio(episodio)
+    return {"ok": True, "corte": pedido["id"], "episodio": episodio, "video": url}
 
 
 @app.get("/saude")

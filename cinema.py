@@ -1,8 +1,11 @@
-"""Cinema de arquivo: cortes de filmes brasileiros em domínio público.
+"""Cinema de Arquivo: uma temporada de cortes de filmes brasileiros em domínio público.
 
-Só entra no catálogo o que tem acervo e situação de direito conferidos: os filmes do
-INCE (Instituto Nacional de Cinema Educativo) vêm com marca de domínio público, e os
-cinejornais do DIP são peça de governo, sem direito reservado.
+A temporada é numerada e tem fio: cada episódio puxa o anterior. O sistema guarda
+qual episódio já foi para a fila, então não sai dois episódios diferentes no mesmo
+dia nem repete filme.
+
+Só entra no catálogo o que tem acervo e direito conferidos: os filmes do INCE
+(Instituto Nacional de Cinema Educativo) vêm com marca de domínio público.
 """
 
 import json
@@ -27,26 +30,55 @@ FILMES = (
         "dica": "Documentário antigo é prova do que o país ensinava — e do que calava.",
     },
     {
-        "id": "miocardio-em-cultura-mudo-ince-1942",
-        "titulo": "Miocárdio em Cultura",
-        "ano": 1942,
+        "id": "modulo-19-orchidas-1937-ince",
+        "titulo": "Orquídeas",
+        "ano": 1937,
         "acervo": "INCE",
         "direito": "Marca de domínio público (Creative Commons)",
-        "gancho": "Em 1942 o coração batia na tela para ensinar biologia.",
-        "fato": "O filme é mudo: a explicação vinha do professor ao lado do projetor.",
-        "dica": "Ciência filmada no Brasil tem mais de oitenta anos de arquivo.",
+        "gancho": "Depois do microscópio, a câmera foi para o que só nascia aqui.",
+        "fato": "Orquídea brasileira virou aula filmada para escola de todo o país.",
+        "dica": "Quando o país filma a própria flora, ele diz o que considera riqueza.",
     },
     {
-        "id": "cine-jornal-brasileiro.-v.-2-n.-112",
-        "titulo": "Cine Jornal Brasileiro nº 112",
-        "ano": 1942,
-        "acervo": "DIP",
-        "direito": "Cinejornal oficial, peça de governo sem direito reservado",
-        "gancho": "Antes do telejornal, a notícia chegava em cinejornal.",
-        "fato": "O Cine Jornal Brasileiro rodava nos cinemas antes do filme principal.",
-        "dica": "Quem controlava o noticiário controlava o que o país achava que era novo.",
+        "id": "modulo-19-victoria-regia-1937-ince",
+        "titulo": "Vitória-Régia",
+        "ano": 1937,
+        "acervo": "INCE",
+        "direito": "Marca de domínio público (Creative Commons)",
+        "gancho": "A planta-símbolo da Amazônia entrou na tela como orgulho nacional.",
+        "fato": "O filme mostra a vitória-régia como prova de que o Brasil tinha ciência própria.",
+        "dica": "Arquivo também é propaganda: escolher o que filmar já é escolher o que exaltar.",
+    },
+    {
+        "id": "modulo-19-flores-do-campo-1943-ince",
+        "titulo": "Flores do Campo",
+        "ano": 1943,
+        "acervo": "INCE",
+        "direito": "Marca de domínio público (Creative Commons)",
+        "gancho": "Da estufa para o campo: a câmera saiu da cidade para ver quem planta.",
+        "fato": "Em 1943 o cinema educativo mostrava o trabalho rural como espetáculo.",
+        "dica": "Quem aparece no filme e quem segura a câmera contam histórias diferentes.",
+    },
+    {
+        "id": "modulo-19-jornada-kamayura-1962-ince",
+        "titulo": "Jornada Kamayurá",
+        "ano": 1966,
+        "acervo": "INCE",
+        "direito": "Marca de domínio público (Creative Commons)",
+        "gancho": "Fechando a temporada, o país filmou o outro: o indígena como personagem.",
+        "fato": "O filme sobre os Kamayurá é de 1966, quando o INCE já filmava há trinta anos.",
+        "dica": "Arquivo é prova, mas também é ponto de vista: pergunte quem filmou e para quem.",
     },
 )
+
+# O fio da temporada: cada episódio continua o anterior.
+FIOS = {
+    1: "Episódio 1: o país descobre que pode filmar o que ninguém vê a olho nu.",
+    2: "No episódio passado, a câmera olhou o microscópico. Agora olha o que nasce no Brasil.",
+    3: "No episódio passado, a orquídea virou aula. Hoje a planta é maior: é a Amazônia na tela.",
+    4: "No episódio passado, a câmera estava na água. Agora ela vai ao campo, ver quem planta.",
+    5: "No episódio passado, o campo virou espetáculo. No último, o país filma o próprio povo.",
+}
 
 
 def _chave() -> tuple[str, str]:
@@ -94,20 +126,29 @@ def _gravar(dados: dict) -> None:
         pass
 
 
-def escolher() -> dict:
-    """Próximo filme do catálogo, sem repetir enquanto houver inédito."""
-    usados = list(_ler().get("usados") or [])
-    for filme in FILMES:
-        if filme["id"] not in usados:
-            return filme
-    return FILMES[0]
+def temporada() -> list[dict]:
+    """A temporada inteira, na ordem: episódio, filme e o fio que liga ao anterior."""
+    return [
+        {"episodio": numero, "filme": filme, "fio": FIOS.get(numero, "")}
+        for numero, filme in enumerate(FILMES, start=1)
+    ]
 
 
-def marcar_usado(filme: dict) -> None:
+def proximo_episodio() -> dict | None:
+    """Próximo episódio que ainda não foi para a fila."""
+    feitos = set(_ler().get("episodios") or [])
+    for passo in temporada():
+        if passo["episodio"] not in feitos:
+            return passo
+    return None
+
+
+def marcar_episodio(numero: int) -> None:
     dados = _ler()
-    usados = [i for i in (dados.get("usados") or []) if i != filme["id"]]
-    usados.append(filme["id"])
-    dados["usados"] = usados[-len(FILMES) :]
+    feitos = [n for n in (dados.get("episodios") or []) if n != numero]
+    feitos.append(numero)
+    dados["episodios"] = sorted(feitos)
+    dados["usados"] = [f["id"] for f in FILMES if f["id"] in {t["filme"]["id"] for t in temporada() if t["episodio"] in dados["episodios"]}]
     _gravar(dados)
 
 
@@ -136,12 +177,12 @@ def pergunta(filme: dict) -> str:
     return f"Você sabia que o Brasil de {filme['ano']} já filmava {filme['titulo'].lower()}?"
 
 
-def legenda(filme: dict, episodio: int, cta: str) -> str:
+def legenda(filme: dict, episodio: int, cta: str, fio: str = "") -> str:
     corpo = "\n".join(
         parte
         for parte in (
-            f"Episódio {episodio} do Cinema de Arquivo: {filme['titulo']} ({filme['ano']}, acervo {filme['acervo']}).",
-            filme["gancho"],
+            fio or f"Episódio {episodio} do Cinema de Arquivo.",
+            f"{filme['titulo']} ({filme['ano']}, acervo {filme['acervo']}). {filme['gancho']}",
             filme["fato"],
             filme["dica"],
         )

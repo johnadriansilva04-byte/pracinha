@@ -37,14 +37,14 @@ def test_catalogo_so_tem_dominio_publico():
         assert "domínio público" in filme["direito"] or "sem direito reservado" in filme["direito"]
 
 
-def test_escolher_nao_repete_enquanto_houver_filme_novo(limpo):
+def test_temporada_sai_em_ordem_e_sem_repetir(limpo):
     vistos = []
     for _ in range(len(cinema.FILMES)):
-        filme = cinema.escolher()
-        vistos.append(filme["id"])
-        cinema.marcar_usado(filme)
-    assert len(set(vistos)) == len(cinema.FILMES)
-    assert cinema.escolher()["id"] == cinema.FILMES[0]["id"]
+        passo = cinema.proximo_episodio()
+        vistos.append(passo["episodio"])
+        cinema.marcar_episodio(passo["episodio"])
+    assert vistos == [1, 2, 3, 4, 5]
+    assert cinema.proximo_episodio() is None
 
 
 def test_pedido_de_corte_nao_duplica(limpo):
@@ -163,3 +163,28 @@ def test_misturar_sem_som_do_original(tmp_path):
         capture_output=True, check=True)
     final = narracao.misturar(video, voz, tmp_path / "final.mp4")
     assert narracao.tem_som(final)
+
+
+def test_card_do_cinema_segue_a_numeracao_da_temporada(limpo):
+    asyncio.run(questao.do_dia(serie="cinema"))
+    legenda = posts.listar()[0]["legenda"]
+    assert "Episódio 1" in legenda and "Aranhas" in legenda
+
+    cinema.marcar_episodio(1)
+    segundo = cinema.proximo_episodio()
+    assert segundo["episodio"] == 2
+    assert segundo["filme"]["titulo"] == "Orquídeas"
+    assert "No episódio passado" in cinema.legenda(segundo["filme"], 2, "cta", segundo["fio"])
+
+
+def test_nao_sai_dois_posts_de_cinema_no_mesmo_dia(limpo, monkeypatch):
+    quando = "2026-12-20T02:00:00-03:00"
+    monkeypatch.setattr(questao, "quando_da_serie", lambda *a, **k: quando)
+    posts.agendar("https://x.test/ja.mp4", "episódio de hoje", quando, serie="cinema")
+    assert asyncio.run(questao.do_dia(serie="cinema")) is None
+    assert len(posts.listar()) == 1
+
+
+def test_fila_do_corte_guarda_o_episodio(limpo):
+    pedido = cortes.enfileirar("cinema:x", "cinema", 45, "Orquídeas", episodio=2)
+    assert pedido["episodio"] == 2
