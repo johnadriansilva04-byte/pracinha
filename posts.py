@@ -270,6 +270,18 @@ def _atualizar_sem_trava(post_id: str, **campos) -> bool:
     return False
 
 
+def atualizar_publicado(post_id: str, **campos) -> bool:
+    """Mexe no histórico do que já saiu (usado para marcar arquivo apagado/avisado)."""
+    with _TRAVA:
+        itens = _ler_publicados()
+        for atual in itens:
+            if atual.get("id") == post_id:
+                atual.update(campos)
+                _gravar_publicados(itens)
+                return True
+    return False
+
+
 def cancelar(post_id: str) -> bool:
     return _atualizar(post_id, status="cancelado")
 

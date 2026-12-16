@@ -538,3 +538,26 @@ def test_nuvem_abre_espaco_apagando_o_mais_antigo(monkeypatch):
     restante = nuvem.abrir_espaco(20)
     assert apagados == ["velho.mp4"]
     assert restante <= nuvem.LIMITE_MB * nuvem.FOLGA
+
+
+def test_limpeza_apaga_so_depois_de_avisar_e_esperar(monkeypatch, fila):
+    import app
+    import nuvem
+
+    monkeypatch.setenv("SUPABASE_URL", "https://abc.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "chave")
+    link = "https://abc.supabase.co/storage/v1/object/public/posts/questao-1.mp4"
+    novo = posts.agendar(link, "legenda")
+    posts.marcar_publicado(novo["id"])
+
+    apagados = []
+    monkeypatch.setattr(nuvem, "apagar_link", lambda l: apagados.append(l) or True)
+
+    assert app._limpar_publicados() == 0
+    assert apagados == []
+
+    posts.atualizar_publicado(novo["id"], avisado=True)
+    posts.atualizar_publicado(novo["id"], publicado_em=(posts._agora() - timedelta(minutes=20)).isoformat(timespec="seconds"))
+    assert app._limpar_publicados() == 1
+    assert apagados == [link]
+    assert posts.por_id(novo["id"]) is None or posts.publicados()[0].get("arquivado") is True

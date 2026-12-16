@@ -534,10 +534,33 @@ async def _avisar_publicado(item: dict, canais: list[str]) -> str:
 
 
 def _liberar_espaco(item: dict, link: str) -> None:
-    """Arquivo já publicado e já avisado sai do servidor: o espaço é para o próximo."""
-    if nuvem.apagar_link(link):
-        posts._atualizar(item["id"], arquivado=True)
-        print(f"[nuvem] {item['id']} saiu do servidor, uso em {nuvem.uso_mb()} MB", flush=True)
+    """Marcado para limpeza: o arquivo sai do servidor depois que as redes terminam de baixar."""
+    if nuvem.nome_do_link(link):
+        posts.atualizar_publicado(item["id"], avisado=True)
+
+
+def _limpar_publicados(minutos: int = 15) -> int:
+    """Publicado e avisado há mais de 15 minutos: apaga do Supabase e libera o espaço."""
+    limite = posts._agora() - timedelta(minutes=minutos)
+    limpos = 0
+    for item in posts.publicados():
+        if item.get("arquivado") or not item.get("avisado"):
+            continue
+        link = item.get("imagem") or ""
+        if not nuvem.nome_do_link(link):
+            continue
+        try:
+            quando = datetime.fromisoformat(item.get("publicado_em") or "")
+        except ValueError:
+            continue
+        if quando > limite:
+            continue
+        if nuvem.apagar_link(link):
+            posts.atualizar_publicado(item["id"], arquivado=True)
+            limpos += 1
+    if limpos:
+        print(f"[nuvem] {limpos} arquivo(s) apagado(s), uso em {nuvem.uso_mb()} MB", flush=True)
+    return limpos
 
 
 def _limpo_legenda(texto: str) -> str:
@@ -645,6 +668,7 @@ async def _loop_agenda() -> None:
         try:
             await _processar_agenda()
             await _processar_posts()
+            await asyncio.to_thread(_limpar_publicados)
         except Exception as exc:
             print(f"[agenda] falha no ciclo: {exc}", flush=True)
             await avisar_falha(
