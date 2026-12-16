@@ -52,3 +52,90 @@ def test_falha_conta_e_guarda_a_hora(monkeypatch):
 
     assert gravado["ciclo"]["falhas"] == 1
     assert gravado["ciclo"]["ultima_falha"]
+
+
+def test_callmebot_com_chave_invalida_nao_vale_como_entregue(monkeypatch):
+    """O CallMeBot responde 200 com 'APIKey is invalid.' e o aviso não sai."""
+    import asyncio
+
+    import alerta
+
+    class Resposta:
+        status_code = 200
+        text = "<p><b>APIKey is invalid.</b> Please create a new one.</p>"
+
+    class Cliente:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, *args, **kwargs):
+            return Resposta()
+
+    monkeypatch.setenv("CALLMEBOT_KEY", "8636736")
+    monkeypatch.setattr(alerta.httpx, "AsyncClient", lambda *a, **k: Cliente())
+
+    assert asyncio.run(alerta._pelo_callmebot("teste")) is False
+
+
+def test_callmebot_entregue_quando_diz_que_enfileirou(monkeypatch):
+    import asyncio
+
+    import alerta
+
+    class Resposta:
+        status_code = 200
+        text = "<b>Message queued.</b> You will receive it in a few seconds."
+
+    class Cliente:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, *args, **kwargs):
+            return Resposta()
+
+    monkeypatch.setenv("CALLMEBOT_KEY", "8636736")
+    monkeypatch.setattr(alerta.httpx, "AsyncClient", lambda *a, **k: Cliente())
+
+    assert asyncio.run(alerta._pelo_callmebot("teste")) is True
+
+
+def test_aviso_repetido_nao_conta_como_falha(monkeypatch):
+    """Dentro da espera o aviso é silenciado: não saiu, mas também não é falha."""
+    import asyncio
+
+    import alerta
+
+    class Cliente:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, *args, **kwargs):
+            class Ok:
+                status_code = 200
+                text = "<b>Message queued.</b>"
+
+            return Ok()
+
+    monkeypatch.setenv("CALLMEBOT_KEY", "8636736")
+    monkeypatch.setattr(alerta.httpx, "AsyncClient", lambda *a, **k: Cliente())
+    alerta._ultimo.clear()
+
+    assert asyncio.run(alerta.mandar("teste", "corpo", chave="repetido")) == "callmebot"
+    assert asyncio.run(alerta.mandar("teste", "corpo", chave="repetido")) == alerta.SILENCIADO
+
+
+def test_numero_do_doutor_tem_o_formato_da_chave_do_callmebot(monkeypatch):
+    import alerta
+
+    monkeypatch.delenv("ALERTA_WHATSAPP", raising=False)
+    assert alerta.numero() == alerta.NUMERO_PADRAO
+    assert 12 <= len(alerta.numero()) <= 13

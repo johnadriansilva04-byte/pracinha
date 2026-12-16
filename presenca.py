@@ -250,6 +250,8 @@ async def verificar(forcar: bool = False, enviar=None) -> dict | None:
         if agora() - ultimo < timedelta(hours=int(config()["intervalo_lembrete_horas"])):
             return None
     ok = await enviar(MENSAGEM_VERIFICACAO, "presenca:verificacao")
+    if ok == "silenciado":
+        return None
     dados = _ler()
     if not ok:
         _anotar(dados, "falha", "WhatsApp não entregou a verificação")
@@ -282,6 +284,8 @@ async def lembrar(enviar=None) -> dict | None:
     if ultimo and agora() - ultimo < espera:
         return None
     ok = await enviar(MENSAGEM_LEMBRETE, "presenca:lembrete")
+    if ok == "silenciado":
+        return None  # aviso repetido: nem saiu, nem falhou
     dados = _ler()
     if not ok:
         dados["ciclo"] = {

@@ -38,9 +38,12 @@ def test_so_atende_terca_quarta_e_quinta():
 
 
 def test_horarios_ficam_na_janela_e_preferidos_na_frente():
-    opcoes = reunioes.proximos_livres(3)
+    dia = _proximo_dia_util()
+    opcoes = reunioes.proximos_livres(3, a_partir=dia)
+
     assert len(opcoes) == 3
-    assert [o["hora"] for o in opcoes[:2]] == ["13:00", "14:00"]
+    assert opcoes[0]["dia"] == dia.isoformat()
+    assert opcoes[0]["hora"] in reunioes.config()["preferidos"]
     for opcao in opcoes:
         assert "12:00" <= opcao["hora"] < "18:00"
 

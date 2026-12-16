@@ -5,9 +5,10 @@ import time
 
 import httpx
 
-NUMERO_PADRAO = "5548999880030"  # zap do doutor: 55 + 48 + 99988 0030
+NUMERO_PADRAO = "554899880030"  # zap do doutor: é este o número que o CallMeBot tem na chave
 ATIVACAO = "+34 663 59 19 47"  # é para este número que o celular manda a liberação uma vez
 ESPERA = 300  # segundos entre dois avisos do mesmo tipo
+SILENCIADO = "silenciado"  # aviso repetido dentro da espera: não saiu, mas também não falhou
 
 
 def numero() -> str:
@@ -25,6 +26,7 @@ def _texto(titulo: str, detalhe: str, dica: str) -> str:
     return "\n\n".join(blocos)
 
 
+# o CallMeBot recusa com HTTP 200 e a frase no corpo: "APIKey is invalid." não tem a palavra ERROR
 RECUSAS_DO_CALLMEBOT = ("ERROR", "INVALID", "NOT ACTIVATED", "LIMIT", "BLOCKED", "SUSPENDED")
 
 
@@ -67,7 +69,7 @@ async def mandar(titulo: str, detalhe: str = "", chave: str = "geral", dica: str
     """Manda pelo CallMeBot e, se ele recusar, pelo webhook. Evita repetir."""
     agora = time.time()
     if agora - _ultimo.get(chave, 0) < ESPERA:
-        return ""
+        return SILENCIADO
     _ultimo[chave] = agora
 
     texto = _texto(titulo, detalhe, dica)

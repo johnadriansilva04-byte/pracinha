@@ -352,6 +352,8 @@ async def avisar(r: dict) -> bool:
     if r.get("notified_at"):
         return True
     ok = await alerta.mandar("NOVO AGENDAMENTO", texto_do_aviso(r), chave=f"reuniao:{r.get('id')}")
+    if ok == alerta.SILENCIADO:
+        return False  # não saiu e não pode marcar como avisado
     if ok:
         quando = datetime.now(FUSO).isoformat(timespec="seconds")
         _atualizar(r["id"], {"notified_at": quando})
