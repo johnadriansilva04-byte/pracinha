@@ -531,8 +531,9 @@ def test_senha_certa_entra_mesmo_com_o_freio_estourado(client, monkeypatch):
     monkeypatch.setenv("PAINEL_SENHA", "senha-de-teste")
     app_module.TENTATIVAS.clear()
     app_module.TENTATIVAS["9.9.9.9"] = [_tempo.time()] * (app_module.LIMITE_GLOBAL + 1)
-
-    resposta = client.post("/entrar", data={"senha": "senha-de-teste"}, follow_redirects=False)
-
-    assert resposta.status_code == 303
-    assert resposta.headers["location"] == "/painel"
+    try:
+        resposta = client.post("/entrar", data={"senha": "senha-de-teste"}, follow_redirects=False)
+        assert resposta.status_code == 303
+        assert resposta.headers["location"] == "/painel"
+    finally:
+        app_module.TENTATIVAS.clear()
