@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 import agenda
 import alerta
+import nuvem
 import banco
 import brio
 import conversas
@@ -512,11 +513,13 @@ async def _publicar_na_pagina(item: dict) -> str:
 
 
 async def _avisar_publicado(item: dict, canais: list[str]) -> str:
-    """Publicou, apagou da fila e manda no zap do doutor o que foi ao ar."""
+    """Publicou, manda no zap do doutor o que foi ao ar e libera o espaço no Supabase."""
     legenda = (item.get("legenda") or "").strip()
     link = item.get("imagem") or ""
     tipo = "video" if link.lower().endswith((".mp4", ".mov")) else "image"
-    if await alerta.mandar_midia(link, legenda, tipo):
+    enviado = await alerta.mandar_midia(link, legenda, tipo)
+    if enviado:
+        _liberar_espaco(item, link)
         return "midia"
     serie = series.dados(item.get("serie") or "questao")["kicker"]
     enviado = await alerta.mandar(
@@ -525,7 +528,16 @@ async def _avisar_publicado(item: dict, canais: list[str]) -> str:
         chave=f"publicado:{item.get('id')}",
         dica=f"O arquivo está aqui: {link}",
     )
+    if enviado:
+        _liberar_espaco(item, link)
     return "texto" if enviado else "nada"
+
+
+def _liberar_espaco(item: dict, link: str) -> None:
+    """Arquivo já publicado e já avisado sai do servidor: o espaço é para o próximo."""
+    if nuvem.apagar_link(link):
+        posts._atualizar(item["id"], arquivado=True)
+        print(f"[nuvem] {item['id']} saiu do servidor, uso em {nuvem.uso_mb()} MB", flush=True)
 
 
 def _limpo_legenda(texto: str) -> str:
@@ -1463,6 +1475,8 @@ async def painel_dados(request: Request) -> dict:
         return {"mensagens": await painel.conversa(pessoa), "fila": await painel.posicao_na_fila(pessoa)}
     if tipo == "raiox":
         return await painel.raio_x_resumido()
+    if tipo == "nuvem":
+        return {"nuvem": await asyncio.to_thread(nuvem.resumo)}
     if tipo == "posts":
         return {
             "series": [

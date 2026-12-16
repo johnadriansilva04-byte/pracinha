@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 import brain
 import cinema
 import cortes
+import nuvem
 import posts
 import series
 import temporada
@@ -336,6 +337,7 @@ def _subir(png: bytes, extensao: str = "png", tipo: str = "image/png") -> str:
     url, chave = _chave()
     if not (url and chave):
         raise RuntimeError("Supabase não configurado")
+    nuvem.abrir_espaco(len(png) / (1024 * 1024))
     nome = f"questao-{int(time.time())}.{extensao}"
     cabecalhos = {"apikey": chave, "Authorization": f"Bearer {chave}", "Content-Type": tipo}
     subida = httpx.post(

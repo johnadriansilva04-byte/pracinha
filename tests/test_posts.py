@@ -505,3 +505,36 @@ def test_trocar_o_arquivo_do_post_na_fila(client_posts, fila):
     )
     assert r.status_code == 200 and r.json()["ok"] is True
     assert posts.por_id(alvo["id"])["imagem"] == "https://x.test/novo.mp4"
+
+
+def test_nuvem_le_o_nome_do_link(monkeypatch):
+    import nuvem
+
+    monkeypatch.setenv("SUPABASE_URL", "https://abc.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "chave")
+    link = "https://abc.supabase.co/storage/v1/object/public/posts/questao-1.mp4"
+    assert nuvem.nome_do_link(link) == "questao-1.mp4"
+    assert nuvem.nome_do_link("https://outro.test/x.mp4") == ""
+
+
+def test_nuvem_abre_espaco_apagando_o_mais_antigo(monkeypatch):
+    import nuvem
+
+    arquivos = [
+        {"name": "velho.mp4", "metadata": {"size": 500 * 1024 * 1024}},
+        {"name": "medio.mp4", "metadata": {"size": 400 * 1024 * 1024}},
+        {"name": "novo.mp4", "metadata": {"size": 200 * 1024 * 1024}},
+    ]
+    apagados = []
+
+    monkeypatch.setattr(nuvem, "listar", lambda cofre="posts": [a for a in arquivos if a["name"] not in apagados])
+    monkeypatch.setattr(nuvem, "uso_mb", lambda cofre="posts": sum(a["metadata"]["size"] for a in arquivos if a["name"] not in apagados) / (1024 * 1024))
+
+    def apagar(nomes, cofre="posts"):
+        apagados.extend(nomes)
+        return True
+
+    monkeypatch.setattr(nuvem, "apagar", apagar)
+    restante = nuvem.abrir_espaco(20)
+    assert apagados == ["velho.mp4"]
+    assert restante <= nuvem.LIMITE_MB * nuvem.FOLGA
