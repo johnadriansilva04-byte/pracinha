@@ -155,6 +155,21 @@ def fontes(tema: str) -> list[dict]:
     return itens
 
 
+def _contra(tema: str) -> list[dict]:
+    """Procura de propósito o que contradiz a tese: crítica, revisão, estudo contrário."""
+    achados = []
+    for consulta in (f"Críticas a {tema}", f"Controvérsias sobre {tema}"):
+        try:
+            trecho = _wikitexto(consulta)
+        except Exception:
+            trecho = ""
+        if trecho:
+            achados.append({"fonte": "Wikipédia (crítica)", "trecho": trecho[:400]})
+        if len(achados) >= 2:
+            break
+    return achados
+
+
 def contexto(tema: str, validade: int = VALIDADE) -> str:
     """Bloco de contexto pronto para entrar no pedido do modelo. Fica em cache."""
     chave = _slug(tema)
@@ -168,7 +183,12 @@ def contexto(tema: str, validade: int = VALIDADE) -> str:
     if not itens:
         return ""
     linhas = [f"- [{i['fonte']}] {i['titulo']}: {i['trecho']}" for i in itens[:5]]
+    contra = _contra(tema)
     texto = "MATERIAL PESQUISADO (use só o que estiver aqui e não invente número):\n" + "\n".join(linhas)
+    if contra:
+        texto += "\n\nO QUE DIZEM CONTRA (leia antes de defender a tese):\n" + "\n".join(
+            f"- [{c['fonte']}] {c['trecho']}" for c in contra
+        )
     contextos = dict(dados.get("contextos") or {})
     contextos[chave] = {"texto": texto, "quando": time.time()}
     dados["contextos"] = dict(list(contextos.items())[-80:])
@@ -198,6 +218,8 @@ async def dossie(tema: str) -> dict:
         '{"resumo": "três frases situando o assunto", '
         '"fatos": [{"fato": "...", "fonte": "..."}], '
         '"tese": "o que isso prova sobre a tese do Pracinha", '
+        '"contra": [{"argumento": "...", "fonte": "..."}], '
+        '"veredito": "sustenta, enfraquece ou derruba a tese, em uma frase", '
         '"ganchos": ["três aberturas curtas para vídeo"]}'
     )
     resposta = await modelo.chat.completions.create(
@@ -210,6 +232,9 @@ async def dossie(tema: str) -> dict:
                 "content": (
                     "Você é o pesquisador do Pracinha, veterano da FEB e batedor cientista. "
                     "Defende a tese do dossiê abaixo com documento, nunca com opinião solta. "
+                    "Antes de defender, procure o que contradiz: preencha \"contra\" com os "
+                    "argumentos contrários e o \"veredito\". Se a evidência derrubar a tese, "
+                    "diga que derrubou. "
                     "Português do Brasil, direto, sem sensacionalismo e sem inventar dado.\n\n" + tese
                 ),
             },
@@ -220,7 +245,7 @@ async def dossie(tema: str) -> dict:
     try:
         dados = json.loads(bruto[bruto.index("{") : bruto.rindex("}") + 1])
     except Exception:
-        dados = {"resumo": _limpo(bruto)[:600], "fatos": [], "tese": "", "ganchos": []}
+        dados = {"resumo": _limpo(bruto)[:600], "fatos": [], "tese": "", "contra": [], "veredito": "", "ganchos": []}
     dados["tema"] = tema
     guardados = _ler()
     dossies = dict(guardados.get("dossies") or {})

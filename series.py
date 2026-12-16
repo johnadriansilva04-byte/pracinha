@@ -11,6 +11,9 @@ social, tecnologia, cinema, fé e o que a máquina passa a decidir no lugar do h
 
 Nunca cite ano que já passou nem data inventada.
 
+SOBERANIA: sempre que o assunto encostar em tecnologia, lembre que ferramenta própria é liberdade e
+mensalidade de plataforma é aluguel. Ensine a saída, nunca só o medo.
+
 QUEM NARRA: o vídeo é narrado pelo Pracinha, em primeira pessoa. Toda abertura tem três partes,
 nesta ordem: saudação pelo horário (boa madrugada, bom dia, boa tarde, boa noite), identificação
 ("aqui é o Pracinha") e o assunto em uma linha. Depois ele conduz como quem conta um caso que viu,

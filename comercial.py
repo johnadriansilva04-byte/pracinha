@@ -14,7 +14,22 @@ import series
 HORARIOS = ("08:00", "15:00", "22:00")
 KICKER = "INTERVALO COMERCIAL"
 
+SOBERANIA = (
+    "Soberania intelectual e tecnológica: ferramenta própria no seu nome, "
+    "dado no seu disco, conta que ninguém desliga."
+)
+
 PECAS = (
+    {
+        "titulo": "A VPN que eu indico",
+        "linhas": (
+            "Sem VPN, o golpista sabe onde você está antes de você abrir a boca.",
+            "Com VPN, o rastro some: rede pública vira rede sua.",
+            "Ferramenta que você instala é ferramenta que você domina.",
+        ),
+        "chave": "OFFER_VPN",
+        "padrao": ("VPN com desconto pelo meu link", ""),
+    },
     {
         "titulo": "O manual que eu uso na mesa",
         "linhas": (
@@ -34,6 +49,26 @@ PECAS = (
         ),
         "chave": "OFFER_AUDITORIA",
         "padrao": ("Auditoria documental", ""),
+    },
+    {
+        "titulo": "Antivírus que eu instalo",
+        "linhas": (
+            "Golpe não entra por porta trancada: ele entra pelo aplicativo que você baixou.",
+            "Uma camada de proteção no celular resolve metade dos casos que eu conto aqui.",
+            "Instale, atualize e esqueça que ele existe. É assim que funciona.",
+        ),
+        "chave": "OFFER_ANTIVIRUS",
+        "padrao": ("Proteção para celular e computador", ""),
+    },
+    {
+        "titulo": "Monte a sua ferramenta",
+        "linhas": (
+            "Hospedagem própria, domínio próprio, dados no seu nome.",
+            "Mensalidade de plataforma é aluguel: no dia que o dono sobe o preço, você paga.",
+            "Quem fabrica a ferramenta não pede licença pra trabalhar.",
+        ),
+        "chave": "OFFER_HOSPEDAGEM",
+        "padrao": ("Hospedagem para o seu projeto", ""),
     },
     {
         "titulo": "O atendimento que não dorme",
@@ -64,6 +99,8 @@ def legenda(item: dict) -> str:
     link = (os.environ.get(f"{item['chave']}_LINK") or os.environ.get("OFFER_KIT_LINK") or "").strip()
     if link:
         linhas.append(link)
+    linhas.append("")
+    linhas.append(SOBERANIA)
     linhas.append("")
     linhas.append("Intervalo comercial do Pracinha. Volto com a série na próxima sessão.")
     return "\n".join(linhas)
@@ -96,6 +133,10 @@ def proximo_horario(agora: datetime | None = None) -> str:
         if hora > agora.strftime("%H:%M"):
             return hora
     return HORARIOS[0]
+
+
+def soberania() -> str:
+    return SOBERANIA
 
 
 def grade_texto() -> str:

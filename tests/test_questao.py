@@ -355,3 +355,11 @@ def test_sem_fila_a_serie_volta_com_temporada_nova(monkeypatch):
 
     assert rodizio.assumir("reversa") == "reversa"
     assert registros == [("reversa", 10)]
+
+
+def test_pesquisador_procura_o_que_contradiz_a_tese(monkeypatch):
+    import pesquisador
+
+    monkeypatch.setattr(pesquisador, "_wikitexto", lambda termo: f"trecho de {termo}" if "Críticas" in termo else "")
+    achados = pesquisador._contra("eugenia burocrática")
+    assert achados and "Críticas a eugenia burocrática" in achados[0]["trecho"]
