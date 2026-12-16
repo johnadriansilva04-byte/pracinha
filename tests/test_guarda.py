@@ -24,6 +24,7 @@ def test_tudo_configurado_fica_limpo(monkeypatch):
     monkeypatch.setenv("MP_WEBHOOK_SECRET", "d" * 24)
     monkeypatch.setenv("PAINEL_SEGREDO", "e" * 40)
     monkeypatch.setenv("CALLMEBOT_KEY", "k" * 10)
+    monkeypatch.setenv("KIT_SEGREDO", "f" * 40)
     monkeypatch.delenv("META_VERIFY_TOKEN", raising=False)
     assert guarda.problemas() == []
     assert guarda.relatorio()["ok"] is True
@@ -46,6 +47,7 @@ def test_relatorio_diz_onde_esta_rodando(monkeypatch):
 
 def test_aviso_no_zap_ja_vale_pelo_callmebot(monkeypatch):
     monkeypatch.setenv("CALLMEBOT_KEY", "k" * 10)
+    monkeypatch.setenv("KIT_SEGREDO", "f" * 40)
     monkeypatch.delenv("WA_PHONE_ID", raising=False)
     monkeypatch.delenv("WA_TOKEN", raising=False)
     assert any("texto" in a for a in guarda.avisos())

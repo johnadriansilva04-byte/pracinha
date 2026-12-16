@@ -15,6 +15,7 @@ PORTAS = {
     "APP_SECRET": "assinatura dos webhooks da Meta e do cookie do painel",
     "MP_WEBHOOK_SECRET": "assinatura do webhook de pagamento",
     "PAINEL_SEGREDO": "assinatura do cookie do painel, separada do APP_SECRET da Meta",
+    "KIT_SEGREDO": "assinatura do link de entrega do manual vendido",
 }
 
 # O aviso ao dono sai pelo primeiro canal que responder: Cloud API (WA_*),

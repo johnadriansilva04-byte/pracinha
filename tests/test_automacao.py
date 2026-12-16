@@ -199,10 +199,12 @@ def test_entrega_manda_anexo_e_oferece_auditoria(client, monkeypatch):
     )
     import hashlib
     import hmac
+    import time
 
-    manifesto = "id:77;request-id:req-1;ts:1700000000;"
+    ts = str(int(time.time()))
+    manifesto = f"id:77;request-id:req-1;ts:{ts};"
     v1 = hmac.new(b"segredo", manifesto.encode(), hashlib.sha256).hexdigest()
-    cabecalhos = {"x-signature": f"ts=1700000000,v1={v1}", "x-request-id": "req-1"}
+    cabecalhos = {"x-signature": f"ts={ts},v1={v1}", "x-request-id": "req-1"}
 
     client.post("/mp/webhook?data.id=77", json={"type": "payment", "data": {"id": "77"}}, headers=cabecalhos)
 

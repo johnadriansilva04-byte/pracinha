@@ -483,3 +483,24 @@ def test_corpo_gigante_e_recusado_antes_de_processar(client):
         headers={"Content-Length": str(5 * 1024 * 1024), "X-Hub-Signature-256": "sha256=x"},
     )
     assert resposta.status_code == 413
+
+
+def test_forca_bruta_no_painel_e_freada(client, monkeypatch):
+    import app as app_module
+
+    monkeypatch.setattr(app_module, "TENTATIVAS", {})
+    codigos = [
+        client.get("/painel/dados?tipo=posts", headers={"X-Painel-Chave": "errada"}).status_code
+        for _ in range(6)
+    ]
+    assert codigos[:5] == [403] * 5
+    assert codigos[5] == 429
+
+
+def test_quem_ja_tem_cookie_nao_e_afetado_pelo_freio(client, monkeypatch):
+    import app as app_module
+
+    monkeypatch.setattr(app_module, "TENTATIVAS", {})
+    for _ in range(6):
+        client.get("/painel/dados?tipo=posts", headers={"X-Painel-Chave": "errada"})
+    assert client.get("/painel/dados?tipo=posts", headers={"X-Painel-Chave": "tok"}).status_code == 200

@@ -1198,6 +1198,10 @@ async def mp_webhook(request: Request) -> dict:
     pagamento.registrar_compra(referencia, recurso, float(info.get("transaction_amount") or 0))
     agenda.cancelar(plataforma, remetente)
     link_manual = pagamento.link_entrega(referencia)
+    if not link_manual:
+        print("[mp] sem KIT_SEGREDO: link de entrega não foi gerado", flush=True)
+        await alerta.mandar("Compra aprovada sem link", f"{referencia} pagou e o link não saiu: configure KIT_SEGREDO")
+        return {"recebido": True, "erro": "sem segredo de entrega"}
     texto = (
         "Pagamento confirmado, companheiro. Aqui está o Método Pracinha — manual analítico: "
         f"{link_manual} — o link vale 24 horas."
@@ -1285,13 +1289,52 @@ def _cookie_valido(valor: str) -> bool:
     return expira > int(time.time())
 
 
+TENTATIVAS: dict[str, list[float]] = {}
+LIMITE_TENTATIVAS = 5
+LIMITE_GLOBAL = 60
+JANELA_TENTATIVAS = 900
+
+
+def _ip(request: Request) -> str:
+    encaminhado = request.headers.get("x-forwarded-for") or ""
+    return (encaminhado.split(",")[0].strip() or (request.client.host if request.client else "?"))
+
+
+def _recentes(marcas: list[float]) -> list[float]:
+    agora = time.time()
+    return [t for t in marcas if agora - t < JANELA_TENTATIVAS]
+
+
+def _pode_tentar(ip: str) -> bool:
+    """Freio de força bruta: cinco erros por IP em quinze minutos, sessenta no total."""
+    total = sum(len(_recentes(v)) for v in TENTATIVAS.values())
+    if total >= LIMITE_GLOBAL:
+        return False
+    return len(_recentes(TENTATIVAS.get(ip, []))) < LIMITE_TENTATIVAS
+
+
+def _errou(ip: str) -> None:
+    TENTATIVAS[ip] = _recentes(TENTATIVAS.get(ip, [])) + [time.time()]
+
+
+def _acertou(ip: str) -> None:
+    TENTATIVAS.pop(ip, None)
+
+
 def _autorizado(request: Request) -> bool:
     """Cookie assinado, cabeçalho da sessão ou a chave na URL (só no primeiro acesso)."""
     if _cookie_valido(request.cookies.get(COOKIE_PAINEL, "")):
         return True
-    if _chave_ok(request.headers.get("X-Painel-Chave") or ""):
+    apresentada = (request.headers.get("X-Painel-Chave") or request.query_params.get("chave") or "").strip()
+    ip = _ip(request)
+    if apresentada and _chave_ok(apresentada):
+        _acertou(ip)
         return True
-    return _chave_ok(request.query_params.get("chave") or "")
+    if not _pode_tentar(ip):
+        raise HTTPException(status_code=429, detail="muitas tentativas: espere quinze minutos")
+    if apresentada:
+        _errou(ip)
+    return False
 
 
 def _entrar_de_vez(resposta: Response, seguro: bool = True) -> Response:
@@ -1322,8 +1365,14 @@ async def entrar(request: Request) -> Response:
     corpo = await request.body()
     campos = parse_qs(corpo.decode("utf-8", "replace"))
     senha = (campos.get("senha") or [""])[0]
+    ip = _ip(request)
+    if not _pode_tentar(ip):
+        return RedirectResponse("/entrar?erro=2", status_code=303)
     if not _senha_painel() or not _chave_ok(senha):
+        _errou(ip)
+        await asyncio.sleep(0.5)
         return RedirectResponse("/entrar?erro=1", status_code=303)
+    _acertou(ip)
     return _entrar_de_vez(RedirectResponse("/painel", status_code=303), seguro=request.url.scheme == "https")
 
 
