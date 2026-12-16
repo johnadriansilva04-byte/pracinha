@@ -431,6 +431,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
     <button role="tab" data-aba="laboratorio" aria-selected="false">Laboratório</button>
     <button role="tab" data-aba="posts" aria-selected="false">Posts</button>
     <button role="tab" data-aba="agenda" aria-selected="false">Agenda</button>
+    <button role="tab" data-aba="presenca" aria-selected="false">Presença</button>
   </nav>
 </header>
 <main id="tela"></main>
@@ -1012,6 +1013,69 @@ async function telaAgenda() {
   };
 }
 
+async function telaPresenca() {
+  const p = await dados('presenca');
+  const conf = p.config || {};
+  const hist = (p.historico || []).map(function (h) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(h.tipo) + ' · ' + esc(h.de || 'sistema') + '</span>' +
+      '<span class="previa">' + esc((h.texto || '').slice(0, 180)) + '</span></span>' +
+      '<span class="lado">' + esc((h.quando || '').replace('T', ' ').slice(0, 16)) + '</span></div>';
+  }).join('') || '<p class="vazio">Nenhum registro ainda.</p>';
+
+  const campo = function (id, rotulo, valor, tipo) {
+    return '<label style="font-size:12px;color:var(--muted)">' + rotulo +
+      ' <input id="' + id + '" type="' + (tipo || 'number') + '" value="' + esc(valor) + '" style="width:78px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px"></label>';
+  };
+
+  tela.innerHTML =
+    '<div class="cartao" style="margin-bottom:14px">' +
+    '<div class="compor-linha" style="justify-content:space-between;align-items:center">' +
+    '<span class="nome" style="font-size:16px">' + esc(p.rotulo || '—') + '</span>' +
+    '<span class="selo ' + (p.estado === 'presente' ? 'on' : '') + '">' + esc(p.estado || '—') + '</span></div>' +
+    '<p class="previa" style="margin:8px 0 0">Última confirmação: ' + esc((p.ultima_confirmacao || 'nenhuma').replace('T', ' ').slice(0, 16)) +
+    (p.ausente_desde ? ' · ausente desde ' + esc(p.ausente_desde.slice(0, 10)) : '') +
+    ' · tentativas no ciclo: ' + esc((p.ciclo || {}).tentativas || 0) + '</p>' +
+    '<div class="compor-linha" style="margin-top:10px;flex-wrap:wrap">' +
+    '<button class="acao" data-presenca="verificar">verificar agora</button>' +
+    '<button class="acao" data-presenca="lembrar">mandar lembrete</button>' +
+    '<button class="acao" data-presenca="retomar">retomar</button>' +
+    '<button class="acao" data-presenca="encerrar">encerrar</button>' +
+    '<button class="acao" data-presenca="publicar">publicar comunicado</button></div>' +
+    '<p id="presenca-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p></div>' +
+    '<h2>Ajustes</h2><div class="cartao" style="margin-bottom:14px"><div class="compor-linha" style="flex-wrap:wrap">' +
+    campo('pre-freq', 'frequência (dias)', conf.frequencia_dias) +
+    campo('pre-hora', 'hora', conf.hora, 'time') +
+    campo('pre-prazo', 'prazo (h)', conf.prazo_horas) +
+    campo('pre-intervalo', 'intervalo (h)', conf.intervalo_lembrete_horas) +
+    campo('pre-tentativas', 'tentativas', conf.tentativas) +
+    '<button id="pre-salvar" type="button">salvar</button></div>' +
+    '<p class="previa" style="margin:8px 0 0">Fuso: ' + esc(conf.fuso) + ' · o WhatsApp é o canal principal; o painel é a retaguarda.</p></div>' +
+    '<h2>Histórico</h2><div class="lista">' + hist + '</div>';
+
+  const st = document.getElementById('presenca-status');
+  const enviar = async function (corpo) {
+    const r = await fetch('/painel/presenca?chave=' + encodeURIComponent(chave), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo)
+    });
+    const j = await r.json();
+    st.textContent = j.ok ? 'feito' : (j.erro || 'não deu');
+    if (j.ok) setTimeout(desenhar, 700);
+  };
+  tela.querySelectorAll('button[data-presenca]').forEach(function (b) {
+    b.onclick = function () { b.disabled = true; enviar({ acao: b.dataset.presenca }); };
+  });
+  document.getElementById('pre-salvar').onclick = function () {
+    enviar({
+      acao: 'configurar',
+      frequencia_dias: Number(document.getElementById('pre-freq').value),
+      hora: document.getElementById('pre-hora').value,
+      prazo_horas: Number(document.getElementById('pre-prazo').value),
+      intervalo_lembrete_horas: Number(document.getElementById('pre-intervalo').value),
+      tentativas: Number(document.getElementById('pre-tentativas').value)
+    });
+  };
+}
+
 async function desenhar() {
   const alvo = location.hash.replace('#', '') || 'central';
   const partes = alvo.split('/');
@@ -1031,6 +1095,7 @@ async function desenhar() {
     if (aba === 'laboratorio') return await telaLaboratorio();
     if (aba === 'posts') return await telaPosts();
     if (aba === 'agenda') return await telaAgenda();
+    if (aba === 'presenca') return await telaPresenca();
     return await telaResumo();
   } catch (erro) {
     tela.innerHTML = '<p class="aviso">Não consegui carregar: ' + esc(erro.message) + '. Recarregue a página.</p>';

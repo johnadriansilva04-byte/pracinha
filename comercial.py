@@ -32,11 +32,14 @@ PECAS = (
         "padrao": ("VPN com desconto pelo meu link", ""),
     },
     {
-        "titulo": "O Método Pracinha em 11 comandos",
+        "titulo": "Quer uma investigação assim, sua?",
         "linhas": (
-            "Onze comandos: do pedido ao silêncio da instituição, cada um no seu lugar.",
-            "É o mesmo roteiro que eu sigo para separar prova de interpretação.",
-            "Link na bio. Se não servir, me diz por quê: eu leio tudo.",
+            "O que você assiste aqui é pesquisa automatizada: robô varre documento, separa fato de "
+            "interpretação e monta a série — episódio por episódio, todo dia no mesmo horário.",
+            "O Método Pracinha em 11 comandos é o roteiro que eu uso para auditar qualquer caso, "
+            "inclusive o seu.",
+            "Gostou do canal? Você pode ter um Pracinha assim trabalhando para você. "
+            "Começa pelo método. Link na bio.",
         ),
         "chave": "OFFER_KIT",
         "padrao": ("Manual analítico do Método Pracinha", "R$ 49,99"),

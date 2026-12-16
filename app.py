@@ -32,6 +32,7 @@ import pagamento
 import autonomia
 import comercial
 import metodo
+import presenca
 import desafios
 import orientacoes
 import painel
@@ -1325,6 +1326,7 @@ async def tique_posts(request: Request) -> dict:
         asyncio.create_task(_questao_do_dia(nome))
     for hora in comercial.HORARIOS:
         asyncio.create_task(_comercial(hora))
+    asyncio.create_task(presenca.checar())
     await _processar_posts()
     return {"ok": True, "pendentes": len(posts.pendentes())}
 
@@ -1548,6 +1550,38 @@ async def painel_upload_imagem(request: Request, arquivo: UploadFile) -> dict:
     return {"ok": True, "url": url}
 
 
+@app.api_route("/painel/presenca", methods=["GET", "POST"])
+async def painel_presenca(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    if request.method == "POST":
+        dados = await request.json()
+        acao = (dados.get("acao") or "").strip()
+        if acao == "verificar":
+            await presenca.verificar(forcar=True)
+        elif acao == "lembrar":
+            await presenca.lembrar()
+        elif acao == "encerrar":
+            presenca.encerrar(dados.get("motivo") or "")
+        elif acao == "retomar":
+            presenca.retomar()
+        elif acao == "publicar":
+            await asyncio.to_thread(presenca.publicar_aviso)
+        elif acao == "configurar":
+            presenca.configurar(
+                frequencia_dias=dados.get("frequencia_dias") or presenca.CONFIG_PADRAO["frequencia_dias"],
+                hora=dados.get("hora") or presenca.CONFIG_PADRAO["hora"],
+                fuso=dados.get("fuso") or presenca.CONFIG_PADRAO["fuso"],
+                prazo_horas=dados.get("prazo_horas") or presenca.CONFIG_PADRAO["prazo_horas"],
+                intervalo_lembrete_horas=dados.get("intervalo_lembrete_horas")
+                or presenca.CONFIG_PADRAO["intervalo_lembrete_horas"],
+                tentativas=dados.get("tentativas") or presenca.CONFIG_PADRAO["tentativas"],
+            )
+        else:
+            return {"ok": False, "erro": "acao desconhecida"}
+    return {"ok": True, **await asyncio.to_thread(presenca.estado)}
+
+
 @app.get("/painel/link-do-manual")
 async def painel_link_do_manual(request: Request) -> dict:
     if not _autorizado(request):
@@ -1576,6 +1610,8 @@ async def painel_dados(request: Request) -> dict:
         return await central()
     if tipo == "agenda":
         return await agenda_do_autor()
+    if tipo == "presenca":
+        return await asyncio.to_thread(presenca.estado)
     if tipo == "desafios":
         return {"desafios": await asyncio.to_thread(desafios.resumo)}
     if tipo == "posts":
@@ -1722,6 +1758,51 @@ async def painel_pausar(request: Request) -> dict:
 @app.get("/webhook/")
 async def verify(request: Request) -> Response:
     return _verify(request)
+
+
+@app.get("/whatsapp")
+async def whatsapp_verify(request: Request) -> Response:
+    """Verificação do webhook do WhatsApp Cloud API (mesmo app da Meta)."""
+    params = request.query_params
+    esperado = (os.environ.get("WA_VERIFY_TOKEN") or os.environ.get("META_VERIFY_TOKEN") or "").strip()
+    if params.get("hub.mode") == "subscribe" and esperado and hmac.compare_digest(
+        (params.get("hub.verify_token") or "").strip(), esperado
+    ):
+        return Response(params.get("hub.challenge", ""), media_type="text/plain")
+    raise HTTPException(status_code=403, detail="verify token invalido")
+
+
+@app.post("/whatsapp")
+async def whatsapp_webhook(request: Request) -> dict:
+    """Resposta do criador no WhatsApp: alimenta o protocolo de presença."""
+    corpo = await request.body()
+    segredo = (os.environ.get("APP_SECRET") or "").strip()
+    if segredo:
+        assinatura = request.headers.get("x-hub-signature-256") or ""
+        if not _assinatura_valida(corpo, assinatura, segredo):
+            raise HTTPException(status_code=403, detail="assinatura invalida")
+    try:
+        dados = json.loads(corpo or b"{}")
+    except Exception:
+        return {"ok": False}
+    for entrada in dados.get("entry") or []:
+        for mudanca in entrada.get("changes") or []:
+            valor = mudanca.get("value") or {}
+            for mensagem in valor.get("messages") or []:
+                texto = ((mensagem.get("text") or {}).get("body") or "").strip()
+                if mensagem.get("type") != "text" or not texto:
+                    continue
+                await _tratar_whatsapp(texto, str(mensagem.get("from") or ""))
+    return {"ok": True}
+
+
+async def _tratar_whatsapp(texto: str, numero: str) -> None:
+    resultado = await asyncio.to_thread(presenca.registrar_resposta, texto, numero)
+    if resultado.get("autorizado"):
+        await alerta.mandar("Presença registrada", resultado["resposta"], chave=f"presenca:resp:{int(time.time())}")
+        print(f"[presenca] resposta registrada: {resultado['estado']}", flush=True)
+    else:
+        print(f"[presenca] resposta de numero nao autorizado: {numero}", flush=True)
 
 
 def _assinatura_valida(corpo: bytes, cabecalho: str, segredo: str) -> bool:

@@ -185,5 +185,6 @@ def test_comercial_cita_o_metodo_e_a_soberania():
     import comercial
 
     texto = comercial.legenda(comercial.peca(1))
-    assert "11 comandos" in texto
+    assert "pesquisa automatizada" in texto
+    assert "um Pracinha assim" in texto
     assert "Soberania intelectual" in texto
