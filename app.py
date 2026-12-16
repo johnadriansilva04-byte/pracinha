@@ -2158,6 +2158,12 @@ async def _soltar_vitrine(link: str, categoria: str, serie: str = "", ideia: str
     chave = (os.environ.get("CORTES_CHAVE") or _senha_painel() or "").strip()
     if not (endereco and chave):
         print("[vitrine] sem CORTES_URL/CORTES_CHAVE: o link não saiu daqui", flush=True)
+        await alerta.mandar(
+            "O motor de corte não está configurado.",
+            "Falta CORTES_URL (e a CORTES_CHAVE) neste serviço.",
+            chave="motor",
+            dica="Sem isso o link que você cola no painel não sai do bot.",
+        )
         return
     lote = lotes.abrir(serie, link, 10, ideia)
     try:
@@ -2189,6 +2195,8 @@ async def painel_vitrine(request: Request) -> dict:
     link = str(dados.get("link") or "").strip()
     if not link.startswith("http"):
         return {"ok": False, "erro": "cola o link do vídeo"}
+    if not (os.environ.get("CORTES_URL") or "").strip():
+        return {"ok": False, "erro": "falta CORTES_URL aqui no bot: o motor não é chamado"}
     categoria = str(dados.get("categoria") or "").strip().lower()
     serie = series.por_numero(str(dados.get("serie") or ""))
     ideia = str(dados.get("ideia") or "").strip()[:2000]

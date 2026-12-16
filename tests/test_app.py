@@ -566,7 +566,8 @@ def test_painel_mostra_a_vitrine_e_recusa_link_vazio(client):
     assert client.post("/painel/vitrine", json={"link": "https://x.com/a.mp4"}).status_code == 403
 
 
-def test_vitrine_exige_serie_e_devolve_onde_vai_entrar(client):
+def test_vitrine_exige_serie_e_devolve_onde_vai_entrar(client, monkeypatch):
+    monkeypatch.setenv("CORTES_URL", "https://pracinha-cortes.onrender.com")
     resposta = client.post(
         "/painel/vitrine",
         json={"link": "https://youtu.be/abc", "serie": "1"},
@@ -594,3 +595,23 @@ def test_serie_avisa_quando_esta_acabando():
         assert serie["restam"] == max(0, serie["meta"] - serie["total"])
         assert serie["acabando"] == (serie["restam"] <= 2)
         assert serie["rotulo"].startswith("série ")
+
+
+def test_sem_motor_configurado_o_painel_nao_promete_corte(client, monkeypatch):
+    monkeypatch.delenv("CORTES_URL", raising=False)
+    resposta = client.post(
+        "/painel/vitrine",
+        json={"link": "https://youtu.be/abc", "serie": "1"},
+        headers={"X-Painel-Chave": "tok"},
+    ).json()
+    assert resposta["ok"] is False
+    assert "CORTES_URL" in resposta["erro"]
+
+
+def test_painel_avisa_quando_o_motor_nao_esta_configurado(client, monkeypatch):
+    monkeypatch.delenv("CORTES_URL", raising=False)
+    dados = client.get("/painel/dados?tipo=videos&chave=tok").json()
+    assert dados["vitrine"]["motor"] is False
+    monkeypatch.setenv("CORTES_URL", "https://pracinha-cortes.onrender.com")
+    dados = client.get("/painel/dados?tipo=videos&chave=tok").json()
+    assert dados["vitrine"]["motor"] is True

@@ -115,6 +115,7 @@ def vitrine_do_painel() -> dict:
         "fila": fila,
         "series": por_serie,
         "tem_link": bool(os.environ.get("VITRINE_LINK")),
+        "motor": bool((os.environ.get("CORTES_URL") or "").strip()),
     }
 
 
@@ -1485,6 +1486,7 @@ async function telaVideos() {
     '<button id="vit-soltar" type="button">soltar</button></div>' +
     '<textarea id="vit-ideia" rows="2" placeholder="a ideia: o que mostrar e em que ordem (uma frase por corte). Sem isso, ele faz sozinho." style="width:100%;margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;resize:vertical"></textarea>' +
     '<p id="vit-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p>' +
+    (vt.motor ? '' : '<p class="previa" style="margin:8px 0 0;color:var(--danger)">motor de corte não configurado: falta CORTES_URL</p>') +
     '<details><summary>fila: ' + (vt.fila || []).length + '</summary><div class="lista">' + vtFila + '</div></details>' +
     '<details><summary>por série</summary>' +
     '<p class="previa" style="margin:6px 0">' + (vtResumo.prontos || 0) + ' prontos · ' +
@@ -1589,6 +1591,8 @@ async function telaSimples() {
     (solto ? 'RECOLHER OS CACHORROS' : 'SOLTAR OS CACHORROS') +
     '<small>' + (solto ? 'volta ao normal e encerra a ausência' : 'avisa que você sumiu, publica e pede ajuda') + '</small></button>' +
     '<p id="simples-status" style="margin:10px 0 0;font-size:12px;color:var(--muted)"></p>' +
+    '<p style="margin:8px 0 0"><a href="/painel/zap" target="_blank" rel="noopener" ' +
+    'style="font-size:12px;color:var(--muted)">testar o aviso no zap</a></p>' +
     '</div>';
 
   const st = document.getElementById('simples-status');
