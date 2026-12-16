@@ -1,0 +1,102 @@
+import asyncio
+from pathlib import Path
+
+import pytest
+
+import cinema
+import cortes
+import posts
+import questao
+import series
+
+
+@pytest.fixture
+def limpo(tmp_path, monkeypatch):
+    monkeypatch.setattr(posts, "ARQUIVO", tmp_path / "posts.jsonl")
+    monkeypatch.setattr(posts, "PUBLICADOS", tmp_path / "publicados.jsonl")
+    monkeypatch.setenv("POST_HORARIOS", "02:00,07:00,12:00,18:00")
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    monkeypatch.delenv("CORTES_URL", raising=False)
+    memoria = {}
+    monkeypatch.setattr(questao, "_memoria", lambda: dict(memoria))
+    monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: memoria.update(dados))
+    monkeypatch.setattr(questao, "_subir", lambda dados, *a: "https://x.test/card.png")
+    guardado = {"itens": []}
+    monkeypatch.setattr(cinema, "_ler", lambda: dict(guardado))
+    monkeypatch.setattr(cinema, "_gravar", lambda dados: guardado.update(dados))
+    monkeypatch.setattr(cortes, "_ler", lambda: list(guardado["itens"]))
+    monkeypatch.setattr(cortes, "_gravar", lambda itens: guardado.update(itens=itens))
+    return guardado
+
+
+def test_catalogo_so_tem_dominio_publico():
+    for filme in cinema.FILMES:
+        assert filme["direito"], filme["id"]
+        assert "domínio público" in filme["direito"] or "sem direito reservado" in filme["direito"]
+
+
+def test_escolher_nao_repete_enquanto_houver_filme_novo(limpo):
+    vistos = []
+    for _ in range(len(cinema.FILMES)):
+        filme = cinema.escolher()
+        vistos.append(filme["id"])
+        cinema.marcar_usado(filme)
+    assert len(set(vistos)) == len(cinema.FILMES)
+    assert cinema.escolher()["id"] == cinema.FILMES[0]["id"]
+
+
+def test_pedido_de_corte_nao_duplica(limpo):
+    primeiro = cortes.enfileirar("cinema:abc", "cinema", 45, "Aranhas")
+    segundo = cortes.enfileirar("cinema:abc", "cinema", 45, "Aranhas")
+    assert primeiro["id"] == segundo["id"]
+    assert len(cortes.pendentes()) == 1
+
+
+def test_corte_pronto_vira_post_do_slot_da_madrugada(limpo):
+    pedido = cortes.enfileirar("cinema:abc", "cinema", 45, "Aranhas")
+    cortes.concluir(pedido["id"], "https://x.test/corte.mp4", "Episódio 1 do Cinema de Arquivo")
+
+    pronto = asyncio.run(questao.do_dia(serie="cinema"))
+
+    assert pronto["imagem"] == "https://x.test/corte.mp4"
+    item = posts.listar()[0]
+    assert item["serie"] == "cinema"
+    assert item["quando"].endswith("02:00:00-03:00")
+    assert cortes.prontos("cinema") == []
+
+
+def test_sem_corte_pronto_vai_o_card_e_o_pedido_fica_na_fila(limpo):
+    pronto = asyncio.run(questao.do_dia(serie="cinema"))
+
+    assert pronto["corte"]
+    assert posts.listar()[0]["quando"].endswith("02:00:00-03:00")
+    assert len(cortes.pendentes()) == 1
+    assert "Comente a frase da série: Imagem antiga é prova, não saudade." in posts.listar()[0]["legenda"]
+
+
+def test_cinema_nao_repete_no_mesmo_dia(limpo):
+    asyncio.run(questao.do_dia(serie="cinema"))
+    assert asyncio.run(questao.do_dia(serie="cinema")) is None
+    assert len(posts.listar()) == 1
+
+
+def test_corte_em_vertical(monkeypatch, tmp_path):
+    import worker_cortes
+
+    monkeypatch.setattr(worker_cortes, "_duracao", lambda _arquivo: 600.0)
+    chamadas = []
+    monkeypatch.setattr(worker_cortes, "_rodar", lambda comando: chamadas.append(comando))
+    worker_cortes.cortar_em_vertical(Path("/tmp/filme.mp4"), Path("/tmp/corte.mp4"), 45)
+
+    comando = chamadas[0]
+    assert "scale=720:1280:force_original_aspect_ratio=increase" in " ".join(comando)
+    assert "-t" in comando and "45" in comando
+
+
+def test_corte_curto_demais_e_recusado(monkeypatch, tmp_path):
+    import worker_cortes
+
+    monkeypatch.setattr(worker_cortes, "_duracao", lambda _arquivo: 20.0)
+    with pytest.raises(RuntimeError):
+        worker_cortes.cortar_em_vertical(Path("/tmp/filme.mp4"), Path("/tmp/corte.mp4"), 45)

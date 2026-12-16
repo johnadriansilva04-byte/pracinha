@@ -148,8 +148,7 @@ def test_fundo_psicodelico_muda_com_a_semente():
 def test_series_tem_horario_e_formato_proprios():
     import series
 
-    assert [series.SERIES[n]["horario"] for n in series.ORDEM] == ["07:00", "12:00", "18:00"]
-    assert series.BONUS == "02:00"
+    assert [series.SERIES[n]["horario"] for n in series.ORDEM] == ["02:00", "07:00", "12:00", "18:00"]
     assert series.SERIES["reversa"]["video"] is True
     assert series.SERIES["social"]["video"] is False
     assert series.SERIES["social"]["kicker"] == "ENGENHARIA SOCIAL"
@@ -188,11 +187,12 @@ def test_cada_serie_usa_um_estilo_diferente_no_mesmo_dia(monkeypatch):
     assert len(estilos) == 3
 
 
-def test_painel_entrega_as_tres_series(client):
+def test_painel_entrega_as_quatro_series(client):
     dados = client.get("/painel/dados?chave=tok&tipo=posts").json()
-    assert [x["id"] for x in dados["series"]] == ["questao", "social", "reversa"]
-    assert dados["series"][1]["kicker"] == "ENGENHARIA SOCIAL"
-    assert dados["series"][2]["video"] is True
+    assert [x["id"] for x in dados["series"]] == ["cinema", "questao", "social", "reversa"]
+    assert dados["series"][0]["kicker"] == "CINEMA DE ARQUIVO"
+    assert dados["series"][2]["kicker"] == "ENGENHARIA SOCIAL"
+    assert dados["series"][3]["video"] is True
     assert "data-aba=\"posts\"" in client.get("/painel?chave=tok").text
 
 

@@ -103,10 +103,10 @@ def test_quando_da_serie_pula_dias_ocupados(limpo, monkeypatch):
     assert seguinte.endswith("12:00:00-03:00")
 
 
-def test_slot_da_madrugada_roda_entre_as_series():
+def test_cinema_e_a_serie_da_madrugada():
     import series
 
-    dias = [series.serie_do_bonus(d) for d in range(6)]
-    assert len(set(dias)) == 3
-    assert dias[:3] == [series.ORDEM[0], series.ORDEM[1], series.ORDEM[2]]
-    assert series.serie_do_bonus(3) == series.serie_do_bonus(0)
+    assert series.dados("cinema")["horario"] == "02:00"
+    assert series.dados("cinema")["video"] is True
+    assert series.bordao("cinema") == "Imagem antiga é prova, não saudade."
+    assert "cinema" in series.ORDEM

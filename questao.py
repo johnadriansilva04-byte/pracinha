@@ -17,6 +17,8 @@ import fundo
 from PIL import Image, ImageDraw, ImageFont
 
 import brain
+import cinema
+import cortes
 import posts
 import series
 import temporada
@@ -427,12 +429,62 @@ async def do_dia(
     """Um episódio por slot, por dia: se o slot de hoje já saiu, não repete."""
     hoje = posts._agora().date().isoformat()
     slot = hora or series.dados(serie)["horario"]
+    if serie == "cinema":
+        return await do_dia_cinema(quando, hora=slot)
     if _memoria().get(f"ultimo_dia:{serie}:{slot}") == hoje:
         return None
     if temporada.guardados(serie):
         # temporada planejada: o dia continua a história do episódio anterior
         return (await gerar_temporada(serie, 1, com_video=com_video, hora=slot))[0]
     return await gerar_e_agendar(quando, com_video=com_video, serie=serie, hora=slot)
+
+
+async def _pedir_corte(pedido: dict) -> None:
+    """Chama o serviço de corte, que vive em outro Render e tem memória para renderizar."""
+    endereco = (os.environ.get("CORTES_URL") or "").strip().rstrip("/")
+    if not endereco:
+        return
+    try:
+        async with httpx.AsyncClient(timeout=10) as http:
+            await http.post(f"{endereco}/cortar", json={"id": pedido["id"]})
+    except Exception as exc:
+        print(f"[cinema] serviço de corte não respondeu: {exc}", flush=True)
+
+
+async def do_dia_cinema(quando: str | None = None, hora: str | None = None) -> dict | None:
+    """02:00: corta um filme brasileiro de domínio público. Sem corte pronto, vai o card."""
+    slot = hora or series.dados("cinema")["horario"]
+    hoje = posts._agora().date().isoformat()
+    if _memoria().get(f"ultimo_dia:cinema:{slot}") == hoje:
+        return None
+    pronto = cortes.prontos("cinema")
+    if pronto:
+        corte = pronto[0]
+        item = posts.agendar(corte["imagem"], corte["legenda"], quando_da_serie("cinema", hora=slot), serie="cinema")
+        cortes.marcar_publicado(corte["id"])
+        dados = _memoria()
+        dados[f"ultimo_dia:cinema:{slot}"] = hoje
+        _guardar_memoria(dados)
+        return {"pergunta": corte.get("legenda", "")[:80], "imagem": corte["imagem"], "serie": "cinema", "post": item}
+
+    filme = cinema.escolher()
+    pedido = cortes.enfileirar(f"cinema:{filme['id']}", "cinema", 45, filme["titulo"])
+    await _pedir_corte(pedido)
+    episodio = _edicao("cinema")
+    pergunta = cinema.pergunta(filme)
+    png = _card(pergunta, kicker=series.dados("cinema")["kicker"], estilo=episodio, edicao=episodio,
+                rodape=series.bordao("cinema"))
+    item = posts.agendar(
+        _subir(png),
+        cinema.legenda(filme, episodio, series.dados("cinema")["cta"]),
+        quando_da_serie("cinema", hora=slot),
+        serie="cinema",
+    )
+    cinema.marcar_usado(filme)
+    dados = _memoria()
+    dados[f"ultimo_dia:cinema:{slot}"] = hoje
+    _guardar_memoria(dados)
+    return {"pergunta": pergunta, "imagem": item["imagem"], "serie": "cinema", "post": item, "corte": pedido["id"]}
 
 
 def _legenda_do_episodio(ep: dict, serie: str) -> str:

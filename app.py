@@ -1238,8 +1238,6 @@ async def tique_posts(request: Request) -> dict:
         raise HTTPException(status_code=403, detail="chave invalida")
     for nome in series.ORDEM:
         asyncio.create_task(_questao_do_dia(nome))
-    # 2 da manhã: rodízio, cada dia uma série leva um episódio extra
-    asyncio.create_task(_questao_do_dia(series.serie_do_bonus(posts._agora().date().toordinal()), series.BONUS))
     await _processar_posts()
     return {"ok": True, "pendentes": len(posts.pendentes())}
 
@@ -1361,12 +1359,13 @@ async def painel_criar_post(request: Request) -> dict:
     imagem = (dados.get("imagem") or "").strip()
     legenda = (dados.get("legenda") or "").strip()
     quando = (dados.get("quando") or "").strip() or None
+    serie = (dados.get("serie") or "").strip()
     if not imagem.startswith(("http://", "https://")):
         return {"ok": False, "erro": "a imagem precisa ser uma URL pública (https)"}
     if not legenda:
         return {"ok": False, "erro": "escreve a legenda do post"}
     try:
-        item = posts.agendar(imagem, legenda, quando)
+        item = posts.agendar(imagem, legenda, quando, serie=serie)
     except ValueError as exc:
         return {"ok": False, "erro": str(exc)}
     return {"ok": True, "post": item}

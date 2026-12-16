@@ -86,6 +86,19 @@ Estilo: direto, curioso, sem aula chata. Nada de sensacionalismo e nada de ataqu
 pessoa, partido ou empresa."""
 
 SERIES = {
+    "cinema": {
+        "kicker": "CINEMA DE ARQUIVO",
+        "horario": "02:00",
+        "video": True,
+        "instrucao": (
+            "Você apresenta o Cinema de Arquivo: cenas de filmes brasileiros em domínio público "
+            "(cinejornais do DIP e filmes do INCE). Trate a imagem como documento, não como "
+            "nostalgia. Sem inventar fato que o filme não mostra."
+        ),
+        "bordao": "Imagem antiga é prova, não saudade.",
+        "palavras": ("imagem antiga e prova", "cinema de arquivo"),
+        "cta": "Comente a frase da série: Imagem antiga é prova, não saudade.",
+    },
     "questao": {
         "kicker": "A QUESTÃO DO DIA",
         "horario": "07:00",
@@ -128,13 +141,7 @@ SERIES = {
     },
 }
 
-ORDEM = ("questao", "social", "reversa")
-# O slot das 2 da manhã é rodízio: cada dia uma série ganha um episódio extra.
-BONUS = "02:00"
-
-
-def serie_do_bonus(dia: int) -> str:
-    return ORDEM[dia % len(ORDEM)]
+ORDEM = ("cinema", "questao", "social", "reversa")
 
 
 def bordao(serie: str) -> str:

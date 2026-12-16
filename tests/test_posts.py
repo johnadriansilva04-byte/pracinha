@@ -485,3 +485,12 @@ def test_endpoint_de_aviso_manda_o_ultimo_publicado(client_posts, monkeypatch, f
     assert r.json()["ok"] is True
     assert enviados and enviados[0][0] == "https://x.test/ultimo.png"
     assert enviados[0][1] == "image"
+
+
+def test_criar_post_pelo_painel_aceita_a_serie(client_posts, fila):
+    r = client_posts.post(
+        "/painel/posts?chave=segredo",
+        json={"imagem": "https://x.test/cinema.mp4", "legenda": "cinema", "serie": "cinema"},
+    )
+    assert r.status_code == 200
+    assert r.json()["post"]["serie"] == "cinema"
