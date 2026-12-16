@@ -65,5 +65,27 @@ def test_serie_com_acento_e_aceita(monkeypatch):
     assert memoria[0]["serie"] == "replica"
 
 
+def test_recado_diz_o_horario_em_que_vai_ao_ar(monkeypatch):
+    memoria: list[dict] = []
+    monkeypatch.setattr(zap, "entradas", lambda: memoria)
+    monkeypatch.setattr(zap, "_gravar", lambda itens: memoria.extend(itens))
+    monkeypatch.setattr(zap, "proximo_do_serie", lambda serie: "2026-12-17T12:00:00")
+    numero = "5511444444444"
+    zap.guardar_passo(numero, "serie", {"arquivo": "videos/c.mp4", "roteiro": "pronto", "tamanho": 1024})
+    recado = zap.tratar(numero, "cinema")
+    assert "Vai ao ar em 17/12 às 12:00" in recado
+    assert memoria[0]["publica_em"] == "2026-12-17T12:00:00"
+
+
+def test_sem_grade_avisa_proximo_livre(monkeypatch):
+    memoria: list[dict] = []
+    monkeypatch.setattr(zap, "entradas", lambda: memoria)
+    monkeypatch.setattr(zap, "_gravar", lambda itens: memoria.extend(itens))
+    monkeypatch.setattr(zap, "proximo_do_serie", lambda serie: "")
+    numero = "5511333333333"
+    zap.guardar_passo(numero, "serie", {"arquivo": "videos/d.mp4", "roteiro": "pronto"})
+    assert "próximo horário livre" in zap.tratar(numero, "cinema")
+
+
 def test_fila_vazia_avisa():
     assert "vazia" in zap.resumo_fila().lower()

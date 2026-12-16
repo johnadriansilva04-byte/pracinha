@@ -309,6 +309,13 @@ def _esc(texto: object) -> str:
     return html.escape(str(texto or ""), quote=True)
 
 
+def _quando_curto(texto: object) -> str:
+    limpo = str(texto or "")
+    if len(limpo) < 16:
+        return "a definir"
+    return f"{limpo[8:10]}/{limpo[5:7]} {limpo[11:16]}"
+
+
 def _mb(bytes_: int) -> str:
     return f"{bytes_ / 1024 / 1024:.1f} MB" if bytes_ else "—"
 
@@ -342,6 +349,7 @@ def fila_do_dono(itens: list[dict], uso_mb: float = 0.0) -> str:
     <div><dt>roteiro</dt><dd>{_esc(item.get("roteiro") or "pronto")}</dd></div>
     <div><dt>tamanho</dt><dd>{_mb(int(item.get("tamanho") or 0))}</dd></div>
     <div><dt>chegou</dt><dd>{_esc((item.get("criado_em") or "")[11:16] or "—")}</dd></div>
+    <div><dt>vai ao ar</dt><dd>{_quando_curto(item.get("publica_em"))}</dd></div>
     <div><dt>cortes</dt><dd>{len(cortes)} de 10</dd></div>
   </dl>
   <div class="barra"><i style="width:{barra}%"></i></div>

@@ -310,10 +310,15 @@ def tratar(numero: str, texto: str) -> str:
         limpar_passo(numero)
         if not registro:
             return "Perdi o vídeo no caminho. Manda de novo, por favor."
+        quando = _horario_do_dia(registro.get("publica_em") or "")
+        aviso = (
+            f"Vai ao ar em {quando}." if quando else "Entra no próximo horário livre da grade."
+        )
         return (
             f"Guardado: {serie}, roteiro {registro['roteiro']}, "
             f"{registro['tamanho'] // 1024} KB no cofre.\n"
-            "O corte entra na fila e eu te aviso quando sair."
+            f"{aviso}\n"
+            "Eu te aviso quando estiver cortado."
         )
 
     return MENU
@@ -339,6 +344,30 @@ def receber_video(numero: str, media_id: str, legenda: str = "", baixar=None) ->
     )
 
 
+def _horario_do_dia(texto: str) -> str:
+    """'2026-12-17T12:00:00' vira '17/12 às 12:00'."""
+    limpo = str(texto or "")
+    if len(limpo) < 16:
+        return ""
+    try:
+        dia, hora = limpo[:10].split("-")[2], limpo[11:16]
+    except ValueError:
+        return ""
+    return f"{dia}/{limpo[5:7]} às {hora}"
+
+
+def proximo_do_serie(serie: str) -> str:
+    """O horário em que o vídeo deve ir ao ar: o próximo slot livre da grade."""
+    try:
+        import posts
+
+        quando = posts.proximo_horario_livre()
+    except Exception as exc:
+        print(f"[zap] não consegui ver a grade: {exc}", flush=True)
+        return ""
+    return quando or ""
+
+
 def registrar(numero: str, dados: dict, serie: str) -> dict | None:
     if not dados.get("arquivo") and not dados.get("link"):
         return None
@@ -354,6 +383,7 @@ def registrar(numero: str, dados: dict, serie: str) -> dict | None:
         "link": dados.get("link") or "",
         "tamanho": int(dados.get("tamanho") or 0),
         "situacao": "na fila",
+        "publica_em": proximo_do_serie(serie),
         "criado_em": _agora(),
     }
     itens.append(registro)
