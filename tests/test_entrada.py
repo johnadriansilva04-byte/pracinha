@@ -96,3 +96,41 @@ def test_fechar_marca_a_serie(monkeypatch):
     memoria = _fila(monkeypatch, [{"id": "a", "serie": "cinema", "cortes": []}])
     entrada.fechar("a")
     assert memoria[0]["fechada"] is True
+
+
+def test_publicar_agenda_cada_bloco(monkeypatch):
+    memoria = _fila(
+        monkeypatch,
+        [
+            {
+                "id": "p1",
+                "serie": "cinema",
+                "situacao": "cortado",
+                "publica_em": "2026-12-17T12:00:00",
+                "cortes": [{"link": "https://x/1.mp4"}, {"link": "https://x/2.mp4"}],
+            }
+        ],
+    )
+    agendados = []
+    monkeypatch.setattr(
+        entrada.posts,
+        "agendar",
+        lambda imagem, legenda, quando=None, serie="": agendados.append((imagem, serie, quando)) or {"id": "post"},
+    )
+    monkeypatch.setattr(entrada.posts, "proximo_horario_livre", lambda: "2026-12-17T18:00:00")
+    item = entrada.publicar("p1")
+    assert item["situacao"] == "publicado"
+    assert len(item["posts"]) == 2
+    assert agendados[0] == ("https://x/1.mp4", "cinema", "2026-12-17T12:00:00")
+    assert agendados[1][2] == "2026-12-17T18:00:00"
+    assert memoria[0]["situacao"] == "publicado"
+
+
+def test_publicar_sem_corte_reclama(monkeypatch):
+    _fila(monkeypatch, [{"id": "p2", "serie": "cinema", "cortes": []}])
+    try:
+        entrada.publicar("p2")
+    except RuntimeError as exc:
+        assert "cortado" in str(exc)
+    else:
+        raise AssertionError("devia reclamar")

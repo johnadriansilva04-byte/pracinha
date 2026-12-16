@@ -1724,7 +1724,9 @@ async def tique_entrada(request: Request) -> dict:
         raise HTTPException(status_code=403, detail="chave invalida")
     import entrada as fila_do_dono
 
-    return await asyncio.to_thread(fila_do_dono.trabalhar)
+    resultado = await asyncio.to_thread(fila_do_dono.trabalhar)
+    publicado = await asyncio.to_thread(fila_do_dono.publicar_pendentes)
+    return {**resultado, "grade": publicado}
 
 
 def _slot_ja_tem(hora: str) -> bool:
@@ -2281,6 +2283,20 @@ async def painel_fila_cortar(request: Request) -> Response:
         await asyncio.to_thread(fila_do_dono.cortar, str(form.get("id") or ""))
     except Exception as exc:
         print(f"[fila] falha ao cortar: {exc}", flush=True)
+    return RedirectResponse("/painel/fila", status_code=303)
+
+
+@app.post("/painel/fila/publicar")
+async def painel_fila_publicar(request: Request) -> Response:
+    if not _autorizado(request):
+        return RedirectResponse("/entrar", status_code=303)
+    form = await request.form()
+    import entrada as fila_do_dono
+
+    try:
+        await asyncio.to_thread(fila_do_dono.publicar, str(form.get("id") or ""))
+    except Exception as exc:
+        print(f"[fila] falha ao publicar: {exc}", flush=True)
     return RedirectResponse("/painel/fila", status_code=303)
 
 

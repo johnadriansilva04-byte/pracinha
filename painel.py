@@ -338,6 +338,14 @@ def fila_do_dono(itens: list[dict], uso_mb: float = 0.0) -> str:
         urgente = item.get("quando") == "agora"
         cortes = item.get("cortes") or []
         barra = min(100, round(100 * len(cortes) / 10)) if cortes else 0
+        publicar = (
+            f'''<form method="post" action="/painel/fila/publicar">
+      <input type="hidden" name="id" value="{_esc(item.get("id") or "")}">
+      <button type="submit">Publicar na grade</button>
+    </form>'''
+            if item.get("situacao") == "cortado" and cortes
+            else ""
+        )
         cartoes.append(
             f'''<article class="ficha {'urgente' if urgente else ''}">
   <header>
@@ -359,6 +367,7 @@ def fila_do_dono(itens: list[dict], uso_mb: float = 0.0) -> str:
       <input type="hidden" name="id" value="{_esc(item.get("id") or "")}">
       <button type="submit">Cortar agora</button>
     </form>
+    {publicar}
     <form method="post" action="/painel/fila/apagar">
       <input type="hidden" name="id" value="{_esc(item.get("id") or "")}">
       <button type="submit" class="leve">Apagar bruto</button>

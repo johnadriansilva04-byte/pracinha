@@ -17,6 +17,9 @@ import video
 OBJETO = "entradas.json"
 ARQUIVO = Path("entradas.json")
 PASTA = "cortes"
+PASTA_FOTOS = "fotos"
+BANCO = "fotos.json"
+FOTOS = int(os.environ.get("ENTRADA_FOTOS", "6"))
 CORTES = int(os.environ.get("ENTRADA_CORTES", "10"))
 EPISODIOS = int(os.environ.get("SERIE_EPISODIOS", "10"))
 DURACAO = float(os.environ.get("ENTRADA_DURACAO", "30"))
@@ -109,6 +112,10 @@ def cortar(item_id: str) -> dict:
         blocos = cortar_arquivo(bruto, raiz / "cortes", CORTES, DURACAO)
         if not blocos:
             raise RuntimeError("o corte não produziu nenhum bloco")
+        try:
+            extrair_fotos(bruto, str(item.get("serie") or ""), item_id)
+        except Exception as exc:
+            print(f"[entrada] banco de fotos falhou: {exc}", flush=True)
         cortes = []
         for bloco in blocos:
             objeto = f"{PASTA}/{item_id}_{bloco.stem}_{uuid.uuid4().hex[:6]}.mp4"
@@ -136,6 +143,72 @@ def limpar(item_id: str) -> bool:
     item = {**item, "arquivo": "", "situacao": item.get("situacao") or "cortado"}
     _gravar([item if i.get("id") == item_id else i for i in itens])
     return True
+
+
+def _legenda(serie: str, episodio: int, roteiro: str) -> str:
+    """A legenda do corte: série, número e convite, sem promessa."""
+    return (
+        f"Episódio {episodio} da série {serie}.\n"
+        "A história está na pesquisa, o arquivo é público.\n"
+        "Comenta a palavra da série que eu te mando o material."
+    )
+
+
+def publicar(item_id: str) -> dict:
+    """Transforma cada bloco cortado num post da grade, no horário prometido."""
+    itens = todas()
+    item = next((i for i in itens if i.get("id") == item_id), None)
+    if not item:
+        raise RuntimeError("entrada não encontrada")
+    cortes = item.get("cortes") or []
+    if not cortes:
+        raise RuntimeError("nada cortado ainda")
+    serie = str(item.get("serie") or "")
+    quando = item.get("publica_em") or posts.proximo_horario_livre()
+    agendados = []
+    for indice, corte in enumerate(cortes, start=1):
+        try:
+            post = posts.agendar(
+                corte.get("link") or corte.get("arquivo") or "",
+                _legenda(serie, indice, str(item.get("roteiro") or "")),
+                quando=quando,
+                serie=serie,
+            )
+        except ValueError as exc:
+            print(f"[entrada] bloco {indice} recusado: {exc}", flush=True)
+            continue
+        agendados.append(post.get("id"))
+        quando = posts.proximo_horario_livre()
+        if quando is None:
+            break
+    item = {**item, "situacao": "publicado", "posts": agendados}
+    _gravar([item if i.get("id") == item_id else i for i in itens])
+    return item
+
+
+def extrair_fotos(bruto: Path, serie: str, item_id: str, quantas: int = 0) -> list[dict]:
+    """Fotos do próprio vídeo: banco barato no lugar de imagem baixada de fora."""
+    quantas = quantas or FOTOS
+    pasta = bruto.parent / "fotos"
+    pasta.mkdir(parents=True, exist_ok=True)
+    video._rodar(
+        ["-i", str(bruto), "-vf", "fps=1/8", "-frames:v", str(quantas), str(pasta / "%02d.jpg")]
+    )
+    fotos = []
+    for arquivo in sorted(pasta.glob("*.jpg")):
+        objeto = f"{PASTA_FOTOS}/{item_id}_{arquivo.stem}_{uuid.uuid4().hex[:6]}.jpg"
+        if not posts.subir_bytes(objeto, arquivo.read_bytes(), "image/jpeg"):
+            continue
+        fotos.append({"arquivo": objeto, "link": _publico(objeto), "serie": serie})
+    if fotos:
+        banco = posts._ler_de(BANCO, Path(BANCO))
+        banco.extend(fotos)
+        posts._gravar_em(BANCO, Path(BANCO), banco)
+    return fotos
+
+
+def banco() -> list[dict]:
+    return posts._ler_de(BANCO, Path(BANCO))
 
 
 def prontos(serie: str) -> int:
@@ -189,6 +262,20 @@ def _avisar(texto: str, serie: str = "") -> None:
         zap.guardar_passo(dono, "fechar_serie", {"serie": serie})
         return
     zap.enviar(dono, texto)
+
+
+def publicar_pendentes() -> dict:
+    """Quem está cortado e ainda não foi para a grade entra agora."""
+    feitos = []
+    for item in todas():
+        if item.get("situacao") != "cortado" or not item.get("cortes"):
+            continue
+        try:
+            publicar(str(item["id"]))
+            feitos.append(item["id"])
+        except Exception as exc:
+            print(f"[entrada] não consegui publicar {item.get('id')}: {exc}", flush=True)
+    return {"ok": True, "publicados": feitos}
 
 
 def trabalhar() -> dict:
