@@ -29,7 +29,7 @@ _TRAVA = threading.Lock()
 
 # Horários do dia no fuso de Brasília (UTC-3 fixo; o Brasil não tem horário de verão).
 FUSO = timezone(timedelta(hours=-3))
-HORARIOS_PADRAO = "02:00,07:00,12:00,18:00"
+HORARIOS_PADRAO = "02:00,07:00,12:00,18:00,21:00"
 
 
 def _agora() -> datetime:
