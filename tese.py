@@ -5,10 +5,19 @@ que ele conhece. Cada dia sai uma pergunta nova, uma categoria jurídica e o dan
 que aquele dia a mais representa.
 """
 
+import hashlib
 import json
+import os
+import re
 from datetime import date, datetime
+from pathlib import Path
+
+import httpx
 
 ARQUIVO = "tese.json"
+TABELA = "pracinha_tese"
+ARQUIVO_COMPLETO = "tese_completa.json"
+DOCUMENTO = "a-eugenia-burocratica.md"
 
 CATEGORIAS = (
     {
@@ -161,6 +170,9 @@ def post_do_dia(abertura: str = "") -> dict:
     )
     if fonte:
         partes.append(f"Documento no arquivo: {fonte}.")
+    trecho = citacao(categoria["nome"].split()[0])
+    if trecho:
+        partes.append(trecho)
     partes.append(f"Pergunta de hoje: {pergunta}")
     if dias:
         partes.append(
@@ -177,3 +189,147 @@ def post_do_dia(abertura: str = "") -> dict:
         "base": categoria["base"],
         "dias": dias,
     }
+
+
+def _cfg() -> tuple[str, str]:
+    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
+    return url, chave
+
+
+def _cab(chave: str, escrita: bool = False) -> dict:
+    cabecalho = {"apikey": chave, "Authorization": f"Bearer {chave}"}
+    if escrita:
+        cabecalho.update({"Content-Type": "application/json", "Prefer": "return=minimal"})
+    return cabecalho
+
+
+def secoes_do_markdown(texto: str) -> list[dict]:
+    """Quebra o documento em seções pelos títulos, guardando o texto de cada uma."""
+    titulo = ""
+    blocos: list[dict] = []
+    atual = {"secao": "Abertura", "texto": []}
+    for linha in texto.splitlines():
+        if linha.startswith("# "):
+            titulo = linha[2:].strip()
+            atual["texto"].append(titulo)
+            continue
+        if linha.startswith("## "):
+            if "".join(atual["texto"]).strip():
+                blocos.append(atual)
+            atual = {"secao": linha[3:].strip(), "texto": []}
+            continue
+        atual["texto"].append(linha)
+    if "".join(atual["texto"]).strip():
+        blocos.append(atual)
+
+    secoes = []
+    for ordem, bloco in enumerate(blocos, start=1):
+        corpo = "\n".join(bloco["texto"]).strip()
+        if not corpo or (bloco["secao"] == "Abertura" and corpo == titulo):
+            continue
+        secoes.append({
+            "titulo": titulo,
+            "secao": bloco["secao"],
+            "ordem": ordem,
+            "texto": corpo,
+            "palavras": len(corpo.split()),
+        })
+    return secoes
+
+
+def carregar(caminho: str = DOCUMENTO, versao: str = "") -> dict:
+    """Lê a tese do disco, guarda seção por seção e devolve o resumo do que entrou."""
+    arquivo = Path(caminho)
+    if not arquivo.exists():
+        raise FileNotFoundError(f"não achei a tese: {caminho}")
+    texto = arquivo.read_text(encoding="utf-8")
+    secoes = secoes_do_markdown(texto)
+    if not secoes:
+        raise ValueError("a tese veio sem seção reconhecível")
+    digest = hashlib.sha256(texto.encode()).hexdigest()[:16]
+    versao = versao or f"{datetime.now():%Y%m%d}-{digest}"
+    linhas = [{"versao": versao, "hash": digest, **secao} for secao in secoes]
+
+    url, chave = _cfg()
+    guardado = "local"
+    if url and chave:
+        try:
+            httpx.delete(f"{url}/rest/v1/{TABELA}", headers=_cab(chave, True),
+                         params={"versao": f"eq.{versao}"}, timeout=30)
+            resposta = httpx.post(f"{url}/rest/v1/{TABELA}", headers=_cab(chave, True),
+                                  json=linhas, timeout=60)
+            if resposta.status_code < 300:
+                guardado = "supabase"
+        except Exception as exc:
+            print(f"[tese] supabase não aceitou: {exc}", flush=True)
+
+    try:
+        Path(ARQUIVO_COMPLETO).write_text(
+            json.dumps({"versao": versao, "hash": digest, "secoes": linhas}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+    return {"versao": versao, "hash": digest, "secoes": len(secoes),
+            "palavras": sum(s["palavras"] for s in secoes), "onde": guardado}
+
+
+def secoes() -> list[dict]:
+    url, chave = _cfg()
+    if url and chave:
+        try:
+            resposta = httpx.get(f"{url}/rest/v1/{TABELA}", headers=_cab(chave),
+                                 params={"select": "secao,titulo,ordem,texto,palavras",
+                                         "order": "ordem.asc", "limit": "500"}, timeout=20)
+            if resposta.status_code < 300 and isinstance(resposta.json(), list) and resposta.json():
+                return resposta.json()
+        except Exception:
+            pass
+    try:
+        dados = json.loads(Path(ARQUIVO_COMPLETO).read_text(encoding="utf-8"))
+        return dados.get("secoes") or []
+    except Exception:
+        return []
+
+
+def buscar(termo: str, limite: int = 3) -> list[dict]:
+    """Ranqueia por título e por densidade: a seção que fala do assunto vem primeiro."""
+    alvo = (termo or "").strip().lower()
+    if not alvo:
+        return []
+    pontuados = []
+    for secao in secoes():
+        texto = (secao.get("texto") or "").lower()
+        if alvo not in texto and alvo not in (secao.get("secao") or "").lower():
+            continue
+        pontos = texto.count(alvo)
+        if alvo in (secao.get("secao") or "").lower():
+            pontos += 20
+        if secao.get("secao") == "Abertura":
+            pontos -= 5
+        pontuados.append((pontos, secao))
+    pontuados.sort(key=lambda par: -par[0])
+    return [secao for _, secao in pontuados[:limite]]
+
+
+def citacao(termo: str) -> str:
+    """Um trecho da tese com o nome da seção: o agente cita, não parafraseia torto."""
+    achados = buscar(termo, 1)
+    if not achados:
+        return ""
+    secao = achados[0]
+    corpo = " ".join((secao.get("texto") or "").split())
+    return f"Da tese, seção “{secao['secao']}”: “{corpo[:280]}…”"
+
+
+def contexto(termo: str = "") -> str:
+    """Bloco para o prompt: a tese existe, é dele, e tem seção com nome."""
+    itens = buscar(termo, 2) if termo else secoes()[:4]
+    if not itens:
+        return ""
+    linhas = [f"- {i['secao']} ({i.get('palavras') or 0} palavras)" for i in itens]
+    return (
+        "TESE DO AUTOR (defendida por ele, com ORCID 0009-0003-6984-8720; cite a seção pelo nome, "
+        "nunca invente citação):\n" + "\n".join(linhas)
+    )

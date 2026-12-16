@@ -57,3 +57,46 @@ def test_sem_ausencia_nao_conta_dano(memoria, monkeypatch):
     monkeypatch.setattr(presenca, "estado", lambda: {"ausente_desde": None})
     assert tese.dias_sem_resposta() == 0
     assert "dano novo" not in tese.post_do_dia()["legenda"]
+
+
+def test_secoes_do_markdown_respeitam_os_titulos():
+    texto = "# Minha tese\n\nAbertura aqui.\n\n## 1. Introdução\n\nPrimeiro argumento.\n\n## 2. Método\n\nSegundo argumento.\n"
+    secoes = tese.secoes_do_markdown(texto)
+    assert [s["secao"] for s in secoes] == ["Abertura", "1. Introdução", "2. Método"]
+    assert secoes[0]["titulo"] == "Minha tese"
+    assert secoes[1]["palavras"] == 2
+
+
+def test_carregar_guarda_local_quando_nao_tem_banco(monkeypatch, tmp_path):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    monkeypatch.setattr(tese, "ARQUIVO_COMPLETO", str(tmp_path / "completa.json"))
+    documento = tmp_path / "tese.md"
+    documento.write_text("# T\n\n## 1. Uma\n\ntexto um\n\n## 2. Outra\n\ntexto dois\n", encoding="utf-8")
+    resumo = tese.carregar(str(documento))
+    assert resumo["secoes"] == 2
+    assert resumo["onde"] == "local"
+    assert len(tese.secoes()) == 2
+
+
+def test_citacao_traz_secao_e_trecho(monkeypatch, tmp_path):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    monkeypatch.setattr(tese, "ARQUIVO_COMPLETO", str(tmp_path / "completa.json"))
+    documento = tmp_path / "tese.md"
+    documento.write_text("# T\n\n## 4. Resultados\n\neugenia burocrática em ato\n", encoding="utf-8")
+    tese.carregar(str(documento))
+    trecho = tese.citacao("eugenia")
+    assert "4. Resultados" in trecho
+    assert "eugenia burocrática em ato" in trecho
+    assert tese.citacao("assunto inexistente") == ""
+
+
+def test_contexto_avisa_para_nao_inventar_citacao(monkeypatch, tmp_path):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    monkeypatch.setattr(tese, "ARQUIVO_COMPLETO", str(tmp_path / "completa.json"))
+    documento = tmp_path / "tese.md"
+    documento.write_text("# T\n\n## 1. Introdução\n\ntexto\n", encoding="utf-8")
+    tese.carregar(str(documento))
+    assert "nunca invente citação" in tese.contexto()

@@ -452,6 +452,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
     <button role="tab" data-aba="laboratorio" aria-selected="false">Laboratório</button>
     <button role="tab" data-aba="posts" aria-selected="false">Posts</button>
     <button role="tab" data-aba="agenda" aria-selected="false">Agenda</button>
+    <button role="tab" data-aba="tese" aria-selected="false">Tese</button>
     <button role="tab" data-aba="arco" aria-selected="false">Arco do dia</button>
     <button role="tab" data-aba="videos" aria-selected="false">Meus vídeos</button>
     <button role="tab" data-aba="presenca" aria-selected="false">Presença</button>
@@ -1119,6 +1120,17 @@ async function telaPresenca() {
   };
 }
 
+async function telaTese() {
+  const t = await dados('tese');
+  const secoes = (t.secoes || []).map(function (s) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(s.secao) + '</span></span>' +
+      '<span class="lado">' + (s.palavras || 0) + ' palavras</span></div>';
+  }).join('') || '<p class="vazio">A tese ainda não foi carregada.</p>';
+  tela.innerHTML = '<h2>A tese inteira</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<p class="previa" style="margin:0">' + esc((t.resumo || {}).texto || '') + '</p></div>' +
+    '<div class="lista">' + secoes + '</div>';
+}
+
 async function telaArco() {
   const a = await dados('arco');
   const linhas = (a.arco || []).map(function (i) {
@@ -1312,6 +1324,7 @@ document.querySelectorAll('nav button').forEach(function (b) {
     if (aba === 'laboratorio') return await telaLaboratorio();
     if (aba === 'posts') return await telaPosts();
     if (aba === 'agenda') return await telaAgenda();
+    if (aba === 'tese') return await telaTese();
     if (aba === 'arco') return await telaArco();
     if (aba === 'videos') return await telaVideos();
     if (aba === 'presenca') return await telaPresenca();

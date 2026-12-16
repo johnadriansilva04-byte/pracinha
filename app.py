@@ -1795,6 +1795,12 @@ async def painel_dados(request: Request) -> dict:
             **await asyncio.to_thread(ausencia.resumo),
             **(await asyncio.to_thread(tese.tese)),
         }
+    if tipo == "tese":
+        return {
+            "secoes": [{"secao": s["secao"], "palavras": s.get("palavras")}
+                       for s in await asyncio.to_thread(tese.secoes)],
+            "resumo": await asyncio.to_thread(tese.tese),
+        }
     if tipo == "arco":
         return {
             "arco": await asyncio.to_thread(arco.plano),
