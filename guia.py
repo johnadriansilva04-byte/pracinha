@@ -38,7 +38,7 @@ LINHA = colors.HexColor("#243033")
 
 LIBERA = os.environ.get("GUIA_LIBERA", "4 de maio")
 INSTAGRAM = os.environ.get("INSTAGRAM_ARROBA", "el_john_john04")
-VAGAS = os.environ.get("GUIA_VAGAS", "11")
+MESES_PROMO = os.environ.get("GUIA_MESES_PROMO", "3")
 
 GUIAS = {
     "cinema": {
@@ -535,12 +535,14 @@ def _pagina_da_chamada(estilos: dict, palavra: str) -> list:
     dentro = [
         Paragraph("ADOTE UM PRACINHA", estilos["chamada"]),
         Paragraph(
-            f"<b>De {cheio} por {antecipado} por mês</b> para quem entra antes do lançamento.",
+            f"<b>{antecipado} por mês nos {MESES_PROMO} primeiros meses</b>, depois volta "
+            f"para {cheio} por mês.",
             estilos["chamada_corpo"],
         ),
         Paragraph(
-            f"O beta é fechado e limitado a {VAGAS} Pracinhas, cada um trabalhando no seu "
-            f"WhatsApp. A fila abre em {LIBERA} e anda por ordem de entrada.",
+            "A adoção de Pracinhas é limitada: cada Pracinha trabalha no WhatsApp de um dono, "
+            f"então as vagas são poucas e a fila anda por ordem de entrada. A fila abre em "
+            f"{LIBERA}.",
             estilos["chamada_corpo"],
         ),
         Paragraph(

@@ -4,6 +4,7 @@ A tabela `leads` do Supabase já existe e recebe tudo: a inscrição entra com m
 "inscricao" e o WhatsApp preenchido, então a lista sai de uma consulta só.
 """
 
+import os
 import re
 import threading
 import time
@@ -90,12 +91,13 @@ _TRAVA = threading.Lock()
 
 
 def oferta_beta() -> str:
-    """O card do beta: valor cheio e valor da inscrição antecipada."""
+    """O card da adoção: valor de entrada por três meses e o preço normal depois."""
     cheio = pagamento.reais(pagamento.preco_cheio())
     antecipado = pagamento.reais(pagamento.preco_inscricao())
+    meses = os.environ.get("GUIA_MESES_PROMO", "3")
     return (
-        f"Beta do Pracinha: de {cheio} por {antecipado} por mês, só para quem entra "
-        "antes do lançamento."
+        f"Adoção de Pracinha: {antecipado} por mês nos {meses} primeiros meses, "
+        f"depois volta para {cheio} por mês. As vagas são limitadas."
     )
 
 
