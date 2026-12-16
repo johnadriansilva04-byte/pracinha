@@ -18,6 +18,21 @@ def test_chamada_entrega_a_palavra(monkeypatch):
     assert "ACHADINHO" in vitrine.chamada()
 
 
+def test_roteiro_de_30s_tem_a_apresentacao_inteira():
+    texto = vitrine.roteiro(30)
+    assert "gerente da loja de afiliados do Dr. John" in texto
+    assert "melhores preços do mercado" in texto
+    assert vitrine.palavra() in texto
+    assert "Shopee" in texto
+
+
+def test_roteiro_de_15s_e_curto_mas_entrega_a_palavra():
+    texto = vitrine.roteiro(15)
+    assert len(texto) < len(vitrine.roteiro(30))
+    assert vitrine.palavra() in texto
+    assert "loja de afiliados" in texto
+
+
 def test_capa_e_png_de_retrato():
     dados = vitrine.capa("BLUSA")
     assert dados.startswith(b"\x89PNG")

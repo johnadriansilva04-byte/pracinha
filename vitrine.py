@@ -18,10 +18,13 @@ DESTAQUE = "#ffd166"
 
 CATEGORIAS = ("roupa", "blusa", "calça", "vestido", "moda feminina", "achadinhos")
 
+ABERTURA = "Aqui é o Pracinha. Sou gerente da loja de afiliados do Dr. John."
+CORPO = "Clica e vê os melhores preços do mercado."
+
 CHAMADAS = (
-    "Comenta {palavra} que eu te mando o link da vitrine.",
-    "A vitrine tá aberta: comenta {palavra} e o link cai no seu direct.",
-    "Quer ver os achadinhos? Comenta {palavra} que eu mando a vitrine.",
+    "Comenta {palavra} que eu te mando o link da {loja}.",
+    "A loja tá aberta: comenta {palavra} e o link da {loja} cai no seu direct.",
+    "Quer ver os achadinhos? Comenta {palavra} que eu mando a {loja}.",
 )
 
 
@@ -33,18 +36,30 @@ def link() -> str:
     return (os.environ.get("VITRINE_LINK") or "").strip()
 
 
+def loja() -> str:
+    return (os.environ.get("VITRINE_LOJA") or "Shopee").strip()
+
+
 def chamada(indice: int = 0) -> str:
     """A saída de todo corte: a palavra que entrega o link da vitrine."""
-    return CHAMADAS[int(indice) % len(CHAMADAS)].format(palavra=palavra())
+    return CHAMADAS[int(indice) % len(CHAMADAS)].format(palavra=palavra(), loja=loja())
+
+
+def roteiro(segundos: int = 30, indice: int = 0) -> str:
+    """O que o Pracinha narra no corte. 15 s não cabe a apresentação inteira."""
+    if segundos < 25:
+        return f"Aqui é o Pracinha, gerente da loja de afiliados. {chamada(indice)}"
+    return f"{ABERTURA} {CORPO} {chamada(indice)}"
 
 
 def legenda(categoria: str = "") -> str:
     """Texto do post. Sem preço e sem nome de produto: o que está na vitrine muda."""
     tema = categoria or "moda"
     linhas = [
-        f"Olha o que apareceu na vitrine: {tema}.",
+        f"Olha o que apareceu na loja: {tema}.",
         "",
-        f"Comenta {palavra()} que eu te mando o link.",
+        ABERTURA,
+        f"{CORPO} Comenta {palavra()} que eu te mando o link da {loja()}.",
     ]
     endereco = link()
     if endereco:
