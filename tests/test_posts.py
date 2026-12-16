@@ -592,7 +592,6 @@ def test_resposta_sem_link_nao_inventa_endereco():
 def test_toda_legenda_do_caso_convida_a_auditar(fila, monkeypatch):
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     legenda = posts._com_rodape("O caso da eugenia burocrática.", "eugenia")
-    assert "confere" in legenda.lower()
     assert "zenodo.24755871" in legenda
 
 

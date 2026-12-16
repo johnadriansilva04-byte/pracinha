@@ -11,7 +11,7 @@ MINIMO_FORTE = 32
 
 PORTAS = {
     "POSTS_SEGREDO": "chave do despertador /tique/posts, que dispara a grade",
-    "PAINEL_SENHA": "senha do painel e do botão de emergência",
+    "PAINEL_SENHA": "senha do painel e do botão de emergência (PAINEL_CHAVE é o nome antigo)",
     "APP_SECRET": "assinatura dos webhooks da Meta e do cookie do painel",
     "MP_WEBHOOK_SECRET": "assinatura do webhook de pagamento",
     "PAINEL_SEGREDO": "assinatura do cookie do painel, separada do APP_SECRET da Meta",
@@ -30,7 +30,13 @@ def _valor(nome: str) -> str:
 
 
 def senha_painel() -> str:
-    return _valor("PAINEL_SENHA") or _valor("ADMIN_KEY") or _valor("META_VERIFY_TOKEN")
+    """PAINEL_CHAVE é o nome antigo da mesma chave: continua valendo para não travar quem já tem."""
+    return (
+        _valor("PAINEL_SENHA")
+        or _valor("PAINEL_CHAVE")
+        or _valor("ADMIN_KEY")
+        or _valor("META_VERIFY_TOKEN")
+    )
 
 
 def problemas() -> list[str]:

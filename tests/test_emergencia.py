@@ -64,3 +64,10 @@ def test_painel_tem_o_botao_de_emergencia():
     assert "LIGAR EMERGÊNCIA E PUBLICAR" in html
     assert "testar chaves" in html
     assert "reiniciar sistema" in html
+
+
+def test_servico_de_cortes_e_opcional_e_nao_entra_como_quebrado(ambiente):
+    relatorio = emergencia.diagnostico(com_rede=False)
+    cortes = next(i for i in relatorio["chaves"] if i["nome"] == "Serviço de cortes")
+    assert cortes["opcional"] is True
+    assert "Serviço de cortes" not in relatorio["quebradas"]

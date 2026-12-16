@@ -268,7 +268,8 @@ def _com_rodape(legenda: str, serie: str) -> str:
         import eugenia
 
         if serie in ("questao", "cinema", "brasil", "guerra", "eugenia"):
-            convite = eugenia.pedido_de_auditoria()
+            ja_escritos = " ".join((i.get("legenda") or "") for i in _ler() + _ler_publicados()[-20:])
+            convite = eugenia.pedido_de_auditoria(ja_escritos)
             if convite and convite.lower() not in (legenda or "").lower():
                 legenda = f"{legenda}\n\n{convite}"
     except Exception:

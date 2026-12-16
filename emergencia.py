@@ -153,6 +153,9 @@ CHAVES = (
 
 CONFIGURADAS = ("META_VERIFY_TOKEN", "APP_SECRET", "APP_ID", "POSTS_SEGREDO", "ALERTA_WHATSAPP", "PAINEL_SENHA")
 
+# Sem estas o sistema funciona, só entrega menos: não entram na lista de quebradas.
+OPCIONAIS = {"Serviço de cortes"}
+
 
 def diagnostico(com_rede: bool = True) -> dict:
     """Chave por chave: o que está ok, o que falta e o que está recusando."""
@@ -162,7 +165,10 @@ def diagnostico(com_rede: bool = True) -> dict:
             ok, detalhe = checador()
         else:
             ok, detalhe = False, "não testado"
-        itens.append({"nome": nome, "ok": ok, "detalhe": detalhe})
+        opcional = nome in OPCIONAIS
+        if opcional and not ok:
+            detalhe = f"{detalhe} — opcional: sem isso o post sai só com imagem"
+        itens.append({"nome": nome, "ok": ok or opcional, "detalhe": detalhe, "opcional": opcional})
     for nome in CONFIGURADAS:
         valor = _env(nome)
         itens.append({"nome": nome, "ok": bool(valor), "detalhe": "configurada" if valor else "faltando"})

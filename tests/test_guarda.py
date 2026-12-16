@@ -55,3 +55,11 @@ def test_sem_nenhum_canal_de_aviso_e_problema(monkeypatch):
     for nome in ("CALLMEBOT_KEY", "ALERTA_WEBHOOK"):
         monkeypatch.delenv(nome, raising=False)
     assert any("canal de aviso" in p for p in guarda.problemas())
+
+
+def test_painel_chave_vale_como_nome_antigo_da_senha(monkeypatch):
+    monkeypatch.delenv("PAINEL_SENHA", raising=False)
+    monkeypatch.delenv("ADMIN_KEY", raising=False)
+    monkeypatch.delenv("META_VERIFY_TOKEN", raising=False)
+    monkeypatch.setenv("PAINEL_CHAVE", "chave-antiga-do-painel")
+    assert guarda.senha_painel() == "chave-antiga-do-painel"

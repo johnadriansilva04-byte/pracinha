@@ -288,3 +288,18 @@ def test_as_fontes_saem_com_link_publico():
     fontes = eugenia.fontes()
     assert fontes
     assert all(item["link"].startswith("http") for item in fontes)
+
+
+def test_o_convite_de_auditoria_varia_e_leva_o_link():
+    vistos = set()
+    for _ in range(len(eugenia.CONVITES)):
+        texto = eugenia.pedido_de_auditoria()
+        assert "doi.org/10.5281/zenodo.24755871" in texto
+        vistos.add(texto)
+    assert len(vistos) >= 2
+
+
+def test_convite_nao_repete_o_que_ja_saiu():
+    primeiro = eugenia.pedido_de_auditoria()
+    segundo = eugenia.pedido_de_auditoria(usados=primeiro)
+    assert segundo != primeiro

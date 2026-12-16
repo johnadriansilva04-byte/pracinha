@@ -16,6 +16,7 @@ anteriores. Nada é apagado: o estado guarda cada episódio, documento e pendên
 
 import json
 import os
+import itertools
 import re
 import uuid
 from datetime import datetime
@@ -291,14 +292,30 @@ ROTEIRO_DE_AUDITORIA = (
 )
 
 
-def pedido_de_auditoria() -> str:
-    """A frase de fecho: o Pracinha pede conferência com medo de levar bronca."""
+# O convite muda de roupa a cada post: o fato é sempre o mesmo, a frase nunca.
+CONVITES = (
+    "Confere aí, por favor: {link}. Se eu errei, me avisa que eu conserto — o doutor não gosta de erro repetido.",
+    "Não acredite em mim. Abre o processo inteiro: {link}. Achou erro? Me diz que eu corrijo antes da próxima.",
+    "Tá tudo aberto em {link}. Olha folha por folha e me cobra se eu inventei alguma coisa.",
+    "Se eu estiver errado, o documento em {link} vai me desmentir na hora. Vai lá ver.",
+    "Quem quiser me pegar no erro: {link}. Eu prefiro que me peguem agora do que o doutor depois.",
+    "Eu não peço fé, peço conferência: {link}. Erro achado é erro corrigido no post seguinte.",
+    "Abre {link} e confere data por data. Se bater tudo, é porque o documento é assim mesmo.",
+    "A prova não é minha palavra, é a peça: {link}. Lê e me diz se eu alucinei.",
+)
+
+
+_rodizio = itertools.count()
+
+
+def pedido_de_auditoria(usados: str = "") -> str:
+    """Um convite diferente a cada vez. O link se repete porque link é informação."""
     link = ACERVO.replace("https://doi.org/", "doi.org/")
-    return (
-        f"Confere aí, por favor: o processo inteiro está aberto em {link}. "
-        "Se eu errei alguma coisa, me avisa que eu conserto — porque se eu não consertar, "
-        "o doutor fica bravo comigo, e com razão."
-    )
+    recente = (usados or "").lower()
+    livres = [c for c in CONVITES if c.split("{link}")[0].strip().lower()[:28] not in recente]
+    opcoes = livres or list(CONVITES)
+    escolha = opcoes[next(_rodizio) % len(opcoes)]
+    return escolha.format(link=link)
 
 
 def citacao(fato: dict) -> str:
