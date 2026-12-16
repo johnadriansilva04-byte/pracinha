@@ -2570,6 +2570,23 @@ async def whatsapp_verify(request: Request) -> Response:
     raise HTTPException(status_code=403, detail="verify token invalido")
 
 
+@app.post("/telegram")
+async def telegram_webhook(request: Request) -> dict:
+    """Canal do dono no Telegram: menu e entrada de vídeo."""
+    import telegram
+
+    esperado = telegram.segredo()
+    if esperado and request.headers.get("x-telegram-bot-api-secret-token") != esperado:
+        raise HTTPException(status_code=403, detail="segredo inválido")
+    dados = await request.json()
+    mensagem = dados.get("message") or dados.get("edited_message") or {}
+    recado = await asyncio.to_thread(telegram.tratar_mensagem, mensagem)
+    if recado:
+        chat = str((mensagem.get("chat") or {}).get("id") or "")
+        await asyncio.to_thread(telegram.enviar, chat, recado)
+    return {"ok": True}
+
+
 @app.post("/whatsapp")
 async def whatsapp_webhook(request: Request) -> dict:
     """Resposta do criador no WhatsApp: alimenta o protocolo de presença."""

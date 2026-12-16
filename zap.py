@@ -30,7 +30,8 @@ MENU = (
     "1 publicar vídeo\n"
     "2 ver a fila\n"
     "3 status do robô\n"
-    "4 falar com o Dr. John"
+    "4 pausar ou religar o robô\n"
+    "5 o que saiu hoje"
 )
 
 SERIES = ("replica", "cinema", "guerra", "brasil", "questao", "social", "reversa", "eugenia")
@@ -163,6 +164,32 @@ def resumo_fila() -> str:
     return "\n".join(linhas)
 
 
+def alternar_pausa() -> str:
+    """O dono pausa o atendimento sem abrir o painel."""
+    import painel
+
+    pausado = painel.alternar_pausa()
+    return "Robô pausado: ele para de responder o público até você religar." if pausado else "Robô de volta ao ar."
+
+
+def do_dia() -> str:
+    """O que já saiu hoje, para o dono conferir pelo celular."""
+    try:
+        import posts
+
+        publicados = posts.publicados()
+    except Exception as exc:
+        return f"Não consegui ler o que saiu: {exc}"
+    hoje = _agora()[:10]
+    saida = [p for p in publicados if str(p.get("quando") or "")[:10] == hoje]
+    if not saida:
+        return "Nada saiu hoje ainda."
+    return "Hoje saiu:\n" + "\n".join(
+        f"- {item.get('serie') or item.get('tipo') or '?'} às {str(item.get('quando') or '')[11:16]}"
+        for item in saida[-8:]
+    )
+
+
 def tratar(numero: str, texto: str) -> str:
     """Responde o menu e conduz até o vídeo entrar na fila."""
     limpo = " ".join((texto or "").lower().split())
@@ -187,7 +214,10 @@ def tratar(numero: str, texto: str) -> str:
             return f"Robô de pé. {resumo_fila()}\n\n{MENU}"
         if limpo.startswith("4"):
             guardar_passo(numero, "menu")
-            return "Anotado. O Dr. John te chama aqui mesmo.\n\n" + MENU
+            return f"{alternar_pausa()}\n\n{MENU}"
+        if limpo.startswith("5"):
+            guardar_passo(numero, "menu")
+            return f"{do_dia()}\n\n{MENU}"
         return f"Escolhe pelo número.\n{MENU}"
 
     if passo == "quando":
@@ -225,11 +255,11 @@ def tratar(numero: str, texto: str) -> str:
     return MENU
 
 
-def receber_video(numero: str, media_id: str, legenda: str = "") -> str:
+def receber_video(numero: str, media_id: str, legenda: str = "", baixar=None) -> str:
     """Chegou vídeo do dono: guarda o arquivo e pede a escolha de legenda."""
     guardado = passo_de(numero)
     dados = guardado[1] if guardado and guardado[0] == "video" else {"quando": "fila"}
-    bytes_do_video = baixar_video(media_id)
+    bytes_do_video = (baixar or baixar_video)(media_id)
     if not bytes_do_video:
         return "Não consegui baixar o vídeo. Tenta mandar de novo."
     nome = f"{PASTA_VIDEOS}/{uuid.uuid4().hex[:12]}.mp4"
