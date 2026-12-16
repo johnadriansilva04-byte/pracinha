@@ -292,6 +292,12 @@ def tratar(numero: str, texto: str) -> str:
         guardar_passo(numero, "legenda", {**dados, "link": limpo})
         return "Link anotado. Legenda: 1 escrever o roteiro ou 2 pegar um roteiro pronto?"
 
+    if passo == "video":
+        return (
+            "Ainda esperando o vídeo. Manda o arquivo (até 19 MB) ou o link do Drive/YouTube.\n"
+            "Se quiser sair do fluxo, manda menu."
+        )
+
     if passo == "fechar_serie":
         import entrada as fila_do_dono
 
@@ -337,6 +343,21 @@ def tratar(numero: str, texto: str) -> str:
             "Eu te aviso quando estiver cortado."
         )
 
+    return _repetir(passo)
+
+
+def _repetir(passo: str) -> str:
+    """Texto solto no meio do fluxo: repete a pergunta, não derruba o dono no menu."""
+    if passo == "quando":
+        return "1 agora ou 2 entrar na fila?"
+    if passo == "video":
+        return "Manda o vídeo (até 19 MB) ou o link. Se quiser sair, manda menu."
+    if passo == "legenda":
+        return "1 escrever o roteiro ou 2 pegar um roteiro pronto?"
+    if passo == "serie":
+        return "Qual série? " + lista_de_series()
+    if passo == "fechar_serie":
+        return "1 mandar mais um vídeo ou 2 encerrar a série?"
     return MENU
 
 

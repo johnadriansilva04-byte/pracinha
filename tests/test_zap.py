@@ -110,5 +110,22 @@ def test_fechar_serie_aceita_mandar_mais_um(monkeypatch):
     assert dados["serie_fixa"] == "cinema"
 
 
+def test_texto_solto_no_passo_do_video_nao_derruba_no_menu():
+    numero = "5511999999999"
+    zap.guardar_passo(numero, "video", {"quando": "agora"})
+    recado = zap.tratar(numero, "1")
+    assert "esperando o vídeo" in recado.lower()
+    assert "publicar vídeo" not in recado
+    assert zap.passo_de(numero)[0] == "video"
+
+
+def test_texto_solto_no_passo_da_serie_repete_a_lista():
+    numero = "5511888888888"
+    zap.guardar_passo(numero, "serie", {"arquivo": "videos/f.mp4", "roteiro": "pronto"})
+    recado = zap.tratar(numero, "tem outras?")
+    assert recado.startswith("Não achei essa série")
+    assert zap.passo_de(numero)[0] == "serie"
+
+
 def test_fila_vazia_avisa():
     assert "vazia" in zap.resumo_fila().lower()
