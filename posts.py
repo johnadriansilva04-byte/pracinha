@@ -245,13 +245,27 @@ def _com_rodape(legenda: str, serie: str) -> str:
         pedido = series_module.pedido_de_palavra(serie)
         if pedido and pedido.lower() not in (legenda or "").lower():
             legenda = f"{legenda}\n\n{pedido}"
+        alvo = series_module.publico(serie)
+        if alvo:
+            legenda = f"{legenda}\n\nPara quem é: {alvo}."
+        gancho = series_module.gancho_do_caso(serie)
+        if gancho:
+            legenda = f"{legenda}\n\n{gancho}"
     except Exception:
         pass
     try:
         import ausencia
 
         if ausencia.ativa():
-            return f"{legenda}\n\n{ausencia.rodape()}"
+            legenda = f"{legenda}\n\n{ausencia.rodape()}"
+    except Exception:
+        pass
+    try:
+        import series as series_module
+
+        etiquetas = series_module.hashtags(serie)
+        if etiquetas:
+            legenda = f"{legenda}\n\n{' '.join(etiquetas)}"
     except Exception:
         pass
     return legenda

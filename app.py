@@ -1085,11 +1085,16 @@ async def _handle_comment(value: dict) -> None:
     text = value.get("text")
     if not text or not value.get("id"):
         return
+    autor = str(value.get("from", {}).get("username") or "anônimo")
     votos.registrar(text)
     if presenca.estado()["estado"] == presenca.AUSENTE or emergencia.ativo():
-        ausencia.anotar_comentario(text, str(value.get("from", {}).get("username") or "anônimo"))
+        ausencia.anotar_comentario(text, autor)
+    try:
+        eugenia.anotar_do_publico(text, autor=autor)
+    except Exception as exc:
+        print(f"[eugenia] comentário não entrou na fila: {exc}", flush=True)
     if desafios.pediu_citacao(text) or desafios.contestou(text):
-        desafios.registrar(str(value.get("from", {}).get("username") or "anônimo"), text)
+        desafios.registrar(autor, text)
     escolhido = palavras.fluxo(text, comentario=True)
     if escolhido:
         resposta = _publico_do_fluxo(escolhido)
@@ -1498,9 +1503,10 @@ async def tique_posts(request: Request) -> dict:
 async def _tique() -> None:
     """A roda do dia: monta os episódios do horário e publica o que venceu."""
     for slot in arco.slots():
-        asyncio.create_task(_questao_do_dia(slot["serie"], slot["hora"]))
-    for hora in comercial.HORARIOS:
-        asyncio.create_task(_comercial(hora))
+        if slot["serie"] == "comercial":
+            asyncio.create_task(_comercial(slot["hora"]))
+        else:
+            asyncio.create_task(_questao_do_dia(slot["serie"], slot["hora"]))
     asyncio.create_task(presenca.checar())
     asyncio.create_task(_acordar_cortes())
     if emergencia.deve_publicar():

@@ -13,22 +13,16 @@ FUSO = ZoneInfo("America/Sao_Paulo")
 # O fio do dia só fecha de madrugada: 00:00 e 02:00 ainda são o dia que começou às 7h.
 CORTE = 3
 
-# Horas fixas, de duas em duas, atravessando a madrugada: 7 da manhã abre,
-# meia-noite e 2 da manhã fecham o fio do mesmo dia.
-HORARIOS = ("07:00", "09:00", "11:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:00", "00:00", "02:00")
+# Cinco publicações por dia: o Instagram não aguenta mais que isso sem perder alcance.
+# A grade vive em grade.py; aqui ficam os papéis de cada horário no fio do dia.
+HORARIOS = ("09:00", "12:00", "15:00", "18:00", "21:00")
 
 PAPEIS = (
-    ("abertura", "abre o fio do dia com o fato mais duro da manhã; quem lê aqui precisa querer saber o resto"),
-    ("o primeiro fio", "mostra por que o fato da abertura importa para a vida de quem está lendo"),
+    ("a abertura", "abre o fio do dia com o fato mais duro da manhã; quem lê aqui precisa querer saber o resto"),
+    ("o intervalo", "vende uma coisa só, com o preço e o link prontos, no meio do dia"),
     ("o caso", "desce do geral para o caso concreto, com nome de documento e data"),
-    ("a prova", "mostra o documento: o que está escrito, onde está e o que ele prova"),
     ("o erro", "aponta o erro de cronologia ou de rito, com a data que não fecha"),
-    ("a lei", "diz qual artigo cobre o que foi mostrado, sem juridiquês"),
-    ("a virada", "conta o que mudou depois que o erro foi apontado"),
-    ("o outro lado", "registra o que a outra parte disse, para não parecer acusação sem contraditório"),
-    ("o que muda pra você", "transforma o caso em defesa prática para quem lê"),
-    ("o fecho do fio", "amarra a história do dia em três frases, sem introduzir assunto novo"),
-    ("o funil", "fecha a venda: manual, preço, link e o convite para responder a frase da série"),
+    ("o fecho", "reúne o que passou na grade do dia e liga tudo ao estudo de caso"),
 )
 
 # Cada dia tem UMA área, e a área entra de três jeitos diferentes ao longo do fio:
@@ -115,18 +109,18 @@ def plano(dia: date | None = None) -> list[dict]:
             "area": nome_area,
             "como_ensinar": como,
             "movimento": (indice - 1) % len(movimentos),
-            "funil": papel == "o funil",
+            "funil": papel == "o fecho",
         })
     return itens
 
 
 def slots(dia: date | None = None) -> list[dict]:
-    """Um episódio por série por dia, no horário da própria série.
+    """As cinco publicações do dia, na ordem do relógio.
 
-    A temporada de cada série tem dez episódios e anda um por dia: o papel do
-    episódio (abertura, fio, caso...) segue o número dele, não a hora.
+    Três horários são das séries de tema (rodízio por voto), um é o comercial e
+    o último é o Estudo de Caso da Eugenia, que fecha o dia ligando tudo.
     """
-    import series
+    import grade
 
     try:
         import eugenia
@@ -141,19 +135,26 @@ def slots(dia: date | None = None) -> list[dict]:
     hoje = dia or _dia(agora())
     area = AREAS[hoje.weekday()][0]
     itens = []
-    for nome in series.ORDEM:
-        numero = series.episodio_do_dia(nome, hoje)
-        papel = PAPEIS[min(numero, len(PAPEIS)) - 1][0]
+    for item, (papel, _objetivo) in zip(grade.do_dia(hoje), PAPEIS):
+        serie = item["serie"]
+        numero = 0
+        if serie != "comercial":
+            try:
+                import series
+
+                numero = series.episodio_do_dia(serie, hoje)
+            except Exception:
+                numero = 0
         itens.append(
             {
-                "hora": series.dados(nome)["horario"],
-                "serie": nome,
+                "hora": item["hora"],
+                "serie": serie,
                 "papel": papel,
                 "area": area,
                 "episodio": numero,
             }
         )
-    return sorted(itens, key=lambda item: item["hora"])
+    return itens
 
 
 def _do_slot(hora: str) -> dict | None:
@@ -201,11 +202,11 @@ def contexto(hora: str = "", serie: str = "") -> str:
 
 
 def resumo(dia: date | None = None) -> str:
-    """A linha do dia em texto, para o painel e para conferir a coerência."""
+    """A grade do dia em texto: horário, série e o papel da peça no fio."""
     linhas = []
-    for item in plano(dia):
-        marca = " · funil" if item["funil"] else ""
-        linhas.append(f"{item['hora']} · {item['papel']} ({item['area']}){marca}")
+    for slot, item in zip(slots(dia), plano(dia)):
+        marca = " · fecha o dia" if item["funil"] else ""
+        linhas.append(f"{slot['hora']} · {slot['serie']} · {item['papel']} ({item['area']}){marca}")
     return "\n".join(linhas)
 
 

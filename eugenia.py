@@ -26,7 +26,7 @@ import httpx
 SERIE = "eugenia"
 KICKER = "O ESTUDO DE CASO DA EUGENIA"
 PALAVRA = "EUGENIA"
-HORARIO = "13:00"
+HORARIO = "21:00"  # último do dia: fica dez horas no ar até a abertura das 9
 HORARIOS_DE_AUSENCIA = ("07:00", "10:00", "13:00", "16:00", "19:00")
 ARQUIVO = Path(os.environ.get("EUGENIA_ESTADO") or "eugenia.json")
 COFRE, OBJETO = "docs", "eugenia.json"  # o disco do Render é temporário: a memória mora no Supabase
@@ -426,11 +426,47 @@ def _cabecalho(ep: dict) -> str:
     )
 
 
-def legenda_do_episodio(ep: dict, documentos: list[dict]) -> str:
+FIO_DO_DIA = (
+    "O fio do dia: o que passou na grade hoje é o mesmo problema de sempre — um direito pedido, "
+    "um documento que falta, um prazo que passa. É isso que os autos deste caso mostram por escrito, "
+    "com data em cada página."
+)
+
+
+def _fio_do_dia() -> str:
+    """O que saiu na grade hoje, para o fecho do dia ligar tudo ao caso."""
+    try:
+        import posts
+        import series
+    except Exception:
+        return ""
+    hoje = _agora().date().isoformat()
+    linhas = []
+    for item in posts.publicados():
+        quando = (item.get("publicado_em") or item.get("quando") or "")[:10]
+        if quando != hoje:
+            continue
+        serie = item.get("serie") or ""
+        if serie in (SERIE, "comercial", "ausencia", "emergencia"):
+            continue
+        primeira = _limpar_linha((item.get("legenda") or "").split("\n")[0])
+        if not primeira:
+            continue
+        linhas.append(f"- {series.dados(serie)['kicker'].lower()}: {primeira[:110]}")
+    if not linhas:
+        return ""
+    return "O que passou na grade hoje:\n" + "\n".join(linhas[:4]) + "\n\n" + FIO_DO_DIA
+
+
+def legenda_do_episodio(
+    ep: dict, documentos: list[dict], publico: list[dict] | None = None
+) -> tuple[str, list[dict]]:
     """Texto do post: documento, data e o que está escrito, sem inventar nada.
 
-    O corte é por bloco: o aviso do que não se afirma e a pergunta do episódio
-    nunca caem, mesmo quando o documento é longo.
+    Devolve o texto e as contribuições do público que entraram de fato, para
+    citar cada uma uma vez só. O corte é por bloco, do menos importante para o
+    mais: sai o fio do dia, depois as citações extras, depois o público. O aviso
+    do que não se afirma e a pergunta do episódio nunca caem.
     """
     citacoes = []
     for item in documentos:
@@ -438,37 +474,58 @@ def legenda_do_episodio(ep: dict, documentos: list[dict]) -> str:
         if pedaco:
             citacoes.append(f"“{pedaco}”\nDocumento: {item['nome']} · {_data_legivel(item)}.")
 
+    publico = list(publico or [])
+    cabeca = "O que os autos mostram (trecho transcrito do arquivo):"
+    sem_acervo = (
+        "O acervo do processo não está disponível para este episódio. "
+        "Sem documento, não há afirmação: o episódio fica registrado como pendência."
+    )
     fixos = [ABERTURA, _cabecalho(ep), SEM_CONFIRMACAO, f"Pergunta do episódio: {ep['pergunta']}"]
-    if not citacoes:
-        corpo = [
-            "O acervo do processo não está disponível para este episódio. "
-            "Sem documento, não há afirmação: o episódio fica registrado como pendência."
-        ]
-    else:
-        corpo = ["O que os autos mostram (trecho transcrito do arquivo):"] + citacoes
+    fio = _fio_do_dia()
 
-    blocos = [fixos[0], fixos[1]] + corpo + fixos[2:]
-    while sum(len(b) for b in blocos) + 2 * len(blocos) > LIMITE_DO_TEXTO and len(corpo) > 1:
-        corpo.pop()
-        blocos = [fixos[0], fixos[1]] + corpo + fixos[2:]
+    def montar() -> list[str]:
+        corpo = [cabeca, *citacoes] if citacoes else [sem_acervo]
+        meio = [fio] if fio else []
+        do_publico = _bloco_do_publico(publico)
+        if do_publico:
+            meio.append(do_publico)
+        return [fixos[0], fixos[1]] + meio + corpo + fixos[2:]
+
+    def tamanho(blocos: list[str]) -> int:
+        return sum(len(b) for b in blocos) + 2 * len(blocos)
+
+    blocos = montar()
+    if tamanho(blocos) > LIMITE_DO_TEXTO and fio:
+        fio = ""
+        blocos = montar()
+    while tamanho(blocos) > LIMITE_DO_TEXTO and len(citacoes) > 1:
+        citacoes.pop()
+        blocos = montar()
+    if tamanho(blocos) > LIMITE_DO_TEXTO and publico:
+        publico = []
+        blocos = montar()
     texto = "\n\n".join(blocos)
-    if sum(len(b) for b in blocos) + 2 * len(blocos) <= LIMITE_DO_TEXTO:
-        texto = "\n\n".join(blocos + [PEDIDO_DO_PUBLICO])
-    return texto
+    if tamanho(blocos) + len(PEDIDO_DO_PUBLICO) + 2 <= LIMITE_DO_TEXTO:
+        texto = f"{texto}\n\n{PEDIDO_DO_PUBLICO}"
+    return texto, publico
 
 
-def post_do_slot(hora: str = HORARIO) -> dict:
+def post_do_slot(hora: str = HORARIO, publico: list[dict] | None = None) -> dict:
     """A peça do horário, pronta para a fila."""
     ep = proximo_episodio()
     por_nome = {d["nome"]: d for d in _documentos()}
     documentos = [por_nome[nome] for nome in ep["documentos"] if nome in por_nome]
+    do_publico = citacoes_do_publico() if publico is None else publico
+    legenda, usados = legenda_do_episodio(ep, documentos, do_publico)
     return {
         "titulo": ep["titulo"],
-        "legenda": legenda_do_episodio(ep, documentos),
+        "legenda": legenda,
         "imagem": None,
         "temporada": ep["temporada"],
         "episodio": ep["episodio"],
         "documentos": ep["documentos"],
+        "citados": [c.get("autor") or "anônimo" for c in usados],
+        "_usados": usados,
         "hora": hora,
     }
 
@@ -497,12 +554,15 @@ def publicar_slot(hora: str = HORARIO) -> dict | None:
         _anotar_pendencia(peca, "card não subiu")
         return None
     posts.agendar(url, peca["legenda"], serie=SERIE)
+    if peca.get("_usados"):
+        _marcar_citados(peca["_usados"])
     dados = estado()
     item = {
         "temporada": peca["temporada"],
         "episodio": peca["episodio"],
         "etapa": peca["titulo"],
         "documentos": peca["documentos"],
+        "citados": peca["citados"],
         "hora": hora,
         "quando": _agora().isoformat(timespec="seconds"),
         "imagem": url,
@@ -549,9 +609,69 @@ def registrar_inconsistencia(texto: str, documentos: list[str], episodio: int | 
     return item
 
 
+SINAIS_DE_INFORMACAO = (
+    "processo", "autos", "documento", "decisão", "decisao", "acórdão", "acordao", "petição",
+    "peticao", "laudo", "perícia", "pericia", "ofício", "oficio", "intimação", "intimacao",
+    "sentença", "sentenca", "dpu", "mpf", "vara", "tribunal", "rescisão", "rescisao",
+)
+
+
+def _traz_informacao(texto: str) -> bool:
+    """Comentário que ensina alguma coisa, e não só elogia."""
+    limpo = (texto or "").strip()
+    if len(limpo) < 20:
+        return False
+    if "?" in limpo:
+        return True
+    if re.search(r"\d{4}|\d{2}/\d{2}|\d{7}-\d{2}", limpo):
+        return True
+    baixo = limpo.lower()
+    return any(sinal in baixo for sinal in SINAIS_DE_INFORMACAO)
+
+
+def anotar_do_publico(texto: str, autor: str = "", canal: str = "instagram") -> dict | None:
+    """Comentário com informação entra no acervo como relato, para citar no próximo episódio."""
+    if not _traz_informacao(texto):
+        return None
+    return registrar_relato(texto, autor=autor, canal=canal)
+
+
+def citacoes_do_publico(limite: int = 2) -> list[dict]:
+    """Os relatos ainda não citados: o público vira fonte citada, com nome."""
+    dados = estado()
+    pendentes = [r for r in dados.get("relatos") or [] if not r.get("citado")]
+    return pendentes[:limite]
+
+
+def _marcar_citados(itens: list[dict]) -> None:
+    dados = estado()
+    for item in itens:
+        for guardado in dados.get("relatos") or []:
+            if guardado.get("quando") == item.get("quando") and guardado.get("texto") == item.get("texto"):
+                guardado["citado"] = _agora().isoformat(timespec="seconds")
+    _gravar(dados)
+
+
+def _bloco_do_publico(itens: list[dict]) -> str:
+    """O que o público trouxe, com nome e data, marcado como não verificado."""
+    if not itens:
+        return ""
+    linhas = ["O público trouxe (informação não verificada, entra na fila de conferência):"]
+    for item in itens:
+        autor = item.get("autor") or "anônimo"
+        quando = (item.get("quando") or "")[:10]
+        data = "/".join(reversed(quando.split("-"))) if quando else "sem data"
+        linhas.append(f"“{item.get('texto', '')[:220]}” — {autor}, {data}.")
+    return "\n".join(linhas)
+
+
 def registrar_relato(texto: str, autor: str = "", canal: str = "") -> dict:
     """Contribuição do público: entra como não verificada até ter documento."""
     dados = estado()
+    limpo = (texto or "").strip()[:500]
+    for guardado in dados.get("relatos") or []:
+        if guardado.get("texto") == limpo and (guardado.get("autor") or "") == (autor or "").strip()[:80]:
+            return guardado
     item = {
         "texto": (texto or "").strip()[:500],
         "autor": (autor or "").strip()[:80],

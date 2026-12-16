@@ -42,6 +42,24 @@ def cliente_http_limpo(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def modulos_em_temporario(tmp_path, monkeypatch):
+    """Nenhum teste escreve agenda, presença ou votos no repositório.
+
+    O nome não pode repetir o de fixture de módulo: a de módulo venceria esta.
+    """
+    import presenca
+    import reunioes
+    import temporada
+    import votos
+
+    monkeypatch.setattr(reunioes, "LOCAL", tmp_path / "reunioes.json")
+    monkeypatch.setattr(presenca, "ARQUIVO", tmp_path / "presenca.json")
+    for modulo in (temporada, votos):
+        if hasattr(modulo, "ARQUIVO"):
+            monkeypatch.setattr(modulo, "ARQUIVO", tmp_path / f"{modulo.__name__}.json")
+
+
+@pytest.fixture(autouse=True)
 def fila_em_temporario(tmp_path, monkeypatch):
     """Fila e lista de publicados nunca encostam nos arquivos de produção."""
     import posts

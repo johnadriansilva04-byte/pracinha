@@ -31,13 +31,13 @@ def acervo(monkeypatch):
     return itens
 
 
-def test_serie_tem_horario_proprio_e_entra_na_grade():
+def test_serie_fecha_o_dia_e_fica_dez_horas_no_ar():
     assert "eugenia" in series.ORDEM
-    assert series.dados("eugenia")["horario"] == eugenia.HORARIO
+    assert series.dados("eugenia")["horario"] == eugenia.HORARIO == "21:00"
     grade = arco.slots()
-    assert "eugenia" in [s["serie"] for s in grade]
-    eugenia_na_grade = [s for s in grade if s["serie"] == "eugenia"]
-    assert eugenia_na_grade[0]["hora"] == eugenia.HORARIO
+    ultimo = grade[-1]
+    assert ultimo["serie"] == "eugenia"
+    assert ultimo["hora"] == "21:00"  # até as 9 da manhã: dez horas no ar
 
 
 def test_na_ausencia_a_serie_assume_a_grade(monkeypatch):
@@ -53,9 +53,11 @@ def test_quando_o_doutor_retorna_a_grade_volta(monkeypatch):
     assert {s["serie"] for s in arco.slots()} == {"eugenia"}
 
     monkeypatch.setattr(presenca, "estado", lambda: {"estado": presenca.PRESENTE})
-    voltou = {s["serie"] for s in arco.slots()}
-    assert "eugenia" in voltou
-    assert "questao" in voltou and "cinema" in voltou
+    grade = arco.slots()
+    series_na_grade = [s["serie"] for s in grade]
+    assert "eugenia" in series_na_grade and "comercial" in series_na_grade
+    de_tema = [n for n in series_na_grade if n not in ("eugenia", "comercial")]
+    assert len(de_tema) == 3 and len(set(de_tema)) == 3
 
 
 def test_episodio_cita_documento_e_data(acervo):
@@ -137,3 +139,81 @@ def test_legenda_termina_pedindo_a_palavra(acervo):
     peca = eugenia.post_do_slot()
     final = posts._com_rodape(peca["legenda"], "eugenia")
     assert "EUGENIA" in final
+
+
+def test_comentario_com_informacao_vira_citacao_no_proximo_episodio(acervo):
+    eugenia.anotar_do_publico(
+        "no processo 9000673-60.2025.4.04.7000 a decisão saiu antes da intimação da DPU", autor="maria"
+    )
+    peca = eugenia.post_do_slot()
+    assert "O público trouxe" in peca["legenda"]
+    assert "maria" in peca["legenda"]
+    assert "informação não verificada" in peca["legenda"]
+    assert peca["citados"] == ["maria"]
+
+
+def test_comentario_sem_informacao_nao_entra(acervo):
+    assert eugenia.anotar_do_publico("que legal, parabéns!", autor="fulano") is None
+    assert eugenia.citacoes_do_publico() == []
+
+
+def test_o_mesmo_comentario_nao_entra_duas_vezes(acervo):
+    texto = "o laudo da perícia saiu em 2026 e ninguém foi intimado"
+    primeiro = eugenia.anotar_do_publico(texto, autor="joao")
+    segundo = eugenia.anotar_do_publico(texto, autor="joao")
+    assert primeiro["quando"] == segundo["quando"]
+    assert len(eugenia.estado()["relatos"]) == 1
+
+
+def test_citacao_do_publico_sai_uma_vez_so(acervo, monkeypatch):
+    import questao
+
+    eugenia.anotar_do_publico("a rescisão do acordo saiu sem intimação da DPU em 2026", autor="ana")
+    monkeypatch.setattr(questao, "_card", lambda *a, **k: b"png")
+    monkeypatch.setattr(questao, "_subir", lambda png: "https://exemplo/x.png")
+    primeiro = eugenia.publicar_slot("21:00")
+    assert primeiro["citados"] == ["ana"]
+    assert eugenia.citacoes_do_publico() == []
+
+
+def test_aviso_de_ausencia_diz_que_esta_registrando_e_pede_noticia():
+    import ausencia
+
+    pedido = ausencia.pedido_de_ajuda()
+    assert "registrado aqui no canal" in pedido
+    assert "não respondeu à conferência de presença" in pedido
+    assert "que ele está bem" in pedido
+    assert "registrado no canal" in ausencia.rodape()
+
+
+def test_proxima_verificacao_cai_na_frequencia_configurada():
+    import presenca
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    fuso = ZoneInfo("America/Sao_Paulo")
+    ultima = datetime(2026, 12, 15, 10, 0, tzinfo=fuso)
+    dados = {
+        "estado": presenca.PRESENTE,
+        "ultima_confirmacao": ultima.isoformat(timespec="seconds"),
+        "config": {**presenca.CONFIG_PADRAO, "frequencia_dias": 7, "hora": "10:00", "inicio": ""},
+    }
+    presenca._gravar(dados)
+    proxima = presenca.proxima_verificacao(datetime(2026, 12, 16, 9, 0, tzinfo=fuso))
+    assert proxima.date() == (ultima + timedelta(days=7)).date()
+    assert proxima.strftime("%H:%M") == "10:00"
+
+
+def test_proxima_verificacao_vencida_sai_na_proxima_batida():
+    import presenca
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    fuso = ZoneInfo("America/Sao_Paulo")
+    presenca._gravar({
+        "estado": presenca.PRESENTE,
+        "ultima_confirmacao": "2026-11-01T10:00:00-03:00",
+        "config": {**presenca.CONFIG_PADRAO, "frequencia_dias": 7, "hora": "10:00", "inicio": ""},
+    })
+    agora = datetime(2026, 12, 16, 9, 0, tzinfo=fuso)
+    assert presenca.proxima_verificacao(agora) == agora

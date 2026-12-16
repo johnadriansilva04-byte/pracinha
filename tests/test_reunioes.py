@@ -37,7 +37,14 @@ def test_so_atende_terca_quarta_e_quinta():
         assert reunioes.dia_util(dia) is (dia.weekday() in (1, 2, 3))
 
 
-def test_horarios_ficam_na_janela_e_preferidos_na_frente():
+def test_horarios_ficam_na_janela_e_preferidos_na_frente(monkeypatch):
+    # às 8 da manhã nenhum horário do dia está a menos de uma hora: o teste não depende da hora real
+    class _AgoraFixa(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.now(reunioes.FUSO).replace(hour=8, minute=0, second=0, microsecond=0)
+
+    monkeypatch.setattr(reunioes, "datetime", _AgoraFixa)
     dia = _proximo_dia_util()
     opcoes = reunioes.proximos_livres(3, a_partir=dia)
 

@@ -134,7 +134,7 @@ def test_intervalo_comercial_tem_horario_fixo_e_link(monkeypatch, tmp_path):
     monkeypatch.setattr(questao, "_memoria", lambda: {})
     monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: None)
 
-    assert comercial.HORARIOS == ("08:00", "13:00", "23:00")
+    assert comercial.HORARIOS == ("12:00",)
     texto = comercial.legenda(comercial.peca(0))
     assert "https://pagar.test/kit" in texto
     assert "Intervalo comercial" in texto

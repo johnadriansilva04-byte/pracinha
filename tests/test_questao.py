@@ -156,7 +156,7 @@ def test_series_tem_horario_e_formato_proprios():
         "14:00",
         "16:00",
         "18:00",
-        "13:00",
+        "21:00",
     ]
     assert series.SERIES["reversa"]["video"] is True
     assert series.SERIES["social"]["video"] is False

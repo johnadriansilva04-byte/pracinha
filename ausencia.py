@@ -26,14 +26,16 @@ SINAIS = (
 
 RODAPE = (
     "Comenta aqui se você sabe dele, se tem informação ou se conhece alguém que falou com ele. "
-    "Tudo o que chegar fica registrado para a revisão."
+    "Tudo o que chegar fica registrado no canal, com data, para a revisão."
 )
 
 PEDIDO = (
     "O doutor não respondeu à conferência de presença e o protocolo de ausência foi ativado.\n\n"
+    "O que aconteceu com ele fica registrado aqui no canal: cada publicação, cada data e cada "
+    "resposta. Nada é apagado, e o registro é público.\n\n"
     "Se você falou com ele nos últimos dias, comenta aqui ou manda no direct: quando, onde e como.\n"
     "Quem tiver qualquer notícia, escreve. Cada informação ajuda a revisão — inclusive para dizer "
-    "que ele está bem."
+    "que ele está bem. Um \"está bem\" já ajuda: é o que a conferência não conseguiu confirmar."
 )
 
 

@@ -12,7 +12,7 @@ import posts
 import questao
 import series
 
-HORARIOS = ("08:00", "13:00", "23:00")
+HORARIOS = ("12:00",)  # uma pausa por dia: a grade tem cinco publicações no total
 KICKER = "INTERVALO COMERCIAL"
 
 SOBERANIA = (

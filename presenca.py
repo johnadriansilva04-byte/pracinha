@@ -223,6 +223,7 @@ def estado() -> dict:
         "config": {**CONFIG_PADRAO, **(dados.get("config") or {})},
         "historico": list(reversed(dados.get("historico") or []))[:60],
         "aviso_publico": dados.get("aviso_publico") or {},
+        "proxima_verificacao": _iso_de(proxima_verificacao()),
     }
 
 
@@ -392,6 +393,34 @@ def devido(momento: datetime | None = None) -> bool:
     if ultima is None:
         return True
     return momento - ultima >= timedelta(days=int(conf["frequencia_dias"]))
+
+
+def _iso_de(momento: datetime | None) -> str:
+    return momento.isoformat(timespec="minutes") if momento else ""
+
+
+def proxima_verificacao(momento: datetime | None = None) -> datetime | None:
+    """Quando o Pracinha confere de novo se o doutor está presente."""
+    momento = momento or agora()
+    dados = _ler()
+    atual = _texto_do_estado(dados)
+    if atual == ENCERRADO:
+        return None
+    conf = {**CONFIG_PADRAO, **(dados.get("config") or {})}
+    hora, minuto = (int(parte) for parte in str(conf["hora"]).split(":"))
+    inicio = _quando(conf.get("inicio"))
+    alvo = momento.replace(hour=hora, minute=minuto, second=0, microsecond=0)
+    if atual not in (PENDENTE, SEM_RESPOSTA):
+        ultima = _quando(dados.get("ultima_confirmacao"))
+        if ultima:
+            alvo = (ultima + timedelta(days=int(conf["frequencia_dias"]))).replace(
+                hour=hora, minute=minuto, second=0, microsecond=0
+            )
+    if alvo <= momento:
+        alvo = momento  # vencida: sai na próxima batida do relógio
+    if inicio and alvo < inicio:
+        alvo = inicio
+    return alvo
 
 
 async def checar(enviar=None) -> dict | None:

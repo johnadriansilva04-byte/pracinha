@@ -571,3 +571,10 @@ def test_pedido_de_gente_responde_sem_pitch_do_manual(client, monkeypatch):
 
     assert enviados and "horários livres" in enviados[0]
     assert "R$" not in enviados[0] and "manual" not in enviados[0].lower()
+
+
+def test_painel_tem_card_para_ver_os_outros(client):
+    html = client.get("/painel?chave=tok").text
+    assert 'data-aba="mais"' in html
+    assert "Ver os outros" in html
+    assert 'href="#mais"' in html

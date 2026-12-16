@@ -488,6 +488,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
     <button role="tab" data-aba="videos" aria-selected="false">Meus vídeos</button>
     <button role="tab" data-aba="presenca" aria-selected="false">Presença</button>
     <button role="tab" data-aba="eugenia" aria-selected="false">Eugenia</button>
+    <button role="tab" data-aba="mais" aria-selected="false">Outros</button>
     <button role="tab" data-aba="emergencia" aria-selected="false">Emergência</button>
   </nav>
 </header>
@@ -521,7 +522,8 @@ const ICONE = {
   videos: '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 11l5-3v8l-5-3z"/>',
   presenca: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   emergencia: '<path d="M12 3l9 16H3z"/><path d="M12 9v5M12 16.5v.5"/>',
-  eugenia: '<path d="M4 5h7v14H4z"/><path d="M13 5h7v14h-7z"/><path d="M7 9h1M7 13h1M16 9h1M16 13h1"/>'
+  eugenia: '<path d="M4 5h7v14H4z"/><path d="M13 5h7v14h-7z"/><path d="M7 9h1M7 13h1M16 9h1M16 13h1"/>',
+  mais: '<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>'
 };
 
 function ico(nome) {
@@ -530,31 +532,40 @@ function ico(nome) {
     'stroke-linecap="round" stroke-linejoin="round">' + traco + '</svg>';
 }
 
+// [aba, título, linha de contexto, alerta, principal]
+// Principal fica na tela inicial; o resto vive na aba "Outros", cada um na própria aba.
 const ATALHOS = [
-  ['central', 'Comando', 'pausar, retomar, testar', 0],
-  ['conversas', 'Conversas', 'quem falou e o que pediu', 0],
-  ['chamados', 'Me responder', 'gente esperando o doutor', 1],
-  ['posts', 'Posts', 'o que vai ao ar e quando', 0],
-  ['agenda', 'Agenda', 'horários livres e marcados', 0],
-  ['presenca', 'Presença', 'conferência e ausência', 0],
-  ['raiox', 'Raio-x', 'números do dia', 0],
-  ['laboratorio', 'Laboratório', 'testes das peças', 0],
-  ['tese', 'Tese', 'o caso e os relatos', 0],
-  ['arco', 'Arco do dia', 'a história de hoje', 0],
-  ['videos', 'Meus vídeos', 'cortes prontos', 0],
-  ['guarda', 'Guarda', 'chaves e portas', 0],
-  ['eugenia', 'Eugenia', 'o processo, episódio por episódio', 0],
-  ['emergencia', 'Emergência', 'chaves e aviso público', 1]
+  ['central', 'Comando', 'pausar, retomar, testar', 0, 1],
+  ['conversas', 'Conversas', 'quem falou e o que pediu', 0, 1],
+  ['chamados', 'Me responder', 'gente esperando o doutor', 1, 1],
+  ['presenca', 'Presença', 'conferência e ausência', 0, 1],
+  ['eugenia', 'Eugenia', 'o processo, episódio por episódio', 0, 1],
+  ['emergencia', 'Emergência', 'chaves e aviso público', 1, 1],
+  ['posts', 'Posts', 'o que vai ao ar e quando', 0, 0],
+  ['agenda', 'Agenda', 'horários livres e marcados', 0, 0],
+  ['raiox', 'Raio-x', 'números do dia', 0, 0],
+  ['laboratorio', 'Laboratório', 'testes das peças', 0, 0],
+  ['tese', 'Tese', 'o caso e os relatos', 0, 0],
+  ['arco', 'Arco do dia', 'a história de hoje', 0, 0],
+  ['videos', 'Meus vídeos', 'cortes prontos', 0, 0],
+  ['guarda', 'Guarda', 'chaves e portas', 0, 0]
 ];
 
+function cartaoDeAtalho(a) {
+  return '<a class="atalho' + (a[3] ? ' alerta' : '') + '" href="#' + a[0] + '" target="_blank" rel="noopener"' +
+    ' title="' + a[1] + ': ' + a[2] + '">' +
+    '<span class="seta">\u2197</span>' +
+    '<span class="topo"><span class="ico">' + ico(a[0]) + '</span><b>' + a[1] + '</b></span>' +
+    '<span class="txt">' + a[2] + '</span></a>';
+}
+
 function atalhos() {
-  return ATALHOS.map(function (a) {
-    return '<a class="atalho' + (a[3] ? ' alerta' : '') + '" href="#' + a[0] + '" target="_blank" rel="noopener"' +
-      ' title="' + a[1] + ': ' + a[2] + '">' +
-      '<span class="seta">\u2197</span>' +
-      '<span class="topo"><span class="ico">' + ico(a[0]) + '</span><b>' + a[1] + '</b></span>' +
-      '<span class="txt">' + a[2] + '</span></a>';
-  }).join('');
+  const principais = ATALHOS.filter(function (a) { return a[4]; }).map(cartaoDeAtalho).join('');
+  const outros = '<a class="atalho" href="#mais" title="Ver os outros: todas as outras opções">' +
+    '<span class="seta">\u2197</span>' +
+    '<span class="topo"><span class="ico">' + ico('mais') + '</span><b>Ver os outros</b></span>' +
+    '<span class="txt">todas as outras opções, cada uma na sua aba</span></a>';
+  return principais + outros;
 }
 
 document.querySelectorAll('nav button').forEach(function (b) {
@@ -1168,6 +1179,9 @@ async function telaPresenca() {
     '<p class="previa" style="margin:8px 0 0">Última confirmação: ' + esc((p.ultima_confirmacao || 'nenhuma').replace('T', ' ').slice(0, 16)) +
     (p.ausente_desde ? ' · ausente desde ' + esc(p.ausente_desde.slice(0, 10)) : '') +
     ' · tentativas no ciclo: ' + esc((p.ciclo || {}).tentativas || 0) + '</p>' +
+    '<p class="previa" style="margin:6px 0 0"><b style="color:var(--text)">Próxima verificação do Pracinha: ' +
+    esc(p.proxima_verificacao ? p.proxima_verificacao.replace('T', ' ').slice(0, 16) : 'não agendada') + '</b>' +
+    (p.proxima_verificacao ? ' · a cada ' + esc(conf.frequencia_dias || 7) + ' dias' : '') + '</p>' +
     '<div class="compor-linha" style="margin-top:10px;flex-wrap:wrap">' +
     '<button class="acao" data-presenca="verificar">verificar agora</button>' +
     '<button class="acao" data-presenca="lembrar">mandar lembrete</button>' +
@@ -1371,13 +1385,23 @@ async function telaSimples() {
   };
 }
 
+async function telaMais() {
+  const cartoes = ATALHOS.filter(function (a) { return !a[4]; }).map(cartaoDeAtalho).join('');
+  tela.innerHTML =
+    '<h2>Outras opções</h2>' +
+    '<p class="previa" style="margin:-6px 0 12px;font-size:13px;color:var(--muted)">' +
+    'Cada uma abre na própria aba. As principais ficam na tela inicial.</p>' +
+    '<div class="grade atalhos">' + cartoes + '</div>';
+}
+
 async function telaEugenia() {
   const e = await dados('eugenia');
   const prox = e.proximo || {};
   const historico = (e.historico || []).slice().reverse().map(function (h) {
     return '<div class="item"><span class="corpo"><span class="nome">T' + h.temporada + ' · ep ' + h.episodio +
       ' — ' + esc(h.etapa || '') + '</span>' +
-      '<span class="previa">' + esc((h.documentos || []).join(' · ')) + '</span></span>' +
+      '<span class="previa">' + esc((h.documentos || []).join(' · ')) +
+      ((h.citados || []).length ? ' · público: ' + esc((h.citados || []).join(', ')) : '') + '</span></span>' +
       '<span class="lado">' + esc((h.quando || '').replace('T', ' ').slice(0, 16)) + '</span></div>';
   }).join('') || '<p class="vazio">Nenhum episódio publicado ainda.</p>';
 
@@ -1481,6 +1505,7 @@ document.querySelectorAll('nav button').forEach(function (b) {
     if (aba === 'videos') return await telaVideos();
     if (aba === 'presenca') return await telaPresenca();
     if (aba === 'eugenia') return await telaEugenia();
+    if (aba === 'mais') return await telaMais();
     if (aba === 'emergencia') return await telaEmergencia();
     return await telaResumo();
   } catch (erro) {

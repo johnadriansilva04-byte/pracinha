@@ -249,7 +249,7 @@ SERIES = {
             "Se você quer ler documento antigo como eu leio, é o Método Pracinha, R$ 49,99. Te mando o link: {link}"
         ),
         "kicker": "O ESTUDO DE CASO DA EUGENIA",
-        "horario": "13:00",
+        "horario": "21:00",
         "video": False,
         "instrucao": (
             "Você conduz o Estudo de Caso da Eugenia: investigação documental contínua do processo, "
@@ -317,7 +317,7 @@ PILOTO = {
         "linhas": [
             "Série nova: um processo judicial aberto documento por documento.",
             "Temporada 1 conta o caso do começo ao fim; a 2 audita o que está escrito; a 3 vai atrás das consequências.",
-            "Todo dia às 13 horas. Se o doutor sumir, a série assume a grade e continua sozinha.",
+            "Todo dia às 21 horas, fechando o dia. Se o doutor sumir, a série assume a grade e continua sozinha.",
             "Comenta a palavra EUGENIA que eu te mando o dossiê.",
         ],
     },
@@ -377,6 +377,40 @@ def pedido_de_voto(edicao: int = 1, final: bool = False) -> str:
     return PEDIDOS_DE_VOTO[int(edicao or 1) % len(PEDIDOS_DE_VOTO)]
 
 ORDEM = ("cinema", "brasil", "guerra", "questao", "social", "reversa", "replica", "eugenia")
+
+# Alcance: três etiquetas por série (nem uma a mais) e para quem a peça fala.
+HASHTAGS = {
+    "cinema": ("#cinema", "#historia", "#arquivo"),
+    "brasil": ("#brasil", "#historia", "#ciencia"),
+    "guerra": ("#historia", "#guerra", "#curiosidades"),
+    "questao": ("#seguranca", "#tecnologia", "#golpe"),
+    "social": ("#golpe", "#seguranca", "#atencao"),
+    "reversa": ("#tecnologia", "#privacidade", "#celular"),
+    "replica": ("#debate", "#fatos", "#pesquisa"),
+    "eugenia": ("#estudodecaso", "#direito", "#documentario"),
+}
+
+PUBLICO = {
+    "cinema": "quem gosta de filme antigo e de história contada pelo documento",
+    "brasil": "quem estuda o país e quer ver o que já foi feito e desfeito",
+    "guerra": "quem quer entender por que a guerra muda de forma e não de motivo",
+    "questao": "quem usa celular, banco e internet todo dia",
+    "social": "quem já recebeu ligação estranha ou quase caiu num golpe",
+    "reversa": "quem quer saber o que o aparelho faz antes de confiar nele",
+    "replica": "quem discorda com fonte e gosta de debate com documento",
+    "eugenia": "estudantes de direito, advogados e pesquisadores de administração pública",
+}
+
+# Todo episódio termina puxando o leitor para o estudo de caso.
+GANCHO = (
+    "E o caso que eu investigo? O mesmo Estado que falha aqui falha lá dentro, com documento e data. "
+    "Responde: no seu caso, qual foi o documento que faltou?"
+)
+
+GANCHO_DO_ESTUDO = (
+    "Pergunta do dia: se o processo é público, por que o documento só aparece quando alguém cobra? "
+    "Responde aqui — a próxima peça da série pode sair da sua pergunta."
+)
 
 
 def grade() -> list[dict]:
@@ -442,6 +476,23 @@ def por_palavra(texto: str) -> str | None:
         if any(p in baixo for p in SERIES[nome]["palavras"]):
             return nome
     return None
+
+
+def hashtags(serie: str) -> tuple[str, ...]:
+    """Três etiquetas, sempre três: mais que isso o alcance cai."""
+    return HASHTAGS.get(serie, ())
+
+
+def publico(serie: str) -> str:
+    """Para quem a peça fala: o segmento que o algoritmo usa para entregar."""
+    return PUBLICO.get(serie, "")
+
+
+def gancho_do_caso(serie: str) -> str:
+    """A pergunta que fecha todo episódio e leva ao estudo de caso."""
+    if serie == "eugenia":
+        return GANCHO_DO_ESTUDO
+    return GANCHO if serie in SERIES else ""
 
 
 def palavra(serie: str) -> str:

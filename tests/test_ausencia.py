@@ -32,7 +32,7 @@ def test_rodape_vai_em_toda_publicacao(arquivo):
     import posts
 
     legenda = posts._com_rodape("conteúdo da série", "cinema")
-    assert legenda.endswith(ausencia.rodape())
+    assert ausencia.rodape() in legenda  # as etiquetas vêm depois, no fim da legenda
 
 
 def test_aviso_de_emergencia_nao_recebe_rodape(arquivo):
