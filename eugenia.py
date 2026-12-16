@@ -188,6 +188,11 @@ EIXOS_DAS_CONSEQUENCIAS = (
     },
 )
 
+# O acervo do caso é público: a peça é citável, e quem lê a carta confere o que ela diz.
+ACERVO = "https://doi.org/10.5281/zenodo.24755871"
+EXECUCAO = ACERVO + "/files/JFPR_2025-05_2026-10_execucao-ANPP-9000673-60_processo-inteiro.pdf"
+PRECATORIA = ACERVO + "/files/JFPR_2026-05-13_2026-09-24_manifestacao-MPF-precatoria-9000424_ANPP.pdf"
+
 # A história em ordem, do jeito que os documentos contam. Cada linha aponta o
 # documento de onde saiu: é daqui que todas as séries citam, sem inventar nada.
 HISTORIA = (
@@ -229,16 +234,18 @@ HISTORIA = (
                 "auditoria e pesquisa aplicada, sem custo para o Estado, é proposta de benefício público "
                 "somada ao pedido — não é troca condicionada nem recusa das 360. No mesmo pedido, requer "
                 "ciência sobre a exclusão documental do pai.",
-        "documento": "relatório da decisão de 11/11/2026",
+        "documento": "petição do executado (autos, seq. 17)",
+        "link": EXECUCAO,
     },
     {
         "quando": "12/05/2026",
         "fato": "A entidade comunica que não aceita mais o executado e junta carta escrita por ele, com "
-                "firma reconhecida. A carta é um manifesto político, assinada com nome de guerra, em que o "
-                "autor declara não compactuar com o que chama de sistema fascista moderno. A decisão lê a "
-                "carta como pedido de rescisão do acordo; a leitura do autor é outra, e está registrada "
-                "abaixo, marcada como relato.",
-        "documento": "anotação da entidade (seq. 63.5 e 63.6)",
+                "firma reconhecida. A carta é manifesto político, assinada com nome de guerra, em que o "
+                "autor declara não compactuar com o sistema fascista moderno e pede apuração de denúncias. "
+                "Lida a peça, ela não requer a rescisão do acordo: o pedido de rescisão é da decisão que a "
+                "interpreta. Quem quiser conferir abre o processo integral no acervo público do caso.",
+        "documento": "carta juntada pela entidade (autos, seq. 63.6)",
+        "link": EXECUCAO,
     },
     {
         "quando": "13/05/2026",
@@ -273,40 +280,43 @@ HISTORIA = (
     },
 )
 
-# A versão de quem viveu o caso. Vai sempre marcada como relato: não é o que o
-# documento diz, é o que o autor diz que quis dizer. As duas coisas convivem.
-RELATO_DO_TITULAR = (
-    {
-        "tema": "quando o prazo começou",
-        "relato": "O acordo foi mandado em 2025, mas o cumprimento começou por ordem judicial em fevereiro "
-                  "de 2026. Contar prazo de agosto de 2025 é contar o tempo em que eu ainda não podia cumprir.",
-    },
-    {
-        "tema": "as 360 horas e a oferta de 720",
-        "relato": "Eu nunca ofereci trocar as 360 por nada. Eu disse: se não aceitarem, eu cumpro as 360, "
-                  "desde que num lugar acessível. As 720 horas de auditoria foram oferta de benefício "
-                  "público por cima, não condição.",
-    },
-    {
-        "tema": "a carta de maio",
-        "relato": "A carta não pedia rescisão do acordo: era manifesto político, assinado com nome de "
-                  "guerra, declarando que eu não compactuo com o sistema fascista moderno. Eu estava "
-                  "informando uma ruptura com o sistema e pedindo troca de local — e troquei de local.",
-    },
-    {
-        "tema": "as denúncias",
-        "relato": "As denúncias que eu fiz na carta foram tratadas como acusações absurdas e infundadas. "
-                  "Denúncia não é acusação leviana: é pedido de apuração, e apuração quem faz é o Estado.",
-    },
+# O convite que fecha toda peça: em vez de acusar, pede auditoria e entrega o link.
+ROTEIRO_DE_AUDITORIA = (
+    "Doutor, deixa eu pedir uma coisa com jeito. Não sou eu que estou dizendo que está errado: "
+    "é o documento.",
+    "Faz favor, audita o meu serviço. Abre o processo inteiro, confere cada data, cada nome, cada folha. "
+    "Se eu estou errado, me corrige que eu peço desculpa na hora.",
+    "E se você não achar erro nenhum, aí não fui eu que escrevi: foi o Estado. "
+    "Confere tudo no link: doi.org/10.5281/zenodo.24755871.",
 )
 
 
-def versao_do_titular(tema: str = "") -> list[dict]:
-    """O relato do autor, opcionalmente filtrado por tema."""
-    if not tema:
-        return [dict(item) for item in RELATO_DO_TITULAR]
-    alvo = tema.strip().lower()
-    return [dict(item) for item in RELATO_DO_TITULAR if alvo in item["tema"].lower()]
+def pedido_de_auditoria() -> str:
+    """A frase de fecho: quem duvida, confere na fonte."""
+    return (
+        "Não acredite em mim: confere. O processo inteiro está aberto em "
+        f"{ACERVO.replace('https://doi.org/', 'doi.org/')}. "
+        "Se eu estiver errado, me corrige."
+    )
+
+
+def citacao(fato: dict) -> str:
+    """A fonte do fato, com link quando a peça está no acervo público."""
+    documento = fato.get("documento") or ""
+    link = fato.get("link") or ""
+    return f"{documento} — {link}" if link else documento
+
+
+def fontes() -> list[dict]:
+    """Todas as peças citadas, com o link público de cada uma."""
+    vistos, itens = set(), []
+    for fato in HISTORIA:
+        chave = (fato.get("documento"), fato.get("link"))
+        if chave in vistos:
+            continue
+        vistos.add(chave)
+        itens.append({"documento": fato.get("documento"), "link": fato.get("link") or ACERVO, "quando": fato.get("quando")})
+    return itens
 
 
 # Frente civil, contada no artigo: os autos dessa frente não estão neste arquivo.

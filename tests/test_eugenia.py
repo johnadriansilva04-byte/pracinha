@@ -268,16 +268,23 @@ def test_as_360_horas_nao_foram_trocadas_e_isso_esta_escrito():
     assert "não é troca condicionada" in fato["fato"]
 
 
-def test_carta_de_maio_aparece_como_manifesto_e_com_relato_do_autor():
+def test_carta_de_maio_e_manifesto_e_a_peca_esta_citada():
     fato = next(f for f in eugenia.historia() if f["quando"] == "12/05/2026")
     assert "manifesto político" in fato["fato"]
     assert "nome de guerra" in fato["fato"]
-    relato = eugenia.versao_do_titular("carta")
-    assert relato and "não pedia rescisão" in relato[0]["relato"]
+    assert "não requer a rescisão" in fato["fato"]
+    assert fato["link"].startswith("https://doi.org/10.5281/zenodo.")
+    assert "seq. 63.6" in eugenia.citacao(fato)
 
 
-def test_relato_do_titular_tem_os_quatro_pontos():
-    temas = [item["tema"] for item in eugenia.versao_do_titular()]
-    assert len(temas) == 4
-    assert any("prazo" in t for t in temas)
-    assert any("360" in t for t in temas)
+def test_nenhum_fato_fala_em_leitura_do_autor():
+    """A carta fala por si: o fato não pode virar opinião de quem escreveu."""
+    for fato in eugenia.historia():
+        assert "leitura do autor" not in fato["fato"]
+        assert "relato do titular" not in fato["fato"].lower()
+
+
+def test_as_fontes_saem_com_link_publico():
+    fontes = eugenia.fontes()
+    assert fontes
+    assert all(item["link"].startswith("http") for item in fontes)

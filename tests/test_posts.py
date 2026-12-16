@@ -587,3 +587,15 @@ def test_resposta_sem_link_nao_inventa_endereco():
     texto = series.resposta("questao", "")
     assert "onrender" not in texto and "http" not in texto
     assert "Método Pracinha" in texto
+
+
+def test_toda_legenda_do_caso_convida_a_auditar(fila, monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    legenda = posts._com_rodape("O caso da eugenia burocrática.", "eugenia")
+    assert "confere" in legenda.lower()
+    assert "zenodo.24755871" in legenda
+
+
+def test_aviso_de_ausencia_nao_leva_o_convite(fila, monkeypatch):
+    legenda = posts._com_rodape("Estou sumido.", "ausencia")
+    assert "zenodo" not in legenda

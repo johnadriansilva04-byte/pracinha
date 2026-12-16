@@ -265,6 +265,15 @@ def _com_rodape(legenda: str, serie: str) -> str:
     except Exception:
         pass
     try:
+        import eugenia
+
+        if serie in ("questao", "cinema", "brasil", "guerra", "eugenia"):
+            convite = eugenia.pedido_de_auditoria()
+            if convite and convite.lower() not in (legenda or "").lower():
+                legenda = f"{legenda}\n\n{convite}"
+    except Exception:
+        pass
+    try:
         import series as series_module
 
         etiquetas = series_module.hashtags(serie)
