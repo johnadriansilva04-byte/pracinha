@@ -7,6 +7,7 @@ from pathlib import Path
 
 from openai import AsyncOpenAI
 
+import identidade
 from acervo import buscar as buscar_acervo
 from acervo import como_contexto
 
@@ -165,6 +166,7 @@ async def generate_reply(
     dossie = _dossie()
     if dossie:
         system = f"{system}\n\n{dossie}"
+    system = f"{system}\n\n{identidade.bloco()}"
     if recent:
         ja_ditas = " / ".join(r[:120] for r in recent)
         system = f"{system}\n\nJá respondido nesta conversa (não repita estas frases nem a mesma abertura): {ja_ditas}"

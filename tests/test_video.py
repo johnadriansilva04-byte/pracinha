@@ -41,7 +41,8 @@ def test_nao_grava_com_memoria_curta(monkeypatch, tmp_path):
 def test_roteiro_comeca_pelo_gancho_e_fecha_pedindo_resposta():
     cenas = video.roteiro(ROTEIRO)
     assert len(cenas) == 6
-    assert cenas[0][0] == "Olha isso"
+    assert cenas[0][0] in ("Boa madrugada", "Bom dia", "Boa tarde", "Boa noite")
+    assert cenas[0][1].startswith("Aqui é o Pracinha.")
     assert cenas[1][1] == ROTEIRO["pergunta"]
     assert cenas[2][1] == ROTEIRO["fato"]
     assert cenas[3][1] == ROTEIRO["dica"]

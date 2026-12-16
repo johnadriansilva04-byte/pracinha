@@ -61,6 +61,18 @@ def quer_falar_com_o_doutor(texto: str) -> bool:
     return any(pedido in baixo for pedido in PEDIDOS_DE_GENTE)
 
 
+PEDIDOS_DE_GRADE = (
+    "que horas voce posta", "qual o horario", "horario dos posts", "que hora sai",
+    "tem horario", "qual a grade", "quando sai o video", "que horas sai",
+    "qual o padrao", "tem padrao", "sempre no mesmo horario",
+)
+
+
+def quer_saber_da_grade(texto: str) -> bool:
+    limpo = _normaliza(texto)
+    return any(pedido in limpo for pedido in PEDIDOS_DE_GRADE)
+
+
 def menciona_manual(texto: str) -> bool:
     baixo = _normaliza(texto)
     return any(palavra in baixo for palavra in ("manual", "metodo", "comprar"))

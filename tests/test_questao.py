@@ -155,6 +155,7 @@ def test_series_tem_horario_e_formato_proprios():
         "07:00",
         "12:00",
         "18:00",
+        "20:00",
     ]
     assert series.SERIES["reversa"]["video"] is True
     assert series.SERIES["social"]["video"] is False
@@ -196,7 +197,15 @@ def test_cada_serie_usa_um_estilo_diferente_no_mesmo_dia(monkeypatch):
 
 def test_painel_entrega_todas_as_series(client):
     dados = client.get("/painel/dados?chave=tok&tipo=posts").json()
-    assert [x["id"] for x in dados["series"]] == ["cinema", "brasil", "guerra", "questao", "social", "reversa"]
+    assert [x["id"] for x in dados["series"]] == [
+        "cinema",
+        "brasil",
+        "guerra",
+        "questao",
+        "social",
+        "reversa",
+        "replica",
+    ]
     assert dados["series"][0]["kicker"] == "CINEMA DE ARQUIVO"
     assert dados["series"][1]["kicker"] == "O BRASIL QUE PODIA SER"
     assert dados["series"][2]["kicker"] == "HISTÓRIA DA GUERRA"
@@ -314,3 +323,35 @@ def test_orientacao_do_dono_fica_guardada(client):
     assert client.post("/painel/orientar?chave=tok", json={"texto": "  "}).json()["ok"] is False
     guardadas = client.get("/painel/dados?chave=tok&tipo=central").json()["orientacoes"]
     assert any("futuro" in o["texto"] for o in guardadas)
+
+
+def test_horario_recebe_a_proxima_serie_quando_a_temporada_acaba(monkeypatch):
+    import rodizio
+    import temporada
+
+    registros = []
+    totais = {"cinema": 5, "brasil": 0}
+    monkeypatch.setattr(temporada, "total", lambda serie: totais.get(serie, 0))
+    monkeypatch.setattr(temporada, "acabou", lambda serie: serie == "cinema")
+    episodios = {"cinema": 6, "brasil": 1}
+    monkeypatch.setattr(temporada, "proximo_episodio", lambda serie: episodios.get(serie, 1))
+    monkeypatch.setattr(temporada, "definir_total", lambda serie, quantos: registros.append((serie, quantos)))
+
+    assert rodizio.da_vez("02:00") is None  # cinema acabou e brasil ainda não começou
+    assert rodizio.proxima("cinema") == "brasil"
+    assert rodizio.assumir("cinema") == "brasil"
+    assert registros == [("brasil", 5)]
+
+
+def test_sem_fila_a_serie_volta_com_temporada_nova(monkeypatch):
+    import rodizio
+    import temporada
+
+    registros = []
+    monkeypatch.setattr(temporada, "total", lambda serie: 5)
+    monkeypatch.setattr(temporada, "acabou", lambda serie: True)
+    monkeypatch.setattr(temporada, "proximo_episodio", lambda serie: 6)
+    monkeypatch.setattr(temporada, "definir_total", lambda serie, quantos: registros.append((serie, quantos)))
+
+    assert rodizio.assumir("reversa") == "reversa"
+    assert registros == [("reversa", 10)]

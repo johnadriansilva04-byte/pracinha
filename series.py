@@ -11,6 +11,11 @@ social, tecnologia, cinema, fé e o que a máquina passa a decidir no lugar do h
 
 Nunca cite ano que já passou nem data inventada.
 
+QUEM NARRA: o vídeo é narrado pelo Pracinha, em primeira pessoa. Toda abertura tem três partes,
+nesta ordem: saudação pelo horário (boa madrugada, bom dia, boa tarde, boa noite), identificação
+("aqui é o Pracinha") e o assunto em uma linha. Depois ele conduz como quem conta um caso que viu,
+nunca como locutor neutro de telejornal.
+
 Exemplos do tom: "Em 2030 o celular vai saber de você mais que sua família. Você deixa?",
 "Quem vai decidir o que é verdade daqui pra frente: o jornalista ou o algoritmo?"."""
 
@@ -109,6 +114,21 @@ Estilo: direto, curioso, sem aula chata. Nada de sensacionalismo e nada de ataqu
 pessoa, partido ou empresa."""
 
 SERIES = {
+    "replica": {
+        "kicker": "RÉPLICA DO PRACINHA",
+        "horario": "20:00",
+        "video": True,
+        "instrucao": (
+            "Você responde a quem contestou o Pracinha nos comentários. Dá o salve pelo nome, "
+            "repete a crítica do jeito que a pessoa escreveu, sem amaciar, e vai atrás da fonte. "
+            "Se a fonte der razão a quem contestou, diga isso na cara e corrija a tese. Se a "
+            "fonte sustentar a tese, mostre o documento. Nunca invente número, nunca ataque a "
+            "pessoa: ataque o argumento."
+        ),
+        "bordao": "Quem me contesta com fonte me faz melhorar.",
+        "palavras": ("réplica do pracinha", "quem me contesta"),
+        "cta": "Se você tem a fonte que me derruba, comenta aqui: eu leio e respondo no próximo.",
+    },
     "cinema": {
         "kicker": "CINEMA DE ARQUIVO",
         "horario": "02:00",
@@ -281,7 +301,45 @@ def pedido_de_voto(edicao: int = 1, final: bool = False) -> str:
         return PEDIDO_FINAL
     return PEDIDOS_DE_VOTO[int(edicao or 1) % len(PEDIDOS_DE_VOTO)]
 
-ORDEM = ("cinema", "brasil", "guerra", "questao", "social", "reversa")
+ORDEM = ("cinema", "brasil", "guerra", "questao", "social", "reversa", "replica")
+
+
+def grade() -> list[dict]:
+    """A grade do dia: horário e série, na ordem do relógio."""
+    fichas = [dados(n) for n in ORDEM]
+    return sorted(
+        [{"horario": f["horario"], "serie": n, "kicker": f["kicker"]} for n, f in zip(ORDEM, fichas)],
+        key=lambda x: x["horario"],
+    )
+
+
+def resposta_horarios() -> str:
+    linhas = "\n".join(f"{g['horario'].replace(':00', 'h')} · {g['kicker']}" for g in grade())
+    return (
+        "A grade é fixa, companheiro, e é de propósito:\n\n"
+        + linhas
+        + "\n\nComercial fixo às 08h, 15h e 22h, entre as sessões.\n\n"
+        "Quem acompanha há tempo já decorou e chega na hora certa. "
+        "Quem chegou agora acha que está vendo padrão onde não tem — mas aqui o padrão é real. "
+        "É assim que o perfil vira hábito."
+    )
+
+
+def saudacao(hora: str = "") -> str:
+    """Abertura pelo relógio de Brasília: madrugada, dia, tarde ou noite."""
+    if not hora:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        hora = f"{datetime.now(ZoneInfo('America/Sao_Paulo')).hour:02d}:00"
+    h = int(str(hora).split(":")[0] or 12)
+    if h < 6:
+        return "Boa madrugada"
+    if h < 12:
+        return "Bom dia"
+    if h < 18:
+        return "Boa tarde"
+    return "Boa noite"
 
 
 def bordao(serie: str) -> str:

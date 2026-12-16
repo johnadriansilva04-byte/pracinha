@@ -18,11 +18,13 @@ from PIL import Image, ImageDraw, ImageFont
 
 import brain
 import cinema
+import desafios
 import orientacoes
 import pesquisador
 import cortes
 import nuvem
 import posts
+import rodizio
 import series
 import temporada
 
@@ -453,6 +455,83 @@ async def _video_piloto(serie: str, estilo: int = 0) -> str:
         return _subir(arquivo.read_bytes(), "mp4", "video/mp4")
 
 
+INSTRUCAO_REPLICA = """Você grava a Réplica do Pracinha: o episódio em que ele responde a quem o
+contestou nos comentários.
+
+Recebe o comentário de uma pessoa (com o nome dela) e o material pesquisado. Devolve SOMENTE
+um JSON, sem comentário:
+{"salve": "...", "pergunta": "...", "fato": "...", "fonte": "...", "convite": "...", "legenda": "..."}
+
+salve: abertura de uma linha chamando a pessoa pelo nome, sem ironia. Ex.: "Salve, João, você
+me chamou de mentiroso no episódio de ontem."
+pergunta: a crítica da pessoa repetida com honestidade, do jeito que ela escreveu, em uma linha.
+fato: o que o documento mostra, em duas linhas curtas, com número e data quando existirem.
+fonte: o nome do documento, do arquivo ou do órgão, em uma linha. Nunca invente fonte.
+convite: uma linha chamando a pessoa a trazer a fonte dela. Ex.: "Se eu errei, comenta o link:
+eu leio e respondo no próximo."
+legenda: de 3 a 4 linhas curtas, citando a pessoa pelo nome com @, dizendo o que foi respondido
+e chamando quem tiver fonte contrária para os comentários.
+
+Se o material pesquisado contradizer a tese do Pracinha, diga isso na cara e reconheça no fato.
+Nunca ataque a pessoa. Nunca invente número, data ou fonte."""
+
+
+async def _formular_replica(desafio: dict, material: str = "") -> dict:
+    cliente = brain._client()
+    if cliente is None:
+        raise RuntimeError("sem modelo configurado para a réplica")
+    modelo, nome = cliente
+    pedido = (
+        f"Comentário de @{desafio.get('autor')}: {desafio.get('texto')}\n"
+        f"Série citada: {desafio.get('serie') or 'não informada'}"
+    )
+    if material:
+        pedido = f"{pedido}\n\n{material}"
+    resposta = await modelo.chat.completions.create(
+        model=nome,
+        temperature=0.6,
+        max_tokens=700,
+        messages=[
+            {"role": "system", "content": INSTRUCAO_REPLICA},
+            {"role": "user", "content": pedido},
+        ],
+    )
+    bruto = resposta.choices[0].message.content or ""
+    try:
+        dados = json.loads(bruto[bruto.index("{") : bruto.rindex("}") + 1])
+    except Exception:
+        raise RuntimeError("a réplica veio fora do formato")
+    if not dados.get("salve"):
+        dados["salve"] = f"Salve, {desafio.get('autor')}, você me contestou."
+    return dados
+
+
+async def do_replica(quando: str | None = None) -> dict | None:
+    """Pega o desafio mais antigo da fila e grava o episódio de resposta."""
+    import asyncio
+    import tempfile
+    from pathlib import Path
+
+    import video
+
+    desafio = desafios.proximo()
+    if desafio is None:
+        return None
+    material = await _material(desafio["texto"][:120])
+    dados = await _formular_replica(desafio, material)
+    estilo = len(posts.publicados()) % len(ESTILOS)
+    with tempfile.TemporaryDirectory() as pasta:
+        arquivo = Path(pasta) / "replica.mp4"
+        await asyncio.to_thread(video.montar_replica, dados, arquivo, True, estilo, 1)
+        url = _subir(arquivo.read_bytes(), "mp4", "video/mp4")
+    legenda = dados.get("legenda") or "\n".join(
+        [f"@{desafio['autor']} me contestou.", dados.get("pergunta") or "", series.dados("replica")["cta"]]
+    )
+    post = posts.agendar(url, legenda, quando=quando or posts.proximo_horario_livre(), serie="replica")
+    desafios.marcar_usado(desafio["id"], url)
+    return {"post": post, "imagem": url, "desafio": desafio, "dados": dados}
+
+
 async def do_piloto(serie: str) -> dict | None:
     """Primeiro post da série: explica o que ela é antes da história começar."""
     slot = series.dados(serie)["horario"]
@@ -521,7 +600,9 @@ async def do_dia(
     if serie in cinema.OBJETOS:
         return await do_dia_cinema(serie, quando, hora=slot)
     if temporada.acabou(serie):
-        return None
+        # o horário não fica vazio: a próxima da fila assume com o piloto dela
+        nova = rodizio.assumir(serie)
+        return await do_piloto(nova) if nova else None
     if _memoria().get(f"ultimo_dia:{serie}:{slot}") == hoje:
         return None
     if temporada.guardados(serie):

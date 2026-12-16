@@ -409,9 +409,17 @@ def test_pedido_de_falar_com_o_doutor_avisa_no_whatsapp(client, monkeypatch):
     async def fake_perfil(platform, sender):
         return "Maria Silva (@maria.silva)"
 
+    async def fake_dm(account_id, igsid, texto):
+        return httpx.Response(200, json={"message_id": "z"})
+
+    async def fake_lead(*a, **k):
+        return None
+
     monkeypatch.setattr(alerta, "mandar", fake_mandar)
     monkeypatch.setattr(app_module, "_perfil", fake_perfil)
     monkeypatch.setattr(app_module, "send_botao", fake_send)
+    monkeypatch.setattr(app_module, "send_dm", fake_dm)
+    monkeypatch.setattr(app_module, "avisar_lead", fake_lead)
 
     payload = {
         "object": "instagram",
@@ -430,13 +438,18 @@ def test_pedido_de_falar_com_o_doutor_avisa_no_whatsapp(client, monkeypatch):
         ],
     }
     assert client.post("/webhook", json=payload).status_code == 200
+    for mid, texto in (
+        ("mid.doutor2", "1"),
+        ("mid.doutor3", "Maria Silva"),
+        ("mid.doutor4", "48 99880000"),
+        ("mid.doutor5", "Conversar sobre o Método Pracinha"),
+    ):
+        assert client.post("/webhook", json=dm_payload(mid=mid, text=texto)).status_code == 200
 
     assert avisos
     aviso = avisos[0]
-    assert aviso["titulo"].startswith("Tem companheiro querendo falar com o senhor.")
-    assert "Maria Silva (@maria.silva)" in aviso["detalhe"]
-    assert "pediu para falar com o senhor" in aviso["detalhe"]
-    assert "/painel#conversa/" in aviso["dica"]
+    assert aviso["titulo"].startswith("NOVO AGENDAMENTO")
+    assert "Maria Silva" in aviso["detalhe"]
 
 
 def test_whatsapp_deixado_chega_com_o_numero(client, monkeypatch):
@@ -554,5 +567,5 @@ def test_pedido_de_gente_responde_sem_pitch_do_manual(client, monkeypatch):
 
     client.post("/webhook", json=dm_payload(mid="mid.gente2", text="quero falar com o Dr. John"))
 
-    assert enviados == [app_module.TEXTO_DOUTOR_CHAMADO]
+    assert enviados and "horários livres" in enviados[0]
     assert "R$" not in enviados[0] and "manual" not in enviados[0].lower()

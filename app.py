@@ -30,9 +30,12 @@ import conversas
 import contato
 import pagamento
 import autonomia
+import comercial
+import desafios
 import orientacoes
 import painel
 import pesquisador
+import reunioes
 import votos
 import palavras
 import posts
@@ -775,6 +778,30 @@ async def _handle_message(event: dict, platform: str, send) -> None:
             _seen_mids.append(key)
             return
 
+    if reunioes.ativo(sender):
+        resposta, reuniao = await reunioes.responder(sender, text)
+        await send(sender, resposta)
+        if reuniao:
+            await avisar_lead(
+                platform,
+                sender,
+                "marcou reunião com o senhor",
+                text,
+                extra=f"{reuniao['meeting_date']} {reuniao['start_time']} · {reuniao['contact_name']}",
+            )
+        _seen_mids.append(key)
+        return
+
+    if reunioes.quer_reuniao(text):
+        await send(sender, reunioes.comecar(sender, platform))
+        _seen_mids.append(key)
+        return
+
+    if palavras.quer_saber_da_grade(text):
+        await send(sender, series.resposta_horarios())
+        _seen_mids.append(key)
+        return
+
     serie_pedida = series.por_palavra(text)
     if serie_pedida:
         ficha = series.dados(serie_pedida)
@@ -962,6 +989,8 @@ async def _handle_comment(value: dict) -> None:
     if not text or not value.get("id"):
         return
     votos.registrar(text)
+    if desafios.pediu_citacao(text) or desafios.contestou(text):
+        desafios.registrar(str(value.get("from", {}).get("username") or "anônimo"), text)
     escolhido = palavras.fluxo(text, comentario=True)
     if escolhido:
         await reply_to_comment(value["id"], palavras.PUBLICO[escolhido])
@@ -1279,6 +1308,8 @@ async def tique_posts(request: Request) -> dict:
         raise HTTPException(status_code=403, detail="chave invalida")
     for nome in series.ORDEM:
         asyncio.create_task(_questao_do_dia(nome))
+    for hora in comercial.HORARIOS:
+        asyncio.create_task(_comercial(hora))
     await _processar_posts()
     return {"ok": True, "pendentes": len(posts.pendentes())}
 
@@ -1300,6 +1331,24 @@ async def _questao_do_dia(serie: str = "questao", hora: str | None = None) -> No
         print(f"[{serie}] não deu para montar a edição do dia: {exc}", flush=True)
     finally:
         _GERANDO.discard(serie)
+
+
+async def _comercial(hora: str) -> None:
+    """Intervalo comercial do horário fixo: monta a peça e põe na fila."""
+    if (os.environ.get("COMERCIAL_AUTO") or "1").strip() == "0":
+        return
+    marca = f"comercial:{hora}"
+    if marca in _GERANDO:
+        return
+    _GERANDO.add(marca)
+    try:
+        pronto = await asyncio.to_thread(comercial.do_comercial, hora)
+        if pronto:
+            print(f"[comercial] {hora} na fila: {pronto['peca']}", flush=True)
+    except Exception as exc:
+        print(f"[comercial] {hora} não deu: {exc}", flush=True)
+    finally:
+        _GERANDO.discard(marca)
 
 
 @app.post("/painel/chamado")
@@ -1510,6 +1559,10 @@ async def painel_dados(request: Request) -> dict:
         return {"votos": await asyncio.to_thread(votos.resumo)}
     if tipo == "central":
         return await central()
+    if tipo == "agenda":
+        return await agenda_do_autor()
+    if tipo == "desafios":
+        return {"desafios": await asyncio.to_thread(desafios.resumo)}
     if tipo == "posts":
         return {
             "series": [
@@ -1520,6 +1573,85 @@ async def painel_dados(request: Request) -> dict:
         pendentes = await painel.fila_de_gente()
         return {"chamados": pendentes, "abertos": len(pendentes)}
     return await painel.resumo()
+
+
+async def agenda_do_autor() -> dict:
+    """Reuniões, horários livres e configuração da agenda, do jeito que o painel lê."""
+    conf = await asyncio.to_thread(reunioes.config)
+    reunioes_lista = await asyncio.to_thread(reunioes.listar)
+    hoje = datetime.now(reunioes.FUSO).date()
+    dias = []
+    for adianta in range(0, 14):
+        dia = hoje + timedelta(days=adianta)
+        if not await asyncio.to_thread(reunioes.dia_util, dia):
+            continue
+        dias.append(
+            {
+                "dia": dia.isoformat(),
+                "rotulo": f"{reunioes.DIAS[dia.weekday()]} {dia.strftime('%d/%m')}",
+                "livres": await asyncio.to_thread(reunioes.livres, dia),
+                "ocupados": await asyncio.to_thread(reunioes.ocupados, dia),
+            }
+        )
+    return {
+        "reunioes": reunioes_lista,
+        "config": conf,
+        "dias": dias[:8],
+        "tabela_pronta": await asyncio.to_thread(reunioes.tabela_pronta),
+        "sem_aviso": len(await asyncio.to_thread(reunioes.sem_aviso)),
+    }
+
+
+@app.post("/painel/replica")
+async def painel_replica(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    try:
+        resultado = await questao.do_replica()
+    except Exception as erro:
+        return {"ok": False, "erro": str(erro)[:160]}
+    if resultado is None:
+        return {"ok": False, "erro": "nenhum desafio pendente"}
+    return {"ok": True, "quando": resultado["post"]["quando"], "imagem": resultado["imagem"]}
+
+
+@app.post("/painel/agenda")
+async def painel_agenda(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    dados = await request.json()
+    acao = (dados.get("acao") or "").strip()
+    try:
+        if acao == "cancelar":
+            await asyncio.to_thread(reunioes.cancelar, str(dados.get("id") or ""))
+        elif acao == "alterar":
+            await asyncio.to_thread(reunioes.alterar, str(dados.get("id") or ""), str(dados.get("dia") or ""), str(dados.get("hora") or ""))
+        elif acao == "avisar":
+            for r in await asyncio.to_thread(reunioes.listar, "", "confirmed"):
+                if r.get("id") == dados.get("id"):
+                    await reunioes.avisar(r)
+        elif acao == "avisar_pendentes":
+            await reunioes.avisar_pendentes()
+        elif acao == "config":
+            campos = {k: dados.get(k) for k in ("dias", "inicio", "fim", "preferidos", "duracao", "intervalo") if dados.get(k) is not None}
+            if "dias" in campos:
+                campos["dias"] = [int(d) for d in campos["dias"]]
+            if "duracao" in campos:
+                campos["duracao"] = max(10, min(180, int(campos["duracao"])))
+            if "intervalo" in campos:
+                campos["intervalo"] = max(0, min(120, int(campos["intervalo"])))
+            await asyncio.to_thread(reunioes.salvar_config, campos)
+        elif acao == "bloquear":
+            await asyncio.to_thread(reunioes.bloquear, str(dados.get("dia") or ""), str(dados.get("motivo") or ""))
+        elif acao == "desbloquear":
+            await asyncio.to_thread(reunioes.desbloquear, str(dados.get("dia") or ""))
+        else:
+            return {"ok": False, "erro": "ação desconhecida"}
+    except reunioes.Conflito as erro:
+        return {"ok": False, "erro": str(erro)}
+    except Exception as erro:
+        return {"ok": False, "erro": str(erro)[:160]}
+    return {"ok": True, "agenda": await agenda_do_autor()}
 
 
 async def central() -> dict:
@@ -1535,6 +1667,7 @@ async def central() -> dict:
         "votos": await asyncio.to_thread(votos.resumo),
         "orientacoes": await asyncio.to_thread(orientacoes.listar, 10),
         "pesquisas": await asyncio.to_thread(pesquisador.ultimos, 5),
+        "desafios": await asyncio.to_thread(desafios.resumo),
     }
 
 

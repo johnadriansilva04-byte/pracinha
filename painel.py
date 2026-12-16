@@ -430,6 +430,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
     <button role="tab" data-aba="raiox" aria-selected="false">Raio-x</button>
     <button role="tab" data-aba="laboratorio" aria-selected="false">Laboratório</button>
     <button role="tab" data-aba="posts" aria-selected="false">Posts</button>
+    <button role="tab" data-aba="agenda" aria-selected="false">Agenda</button>
   </nav>
 </header>
 <main id="tela"></main>
@@ -881,11 +882,34 @@ async function telaCentral() {
     '<div class="compor-linha" style="margin-top:10px"><input id="cmd-recado" placeholder="nova orientação (ex.: falar mais de futuro nas perguntas)" style="flex:1;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:14px/1 ui-sans-serif;padding:11px 12px">' +
     '<button id="cmd-enviar" type="button">enviar</button></div>' +
     '<p id="cmd-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p></div>' +
+    '<h2>Desafios do povo</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<p style="margin:0 0 8px;font-size:13px;color:var(--muted)">Quem contesta ou pede para ser citado entra aqui. ' +
+    'A réplica dá o salve pelo nome, repete a crítica e vai atrás da fonte.</p>' +
+    ((c.desafios.pendentes || []).map(function (d) {
+      return '<div class="item"><span class="corpo"><span class="nome">@' + esc(d.autor) + '</span>' +
+        '<span class="previa">' + esc((d.texto || '').slice(0, 120)) + '</span></span></div>';
+    }).join('') || '<p class="vazio">Nenhum desafio pendente.</p>') +
+    '<div class="compor-linha" style="margin-top:8px"><button id="cmd-replica" type="button">gravar réplica agora</button>' +
+    '<span id="cmd-replica-status" style="font-size:12px;color:var(--muted)"></span></div></div>' +
     '<h2>Pesquisas guardadas</h2><div class="lista">' + pesquisas + '</div>' +
     '<h2>Placar das séries</h2><div class="lista">' + placar + '</div>' +
     '<h2>Suas orientações</h2><div class="lista">' + orientacoes + '</div>';
 
   const st1 = document.getElementById('cmd-status');
+  const replica = document.getElementById('cmd-replica');
+  if (replica) replica.onclick = async function () {
+    replica.disabled = true;
+    document.getElementById('cmd-replica-status').textContent = 'gravando…';
+    try {
+      const r = await fetch('/painel/replica?chave=' + encodeURIComponent(chave), { method: 'POST' });
+      const j = await r.json();
+      document.getElementById('cmd-replica-status').textContent = j.ok ? ('na fila: ' + String(j.quando).slice(0, 16)) : (j.erro || 'não deu');
+      if (j.ok) setTimeout(desenhar, 1200);
+    } catch (e) {
+      document.getElementById('cmd-replica-status').textContent = 'falhou: ' + e.message;
+    }
+    replica.disabled = false;
+  };
   document.getElementById('cmd-pausar').onclick = async function () {
     await fetch('/painel/pausar?chave=' + encodeURIComponent(chave), { method: 'POST' });
     desenhar();
@@ -914,6 +938,80 @@ async function telaCentral() {
   };
 }
 
+async function telaAgenda() {
+  const a = await dados('agenda');
+  const conf = a.config || {};
+  const nomes = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+  const diasMarcados = conf.dias || [];
+  const caixas = nomes.map(function (n, i) {
+    return '<label style="display:inline-flex;gap:4px;align-items:center;margin-right:10px;font-size:13px;color:var(--muted)">' +
+      '<input type="checkbox" class="dia-config" value="' + i + '"' + (diasMarcados.indexOf(i) >= 0 ? ' checked' : '') + '>' + n + '</label>';
+  }).join('');
+
+  const linhas = (a.reunioes || []).map(function (r) {
+    const cor = r.status === 'confirmed' ? 'on' : (r.status === 'cancelled' ? '' : '');
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(r.contact_name) +
+      ' · ' + esc(r.meeting_date) + ' ' + esc(r.start_time) + '</span>' +
+      '<span class="previa">' + esc(r.meeting_subject || '') + ' · ' + esc(r.contact_identifier || '') +
+      (r.notified_at ? ' · avisado' : ' · sem aviso') + '</span></span>' +
+      '<span class="lado"><span class="selo ' + cor + '">' + esc(r.status) + '</span>' +
+      (r.status === 'confirmed' ? '<br><button class="acao" data-agenda="cancelar" data-id="' + esc(r.id) + '">cancelar</button>' +
+        (r.notified_at ? '' : '<button class="acao" data-agenda="avisar" data-id="' + esc(r.id) + '">avisar</button>') : '') +
+      '</span></div>';
+  }).join('') || '<p class="vazio">Nenhuma reunião marcada.</p>';
+
+  const grade = (a.dias || []).map(function (d) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(d.rotulo) + '</span>' +
+      '<span class="previa">livres: ' + (d.livres.length ? esc(d.livres.join(' · ')) : 'nenhum') + '</span></span>' +
+      '<span class="lado">' + d.ocupados.length + ' tomado(s)</span></div>';
+  }).join('');
+
+  tela.innerHTML =
+    (a.tabela_pronta ? '' : '<p class="aviso"><b>Falta criar a tabela.</b> Rode o arquivo <b>sql/reunioes.sql</b> no SQL Editor do Supabase. Enquanto isso a agenda grava em arquivo local.</p>') +
+    '<h2>Reuniões</h2><div class="lista">' + linhas + '</div>' +
+    '<h2>Horários</h2><div class="lista">' + grade + '</div>' +
+    '<h2>Disponibilidade</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<div class="compor-linha" style="flex-wrap:wrap">' + caixas + '</div>' +
+    '<div class="compor-linha" style="margin-top:10px;flex-wrap:wrap">' +
+    '<label style="font-size:12px;color:var(--muted)">início <input id="cfg-inicio" type="time" value="' + esc(conf.inicio) + '" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px"></label>' +
+    '<label style="font-size:12px;color:var(--muted)">fim <input id="cfg-fim" type="time" value="' + esc(conf.fim) + '" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px"></label>' +
+    '<label style="font-size:12px;color:var(--muted)">duração <input id="cfg-duracao" type="number" min="10" max="180" value="' + esc(conf.duracao) + '" style="width:70px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px"></label>' +
+    '<label style="font-size:12px;color:var(--muted)">intervalo <input id="cfg-intervalo" type="number" min="0" max="120" value="' + esc(conf.intervalo) + '" style="width:70px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px"></label>' +
+    '<label style="font-size:12px;color:var(--muted)">preferidos <input id="cfg-preferidos" value="' + esc((conf.preferidos || []).join(',')) + '" style="width:120px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px"></label>' +
+    '<button id="cfg-salvar" type="button">salvar</button></div>' +
+    '<div class="compor-linha" style="margin-top:10px"><input id="bloq-dia" type="date" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
+    '<input id="bloq-motivo" placeholder="motivo do bloqueio" style="flex:1;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px">' +
+    '<button id="bloq-enviar" type="button">bloquear dia</button></div>' +
+    '<p id="agenda-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p></div>';
+
+  const st = document.getElementById('agenda-status');
+  const enviar = async function (corpo) {
+    const r = await fetch('/painel/agenda?chave=' + encodeURIComponent(chave), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo)
+    });
+    const j = await r.json();
+    st.textContent = j.ok ? 'feito' : (j.erro || 'não deu');
+    if (j.ok) setTimeout(desenhar, 700);
+  };
+  tela.querySelectorAll('button[data-agenda]').forEach(function (b) {
+    b.onclick = function () { b.disabled = true; enviar({ acao: b.dataset.agenda, id: b.dataset.id }); };
+  });
+  document.getElementById('cfg-salvar').onclick = function () {
+    const dias = Array.from(document.querySelectorAll('.dia-config')).filter(function (c) { return c.checked; }).map(function (c) { return Number(c.value); });
+    enviar({
+      acao: 'config', dias: dias,
+      inicio: document.getElementById('cfg-inicio').value,
+      fim: document.getElementById('cfg-fim').value,
+      duracao: Number(document.getElementById('cfg-duracao').value),
+      intervalo: Number(document.getElementById('cfg-intervalo').value),
+      preferidos: document.getElementById('cfg-preferidos').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean)
+    });
+  };
+  document.getElementById('bloq-enviar').onclick = function () {
+    enviar({ acao: 'bloquear', dia: document.getElementById('bloq-dia').value, motivo: document.getElementById('bloq-motivo').value });
+  };
+}
+
 async function desenhar() {
   const alvo = location.hash.replace('#', '') || 'central';
   const partes = alvo.split('/');
@@ -932,6 +1030,7 @@ async function desenhar() {
     if (aba === 'raiox') return await telaRaiox();
     if (aba === 'laboratorio') return await telaLaboratorio();
     if (aba === 'posts') return await telaPosts();
+    if (aba === 'agenda') return await telaAgenda();
     return await telaResumo();
   } catch (erro) {
     tela.innerHTML = '<p class="aviso">Não consegui carregar: ' + esc(erro.message) + '. Recarregue a página.</p>';

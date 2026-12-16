@@ -41,6 +41,16 @@ def fila_em_temporario(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def conversa_de_agenda_limpa():
+    """Estado do agendamento não vaza de um teste para o outro."""
+    import reunioes
+
+    reunioes._ESTADO.clear()
+    yield
+    reunioes._ESTADO.clear()
+
+
+@pytest.fixture(autouse=True)
 def arquivo_de_estado_temporario(tmp_path, monkeypatch):
     """O estado do WhatsApp não pode cair no arquivo de produção."""
     import app as app_module

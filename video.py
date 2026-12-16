@@ -97,6 +97,19 @@ def _cena(kicker: str, texto: str, rodape: str, estilo: int = 0, semente: int = 
     return saida.getvalue()
 
 
+def montar_replica(dados: dict, destino: Path, voz: bool = True, estilo: int = 0, edicao: int = 1) -> Path:
+    """Réplica: salve pelo nome, a crítica repetida, o documento e a fonte."""
+    cenas = [
+        (series.saudacao(series.dados("replica")["horario"]), f"Aqui é o Pracinha. {dados.get('salve') or ''}"),
+        (series.dados("replica")["kicker"], dados.get("pergunta") or ""),
+        ("O documento", dados.get("fato") or ""),
+        ("A fonte", dados.get("fonte") or ""),
+        ("Sua vez", dados.get("convite") or ""),
+        ("Próxima edição", series.pedido_de_voto(edicao)),
+    ]
+    return _gravar_cenas(cenas, destino, voz, estilo, series.bordao("replica"), "replica")
+
+
 async def _voz(texto: str, destino: Path) -> bool:
     try:
         import edge_tts
@@ -129,8 +142,8 @@ def _curto(texto: str, limite: int = 100) -> str:
 
 
 def _gancho(pronto: dict) -> str:
-    """A primeira cena é o dedo no scroll: pergunta curta e seca."""
-    pergunta = " ".join((pronto.get("pergunta") or "").split())
+    """A primeira cena é o dedo no scroll: assunto curto e seco."""
+    pergunta = " ".join((pronto.get("gancho") or pronto.get("pergunta") or "").split())
     for marca in ("?", "."):
         if marca in pergunta:
             pergunta = pergunta.split(marca)[0] + marca
@@ -139,13 +152,19 @@ def _gancho(pronto: dict) -> str:
 
 
 def roteiro(
-    pronto: dict, edicao: int = 1, kicker: str = "A questão do dia", bordao: str = "", final: bool = False
+    pronto: dict,
+    edicao: int = 1,
+    kicker: str = "A questão do dia",
+    bordao: str = "",
+    final: bool = False,
+    serie: str = "",
 ) -> list[tuple[str, str]]:
     pergunta = pronto.get("pergunta") or ""
     fato = pronto.get("fato") or ""
     dica = pronto.get("dica") or ""
+    abertura = series.saudacao(series.dados(serie)["horario"] if serie else "")
     return [
-        ("Olha isso", _gancho(pronto)),
+        (abertura, f"Aqui é o Pracinha. {_gancho(pronto)}"),
         (f"{kicker} · episódio {edicao}", _curto(pergunta)),
         ("O caso", _curto(fato or pergunta)),
         ("O que muda pra você", _curto(dica or pergunta)),
@@ -175,14 +194,17 @@ def montar(
     vinheta_serie: str = "",
     final: bool = False,
 ) -> Path:
-    cenas = roteiro(pronto, edicao, kicker, bordao, final)
+    cenas = roteiro(pronto, edicao, kicker, bordao, final, vinheta_serie)
     return _gravar_cenas(cenas, destino, voz, estilo, bordao, vinheta_serie)
 
 
 def montar_piloto(serie: str, destino: Path, voz: bool = True, estilo: int = 0) -> Path:
     """Episódio piloto: apresenta a série antes de começar a história."""
     piloto = series.piloto(serie)
-    cenas = [("Série nova", piloto["titulo"])] + [(series.dados(serie)["kicker"], linha) for linha in piloto["linhas"]]
+    abertura = series.saudacao(series.dados(serie)["horario"])
+    cenas = [(abertura, f"Aqui é o Pracinha. Série nova: {piloto['titulo']}")] + [
+        (series.dados(serie)["kicker"], linha) for linha in piloto["linhas"]
+    ]
     return _gravar_cenas(cenas, destino, voz, estilo, series.bordao(serie), serie)
 
 
