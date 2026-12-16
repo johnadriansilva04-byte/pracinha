@@ -457,3 +457,29 @@ def test_o_painel_nao_bota_a_senha_na_url():
     assert "?chave=" not in fonte
     assert "X-Painel-Chave" in fonte
     assert "history.replaceState" in fonte
+
+
+def test_a_documentacao_do_site_fica_fechada(client):
+    assert client.get("/docs").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
+
+
+def test_as_respostas_levam_cabecalhos_de_seguranca(client):
+    r = client.get("/healthz")
+    assert r.headers["X-Content-Type-Options"] == "nosniff"
+    assert r.headers["X-Frame-Options"] == "DENY"
+    assert r.headers["Referrer-Policy"] == "no-referrer"
+
+
+def test_whatsapp_fecha_quando_falta_app_secret(client, monkeypatch):
+    monkeypatch.delenv("APP_SECRET", raising=False)
+    assert client.post("/whatsapp", json={"entry": []}).status_code == 503
+
+
+def test_corpo_gigante_e_recusado_antes_de_processar(client):
+    resposta = client.post(
+        "/whatsapp",
+        content=b"x" * 10,
+        headers={"Content-Length": str(5 * 1024 * 1024), "X-Hub-Signature-256": "sha256=x"},
+    )
+    assert resposta.status_code == 413

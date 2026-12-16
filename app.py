@@ -114,7 +114,43 @@ async def lifespan(_: FastAPI):
     await _http.aclose()
 
 
-app = FastAPI(lifespan=lifespan)
+def _documentacao_aberta() -> bool:
+    """A planta da casa só aparece em desenvolvimento, nunca no site público."""
+    return (os.environ.get("DOCS_ABERTOS") or "").strip() == "1"
+
+
+app = FastAPI(
+    lifespan=lifespan,
+    docs_url="/docs" if _documentacao_aberta() else None,
+    redoc_url="/redoc" if _documentacao_aberta() else None,
+    openapi_url="/openapi.json" if _documentacao_aberta() else None,
+)
+
+
+LIMITE_CORPO = 2 * 1024 * 1024
+ROTAS_DE_ARQUIVO = ("/painel/videos", "/painel/posts/imagem")
+
+
+@app.middleware("http")
+async def _corpo_pequeno(request: Request, call_next):
+    """Webhook não precisa de corpo grande: acima de 2 MB nem entra no processamento."""
+    if request.method in {"POST", "PUT", "PATCH"} and not request.url.path.startswith(ROTAS_DE_ARQUIVO):
+        tamanho = int(request.headers.get("content-length") or 0)
+        if tamanho > LIMITE_CORPO:
+            return Response("corpo grande demais", status_code=413)
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def _cabecalhos_de_seguranca(request: Request, call_next):
+    resposta = await call_next(request)
+    resposta.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resposta.headers.setdefault("X-Frame-Options", "DENY")
+    resposta.headers.setdefault("Referrer-Policy", "no-referrer")
+    resposta.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    if request.url.scheme == "https":
+        resposta.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return resposta
 
 
 def _access_token() -> str:
@@ -2017,10 +2053,11 @@ async def whatsapp_webhook(request: Request) -> dict:
     """Resposta do criador no WhatsApp: alimenta o protocolo de presença."""
     corpo = await request.body()
     segredo = (os.environ.get("APP_SECRET") or "").strip()
-    if segredo:
-        assinatura = request.headers.get("x-hub-signature-256") or ""
-        if not _assinatura_valida(corpo, assinatura, segredo):
-            raise HTTPException(status_code=403, detail="assinatura invalida")
+    if not segredo:
+        raise HTTPException(status_code=503, detail="APP_SECRET não configurado")
+    assinatura = request.headers.get("x-hub-signature-256") or ""
+    if not _assinatura_valida(corpo, assinatura, segredo):
+        raise HTTPException(status_code=403, detail="assinatura invalida")
     try:
         dados = json.loads(corpo or b"{}")
     except Exception:
