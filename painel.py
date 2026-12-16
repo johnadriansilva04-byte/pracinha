@@ -79,7 +79,7 @@ def vitrine_do_painel() -> dict:
 
     publicados = posts.publicados()
     na_fila = posts.fila()
-    meta = int(os.environ.get("EPISODIOS_POR_SERIE") or 10)
+    meta = int(os.environ.get("EPISODIOS_POR_SERIE") or getattr(series, "EPISODIOS", 10) or 10)
     esteira = {c["serie"]: c for c in lotes.resumo()["por_serie"]}
     por_serie = []
     for posicao, nome in enumerate(series.ORDEM, 1):
