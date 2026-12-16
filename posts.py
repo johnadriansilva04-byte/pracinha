@@ -185,16 +185,29 @@ def fila() -> list[dict]:
     )
 
 
+def _instante(texto: str, fuso) -> datetime | None:
+    """Horário gravado pode vir com outro fuso: comparar como texto erra a conta."""
+    try:
+        quando = datetime.fromisoformat(str(texto))
+    except ValueError:
+        return None
+    return quando.replace(tzinfo=fuso) if quando.tzinfo is None else quando.astimezone(fuso)
+
+
 def pendentes(agora: datetime | None = None) -> list[dict]:
     base = agora or _agora()
-    limite = base.isoformat(timespec="seconds")
-    prontos = [i for i in fila() if i.get("quando") and i["quando"] <= limite]
+    fuso = base.tzinfo
+    prontos = []
+    for item in fila():
+        instante = _instante(item.get("quando") or "", fuso) if item.get("quando") else None
+        if instante and instante <= base:
+            prontos.append(item)
     travados = base - timedelta(minutes=15)
     for item in _ler():
         if item.get("status") != "publicando":
             continue
-        reservado = item.get("reservado_em") or ""
-        if reservado and reservado <= travados.isoformat(timespec="seconds"):
+        reservado = _instante(item.get("reservado_em") or "", fuso) if item.get("reservado_em") else None
+        if reservado and reservado <= travados:
             prontos.append(item)
     return prontos
 
@@ -244,6 +257,9 @@ def agendar(imagem: str, legenda: str, quando: str | None = None, serie: str = "
 
 def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> dict:
     legenda = _com_rodape(legenda, serie)
+    if quando:
+        instante = _instante(quando, _agora().tzinfo)
+        quando = instante.isoformat(timespec="seconds") if instante else quando
     try:
         import autonomia
 
