@@ -14,7 +14,7 @@ def test_sem_nada_configurado_tudo_e_problema(monkeypatch):
 
 def test_segredo_curto_e_apontado(monkeypatch):
     monkeypatch.setenv("POSTS_SEGREDO", "curta")
-    assert any("menos de 16" in p for p in guarda.problemas())
+    assert any("menos de 8" in p for p in guarda.problemas())
 
 
 def test_tudo_configurado_fica_limpo(monkeypatch):

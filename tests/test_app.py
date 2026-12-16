@@ -416,3 +416,22 @@ def test_upload_de_imagem_recusa_o_que_nao_e_imagem(client):
         files={"arquivo": ("nota.txt", b"x", "text/plain")},
     )
     assert resposta.status_code == 415
+
+
+def test_painel_aceita_a_chave_no_cabecalho(client):
+    resposta = client.get("/painel/dados?tipo=posts", headers={"X-Painel-Chave": "tok"})
+    assert resposta.status_code == 200
+
+
+def test_painel_recusa_chave_errada_no_cabecalho(client):
+    resposta = client.get("/painel/dados?tipo=posts", headers={"X-Painel-Chave": "errada"})
+    assert resposta.status_code == 403
+
+
+def test_o_painel_nao_bota_a_senha_na_url():
+    import painel
+
+    fonte = painel.HTML if hasattr(painel, "HTML") else painel.pagina()
+    assert "?chave=" not in fonte
+    assert "X-Painel-Chave" in fonte
+    assert "history.replaceState" in fonte

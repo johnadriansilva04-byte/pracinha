@@ -6,7 +6,12 @@ matemática, terça filosofia, quarta história, quinta direito, sexta ciência,
 sábado arte, domingo música.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+FUSO = ZoneInfo("America/Sao_Paulo")
+# O fio do dia só fecha de madrugada: 00:00 e 02:00 ainda são o dia que começou às 7h.
+CORTE = 3
 
 # Horas fixas, de duas em duas, atravessando a madrugada: 7 da manhã abre,
 # meia-noite e 2 da manhã fecham o fio do mesmo dia.
@@ -77,8 +82,18 @@ FUNIL = (
 )
 
 
+def agora() -> datetime:
+    return datetime.now(FUSO)
+
+
 def _dia(dia: date | None = None) -> date:
-    return dia or date.today()
+    """O dia do arco, no fuso de Brasília, com a madrugada ainda pertencendo ao dia anterior."""
+    if dia:
+        return dia
+    momento = agora()
+    if momento.hour < CORTE:
+        return momento.date() - timedelta(days=1)
+    return momento.date()
 
 
 def area_do_dia(dia: date | None = None) -> tuple[str, tuple[str, ...]]:

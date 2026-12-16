@@ -1250,9 +1250,12 @@ def _cookie_valido(valor: str) -> bool:
 
 
 def _autorizado(request: Request) -> bool:
-    if _chave_ok(request.query_params.get("chave") or ""):
+    """Cookie assinado, cabeçalho da sessão ou a chave na URL (só no primeiro acesso)."""
+    if _cookie_valido(request.cookies.get(COOKIE_PAINEL, "")):
         return True
-    return _cookie_valido(request.cookies.get(COOKIE_PAINEL, ""))
+    if _chave_ok(request.headers.get("X-Painel-Chave") or ""):
+        return True
+    return _chave_ok(request.query_params.get("chave") or "")
 
 
 def _entrar_de_vez(resposta: Response, seguro: bool = True) -> Response:

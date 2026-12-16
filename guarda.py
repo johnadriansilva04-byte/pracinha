@@ -6,6 +6,7 @@ O princípio é um só: sem segredo configurado, a porta fecha. Nunca abre.
 import os
 
 MINIMO = 16
+CURTO = 8
 MINIMO_FORTE = 32
 
 PORTAS = {
@@ -38,8 +39,8 @@ def problemas() -> list[str]:
         valor = _valor(nome)
         if not valor:
             achados.append(f"{nome} não configurado: {papel} fica fechado até você definir")
-        elif len(valor) < MINIMO:
-            achados.append(f"{nome} tem menos de {MINIMO} caracteres: {papel}")
+        elif len(valor) < CURTO:
+            achados.append(f"{nome} tem menos de {CURTO} caracteres: {papel}")
     if not senha_painel():
         achados.append("nenhuma senha de painel: o painel e o botão de emergência ficam bloqueados")
     if _valor("APP_SECRET") and len(_valor("APP_SECRET")) < MINIMO_FORTE:
@@ -53,7 +54,10 @@ def avisos() -> list[str]:
     for nome, papel in AVISOS.items():
         if not _valor(nome):
             achados.append(f"{nome} vazio: {papel}")
-    if not _valor("PAINEL_SENHA") and _valor("META_VERIFY_TOKEN"):
+    senha = _valor("PAINEL_SENHA")
+    if senha and len(senha) < MINIMO:
+        achados.append("PAINEL_SENHA com menos de 16 caracteres: dá para adivinhar, aumente quando puder")
+    if not senha and _valor("META_VERIFY_TOKEN"):
         achados.append("a senha do painel está usando o META_VERIFY_TOKEN: defina PAINEL_SENHA própria")
     return achados
 

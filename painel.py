@@ -464,6 +464,14 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
 <footer>Pracinha · dados do próprio bot</footer>
 <script>
 const chave = new URLSearchParams(location.search).get('chave') || '';
+if (chave) history.replaceState(null, '', location.pathname + location.hash);
+
+function pedir(caminho, opcoes) {
+  const o = Object.assign({}, opcoes || {});
+  o.headers = Object.assign({}, o.headers || {});
+  if (chave) o.headers['X-Painel-Chave'] = chave;
+  return fetch(caminho, o);
+}
 const tela = document.getElementById('tela');
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hora = (iso) => iso ? String(iso).slice(11,16) : '';
@@ -472,8 +480,8 @@ const num = (v) => (v === null || v === undefined) ? '—' : v;
 const reais = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
 
 async function dados(tipo, extra) {
-  const p = new URLSearchParams(Object.assign({ chave, tipo }, extra || {}));
-  const r = await fetch('/painel/dados?' + p.toString());
+  const p = new URLSearchParams(Object.assign({ tipo }, extra || {}));
+  const r = await pedir('/painel/dados?' + p.toString());
   if (!r.ok) throw new Error('falha ao carregar');
   return r.json();
 }
@@ -572,7 +580,7 @@ async function telaResumo() {
   ligarItens(tela);
   document.getElementById('ver-manual').onclick = async function () {
     this.disabled = true;
-    const r = await fetch('/painel/link-do-manual?chave=' + encodeURIComponent(chave));
+    const r = await pedir('/painel/link-do-manual');
     const j = await r.json();
     this.disabled = false;
     if (j.link) window.open(j.link, '_blank', 'noopener');
@@ -580,7 +588,7 @@ async function telaResumo() {
   document.getElementById('testar-aviso').onclick = async function () {
     this.disabled = true;
     this.textContent = 'mandando…';
-    const r = await fetch('/painel/testar-alerta?chave=' + encodeURIComponent(chave), { method: 'POST' });
+    const r = await pedir('/painel/testar-alerta', { method: 'POST' });
     const j = await r.json();
     this.disabled = false;
     this.textContent = j.ok ? 'enviado' : 'sem canal';
@@ -633,7 +641,7 @@ async function telaChamados() {
   tela.querySelectorAll('button[data-contato]').forEach(function (b) {
     b.onclick = async function () {
       b.disabled = true;
-      await fetch('/painel/chamado?chave=' + encodeURIComponent(chave), {
+      await pedir('/painel/chamado', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contato: b.dataset.contato, plataforma: b.dataset.plataforma })
       });
@@ -678,7 +686,7 @@ async function telaConversa(pessoa) {
     document.getElementById('atender').onclick = async function () {
       this.disabled = true;
       this.textContent = 'marcando…';
-      await fetch('/painel/atender?chave=' + encodeURIComponent(chave), {
+      await pedir('/painel/atender', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pessoa: pessoa })
@@ -699,7 +707,7 @@ async function telaConversa(pessoa) {
     status.textContent = 'enviando…';
     this.disabled = true;
     try {
-      const r = await fetch('/painel/responder?chave=' + encodeURIComponent(chave), {
+      const r = await pedir('/painel/responder', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pessoa: pessoa, texto: texto })
@@ -803,13 +811,13 @@ async function telaPosts() {
         status.textContent = 'subindo a foto…';
         const fd = new FormData();
         fd.append('arquivo', arquivo);
-        const up = await fetch('/painel/posts/imagem?chave=' + encodeURIComponent(chave), { method: 'POST', body: fd });
+        const up = await pedir('/painel/posts/imagem', { method: 'POST', body: fd });
         const uj = await up.json();
         if (!uj.ok) { status.textContent = uj.detail || uj.erro || 'falha no upload'; botao.disabled = false; return; }
         imagem = uj.url;
       }
       status.textContent = 'jogando na fila…';
-      const r = await fetch('/painel/posts?chave=' + encodeURIComponent(chave), {
+      const r = await pedir('/painel/posts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ imagem: imagem, legenda: legenda, quando: quando || null })
       });
@@ -825,9 +833,9 @@ async function telaPosts() {
       b.disabled = true;
       b.textContent = 'montando…';
       try {
-        const url = '/painel/questao?chave=' + encodeURIComponent(chave) + '&serie=' + encodeURIComponent(b.dataset.serie) +
+        const url = '/painel/questao?serie=' + encodeURIComponent(b.dataset.serie) +
           (b.dataset.video === '1' ? '&video=1' : '');
-        const r = await fetch(url, { method: 'POST' });
+        const r = await pedir(url, { method: 'POST' });
         const j = await r.json();
         if (!j.ok) { status.textContent = j.erro || 'não deu pra montar'; b.disabled = false; b.textContent = rotulo; return; }
         status.textContent = j.recado || 'entrou na fila';
@@ -844,7 +852,7 @@ async function telaPosts() {
       b.disabled = true;
       b.textContent = 'montando…';
       try {
-        const r = await fetch('/painel/temporada?chave=' + encodeURIComponent(chave) + '&serie=' + encodeURIComponent(b.dataset.serie), { method: 'POST' });
+        const r = await pedir('/painel/temporada?serie=' + encodeURIComponent(b.dataset.serie), { method: 'POST' });
         const j = await r.json();
         status.textContent = j.ok ? (j.recado || 'temporada na fila') : (j.erro || 'não deu');
         if (j.ok) setTimeout(function () { desenhar(); }, 120000);
@@ -856,7 +864,7 @@ async function telaPosts() {
   tela.querySelectorAll('.acao').forEach(function (b) {
     b.onclick = async function () {
       this.disabled = true;
-      await fetch('/painel/posts/acao?chave=' + encodeURIComponent(chave), {
+      await pedir('/painel/posts/acao', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: this.dataset.id, acao: this.dataset.acao })
       });
@@ -928,7 +936,7 @@ async function telaCentral() {
     replica.disabled = true;
     document.getElementById('cmd-replica-status').textContent = 'gravando…';
     try {
-      const r = await fetch('/painel/replica?chave=' + encodeURIComponent(chave), { method: 'POST' });
+      const r = await pedir('/painel/replica', { method: 'POST' });
       const j = await r.json();
       document.getElementById('cmd-replica-status').textContent = j.ok ? ('na fila: ' + String(j.quando).slice(0, 16)) : (j.erro || 'não deu');
       if (j.ok) setTimeout(desenhar, 1200);
@@ -938,7 +946,7 @@ async function telaCentral() {
     replica.disabled = false;
   };
   document.getElementById('cmd-pausar').onclick = async function () {
-    await fetch('/painel/pausar?chave=' + encodeURIComponent(chave), { method: 'POST' });
+    await pedir('/painel/pausar', { method: 'POST' });
     desenhar();
   };
   document.getElementById('cmd-saude').onclick = async function () {
@@ -954,7 +962,7 @@ async function telaCentral() {
     if (!texto) { st1.textContent = 'escreve a orientação primeiro'; return; }
     this.disabled = true;
     try {
-      const r = await fetch('/painel/orientar?chave=' + encodeURIComponent(chave), {
+      const r = await pedir('/painel/orientar', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: texto })
       });
       const j = await r.json();
@@ -1013,7 +1021,7 @@ async function telaAgenda() {
 
   const st = document.getElementById('agenda-status');
   const enviar = async function (corpo) {
-    const r = await fetch('/painel/agenda?chave=' + encodeURIComponent(chave), {
+    const r = await pedir('/painel/agenda', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo)
     });
     const j = await r.json();
@@ -1099,7 +1107,7 @@ async function telaPresenca() {
 
   const st = document.getElementById('presenca-status');
   const enviar = async function (corpo) {
-    const r = await fetch('/painel/presenca?chave=' + encodeURIComponent(chave), {
+    const r = await pedir('/painel/presenca', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo)
     });
     const j = await r.json();
@@ -1211,7 +1219,7 @@ async function telaVideos() {
 
   document.getElementById('aud-salvar').onclick = async function () {
     const st = document.getElementById('aud-status');
-    const r = await fetch('/painel/audios?chave=' + encodeURIComponent(chave), {
+    const r = await pedir('/painel/audios', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         nome: document.getElementById('aud-nome').value,
@@ -1234,7 +1242,7 @@ async function telaVideos() {
     corpo.append('descricao', document.getElementById('vid-desc').value);
     corpo.append('tags', document.getElementById('vid-tags').value);
     st.textContent = 'subindo...';
-    const r = await fetch('/painel/videos?chave=' + encodeURIComponent(chave), { method: 'POST', body: corpo });
+    const r = await pedir('/painel/videos', { method: 'POST', body: corpo });
     const j = await r.json();
     st.textContent = j.ok ? 'subiu' : (j.erro || 'não deu');
     if (j.ok) setTimeout(desenhar, 900);
@@ -1264,7 +1272,7 @@ async function telaSimples() {
   document.getElementById('botao-solta').onclick = async function () {
     const corpo = { acao: solto ? 'recolher' : 'soltar' };
     if (!solto && !confirm('Soltar os cachorros agora? O sistema vai publicar que você está ausente.')) return;
-    const r = await fetch('/painel/simples?chave=' + encodeURIComponent(chave), {
+    const r = await pedir('/painel/simples', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo)
     });
     const j = await r.json();
@@ -1300,7 +1308,7 @@ async function telaEmergencia() {
 
   const st = document.getElementById('emerg-status');
   const enviar = async function (corpo) {
-    const r = await fetch('/painel/emergencia?chave=' + encodeURIComponent(chave), {
+    const r = await pedir('/painel/emergencia', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo)
     });
     const j = await r.json();
@@ -1361,7 +1369,7 @@ document.querySelectorAll('nav button').forEach(function (b) {
   b.onclick = function () { location.hash = b.dataset.aba; };
 });
 document.getElementById('pausar').onclick = async function () {
-  const r = await fetch('/painel/pausar?chave=' + encodeURIComponent(chave), { method: 'POST' });
+  const r = await pedir('/painel/pausar', { method: 'POST' });
   if (r.ok) desenhar();
 };
 window.addEventListener('hashchange', desenhar);

@@ -93,3 +93,21 @@ def test_o_prompt_do_slot_leva_a_area_e_a_tese():
     assert "Área de estudo de hoje" in texto
     assert "triagem burocrática" in texto
     assert "sem citar outra área" in texto
+
+
+def test_madrugada_ainda_e_o_arco_do_dia_anterior(monkeypatch):
+    import arco
+    from datetime import datetime
+
+    monkeypatch.setattr(arco, "agora", lambda: datetime(2026, 12, 16, 1, 30, tzinfo=arco.FUSO))
+    assert arco._dia().isoformat() == "2026-12-15"
+    assert arco.area_do_dia()[0] == "filosofia"
+
+
+def test_de_manha_o_arco_ja_e_do_dia_novo(monkeypatch):
+    import arco
+    from datetime import datetime
+
+    monkeypatch.setattr(arco, "agora", lambda: datetime(2026, 12, 16, 7, 5, tzinfo=arco.FUSO))
+    assert arco._dia().isoformat() == "2026-12-16"
+    assert arco.area_do_dia()[0] == "história"
