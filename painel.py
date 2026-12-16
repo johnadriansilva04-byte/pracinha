@@ -289,8 +289,8 @@ PAGINA = """<!doctype html>
 html,body{margin:0;background:var(--bg);color:var(--text)}
 body{font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
 /* A cara é do painel: fica enorme e apagada atrás de tudo, como marca do lugar. */
-body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.07;
-  background-repeat:no-repeat;background-position:center 12%;background-size:min(150vw,150vh) auto;
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.06;
+  background-repeat:no-repeat;background-position:center calc(100% + 6%);background-size:min(78vw,78vh) auto;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 440'%3E%3Cg fill='none' stroke='%2335d07f' stroke-width='10' stroke-linecap='round'%3E%3Crect x='10' y='10' width='400' height='310' rx='40'/%3E%3Crect x='150' y='320' width='120' height='60'/%3E%3Crect x='90' y='380' width='240' height='20' rx='10' fill='%2335d07f' stroke='none'/%3E%3Crect x='110' y='96' width='70' height='54' rx='14' fill='%2335d07f' stroke='none'/%3E%3Crect x='240' y='96' width='70' height='54' rx='14' fill='%2335d07f' stroke='none'/%3E%3Crect x='116' y='160' width='58' height='54' rx='10' fill='%2335d07f' stroke='none'/%3E%3Crect x='246' y='160' width='58' height='54' rx='10' fill='%2335d07f' stroke='none'/%3E%3Cpath d='M100 72 L180 96 M320 72 L240 96'/%3E%3Cpath d='M150 250 A60 60 0 0 0 270 250'/%3E%3C/g%3E%3C/svg%3E")}
 header,main{position:relative;z-index:1}
 a{color:var(--accent);text-decoration:none}
