@@ -1464,10 +1464,24 @@ async def _tique() -> None:
     for hora in comercial.HORARIOS:
         asyncio.create_task(_comercial(hora))
     asyncio.create_task(presenca.checar())
+    asyncio.create_task(_acordar_cortes())
     if emergencia.deve_publicar():
         asyncio.create_task(asyncio.to_thread(emergencia.publicar_agora))
         asyncio.create_task(_pedido_de_ajuda())
     await _processar_posts()
+
+
+async def _acordar_cortes() -> None:
+    """O motor de vídeo é outro serviço e só trabalha quando alguém chama."""
+    endereco = (os.environ.get("CORTES_URL") or "").strip().rstrip("/")
+    chave = (os.environ.get("CORTES_CHAVE") or os.environ.get("PAINEL_SENHA") or "").strip()
+    if not (endereco and chave):
+        return
+    try:
+        async with httpx.AsyncClient(timeout=150) as http:
+            await http.post(f"{endereco}/trabalhar", json={"chave": chave})
+    except Exception as exc:
+        print(f"[cortes] o motor não atendeu: {exc}", flush=True)
 
 
 async def _relogio_de_casa(intervalo: int = 300) -> None:

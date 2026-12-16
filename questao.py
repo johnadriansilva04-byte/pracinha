@@ -628,11 +628,12 @@ async def do_dia(
 async def _pedir_corte(pedido: dict) -> None:
     """Chama o serviço de corte, que vive em outro Render e tem memória para renderizar."""
     endereco = (os.environ.get("CORTES_URL") or "").strip().rstrip("/")
-    if not endereco:
+    chave = (os.environ.get("CORTES_CHAVE") or os.environ.get("PAINEL_SENHA") or "").strip()
+    if not (endereco and chave):
         return
     try:
         async with httpx.AsyncClient(timeout=10) as http:
-            await http.post(f"{endereco}/cortar", json={"id": pedido["id"]})
+            await http.post(f"{endereco}/cortar", json={"id": pedido["id"], "chave": chave})
     except Exception as exc:
         print(f"[cinema] serviço de corte não respondeu: {exc}", flush=True)
 

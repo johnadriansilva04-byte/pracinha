@@ -123,12 +123,14 @@ async def cortar(request: Request) -> dict:
     return resultado
 
 
+@app.get("/trabalhar")
 @app.post("/trabalhar")
 async def trabalhar(request: Request) -> dict:
     """Pega o pedido mais antigo da fila: serve para o cron acordar o serviço."""
     corpo = await request.body()
     dados = await request.json() if corpo else {}
-    if not _chave_ok(str(dados.get("chave") or "")):
+    chave = dados.get("chave") or request.query_params.get("chave") or request.headers.get("X-Cortes-Chave")
+    if not _chave_ok(str(chave or "")):
         raise HTTPException(status_code=403, detail="chave invalida")
     fila = cortes.pendentes()
     if not fila:
