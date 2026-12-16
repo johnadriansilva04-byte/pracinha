@@ -12,3 +12,11 @@ pesquisa.jsonl
 kit/*.pdf
 posts.jsonl
 publicados.jsonl
+caso/
+videos_saida/
+videos_entrada/
+audios.jsonl
+videos_autor.jsonl
+ausencia*.jsonl
+emergencia.json
+presenca.json

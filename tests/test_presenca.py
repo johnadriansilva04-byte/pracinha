@@ -31,7 +31,9 @@ def protocolo(monkeypatch, tmp_path):
 
 def test_verificacao_sai_pelo_whatsapp(protocolo):
     estado = asyncio.run(presenca.verificar(enviar=protocolo["enviar"]))
-    assert protocolo["enviados"] and "verificação periódica" in protocolo["enviados"][0]
+    assert protocolo["enviados"] and "Conferência semanal de presença" in protocolo["enviados"][0]
+    assert "Força Expedicionária Brasileira" in protocolo["enviados"][0]
+    assert "24 horas" in protocolo["enviados"][0]
     assert estado["estado"] == presenca.PENDENTE
     assert estado["historico"][0]["tipo"] == "envio"
 
@@ -52,18 +54,20 @@ def test_nao_registra_pedido_de_atencao(protocolo):
 
 
 def test_sem_resposta_recebe_lembrete(protocolo):
+    presenca.configurar(tentativas=3)
     asyncio.run(presenca.verificar(enviar=protocolo["enviar"]))
-    protocolo["relogio"]["agora"] += timedelta(hours=13)
+    protocolo["relogio"]["agora"] += timedelta(hours=25)
     estado = asyncio.run(presenca.lembrar(enviar=protocolo["enviar"]))
     assert estado["estado"] == presenca.SEM_RESPOSTA
     assert estado["ciclo"]["tentativas"] == 2
-    assert "Ainda não recebemos" in protocolo["enviados"][-1]
+    assert "Ainda não recebi sua resposta" in protocolo["enviados"][-1]
 
 
 def test_limite_de_tentativas_ativa_ausencia(protocolo):
+    presenca.configurar(tentativas=1)
     asyncio.run(presenca.verificar(enviar=protocolo["enviar"]))
     for _ in range(3):
-        protocolo["relogio"]["agora"] += timedelta(hours=13)
+        protocolo["relogio"]["agora"] += timedelta(hours=25)
         asyncio.run(presenca.lembrar(enviar=protocolo["enviar"]))
     estado = presenca.estado()
     assert estado["estado"] == presenca.AUSENTE
@@ -72,9 +76,10 @@ def test_limite_de_tentativas_ativa_ausencia(protocolo):
 
 
 def test_comunicado_separa_fato_de_hipotese(protocolo):
+    presenca.configurar(tentativas=1)
     asyncio.run(presenca.verificar(enviar=protocolo["enviar"]))
     for _ in range(3):
-        protocolo["relogio"]["agora"] += timedelta(hours=13)
+        protocolo["relogio"]["agora"] += timedelta(hours=25)
         asyncio.run(presenca.lembrar(enviar=protocolo["enviar"]))
     texto = presenca.estado()["aviso_publico"]["texto"]
     assert "O que está registrado" in texto
@@ -92,9 +97,10 @@ def test_numero_nao_autorizado_nao_encerra(protocolo):
 
 
 def test_retorno_pelo_whatsapp_preserva_historico(protocolo):
+    presenca.configurar(tentativas=1)
     asyncio.run(presenca.verificar(enviar=protocolo["enviar"]))
     for _ in range(3):
-        protocolo["relogio"]["agora"] += timedelta(hours=13)
+        protocolo["relogio"]["agora"] += timedelta(hours=25)
         asyncio.run(presenca.lembrar(enviar=protocolo["enviar"]))
     antes = len(presenca.estado()["historico"])
     resultado = presenca.registrar_resposta("sim, estou bem", "554899880030")
@@ -146,3 +152,23 @@ def test_encerrar_mantem_os_registros(protocolo):
     assert estado["estado"] == presenca.ENCERRADO
     assert any(h["tipo"] == "envio" for h in estado["historico"])
     assert asyncio.run(presenca.verificar(enviar=protocolo["enviar"])) is None
+
+
+def test_conferencia_comeca_na_data_marcada(protocolo):
+    presenca.configurar(inicio="2026-12-16T10:00:00-03:00")
+    assert presenca.devido() is False  # hoje é 15/12
+    protocolo["relogio"]["agora"] = datetime(2026, 12, 16, 10, 1, tzinfo=FUSO)
+    assert presenca.devido() is True
+
+
+def test_comunicado_cita_os_autos_quando_existem(protocolo, monkeypatch):
+    import caso
+
+    monkeypatch.setattr(caso, "resumo_publico", lambda: "O que está documentado no arquivo do autor:\n- teste")
+    presenca.configurar(tentativas=1)
+    asyncio.run(presenca.verificar(enviar=protocolo["enviar"]))
+    protocolo["relogio"]["agora"] += timedelta(hours=25)
+    asyncio.run(presenca.lembrar(enviar=protocolo["enviar"]))
+    texto = presenca.estado()["aviso_publico"]["texto"]
+    assert "arquivo do autor" in texto
+    assert "não prova prisão" in texto

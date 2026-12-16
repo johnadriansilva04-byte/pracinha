@@ -8,6 +8,9 @@ from pathlib import Path
 from openai import AsyncOpenAI
 
 import artigos
+import audios
+import autor
+import emergencia
 import identidade
 from acervo import buscar as buscar_acervo
 from acervo import como_contexto
@@ -168,6 +171,14 @@ async def generate_reply(
     if dossie:
         system = f"{system}\n\n{dossie}"
     system = f"{system}\n\n{identidade.bloco()}"
+    if emergencia.ativo():
+        system = f"{system}\n\nMODO EMERGÊNCIA ATIVO. Responda com este texto, sem enfeitar:\n{emergencia.texto_emergencia()}"
+    sons = audios.contexto(text)
+    if sons:
+        system = f"{system}\n\n{sons}"
+    gravados = autor.contexto(text)
+    if gravados:
+        system = f"{system}\n\n{gravados}"
     obra = artigos.contexto(text)
     if obra:
         system = f"{system}\n\n{obra}"

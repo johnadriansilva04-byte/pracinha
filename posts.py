@@ -222,6 +222,20 @@ def por_id(post_id: str) -> dict | None:
     return None
 
 
+def _com_rodape(legenda: str, serie: str) -> str:
+    """Depois do sumiço, toda publicação pede informação no fim."""
+    if serie in ("ausencia", "emergencia"):
+        return legenda
+    try:
+        import ausencia
+
+        if ausencia.ativa():
+            return f"{legenda}\n\n{ausencia.rodape()}"
+    except Exception:
+        pass
+    return legenda
+
+
 def agendar(imagem: str, legenda: str, quando: str | None = None, serie: str = "") -> dict:
     """Entra na fila. Sem horário, pega o próximo slot livre."""
     with _TRAVA:
@@ -229,6 +243,7 @@ def agendar(imagem: str, legenda: str, quando: str | None = None, serie: str = "
 
 
 def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> dict:
+    legenda = _com_rodape(legenda, serie)
     try:
         import autonomia
 

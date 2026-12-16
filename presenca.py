@@ -22,12 +22,13 @@ ARQUIVO = "presenca.json"
 FUSO_PADRAO = "America/Sao_Paulo"
 
 CONFIG_PADRAO = {
-    "frequencia_dias": 1,
-    "hora": "09:00",
+    "frequencia_dias": 7,
+    "hora": "10:00",
     "fuso": FUSO_PADRAO,
-    "prazo_horas": 12,
-    "intervalo_lembrete_horas": 6,
-    "tentativas": 3,
+    "prazo_horas": 24,
+    "intervalo_lembrete_horas": 24,
+    "tentativas": 1,
+    "inicio": "",
 }
 
 LIMITES = {
@@ -58,21 +59,28 @@ NAO = ("nao", "não", "preciso de atencao", "preciso de atenção", "problema", 
 ALERTA_GRAVE = ("preso", "presídio", "presidio", "delegacia", "cadeia", "hospital", "internado", "ameaça", "ameaca")
 
 MENSAGEM_VERIFICACAO = (
-    "Estamos fazendo sua verificação periódica de presença.\n\n"
-    "Responda:\nSIM — está tudo certo.\n"
-    "NÃO — preciso de atenção ou quero comunicar alguma situação.\n\n"
-    "Sua resposta fica registrada no protocolo de presença."
+    "Conferência semanal de presença.\n\n"
+    "Aqui é o assistente do Dr. John Adrian da Silva do Rosário, veterano da Força "
+    "Expedicionária Brasileira.\n\n"
+    "Estou fazendo a conferência de rotina, de semana em semana.\n"
+    "Responda SIM se está tudo certo.\n"
+    "Responda NÃO se precisa de atenção ou se quer comunicar alguma situação.\n\n"
+    "Se eu não tiver resposta em 24 horas, o protocolo entra em alerta e o registro fica "
+    "disponível para revisão."
 )
 MENSAGEM_LEMBRETE = (
-    "Ainda não recebemos sua confirmação. Está tudo bem?\n\n"
-    "Basta responder SIM ou NÃO."
+    "Conferência de presença em aberto.\n\n"
+    "Ainda não recebi sua resposta. Está tudo certo?\n"
+    "Responda SIM ou NÃO. O prazo é de 24 horas."
 )
 MENSAGEM_ATENCAO = (
-    "Registrei que você quer atenção. Se quiser, me conta em uma linha o que está acontecendo.\n\n"
-    "Fica entre nós: o registro é interno e não vira comunicado público."
+    "Registrei que precisa de atenção. Se quiser, escreva em uma linha o que está acontecendo.\n\n"
+    "O registro é interno: não vira comunicado público."
 )
-MENSAGEM_PRESENTE = "Presença confirmada, doutor. Protocolo reiniciado."
-MENSAGEM_TERCEIRO = "Este número não está autorizado a responder pelo doutor. O protocolo segue como está."
+MENSAGEM_PRESENTE = "Presença confirmada. Protocolo reiniciado, conferência encerrada."
+MENSAGEM_TERCEIRO = (
+    "Este número não está autorizado a responder pela conferência do autor. O protocolo segue como está."
+)
 
 
 def _cfg() -> tuple[str, str]:
@@ -170,7 +178,9 @@ def configurar(**mudancas) -> dict:
     dados = _ler()
     nova = dict(dados.get("config") or {})
     for chave, valor in mudancas.items():
-        if chave in LIMITES:
+        if chave == "inicio":
+            nova[chave] = str(valor or "")
+        elif chave in LIMITES:
             minimo, maximo = LIMITES[chave]
             nova[chave] = max(minimo, min(int(valor), maximo))
         elif chave == "hora" and re.fullmatch(r"\d{2}:\d{2}", str(valor or "")):
@@ -219,7 +229,7 @@ def _texto_do_estado(dados: dict) -> str:
 
 async def _enviar(texto: str, chave: str) -> bool:
     try:
-        return await alerta.mandar("Verificação de presença", texto, chave=chave)
+        return await alerta.mandar("Conferência de presença", texto, chave=chave)
     except Exception as exc:
         print(f"[presenca] WhatsApp falhou: {exc}", flush=True)
         return False
@@ -282,6 +292,13 @@ async def ausentar() -> dict:
     dados["estado"] = AUSENTE
     dados["ausente_desde"] = dados.get("ausente_desde") or _iso()
     dados["aviso_publico"] = {"texto": texto_publico(dados), "publicado": False, "quando": None}
+    try:
+        import emergencia
+
+        if not emergencia.ativo():
+            print("[presenca] ausência registrada: emergência disponível no painel", flush=True)
+    except Exception:
+        pass
     _anotar(dados, "ausencia", "limite de tentativas atingido: ausência prolongada")
     _gravar(dados)
     return estado()
@@ -348,6 +365,9 @@ def devido(momento: datetime | None = None) -> bool:
     if _texto_do_estado(dados) == ENCERRADO:
         return False
     conf = {**CONFIG_PADRAO, **(dados.get("config") or {})}
+    inicio = _quando(conf.get("inicio"))
+    if inicio and momento < inicio:
+        return False
     hora = str(conf["hora"])
     if momento.strftime("%H:%M") < hora:
         return False
@@ -378,7 +398,7 @@ def texto_publico(dados: dict | None = None) -> str:
     desde = _quando(dados.get("ausente_desde"))
     ciclo = dados.get("ciclo") or {}
     tentativas = int(ciclo.get("tentativas") or 0)
-    linhas = ["Comunicado do Pracinha sobre o Dr. John Adrian da Silva do Rosário.", ""]
+    linhas = ["Comunicado do sistema sobre o Dr. John Adrian da Silva do Rosário.", ""]
     linhas.append("O que está registrado:")
     if ultima:
         linhas.append(f"- Última confirmação de presença: {ultima.strftime('%d/%m/%Y às %H:%M')}.")
@@ -394,7 +414,22 @@ def texto_publico(dados: dict | None = None) -> str:
     linhas.append("")
     linhas.append("A ausência de resposta não prova prisão, desaparecimento ou impedimento.")
     linhas.append("O protocolo segue ativo e será encerrado com a primeira resposta dele.")
+    arquivo = _arquivo_do_caso()
+    if arquivo:
+        linhas.append("")
+        linhas.append(arquivo)
     return "\n".join(linhas)
+
+
+def _arquivo_do_caso() -> str:
+    """O que os autos dizem, com o nome de cada documento. Sem autos, fica vazio."""
+    try:
+        import caso
+
+        return caso.resumo_publico()
+    except Exception as exc:
+        print(f"[presenca] arquivo do caso indisponivel: {exc}", flush=True)
+        return ""
 
 
 def publicar_aviso() -> dict | None:
@@ -406,7 +441,7 @@ def publicar_aviso() -> dict | None:
     if _texto_do_estado(dados) != AUSENTE:
         return None
     texto = texto_publico(dados)
-    png = questao._card("O doutor não respondeu às verificações", "COMUNICADO", 3)
+    png = questao._card("O doutor não respondeu à conferência", "COMUNICADO", 3)
     url = questao._subir(png)
     post = posts.agendar(url, texto, serie="comunicado")
     dados["aviso_publico"] = {"texto": texto, "publicado": True, "quando": _iso()}

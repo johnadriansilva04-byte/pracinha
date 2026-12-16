@@ -30,7 +30,7 @@ PADRAO = {
     "fim": "18:00",
     "preferidos": ["13:00", "14:00"],
     "duracao": 30,
-    "intervalo": 15,
+    "intervalo": 60,
     "bloqueios": [],
 }
 

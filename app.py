@@ -30,7 +30,11 @@ import conversas
 import contato
 import pagamento
 import autonomia
+import audios
+import ausencia
+import autor
 import comercial
+import emergencia
 import metodo
 import presenca
 import desafios
@@ -447,6 +451,9 @@ async def _publicar_post(item: dict) -> str:
             "caption": item.get("legenda", "")[:2200],
             "share_to_feed": "true",
         }
+        audio = audios.config_do_post(item.get("serie") or "")
+        if audio:
+            dados["audio_config"] = json.dumps(audio)
     else:
         dados = {"image_url": item["imagem"], "caption": item.get("legenda", "")[:2200]}
     criacao = await _http.post(f"{GRAPH_URL}/{conta}/media", headers=cabecalhos, data=dados)
@@ -762,6 +769,7 @@ async def _handle_message(event: dict, platform: str, send) -> None:
 
     print(f"[{platform}] {sender}: {text}", flush=True)
     await conversas.anotar(platform, sender, "entrada", text)
+    ausencia.anotar_mensagem(text, str(sender), canal=platform)
 
     resposta_story = bool(((message.get("reply_to") or {}).get("story")))
 
@@ -1005,6 +1013,8 @@ async def _handle_comment(value: dict) -> None:
     if not text or not value.get("id"):
         return
     votos.registrar(text)
+    if presenca.estado()["estado"] == presenca.AUSENTE or emergencia.ativo():
+        ausencia.anotar_comentario(text, str(value.get("from", {}).get("username") or "anônimo"))
     if desafios.pediu_citacao(text) or desafios.contestou(text):
         desafios.registrar(str(value.get("from", {}).get("username") or "anônimo"), text)
     escolhido = palavras.fluxo(text, comentario=True)
@@ -1327,11 +1337,34 @@ async def tique_posts(request: Request) -> dict:
     for hora in comercial.HORARIOS:
         asyncio.create_task(_comercial(hora))
     asyncio.create_task(presenca.checar())
+    if emergencia.deve_publicar():
+        asyncio.create_task(asyncio.to_thread(emergencia.publicar_agora))
+        asyncio.create_task(_pedido_de_ajuda())
     await _processar_posts()
     return {"ok": True, "pendentes": len(posts.pendentes())}
 
 
+async def _pedido_de_ajuda() -> None:
+    """Publica o pedido de informação quando a ausência está ativa."""
+    if presenca.estado()["estado"] != presenca.AUSENTE and not emergencia.ativo():
+        return
+    await asyncio.to_thread(_postar_pedido)
+
+
+def _postar_pedido() -> None:
+    import posts
+    import questao
+
+    png = questao._card("Quem falou com o doutor?", "PEDIDO DE INFORMAÇÃO", 2)
+    url = questao._subir(png)
+    posts.agendar(url, ausencia.pedido_de_ajuda(), serie="ausencia")
+
+
 _GERANDO: set[str] = set()
+
+emergencia.registrar_reset("gerações em curso", _GERANDO.clear)
+emergencia.registrar_reset("mensagens já vistas", _seen_mids.clear)
+emergencia.registrar_reset("conversas de agenda", reunioes._ESTADO.clear)
 
 
 async def _questao_do_dia(serie: str = "questao", hora: str | None = None) -> None:
@@ -1550,6 +1583,139 @@ async def painel_upload_imagem(request: Request, arquivo: UploadFile) -> dict:
     return {"ok": True, "url": url}
 
 
+@app.api_route("/painel/videos", methods=["GET", "POST"])
+async def painel_videos(request: Request) -> dict:
+    """Acervo do autor: ele sobe o vídeo pelo celular e os agentes leem depois."""
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    if request.method == "POST":
+        formulario = await request.form()
+        arquivo = formulario.get("video")
+        if arquivo is None or not hasattr(arquivo, "read"):
+            return {"ok": False, "erro": "manda o arquivo no campo video"}
+        conteudo = await arquivo.read()
+        pasta = Path("videos_entrada")
+        pasta.mkdir(exist_ok=True)
+        destino = pasta / (getattr(arquivo, "filename", "") or "video.mp4")
+        destino.write_bytes(conteudo)
+        item = await asyncio.to_thread(
+            autor.enviar, str(destino), formulario.get("titulo") or "",
+            formulario.get("descricao") or "", formulario.get("tags") or "",
+            formulario.get("gravado_em") or "",
+        )
+        destino.unlink(missing_ok=True)
+        return {"ok": True, "video": item}
+    return {"ok": True, "videos": await asyncio.to_thread(autor.listar)}
+
+
+@app.api_route("/painel/audios", methods=["GET", "POST"])
+async def painel_audios(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    if request.method == "POST":
+        dados = await request.json()
+        if not (dados.get("nome") or "").strip():
+            return {"ok": False, "erro": "o áudio precisa de um nome"}
+        item = await asyncio.to_thread(
+            audios.salvar, dados["nome"], dados.get("link") or "", dados.get("audio_id") or "",
+            dados.get("tags") or "", dados.get("nota") or "", dados.get("usar_em") or "",
+        )
+        return {"ok": True, "audio": item}
+    return {"ok": True, "audios": await asyncio.to_thread(audios.listar)}
+
+
+@app.api_route("/painel/simples", methods=["POST"])
+async def painel_simples(request: Request) -> dict:
+    """O botão de verdade: solta ou recolhe os cachorros, sem mexer em código."""
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    dados = await request.json()
+    acao = (dados.get("acao") or "").strip()
+    if acao == "soltar":
+        await presenca.ausentar()
+        await asyncio.to_thread(emergencia.ativar, "botão do painel")
+        await asyncio.to_thread(emergencia.publicar_agora)
+        await asyncio.to_thread(_postar_pedido)
+        return {"ok": True, "estado": "ausente"}
+    if acao == "recolher":
+        await asyncio.to_thread(emergencia.desativar)
+        await asyncio.to_thread(presenca.retomar)
+        return {"ok": True, "estado": "presente"}
+    return {"ok": False, "erro": "acao desconhecida"}
+
+
+@app.get("/manifest.webmanifest")
+async def manifest() -> Response:
+    corpo = {
+        "name": "Painel do Pracinha",
+        "short_name": "Pracinha",
+        "start_url": "/painel",
+        "display": "standalone",
+        "background_color": "#080c0d",
+        "theme_color": "#080c0d",
+        "icons": [
+            {"src": "/icone-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "/icone-512.png", "sizes": "512x512", "type": "image/png"},
+        ],
+    }
+    return Response(json.dumps(corpo), media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+async def service_worker() -> Response:
+    """Deixa o painel abrir mesmo com o servidor acordando."""
+    corpo = (
+        "const CACHE='pracinha-v1';"
+        "self.addEventListener('install',e=>self.skipWaiting());"
+        "self.addEventListener('activate',e=>self.clients.claim());"
+        "self.addEventListener('fetch',e=>{"
+        "if(e.request.method!=='GET')return;"
+        "e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));"
+        "});"
+    )
+    return Response(corpo, media_type="application/javascript")
+
+
+@app.get("/icone-{tamanho}.png")
+async def icone(tamanho: int) -> Response:
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw
+
+    lado = 512 if tamanho >= 512 else 192
+    imagem = Image.new("RGB", (lado, lado), "#080c0d")
+    desenho = ImageDraw.Draw(imagem)
+    margem = lado // 8
+    desenho.rectangle([margem, margem, lado - margem, lado - margem], outline="#35d07f", width=max(4, lado // 40))
+    desenho.rectangle([lado // 3, lado // 3, lado // 3 + lado // 6, lado - margem], fill="#35d07f")
+    buffer = BytesIO()
+    imagem.save(buffer, format="PNG")
+    return Response(buffer.getvalue(), media_type="image/png")
+
+
+@app.api_route("/painel/emergencia", methods=["GET", "POST"])
+async def painel_emergencia(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    if request.method == "POST":
+        dados = await request.json()
+        acao = (dados.get("acao") or "").strip()
+        if acao == "ativar":
+            await asyncio.to_thread(emergencia.ativar, dados.get("motivo") or "")
+            await asyncio.to_thread(emergencia.publicar_agora)
+        elif acao == "desativar":
+            await asyncio.to_thread(emergencia.desativar)
+        elif acao == "publicar":
+            await asyncio.to_thread(emergencia.publicar_agora)
+        elif acao == "testar":
+            return {"ok": True, **await asyncio.to_thread(emergencia.diagnostico)}
+        elif acao == "reiniciar":
+            return {"ok": True, **await asyncio.to_thread(emergencia.reiniciar)}
+        else:
+            return {"ok": False, "erro": "acao desconhecida"}
+    return {"ok": True, **await asyncio.to_thread(emergencia.estado)}
+
+
 @app.api_route("/painel/presenca", methods=["GET", "POST"])
 async def painel_presenca(request: Request) -> dict:
     if not _autorizado(request):
@@ -1610,8 +1776,15 @@ async def painel_dados(request: Request) -> dict:
         return await central()
     if tipo == "agenda":
         return await agenda_do_autor()
+    if tipo == "emergencia":
+        return await asyncio.to_thread(emergencia.estado)
     if tipo == "presenca":
-        return await asyncio.to_thread(presenca.estado)
+        return {**await asyncio.to_thread(presenca.estado), **await asyncio.to_thread(ausencia.resumo)}
+    if tipo == "videos":
+        return {"videos": await asyncio.to_thread(autor.listar),
+                "audios": await asyncio.to_thread(audios.listar)}
+    if tipo == "ausencia":
+        return await asyncio.to_thread(ausencia.resumo)
     if tipo == "desafios":
         return {"desafios": await asyncio.to_thread(desafios.resumo)}
     if tipo == "posts":

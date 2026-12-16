@@ -1,0 +1,65 @@
+"""Ausência: pedido de ajuda, rodapé em toda publicação e arquivo que não perde nada."""
+
+import pytest
+
+import ausencia
+
+
+@pytest.fixture
+def arquivo(monkeypatch, tmp_path):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    monkeypatch.setattr(ausencia, "ARQUIVO", str(tmp_path / "relatos.jsonl"))
+    monkeypatch.setattr(ausencia, "ARQUIVO_EVENTOS", str(tmp_path / "eventos.jsonl"))
+    monkeypatch.setattr(ausencia, "ativa", lambda: True)
+    return tmp_path
+
+
+def test_pedido_de_ajuda_pede_informacao():
+    texto = ausencia.pedido_de_ajuda()
+    assert "comenta aqui" in texto.lower()
+    assert "quando, onde e como" in texto
+
+
+def test_rodape_vai_em_toda_publicacao(arquivo):
+    assert "Comenta aqui se você sabe dele" in ausencia.rodape()
+
+    import posts
+
+    legenda = posts._com_rodape("conteúdo da série", "cinema")
+    assert legenda.endswith(ausencia.rodape())
+
+
+def test_aviso_de_emergencia_nao_recebe_rodape(arquivo):
+    import posts
+
+    texto = "aviso de emergência"
+    assert posts._com_rodape(texto, "emergencia") == texto
+
+
+def test_comentario_fica_arquivado_mesmo_sem_noticia(arquivo):
+    ausencia.anotar_comentario("força, doutor", "seguidor1")
+    eventos = ausencia.eventos()
+    assert eventos and eventos[0]["tipo"] == "comentario"
+    assert eventos[0]["texto"] == "força, doutor"
+
+
+def test_comentario_com_noticia_vira_relato(arquivo):
+    ausencia.anotar_comentario("falei com ele ontem no centro", "seguidor2")
+    relatos = ausencia.listar()
+    assert relatos and "ontem" in relatos[0]["relato"]
+    assert relatos[0]["ultima_vez"] == "ontem"
+
+
+def test_resumo_junta_relatos_e_arquivo(arquivo):
+    ausencia.anotar_mensagem("soube que ele está na delegacia", "123")
+    resumo = ausencia.resumo()
+    assert resumo["total"] >= 1
+    assert resumo["com_noticia"]
+    assert resumo["eventos"]
+
+
+def test_sem_ausencia_nada_e_arquivado(monkeypatch, tmp_path):
+    monkeypatch.setattr(ausencia, "ativa", lambda: False)
+    monkeypatch.setattr(ausencia, "ARQUIVO_EVENTOS", str(tmp_path / "e.jsonl"))
+    assert ausencia.anotar_comentario("oi", "x") is None

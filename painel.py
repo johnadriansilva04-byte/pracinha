@@ -248,6 +248,14 @@ input:focus{outline:none;border-color:var(--accent)}
 button{width:100%;margin-top:14px;background:var(--accent);border:none;color:#04120a;font:700 14px/1 ui-sans-serif;
 padding:13px;border-radius:10px;cursor:pointer}
 .erro{color:var(--danger);font-size:12px;margin:10px 0 0}
+@media (max-width:760px){
+  nav#abas button:not([data-aba="simples"]){display:none}
+  .so-pc{display:none}
+}
+.botao-grande{width:100%;padding:26px 18px;border-radius:20px;border:1px solid #f0616d;background:#1a0d10;
+  color:#ff6b77;font:700 20px/1.2 ui-sans-serif,system-ui;letter-spacing:-.01em}
+.botao-grande.calmo{border-color:#2f6b4d;background:#0c1613;color:#35d07f}
+.botao-grande small{display:block;font:400 12px/1.4 ui-sans-serif;color:#8ba19b;margin-top:8px}
 </style></head>
 <body><div class="entrar"><form class="cartao" method="post" action="/entrar">
 <h1>Painel do Pracinha</h1>
@@ -265,6 +273,10 @@ PAGINA = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080c0d">
 <title>Painel do Pracinha</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pracinha">
 <style>
 :root{
   color-scheme: dark;
@@ -408,6 +420,14 @@ h2:first-child{margin-top:4px}
   background-size:200% 100%;animation:pulso 1.2s infinite}
 @keyframes pulso{0%{background-position:0 0}100%{background-position:-200% 0}}
 footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34px}
+@media (max-width:760px){
+  nav#abas button:not([data-aba="simples"]){display:none}
+  .so-pc{display:none}
+}
+.botao-grande{width:100%;padding:26px 18px;border-radius:20px;border:1px solid #f0616d;background:#1a0d10;
+  color:#ff6b77;font:700 20px/1.2 ui-sans-serif,system-ui;letter-spacing:-.01em}
+.botao-grande.calmo{border-color:#2f6b4d;background:#0c1613;color:#35d07f}
+.botao-grande small{display:block;font:400 12px/1.4 ui-sans-serif;color:#8ba19b;margin-top:8px}
 </style>
 </head>
 <body>
@@ -423,7 +443,8 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
   </div>
   <div class="chips" id="chips"></div>
   <nav id="abas" role="tablist">
-    <button role="tab" data-aba="central" aria-selected="true">Comando</button>
+    <button role="tab" data-aba="simples" aria-selected="true">Botão</button>
+    <button role="tab" data-aba="central" aria-selected="false">Comando</button>
     <button role="tab" data-aba="resumo" aria-selected="false">Resumo</button>
     <button role="tab" data-aba="conversas" aria-selected="false">Conversas</button>
     <button role="tab" data-aba="chamados" aria-selected="false">Me responder</button>
@@ -431,7 +452,9 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
     <button role="tab" data-aba="laboratorio" aria-selected="false">Laboratório</button>
     <button role="tab" data-aba="posts" aria-selected="false">Posts</button>
     <button role="tab" data-aba="agenda" aria-selected="false">Agenda</button>
+    <button role="tab" data-aba="videos" aria-selected="false">Meus vídeos</button>
     <button role="tab" data-aba="presenca" aria-selected="false">Presença</button>
+    <button role="tab" data-aba="emergencia" aria-selected="false">Emergência</button>
   </nav>
 </header>
 <main id="tela"></main>
@@ -1022,6 +1045,18 @@ async function telaPresenca() {
       '<span class="lado">' + esc((h.quando || '').replace('T', ' ').slice(0, 16)) + '</span></div>';
   }).join('') || '<p class="vazio">Nenhum registro ainda.</p>';
 
+  const relatos = (p.relatos || []).map(function (r) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(r.autor || 'anônimo') + ' · ' + esc(r.canal || '') + '</span>' +
+      '<span class="previa">' + esc((r.relato || '').slice(0, 200)) + '</span></span>' +
+      '<span class="lado">' + esc((r.criado_em || '').replace('T', ' ').slice(0, 16)) + '</span></div>';
+  }).join('') || '<p class="vazio">Nenhum relato ainda.</p>';
+
+  const arquivo = (p.eventos || []).map(function (e) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(e.tipo) + ' · ' + esc(e.autor || '') + '</span>' +
+      '<span class="previa">' + esc((e.texto || '').slice(0, 160)) + '</span></span>' +
+      '<span class="lado">' + esc((e.criado_em || '').replace('T', ' ').slice(0, 16)) + '</span></div>';
+  }).join('') || '<p class="vazio">Nada arquivado ainda.</p>';
+
   const campo = function (id, rotulo, valor, tipo) {
     return '<label style="font-size:12px;color:var(--muted)">' + rotulo +
       ' <input id="' + id + '" type="' + (tipo || 'number') + '" value="' + esc(valor) + '" style="width:78px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px"></label>';
@@ -1050,7 +1085,9 @@ async function telaPresenca() {
     campo('pre-tentativas', 'tentativas', conf.tentativas) +
     '<button id="pre-salvar" type="button">salvar</button></div>' +
     '<p class="previa" style="margin:8px 0 0">Fuso: ' + esc(conf.fuso) + ' · o WhatsApp é o canal principal; o painel é a retaguarda.</p></div>' +
-    '<h2>Histórico</h2><div class="lista">' + hist + '</div>';
+    '<h2>Histórico</h2><div class="lista">' + hist + '</div>' +
+    '<h2>Relatos do público</h2><div class="lista">' + relatos + '</div>' +
+    '<h2>Arquivo da ausência</h2><div class="lista">' + arquivo + '</div>';
 
   const st = document.getElementById('presenca-status');
   const enviar = async function (corpo) {
@@ -1076,17 +1113,170 @@ async function telaPresenca() {
   };
 }
 
+async function telaVideos() {
+  const v = await dados('videos');
+  const sons = (v.audios || []).map(function (a) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(a.nome) + '</span>' +
+      '<span class="previa">' + esc(a.link || 'sem link') + (a.audio_id ? ' · id ' + esc(a.audio_id) : ' · sem id') + '</span></span>' +
+      '<span class="lado">' + esc((a.criado_em || '').slice(0, 10)) + '</span></div>';
+  }).join('') || '<p class="vazio">Nenhum áudio salvo.</p>';
+
+  const linhas = (v.videos || []).map(function (i) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(i.titulo) + '</span>' +
+      '<span class="previa">' + esc((i.descricao || '').slice(0, 160)) +
+      (i.tags && i.tags.length ? ' · ' + esc(i.tags.join(', ')) : '') + '</span></span>' +
+      '<span class="lado">' + esc((i.gravado_em || i.criado_em || '').slice(0, 10)) +
+      (i.url ? '<br><a href="' + esc(i.url) + '" target="_blank" rel="noopener">abrir</a>' : '') + '</span></div>';
+  }).join('') || '<p class="vazio">Nenhum vídeo seu ainda.</p>';
+
+  tela.innerHTML =
+    '<h2>Meus vídeos</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<p class="previa" style="margin:0 0 10px">Acervo separado: só o que você gravou. Os agentes leem para contextualizar.</p>' +
+    '<div class="compor-linha" style="flex-wrap:wrap">' +
+    '<input id="vid-arquivo" type="file" accept="video/*,audio/*">' +
+    '<input id="vid-titulo" placeholder="título" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
+    '<input id="vid-desc" placeholder="descrição" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
+    '<input id="vid-tags" placeholder="tags, separadas" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
+    '<button id="vid-enviar" type="button">subir</button></div>' +
+    '<p id="vid-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p></div>' +
+    '<div class="lista">' + linhas + '</div>' +
+    '<h2>Áudios salvos</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<p class="previa" style="margin:0 0 10px">O Instagram não deixa baixar o áudio. Aqui fica a referência para usar no app; se você tiver o id do áudio, ele vai junto na publicação.</p>' +
+    '<div class="compor-linha" style="flex-wrap:wrap">' +
+    '<input id="aud-nome" placeholder="nome do áudio" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
+    '<input id="aud-link" placeholder="link do Instagram" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
+    '<input id="aud-id" placeholder="id do áudio (opcional)" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
+    '<button id="aud-salvar" type="button">salvar</button></div>' +
+    '<p id="aud-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p></div>' +
+    '<div class="lista">' + sons + '</div>';
+
+  document.getElementById('aud-salvar').onclick = async function () {
+    const st = document.getElementById('aud-status');
+    const r = await fetch('/painel/audios?chave=' + encodeURIComponent(chave), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nome: document.getElementById('aud-nome').value,
+        link: document.getElementById('aud-link').value,
+        audio_id: document.getElementById('aud-id').value
+      })
+    });
+    const j = await r.json();
+    st.textContent = j.ok ? 'salvo' : (j.erro || 'não deu');
+    if (j.ok) setTimeout(desenhar, 700);
+  };
+
+  document.getElementById('vid-enviar').onclick = async function () {
+    const campo = document.getElementById('vid-arquivo');
+    const st = document.getElementById('vid-status');
+    if (!campo.files || !campo.files[0]) { st.textContent = 'escolhe o vídeo primeiro'; return; }
+    const corpo = new FormData();
+    corpo.append('video', campo.files[0]);
+    corpo.append('titulo', document.getElementById('vid-titulo').value);
+    corpo.append('descricao', document.getElementById('vid-desc').value);
+    corpo.append('tags', document.getElementById('vid-tags').value);
+    st.textContent = 'subindo...';
+    const r = await fetch('/painel/videos?chave=' + encodeURIComponent(chave), { method: 'POST', body: corpo });
+    const j = await r.json();
+    st.textContent = j.ok ? 'subiu' : (j.erro || 'não deu');
+    if (j.ok) setTimeout(desenhar, 900);
+  };
+}
+
+async function telaSimples() {
+  const [e, p] = await Promise.all([dados('emergencia'), dados('presenca')]);
+  const solto = !!e.ativo;
+  const desde = (p.ultima_confirmacao || '').replace('T', ' ').slice(0, 16);
+  tela.innerHTML =
+    '<div class="cartao" style="margin-bottom:14px">' +
+    '<p class="nome" style="font-size:17px;margin:0 0 4px">' +
+    (solto ? 'Os cachorros estão soltos.' : 'Tudo calmo.') + '</p>' +
+    '<p class="previa" style="margin:0 0 16px">' +
+    (solto ? 'O sistema está publicando o aviso e pedindo informação.' : 'Última confirmação: ' + (desde || 'nenhuma')) +
+    '</p>' +
+    '<button class="botao-grande' + (solto ? ' calmo' : '') + '" id="botao-solta">' +
+    (solto ? 'RECOLHER OS CACHORROS' : 'SOLTAR OS CACHORROS') +
+    '<small>' + (solto ? 'volta ao normal e encerra a ausência' : 'avisa que você sumiu, publica e pede ajuda') + '</small></button>' +
+    '<p id="simples-status" style="margin:10px 0 0;font-size:12px;color:var(--muted)"></p>' +
+    '</div>' +
+    '<p class="previa" style="font-size:12px;color:var(--muted)">Para ver tudo, abre <a href="#central">Comando</a> · ' +
+    '<a href="#presenca">Presença</a> · <a href="#emergencia">Emergência</a></p>';
+
+  const st = document.getElementById('simples-status');
+  document.getElementById('botao-solta').onclick = async function () {
+    const corpo = { acao: solto ? 'recolher' : 'soltar' };
+    if (!solto && !confirm('Soltar os cachorros agora? O sistema vai publicar que você está ausente.')) return;
+    const r = await fetch('/painel/simples?chave=' + encodeURIComponent(chave), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo)
+    });
+    const j = await r.json();
+    st.textContent = j.ok ? 'feito' : (j.erro || 'não deu');
+    if (j.ok) setTimeout(desenhar, 800);
+  };
+}
+
+async function telaEmergencia() {
+  const e = await dados('emergencia');
+  const chaves = (e.chaves || []).map(function (c) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(c.nome) + '</span>' +
+      '<span class="previa">' + esc(c.detalhe || '') + '</span></span>' +
+      '<span class="lado"><span class="selo ' + (c.ok ? 'on' : '') + '">' + (c.ok ? 'ok' : 'quebrada') + '</span></span></div>';
+  }).join('');
+
+  tela.innerHTML =
+    '<div class="cartao" style="margin-bottom:14px;border-color:' + (e.ativo ? '#c0392b' : 'var(--line)') + '">' +
+    '<div class="compor-linha" style="justify-content:space-between;align-items:center">' +
+    '<span class="nome" style="font-size:16px">' + (e.ativo ? 'EMERGÊNCIA ATIVA' : 'Emergência desligada') + '</span>' +
+    '<span class="selo ' + (e.ativo ? 'on' : '') + '">' + esc(e.desde || '—') + '</span></div>' +
+    '<p class="previa" style="margin:8px 0 0">Contato: ' + esc(e.contato || '—') + ' · último aviso: ' + esc(e.ultimo_aviso || 'nenhum') + '</p>' +
+    '<div class="compor-linha" style="margin-top:10px;flex-wrap:wrap">' +
+    '<button class="acao" data-emerg="ativar" style="border-color:#c0392b;color:#e74c3c">LIGAR EMERGÊNCIA E PUBLICAR</button>' +
+    '<button class="acao" data-emerg="publicar">publicar aviso</button>' +
+    '<button class="acao" data-emerg="desativar">desligar</button>' +
+    '<button class="acao" data-emerg="testar">testar chaves</button>' +
+    '<button class="acao" data-emerg="reiniciar">reiniciar sistema</button></div>' +
+    '<p id="emerg-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p></div>' +
+    '<h2>O que o sistema vai dizer</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<p class="previa" style="white-space:pre-wrap">' + esc(e.texto || '') + '</p></div>' +
+    '<h2>Chaves</h2><div class="lista" id="emerg-chaves">' + (chaves || '<p class="vazio">Toque em "testar chaves".</p>') + '</div>';
+
+  const st = document.getElementById('emerg-status');
+  const enviar = async function (corpo) {
+    const r = await fetch('/painel/emergencia?chave=' + encodeURIComponent(chave), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo)
+    });
+    const j = await r.json();
+    if (j.chaves) {
+      document.getElementById('emerg-chaves').innerHTML = j.chaves.map(function (c) {
+        return '<div class="item"><span class="corpo"><span class="nome">' + esc(c.nome) + '</span>' +
+          '<span class="previa">' + esc(c.detalhe || '') + '</span></span>' +
+          '<span class="lado"><span class="selo ' + (c.ok ? 'on' : '') + '">' + (c.ok ? 'ok' : 'quebrada') + '</span></span></div>';
+      }).join('');
+    }
+    st.textContent = j.ok ? (j.reiniciados ? 'reiniciado: ' + j.reiniciados.join(', ') : 'feito') : (j.erro || 'não deu');
+    if (j.ok && !j.chaves) setTimeout(desenhar, 900);
+  };
+  tela.querySelectorAll('button[data-emerg]').forEach(function (b) {
+    b.onclick = function () {
+      if (b.dataset.emerg === 'ativar' && !confirm('Ligar emergência e publicar o aviso agora?')) return;
+      b.disabled = true;
+      enviar({ acao: b.dataset.emerg });
+    };
+  });
+}
+
 async function desenhar() {
-  const alvo = location.hash.replace('#', '') || 'central';
+  const alvo = location.hash.replace('#', '') || 'simples';
   const partes = alvo.split('/');
   const aba = partes[0];
   const arg = partes.slice(1).join('/');
   const marcada = aba === 'conversa' ? 'conversas' : aba;
-  document.querySelectorAll('nav button').forEach(function (b) {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
+document.querySelectorAll('nav button').forEach(function (b) {
     b.setAttribute('aria-selected', String(b.dataset.aba === marcada));
   });
   tela.innerHTML = '<div class="esqueleto"></div>';
   try {
+    if (aba === 'simples') return await telaSimples();
     if (aba === 'central') return await telaCentral();
     if (aba === 'conversa') return await telaConversa(decodeURIComponent(arg || ''));
     if (aba === 'conversas') return await telaConversas();
@@ -1095,13 +1285,16 @@ async function desenhar() {
     if (aba === 'laboratorio') return await telaLaboratorio();
     if (aba === 'posts') return await telaPosts();
     if (aba === 'agenda') return await telaAgenda();
+    if (aba === 'videos') return await telaVideos();
     if (aba === 'presenca') return await telaPresenca();
+    if (aba === 'emergencia') return await telaEmergencia();
     return await telaResumo();
   } catch (erro) {
     tela.innerHTML = '<p class="aviso">Não consegui carregar: ' + esc(erro.message) + '. Recarregue a página.</p>';
   }
 }
 
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
 document.querySelectorAll('nav button').forEach(function (b) {
   b.onclick = function () { location.hash = b.dataset.aba; };
 });
