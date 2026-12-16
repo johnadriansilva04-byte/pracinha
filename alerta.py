@@ -5,7 +5,8 @@ import time
 
 import httpx
 
-NUMERO_PADRAO = "554899880030"  # número que o CallMeBot ativou para a chave do dono
+NUMERO_PADRAO = "5548999880030"  # zap do doutor: 55 + 48 + 99988 0030
+ATIVACAO = "+34 663 59 19 47"  # é para este número que o celular manda a liberação uma vez
 ESPERA = 300  # segundos entre dois avisos do mesmo tipo
 
 
@@ -93,7 +94,10 @@ async def testar() -> dict:
         except Exception as exc:
             saida[nome] = f"erro: {exc}"
     try:
-        saida["callmebot_disse"] = (await _callmebot(texto))[1]
+        ok, disse = await _callmebot(texto)
+        saida["callmebot_disse"] = disse
+        if not ok:
+            saida["ativacao"] = f"libere o número: mande a mensagem de permissão no WhatsApp para {ATIVACAO}"
     except Exception as exc:
         saida["callmebot_disse"] = f"erro: {exc}"
     return saida

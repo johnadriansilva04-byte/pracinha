@@ -59,6 +59,9 @@ def avisos() -> list[str]:
             achados.append(f"{nome} vazio: {papel}")
     if not _valor("CALLMEBOT_KEY"):
         achados.append("sem CALLMEBOT_KEY o aviso do zap não sai; configure a chave do CallMeBot")
+    numero = "".join(c for c in (_valor("ALERTA_WHATSAPP") or "") if c.isdigit())
+    if numero and not (12 <= len(numero) <= 13):
+        achados.append("ALERTA_WHATSAPP fora do formato: use 55 + DDD + número, com 12 ou 13 dígitos")
     senha = _valor("PAINEL_SENHA")
     if senha and len(senha) < MINIMO:
         achados.append("PAINEL_SENHA com menos de 16 caracteres: dá para adivinhar, aumente quando puder")
