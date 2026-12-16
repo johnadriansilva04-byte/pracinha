@@ -459,29 +459,45 @@ async def do_dia_cinema(quando: str | None = None, hora: str | None = None) -> d
     """02:00: sai o próximo episódio da temporada do Cinema de Arquivo, na ordem."""
     slot = hora or series.dados("cinema")["horario"]
     hoje = posts._agora().date().isoformat()
-    if _memoria().get(f"ultimo_dia:cinema:{slot}") == hoje:
-        return None
     alvo = quando_da_serie("cinema", hora=slot)
     if alvo is None:
         return None
+
+    # corte que ficou pronto depois do card entra no lugar do card, no mesmo horário
+    for corte in cortes.prontos("cinema"):
+        if not corte.get("rotulo"):
+            continue
+        for item in posts.listar():
+            if item.get("serie") != "cinema" or item.get("status") != "fila":
+                continue
+            if corte["rotulo"] in (item.get("legenda") or ""):
+                posts._atualizar(
+                    item["id"], imagem=corte["imagem"], legenda=corte["legenda"], tentativas=0, erro=""
+                )
+                cortes.marcar_publicado(corte["id"])
+                if corte.get("episodio"):
+                    cinema.marcar_episodio(int(corte["episodio"]))
+                return {"pergunta": corte["rotulo"], "imagem": corte["imagem"], "serie": "cinema", "post": posts.por_id(item["id"])}
+
+    if _memoria().get(f"ultimo_dia:cinema:{slot}") == hoje:
+        return None
     if any(item.get("serie") == "cinema" and (item.get("quando") or "")[:10] == alvo[:10] for item in posts.listar()):
         return None
-
-    passo = cinema.proximo_episodio()
-    if passo is None:
-        return None
-    filme, episodio, fio = passo["filme"], passo["episodio"], passo["fio"]
 
     pronto = cortes.prontos("cinema")
     if pronto:
         corte = pronto[0]
         item = posts.agendar(corte["imagem"], corte["legenda"], alvo, serie="cinema")
         cortes.marcar_publicado(corte["id"])
-        cinema.marcar_episodio(episodio)
-        dados = _memoria()
-        dados[f"ultimo_dia:cinema:{slot}"] = hoje
-        _guardar_memoria(dados)
-        return {"pergunta": corte.get("legenda", "")[:80], "imagem": corte["imagem"], "serie": "cinema", "post": item}
+        if corte.get("episodio"):
+            cinema.marcar_episodio(int(corte["episodio"]))
+        _anotar_dia(slot, hoje)
+        return {"pergunta": corte.get("rotulo", ""), "imagem": corte["imagem"], "serie": "cinema", "post": item}
+
+    passo = cinema.proximo_episodio()
+    if passo is None:
+        return None
+    filme, episodio, fio = passo["filme"], passo["episodio"], passo["fio"]
 
     pedido = cortes.enfileirar(f"cinema:{filme['id']}", "cinema", 45, filme["titulo"], episodio=episodio)
     await _pedir_corte(pedido)
@@ -500,10 +516,14 @@ async def do_dia_cinema(quando: str | None = None, hora: str | None = None) -> d
         serie="cinema",
     )
     cinema.marcar_episodio(episodio)
-    dados = _memoria()
-    dados[f"ultimo_dia:cinema:{slot}"] = hoje
-    _guardar_memoria(dados)
+    _anotar_dia(slot, hoje)
     return {"pergunta": pergunta, "imagem": item["imagem"], "serie": "cinema", "post": item, "corte": pedido["id"]}
+
+
+def _anotar_dia(slot: str, dia: str) -> None:
+    dados = _memoria()
+    dados[f"ultimo_dia:cinema:{slot}"] = dia
+    _guardar_memoria(dados)
 
 
 def _legenda_do_episodio(ep: dict, serie: str) -> str:

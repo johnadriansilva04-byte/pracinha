@@ -188,3 +188,23 @@ def test_nao_sai_dois_posts_de_cinema_no_mesmo_dia(limpo, monkeypatch):
 def test_fila_do_corte_guarda_o_episodio(limpo):
     pedido = cortes.enfileirar("cinema:x", "cinema", 45, "Orquídeas", episodio=2)
     assert pedido["episodio"] == 2
+
+
+def test_corte_pronto_troca_o_card_no_mesmo_horario(limpo):
+    quando = "2026-12-21T02:00:00-03:00"
+    card = posts.agendar(
+        "https://x.test/card-orquideas.png",
+        cinema.legenda(cinema.FILMES[1], 2, "cta", cinema.FIOS[2]),
+        quando,
+        serie="cinema",
+    )
+    pedido = cortes.enfileirar("cinema:modulo-19-orchidas-1937-ince", "cinema", 45, "Orquídeas", episodio=2)
+    cortes.concluir(pedido["id"], "https://x.test/corte-orquideas.mp4", "legenda do corte")
+
+    resultado = asyncio.run(questao.do_dia(serie="cinema"))
+
+    assert resultado["imagem"] == "https://x.test/corte-orquideas.mp4"
+    assert len(posts.listar()) == 1
+    assert posts.por_id(card["id"])["imagem"] == "https://x.test/corte-orquideas.mp4"
+    assert posts.por_id(card["id"])["quando"] == quando
+    assert cortes.prontos("cinema") == []
