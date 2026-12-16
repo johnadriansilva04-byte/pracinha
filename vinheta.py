@@ -38,12 +38,11 @@ def quadro(serie: str) -> bytes:
     imagem = Image.new("RGB", (LARGURA, ALTURA), FUNDO)
     desenho = ImageDraw.Draw(imagem)
 
-    for passo in range(14):
-        tom = 12 + passo * 2
-        desenho.rectangle(
-            [0, ALTURA // 2 - 120 - passo * 14, LARGURA, ALTURA // 2 + 120 + passo * 14],
-            fill=(tom, tom + 3, tom + 6),
-        )
+    meio = ALTURA / 2
+    for linha in range(ALTURA):
+        longe = abs(linha - meio) / meio
+        tom = int(10 + 16 * (1 - longe) ** 2)
+        desenho.line([(0, linha), (LARGURA, linha)], fill=(tom, tom + 3, tom + 6))
     desenho.rectangle([28, 28, LARGURA - 28, ALTURA - 28], outline=BORDAO, width=2)
 
     titulo = dados["kicker"].upper()
@@ -57,6 +56,11 @@ def quadro(serie: str) -> bytes:
     fonte_bordao = questao._fonte("DejaVuSans.ttf", 30)
     largura = desenho.textlength(bordao, font=fonte_bordao)
     desenho.text(((LARGURA - largura) / 2, ALTURA / 2 + 40), bordao, font=fonte_bordao, fill=BORDAO)
+    desenho.line(
+        [(LARGURA / 2 - 90, ALTURA / 2 + 96), (LARGURA / 2 + 90, ALTURA / 2 + 96)],
+        fill=BORDAO,
+        width=3,
+    )
 
     saida = io.BytesIO()
     imagem.save(saida, format="PNG", optimize=True)
