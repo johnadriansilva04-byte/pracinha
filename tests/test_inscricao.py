@@ -44,8 +44,16 @@ def test_telefone_com_parenteses_e_espacos_tambem_entra(tmp_path, monkeypatch):
     assert linha["whatsapp"] == "11988887777"
 
 
-def test_a_lista_de_ofertas_mostra_preco_quando_ha_preco(monkeypatch):
-    monkeypatch.setenv("OFFER_KIT_PRECO", "R$ 49,99")
+def test_o_preco_do_kit_vem_da_variavel_que_ja_existe(monkeypatch):
+    monkeypatch.setenv("KIT_PRECO_VALOR", "49,99")
+    monkeypatch.setenv("MANUAL_LINK", "https://exemplo.test/manual")
     texto = vendas.ofertas()
     assert "R$ 49,99" in texto
+    assert "https://exemplo.test/manual" in texto
     assert texto.count("- ") == 1
+
+
+def test_sem_preco_configurado_o_chat_nao_inventa_valor(monkeypatch):
+    monkeypatch.setenv("KIT_PRECO_VALOR", "0")
+    assert vendas.ofertas() == ""
+    assert "não tem preço autorizado" in vendas.bloco_oferta()

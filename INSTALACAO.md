@@ -45,7 +45,7 @@ Variáveis obrigatórias:
 | `CORTES_URL`, `CORTES_CHAVE` | motor de vídeo (passo 3) |
 | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Mercado Pago |
 | `KIT_PRECO_VALOR`, `KIT_SEGREDO` | preço do kit e assinatura do link de entrega |
-| `OFFER_KIT_PRECO`, `OFFER_KIT_LINK` | preço e link que o chat pode dizer |
+| `MANUAL_LINK` | link do manual que o chat oferece (opcional) |
 
 Resultado esperado: `GET /healthz` responde 200 e o painel abre em `/painel`.
 

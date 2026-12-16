@@ -31,13 +31,19 @@ OFERTAS = (
 
 
 def _itens() -> list[str]:
+    """Uma linha por oferta, com o preço que o sistema já tem configurado."""
     itens = []
     for chave, rotulo in OFERTAS:
         nome = os.environ.get(f"{chave}_NOME") or rotulo
-        preco = os.environ.get(f"{chave}_PRECO")
-        if not preco and chave == "OFFER_KIT" and pagamento.preco() > 0:
-            preco = f"R$ {pagamento.preco():.2f}".replace(".", ",")
-        link = os.environ.get(f"{chave}_LINK")
+        if chave == "OFFER_KIT":
+            # o preço do kit já vem do checkout: não existe variável nova pra isso
+            preco = os.environ.get("OFFER_KIT_PRECO") or (
+                f"R$ {pagamento.preco():.2f}".replace(".", ",") if pagamento.preco() > 0 else ""
+            )
+            link = (os.environ.get("OFFER_KIT_LINK") or os.environ.get("MANUAL_LINK") or "").strip()
+        else:
+            preco = os.environ.get(f"{chave}_PRECO") or ""
+            link = (os.environ.get(f"{chave}_LINK") or "").strip()
         if preco:
             linha = f"- {nome}: {preco}"
             if link:
