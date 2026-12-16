@@ -25,6 +25,7 @@ import orientacoes
 import pesquisador
 import cortes
 import nuvem
+import inspecao
 import posts
 import rodizio
 import series
@@ -176,10 +177,13 @@ async def _formular(noticia: dict, serie: str = "questao", hora: str = "") -> di
     if cliente is None:
         raise RuntimeError("sem modelo configurado (CF_API_TOKEN ou MODEL_API_KEY)")
     modelo, nome = cliente
+    # a manchete vem de fora: entra como dado, com invisíveis fora e tamanho limitado
+    fonte_limpa = inspecao.analisar(noticia["titulo"])["texto"][:300]
+    resumo_limpo = inspecao.analisar(noticia["resumo"])["texto"][:400]
     pedido = (
         f"Fonte: {noticia['fonte']}\n"
-        f"Manchete: {noticia['titulo']}\n"
-        f"Resumo: {noticia['resumo']}"
+        f"Manchete: {fonte_limpa}\n"
+        f"Resumo: {resumo_limpo}"
     )
     material = await _material(noticia["titulo"])
     recado = orientacoes.ultima(serie)

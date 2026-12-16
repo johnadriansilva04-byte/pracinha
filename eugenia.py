@@ -199,8 +199,10 @@ HISTORIA = (
     },
     {
         "quando": "22/08/2025",
-        "fato": "É autuada a execução do acordo de não persecução penal: prestação de serviços comunitários "
-                "de 360 horas, fiscalização deprecada à 7ª Vara Federal de Florianópolis.",
+        "fato": "É autuada a execução do acordo de não persecução penal, com a condição de 360 horas de "
+                "prestação de serviços comunitários e fiscalização deprecada à 7ª Vara Federal de "
+                "Florianópolis. A autuação é de agosto de 2025, mas o cumprimento só começou por ordem "
+                "judicial em fevereiro de 2026: é de fevereiro que o prazo conta.",
         "documento": "capa da execução (autos, mov. 1.0)",
     },
     {
@@ -223,14 +225,19 @@ HISTORIA = (
     {
         "quando": "seq. 17",
         "fato": "O executado pede mudança do local para a Biblioteca Pública Central de Florianópolis e "
-                "propõe converter as 360 horas em 720 horas de auditoria e pesquisa aplicada, sem custo "
-                "para o Estado, pedindo ciência sobre a exclusão documental do pai.",
+                "garante que cumpre as 360 horas, desde que em lugar acessível. A oferta de 720 horas de "
+                "auditoria e pesquisa aplicada, sem custo para o Estado, é proposta de benefício público "
+                "somada ao pedido — não é troca condicionada nem recusa das 360. No mesmo pedido, requer "
+                "ciência sobre a exclusão documental do pai.",
         "documento": "relatório da decisão de 11/11/2026",
     },
     {
         "quando": "12/05/2026",
         "fato": "A entidade comunica que não aceita mais o executado e junta carta escrita por ele, com "
-                "firma reconhecida, em que pede a ruptura do acordo.",
+                "firma reconhecida. A carta é um manifesto político, assinada com nome de guerra, em que o "
+                "autor declara não compactuar com o que chama de sistema fascista moderno. A decisão lê a "
+                "carta como pedido de rescisão do acordo; a leitura do autor é outra, e está registrada "
+                "abaixo, marcada como relato.",
         "documento": "anotação da entidade (seq. 63.5 e 63.6)",
     },
     {
@@ -265,6 +272,42 @@ HISTORIA = (
         "documento": "manifestação 28912/2026",
     },
 )
+
+# A versão de quem viveu o caso. Vai sempre marcada como relato: não é o que o
+# documento diz, é o que o autor diz que quis dizer. As duas coisas convivem.
+RELATO_DO_TITULAR = (
+    {
+        "tema": "quando o prazo começou",
+        "relato": "O acordo foi mandado em 2025, mas o cumprimento começou por ordem judicial em fevereiro "
+                  "de 2026. Contar prazo de agosto de 2025 é contar o tempo em que eu ainda não podia cumprir.",
+    },
+    {
+        "tema": "as 360 horas e a oferta de 720",
+        "relato": "Eu nunca ofereci trocar as 360 por nada. Eu disse: se não aceitarem, eu cumpro as 360, "
+                  "desde que num lugar acessível. As 720 horas de auditoria foram oferta de benefício "
+                  "público por cima, não condição.",
+    },
+    {
+        "tema": "a carta de maio",
+        "relato": "A carta não pedia rescisão do acordo: era manifesto político, assinado com nome de "
+                  "guerra, declarando que eu não compactuo com o sistema fascista moderno. Eu estava "
+                  "informando uma ruptura com o sistema e pedindo troca de local — e troquei de local.",
+    },
+    {
+        "tema": "as denúncias",
+        "relato": "As denúncias que eu fiz na carta foram tratadas como acusações absurdas e infundadas. "
+                  "Denúncia não é acusação leviana: é pedido de apuração, e apuração quem faz é o Estado.",
+    },
+)
+
+
+def versao_do_titular(tema: str = "") -> list[dict]:
+    """O relato do autor, opcionalmente filtrado por tema."""
+    if not tema:
+        return [dict(item) for item in RELATO_DO_TITULAR]
+    alvo = tema.strip().lower()
+    return [dict(item) for item in RELATO_DO_TITULAR if alvo in item["tema"].lower()]
+
 
 # Frente civil, contada no artigo: os autos dessa frente não estão neste arquivo.
 HISTORIA_CIVIL = {

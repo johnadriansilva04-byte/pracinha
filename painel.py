@@ -1313,7 +1313,7 @@ async function telaPresenca() {
 }
 
 async function telaGuarda() {
-  const g = await dados('guarda');
+  const [g, i] = await Promise.all([dados('guarda'), dados('inspecao')]);
   const porta = function (nome, aberta) {
     return '<div class="item"><span class="corpo"><span class="nome">' + esc(nome) + '</span></span>' +
       '<span class="lado">' + (aberta ? 'definida' : 'vazia') + '</span></div>';
@@ -1329,7 +1329,18 @@ async function telaGuarda() {
     (g.ok ? 'Tudo fechado.' : 'Tem porta aberta.') + ' Lendo ' + onde + '.</p></div>' +
     '<div class="lista">' + problemas + '</div>' +
     (avisos ? '<h3>Avisos</h3><div class="lista">' + avisos + '</div>' : '') +
-    '<h3>Portas</h3><div class="lista">' + portas + '</div>';
+    '<h3>Portas</h3><div class="lista">' + portas + '</div>' +
+    '<h3>O que veio de fora</h3>' +
+    '<div class="cartao" style="margin-bottom:14px"><p class="previa" style="margin:0">' +
+    (i.total || 0) + ' textos inspecionados · ' + (i.bloqueados || 0) + ' bloqueados · ' +
+    (i.suspeitos || 0) + ' suspeitos.</p></div>' +
+    ((i.ultimos || []).length
+      ? '<div class="lista">' + i.ultimos.slice(-6).reverse().map(function (t) {
+          return '<div class="item"><span class="corpo"><span class="nome">' + esc(t.origem || '-') +
+            '</span><span class="previa">' + esc((t.motivos || []).join(', ') || 'sem motivo') + '</span></span>' +
+            '<span class="lado">' + esc(t.veredito || '') + '</span></div>';
+        }).join('') + '</div>'
+      : '<p class="previa">Nada de estranho até agora.</p>');
 }
 
 async function telaTese() {

@@ -254,3 +254,30 @@ def test_post_de_serie_de_tema_cita_o_fato_do_dia():
     fato = eugenia.fato_do_dia()
     legenda = posts._com_rodape("corpo do post", "brasil")
     assert fato["documento"] in legenda
+
+
+def test_prazo_conta_de_fevereiro_e_nao_de_agosto():
+    fato = next(f for f in eugenia.historia() if f["quando"] == "22/08/2025")
+    assert "fevereiro de 2026" in fato["fato"]
+    assert "é de fevereiro que o prazo conta" in fato["fato"]
+
+
+def test_as_360_horas_nao_foram_trocadas_e_isso_esta_escrito():
+    fato = next(f for f in eugenia.historia() if f["quando"] == "seq. 17")
+    assert "garante que cumpre as 360 horas" in fato["fato"]
+    assert "não é troca condicionada" in fato["fato"]
+
+
+def test_carta_de_maio_aparece_como_manifesto_e_com_relato_do_autor():
+    fato = next(f for f in eugenia.historia() if f["quando"] == "12/05/2026")
+    assert "manifesto político" in fato["fato"]
+    assert "nome de guerra" in fato["fato"]
+    relato = eugenia.versao_do_titular("carta")
+    assert relato and "não pedia rescisão" in relato[0]["relato"]
+
+
+def test_relato_do_titular_tem_os_quatro_pontos():
+    temas = [item["tema"] for item in eugenia.versao_do_titular()]
+    assert len(temas) == 4
+    assert any("prazo" in t for t in temas)
+    assert any("360" in t for t in temas)

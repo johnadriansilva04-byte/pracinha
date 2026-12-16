@@ -35,6 +35,7 @@ import audios
 import arco
 import ausencia
 import guarda
+import inspecao
 import mascote
 import autor
 import musica
@@ -1113,6 +1114,14 @@ async def _handle_comment(value: dict) -> None:
     if not text or not value.get("id"):
         return
     autor = str(value.get("from", {}).get("username") or "anônimo")
+    veredito = inspecao.analisar(text)
+    if veredito["veredito"] == inspecao.BLOQUEADO:
+        inspecao.registrar(f"comentario:{autor}", veredito)
+        await reply_to_comment(value["id"], brain._resposta_de_bloqueio())
+        return
+    if veredito["motivos"]:
+        inspecao.registrar(f"comentario:{autor}", veredito)
+    text = veredito["texto"]
     votos.registrar(text)
     if presenca.estado()["estado"] == presenca.AUSENTE or emergencia.ativo():
         ausencia.anotar_comentario(text, autor)
@@ -2109,6 +2118,8 @@ async def painel_dados(request: Request) -> dict:
     if tipo == "chamados":
         pendentes = await painel.fila_de_gente()
         return {"chamados": pendentes, "abertos": len(pendentes)}
+    if tipo == "inspecao":
+        return await asyncio.to_thread(inspecao.resumo)
     if tipo == "mascote":
         try:
             fila = await painel.fila_de_gente()
