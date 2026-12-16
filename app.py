@@ -1990,6 +1990,8 @@ async def _tratar_whatsapp(texto: str, numero: str) -> None:
         await alerta.mandar("Presença registrada", resultado["resposta"], chave=f"presenca:resp:{int(time.time())}")
         print(f"[presenca] resposta registrada: {resultado['estado']}", flush=True)
     else:
+        # número de terceiro: pode ser notícia, então entra no arquivo da ausência
+        ausencia.anotar_mensagem(texto, numero, canal="whatsapp")
         print(f"[presenca] resposta de numero nao autorizado: {numero}", flush=True)
 
 
