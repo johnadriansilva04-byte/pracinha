@@ -16,19 +16,31 @@ cd "$RAIZ"
 
 # 1. Descobre o que o motor importa de verdade, carregando o worker.
 MAPA=$(python3 - <<'PY'
+"""Fecha a dependência do motor pelo código, inclusive import feito dentro de função."""
+import ast
 import os
-import sys
 
 raiz = os.getcwd()
-antes = set(sys.modules)
-import worker_cortes  # noqa: F401
+locais = {f[:-3] for f in os.listdir(raiz) if f.endswith(".py")}
+vistos, fila = set(), ["worker_cortes.py"]
+while fila:
+    arquivo = fila.pop()
+    if arquivo in vistos:
+        continue
+    vistos.add(arquivo)
+    with open(arquivo, encoding="utf-8") as fonte:
+        arvore = ast.parse(fonte.read())
+    for no in ast.walk(arvore):
+        nomes = []
+        if isinstance(no, ast.Import):
+            nomes = [a.name.split(".")[0] for a in no.names]
+        elif isinstance(no, ast.ImportFrom) and no.module and no.level == 0:
+            nomes = [no.module.split(".")[0]]
+        for nome in nomes:
+            if nome in locais:
+                fila.append(nome + ".py")
 
-arquivos = set()
-for nome in set(sys.modules) - antes:
-    caminho = getattr(sys.modules.get(nome), "__file__", None) or ""
-    if caminho.startswith(raiz):
-        arquivos.add(os.path.relpath(caminho, raiz))
-print("\n".join(sorted(arquivos)))
+print("\n".join(sorted(vistos | {"requirements.txt"})))
 PY
 )
 

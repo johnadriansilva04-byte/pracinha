@@ -59,6 +59,7 @@ import pesquisa
 import seguranca
 import assunto as assuntos
 import inscricao
+import inventario
 import vendas
 import vitrine
 from brain import generate_reply
@@ -2123,6 +2124,36 @@ async def painel_link_do_manual(request: Request) -> dict:
     return {"link": pagamento.link_entrega("painel:teste"), "supabase": no_supabase}
 
 
+async def _soltar_vitrine(link: str, categoria: str) -> None:
+    """Manda o link para o motor cortar. O painel não espera: isso leva minutos."""
+    endereco = (os.environ.get("CORTES_URL") or "").strip().rstrip("/")
+    chave = (os.environ.get("CORTES_CHAVE") or _senha_painel() or "").strip()
+    if not (endereco and chave):
+        print("[vitrine] sem CORTES_URL/CORTES_CHAVE: o link não saiu daqui", flush=True)
+        return
+    try:
+        async with httpx.AsyncClient(timeout=1800) as http:
+            resposta = await http.post(
+                f"{endereco}/vitrine", json={"chave": chave, "url": link, "categoria": categoria}
+            )
+            print(f"[vitrine] motor respondeu {resposta.status_code}: {resposta.text[:200]}", flush=True)
+    except Exception as exc:
+        print(f"[vitrine] o motor não atendeu: {exc}", flush=True)
+
+
+@app.post("/painel/vitrine")
+async def painel_vitrine(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    dados = await request.json()
+    link = str(dados.get("link") or "").strip()
+    if not link.startswith("http"):
+        return {"ok": False, "erro": "cola o link do vídeo"}
+    categoria = str(dados.get("categoria") or "").strip().lower()
+    asyncio.create_task(_soltar_vitrine(link, categoria))
+    return {"ok": True, "recado": "o motor vai cortar e numerar; atualiza em alguns minutos"}
+
+
 @app.get("/painel/dados")
 async def painel_dados(request: Request) -> dict:
     if not _autorizado(request):
@@ -2168,7 +2199,8 @@ async def painel_dados(request: Request) -> dict:
     if tipo == "videos":
         return {"videos": await asyncio.to_thread(autor.listar),
                 "audios": await asyncio.to_thread(audios.listar),
-                "classica": await asyncio.to_thread(musica.listar)}
+                "classica": await asyncio.to_thread(musica.listar),
+                "vitrine": await asyncio.to_thread(painel.vitrine_do_painel)}
     if tipo == "ausencia":
         return await asyncio.to_thread(ausencia.resumo)
     if tipo == "eugenia":

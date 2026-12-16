@@ -556,3 +556,11 @@ def test_inscricao_com_telefone_responde_que_entrou(client, graph_calls, monkeyp
     assert len(graph_calls) == 1
     texto = json.loads(graph_calls[0].content)["message"]["text"]
     assert "entrou na lista" in texto
+
+
+def test_painel_mostra_a_vitrine_e_recusa_link_vazio(client):
+    dados = client.get("/painel/dados?tipo=videos&chave=tok").json()
+    assert "vitrine" in dados
+    assert {"resumo", "espaco", "cabem", "fila", "series"} <= set(dados["vitrine"])
+    assert client.post("/painel/vitrine", json={"link": "abc"}, headers={"X-Painel-Chave": "tok"}).json()["ok"] is False
+    assert client.post("/painel/vitrine", json={"link": "https://x.com/a.mp4"}).status_code == 403

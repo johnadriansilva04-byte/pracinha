@@ -63,6 +63,49 @@ async def _contar(tabela: str) -> int | None:
     return int(faixa.split("/")[-1]) if "/" in faixa else None
 
 
+def vitrine_do_painel() -> dict:
+    """O que o painel mostra na aba de vídeos: espaço, fila numerada e por série."""
+    import inventario
+    import nuvem
+    import posts
+    import series
+
+    espaco = nuvem.resumo()
+    itens = inventario.listar()
+    resumo = inventario.resumo()
+    livres = float(espaco.get("livre_mb") or 0)
+    cabem = int(livres // 6) if livres > 0 else 0
+
+    publicados = posts.publicados()
+    na_fila = posts.fila()
+    por_serie = []
+    for nome in series.ORDEM:
+        prontos = len([p for p in publicados if str(p.get("serie") or "") == nome])
+        esperando = len([p for p in na_fila if str(p.get("serie") or "") == nome])
+        por_serie.append(
+            {
+                "serie": nome,
+                "publicados": prontos,
+                "na_fila": esperando,
+                "so_um": (prontos + esperando) == 1,
+            }
+        )
+
+    fila = [
+        {"numero": i.get("numero"), "situacao": i.get("situacao"), "nome": i.get("nome")}
+        for i in sorted(itens, key=lambda x: str(x.get("numero")), reverse=True)
+    ][:40]
+
+    return {
+        "espaco": espaco,
+        "resumo": resumo,
+        "cabem": cabem,
+        "fila": fila,
+        "series": por_serie,
+        "tem_link": bool(os.environ.get("VITRINE_LINK")),
+    }
+
+
 def pausado() -> bool:
     try:
         return bool(json.loads(ESTADO.read_text(encoding="utf-8")).get("pausado"))
@@ -1397,7 +1440,34 @@ async function telaVideos() {
       (i.url ? '<br><a href="' + esc(i.url) + '" target="_blank" rel="noopener">abrir</a>' : '') + '</span></div>';
   }).join('') || '<p class="vazio">Nenhum vídeo seu ainda.</p>';
 
+  const vt = v.vitrine || {};
+  const vtResumo = vt.resumo || {};
+  const vtEspaco = vt.espaco || {};
+  const vtFila = (vt.fila || []).map(function (i) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(i.numero) + '</span>' +
+      '<span class="previa">' + esc(i.situacao || '') + ' · ' + esc(i.nome || '') + '</span></span></div>';
+  }).join('') || '<p class="vazio">nada na fila</p>';
+  const vtSeries = (vt.series || []).map(function (s) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(s.serie) + '</span>' +
+      '<span class="previa">' + s.publicados + ' publicado(s) · ' + s.na_fila + ' na fila' +
+      (s.so_um ? ' · só um vídeo, manda link' : '') + '</span></span></div>';
+  }).join('');
+
   tela.innerHTML =
+    '<h2>Vitrine</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<p class="previa" style="margin:0 0 10px">Cola o link do vídeo. O motor baixa, corta em 30 s e 15 s, põe capa e chamada, e numera.</p>' +
+    '<div class="compor-linha">' +
+    '<input id="vit-link" placeholder="cola o link aqui" style="flex:1;min-width:180px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px">' +
+    '<input id="vit-cat" placeholder="categoria" style="max-width:120px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px">' +
+    '<button id="vit-soltar" type="button">soltar</button></div>' +
+    '<p id="vit-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p>' +
+    '<p class="previa" style="margin:10px 0 0">' + (vtResumo.prontos || 0) + ' prontos · ' +
+    (vtResumo.publicados || 0) + ' publicados · faltam ' + (vtResumo.faltam || 0) +
+    ' · cabem mais ' + (vt.cabem || 0) + ' cortes (' + (vtEspaco.livre_mb || 0) + ' MB livres)' +
+    (vt.tem_link ? '' : ' · sem link da vitrine') + '</p>' +
+    '<details><summary>fila: ' + (vt.fila || []).length + '</summary><div class="lista">' + vtFila + '</div></details>' +
+    '<details><summary>por série</summary><div class="lista">' + vtSeries + '</div></details>' +
+    '</div>' +
     '<h2>Meus vídeos</h2><div class="cartao" style="margin-bottom:14px">' +
     '<p class="previa" style="margin:0 0 10px">Acervo separado: só o que você gravou. Os agentes leem para contextualizar.</p>' +
     '<div class="compor-linha" style="flex-wrap:wrap">' +
@@ -1418,6 +1488,20 @@ async function telaVideos() {
     '<p id="aud-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p></div>' +
     '<div class="lista">' + sons + '</div>' +
     '<h2>Música clássica de uso livre</h2><div class="lista">' + classica + '</div>';
+
+  document.getElementById('vit-soltar').onclick = async function () {
+    const st = document.getElementById('vit-status');
+    const link = document.getElementById('vit-link').value.trim();
+    if (!link) { st.textContent = 'cola o link primeiro'; return; }
+    st.textContent = 'mandando pro motor...';
+    const r = await pedir('/painel/vitrine', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ link: link, categoria: document.getElementById('vit-cat').value })
+    });
+    const j = await r.json();
+    st.textContent = j.ok ? (j.recado || 'foi') : (j.erro || 'não deu');
+    if (j.ok) { document.getElementById('vit-link').value = ''; setTimeout(desenhar, 5000); }
+  };
 
   document.getElementById('aud-salvar').onclick = async function () {
     const st = document.getElementById('aud-status');
