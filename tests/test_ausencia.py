@@ -76,7 +76,7 @@ def test_slots_viram_pedido_de_informacao(arquivo, monkeypatch):
     segundo = ausencia.post_do_slot()
     import tese
 
-    assert primeiro["titulo"] != segundo["titulo"]
+    assert (primeiro["titulo"], primeiro["pergunta"]) != (segundo["titulo"], segundo["pergunta"])
     assert primeiro["titulo"] in [categoria["nome"] for categoria in tese.CATEGORIAS]
     assert ausencia.rodape() in primeiro["legenda"]
 

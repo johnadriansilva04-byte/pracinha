@@ -13,6 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 import audios
+import musica
 import questao
 import video
 
@@ -77,7 +78,7 @@ def cena_com_foto(foto: Path, kicker: str, texto: str, rodape: str = "") -> byte
 
 
 def montar_memoria(foto: Path, destino: Path, cenas=ROTEIRO_PADRAO, audio: Path | None = None,
-                   rodape: str = "", segundos: float = 6.0) -> Path:
+                   rodape: str = "", segundos: float = 6.0, fundo: Path | None = None) -> Path:
     """Uma foto que respira, quatro falas e o áudio do autor por cima."""
     if not Path(foto).exists():
         raise FileNotFoundError(f"não achei a foto: {foto}")
@@ -108,10 +109,26 @@ def montar_memoria(foto: Path, destino: Path, cenas=ROTEIRO_PADRAO, audio: Path 
         mudo = pasta / "mudo.mp4"
         video._rodar(["-f", "concat", "-safe", "0", "-i", str(lista), "-c", "copy", str(mudo)])
 
-        if audio and Path(audio).exists():
+        trilha = Path(fundo) if fundo and Path(fundo).exists() else None
+        if audio and Path(audio).exists() and trilha:
+            video._rodar([
+                "-i", str(mudo), "-i", str(audio), "-i", str(trilha),
+                "-filter_complex", "[2:a]volume=0.22,afade=t=in:st=0:d=2[b];"
+                                   "[1:a][b]amix=inputs=2:duration=first:dropout_transition=3[a]",
+                "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
+                "-shortest", str(destino),
+            ])
+        elif audio and Path(audio).exists():
             video._rodar([
                 "-i", str(mudo), "-i", str(audio),
                 "-filter_complex", "[1:a]afade=t=out:st=18:d=4[a]",
+                "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
+                "-shortest", str(destino),
+            ])
+        elif trilha:
+            video._rodar([
+                "-i", str(mudo), "-i", str(trilha),
+                "-filter_complex", "[1:a]volume=0.45,afade=t=in:st=0:d=2,afade=t=out:st=16:d=6[a]",
                 "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
                 "-shortest", str(destino),
             ])
@@ -145,5 +162,9 @@ if __name__ == "__main__":
     foto = Path(sys.argv[1])
     som = Path(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2] else None
     destino = Path(sys.argv[3]) if len(sys.argv) > 3 else Path("videos_saida") / f"{foto.stem}-memoria.mp4"
-    pronto = montar_memoria(foto, destino, audio=som, rodape="Pracinha · memória")
+    faixa = musica.faixa_do_slot()
+    fundo = musica.arquivo_local(faixa)
+    if fundo:
+        print(f"trilha: {faixa['titulo']} ({faixa['autor']})")
+    pronto = montar_memoria(foto, destino, audio=som, rodape="Pracinha · memória", fundo=fundo)
     print(f"{pronto} · {duracao(pronto):.1f}s")

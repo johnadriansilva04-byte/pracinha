@@ -1120,6 +1120,12 @@ async function telaPresenca() {
 
 async function telaVideos() {
   const v = await dados('videos');
+  const classica = (v.classica || []).map(function (c) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(c.titulo) + '</span>' +
+      '<span class="previa">' + esc(c.autor) + ' · ' + esc(c.licenca) + ' · ' + esc(c.uso || '') + '</span></span>' +
+      '<span class="lado">' + esc(c.fonte || '') + '</span></div>';
+  }).join('') || '<p class="vazio">Sem faixas cadastradas.</p>';
+
   const sons = (v.audios || []).map(function (a) {
     return '<div class="item"><span class="corpo"><span class="nome">' + esc(a.nome) + '</span>' +
       '<span class="previa">' + esc(a.link || 'sem link') + (a.audio_id ? ' · id ' + esc(a.audio_id) : ' · sem id') + '</span></span>' +
@@ -1153,7 +1159,8 @@ async function telaVideos() {
     '<input id="aud-id" placeholder="id do áudio (opcional)" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
     '<button id="aud-salvar" type="button">salvar</button></div>' +
     '<p id="aud-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p></div>' +
-    '<div class="lista">' + sons + '</div>';
+    '<div class="lista">' + sons + '</div>' +
+    '<h2>Música clássica de uso livre</h2><div class="lista">' + classica + '</div>';
 
   document.getElementById('aud-salvar').onclick = async function () {
     const st = document.getElementById('aud-status');

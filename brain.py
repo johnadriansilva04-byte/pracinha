@@ -9,6 +9,7 @@ from openai import AsyncOpenAI
 
 import artigos
 import audios
+import musica
 import autor
 import emergencia
 import identidade
@@ -173,6 +174,9 @@ async def generate_reply(
     system = f"{system}\n\n{identidade.bloco()}"
     if emergencia.ativo():
         system = f"{system}\n\nMODO EMERGÊNCIA ATIVO. Responda com este texto, sem enfeitar:\n{emergencia.texto_emergencia()}"
+    classica = musica.contexto()
+    if classica:
+        system = f"{system}\n\n{classica}"
     sons = audios.contexto(text)
     if sons:
         system = f"{system}\n\n{sons}"

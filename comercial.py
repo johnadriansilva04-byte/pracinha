@@ -97,6 +97,19 @@ def peca(edicao: int = 0) -> dict:
     return PECAS[int(edicao or 0) % len(PECAS)]
 
 
+def trilha(hora: str = "") -> str:
+    """A faixa clássica do intervalo, quando houver arquivo baixado."""
+    try:
+        import musica
+
+        faixa = musica.faixa_do_slot(hora)
+        if not faixa or not musica.arquivo_local(faixa):
+            return ""
+        return f"Trilha do intervalo: {faixa['titulo']} ({faixa['autor']}), domínio público."
+    except Exception:
+        return ""
+
+
 def legenda(item: dict) -> str:
     nome, preco = _oferta(item["chave"], item["padrao"])
     linhas = [item["titulo"], "", *item["linhas"], "", nome + (f" · {preco}" if preco else "")]
@@ -121,7 +134,11 @@ def do_comercial(hora: str, quando: str | None = None) -> dict | None:
     png = questao._card(item["titulo"], KICKER, edicao % len(questao.ESTILOS))
     url = questao._subir(png)
     alvo = quando or f"{hoje}T{hora}:00"
-    post = posts.agendar(url, legenda(item), quando=alvo, serie="comercial")
+    texto = legenda(item)
+    som = trilha(hora)
+    if som:
+        texto = f"{texto}\n{som}"
+    post = posts.agendar(url, texto, quando=alvo, serie="comercial")
     memoria = questao._memoria()
     memoria[f"comercial:{hora}"] = hoje
     questao._guardar_memoria(memoria)

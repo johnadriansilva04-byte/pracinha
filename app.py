@@ -33,6 +33,7 @@ import autonomia
 import audios
 import ausencia
 import autor
+import musica
 import tese
 import comercial
 import emergencia
@@ -1795,7 +1796,8 @@ async def painel_dados(request: Request) -> dict:
         }
     if tipo == "videos":
         return {"videos": await asyncio.to_thread(autor.listar),
-                "audios": await asyncio.to_thread(audios.listar)}
+                "audios": await asyncio.to_thread(audios.listar),
+                "classica": await asyncio.to_thread(musica.listar)}
     if tipo == "ausencia":
         return await asyncio.to_thread(ausencia.resumo)
     if tipo == "desafios":
