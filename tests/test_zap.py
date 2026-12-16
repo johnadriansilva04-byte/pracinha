@@ -44,5 +44,26 @@ def test_dono_reconhecido_pelo_numero(monkeypatch):
     assert not zap.autorizado("551133334444")
 
 
+def test_comercial_esta_na_lista_e_aceita_com_acento(monkeypatch):
+    memoria: list[dict] = []
+    monkeypatch.setattr(zap, "entradas", lambda: memoria)
+    monkeypatch.setattr(zap, "_gravar", lambda itens: memoria.extend(itens))
+    assert "comercial" in zap.lista_de_series()
+    numero = "5511666666666"
+    zap.guardar_passo(numero, "serie", {"arquivo": "videos/a.mp4", "roteiro": "pronto"})
+    assert "guardado" in zap.tratar(numero, "comercial").lower()
+    assert memoria[0]["serie"] == "comercial"
+
+
+def test_serie_com_acento_e_aceita(monkeypatch):
+    memoria: list[dict] = []
+    monkeypatch.setattr(zap, "entradas", lambda: memoria)
+    monkeypatch.setattr(zap, "_gravar", lambda itens: memoria.extend(itens))
+    numero = "5511555555555"
+    zap.guardar_passo(numero, "serie", {"arquivo": "videos/b.mp4", "roteiro": "pronto"})
+    assert "guardado" in zap.tratar(numero, "réplica").lower()
+    assert memoria[0]["serie"] == "replica"
+
+
 def test_fila_vazia_avisa():
     assert "vazia" in zap.resumo_fila().lower()

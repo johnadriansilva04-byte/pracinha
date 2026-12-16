@@ -34,7 +34,30 @@ MENU = (
     "5 o que saiu hoje"
 )
 
-SERIES = ("replica", "cinema", "guerra", "brasil", "questao", "social", "reversa", "eugenia")
+SERIES = (
+    "replica",
+    "cinema",
+    "guerra",
+    "brasil",
+    "questao",
+    "social",
+    "reversa",
+    "eugenia",
+    "comercial",
+)
+
+NOMES = {"replica": "réplica", "questao": "questão", "comercial": "comercial"}
+
+
+def _sem_acento(texto: str) -> str:
+    import unicodedata
+
+    limpo = unicodedata.normalize("NFKD", texto or "")
+    return "".join(c for c in limpo if not unicodedata.combining(c))
+
+
+def lista_de_series() -> str:
+    return ", ".join(NOMES.get(serie, serie) for serie in SERIES)
 
 _PASSOS: dict[str, tuple[str, dict, float]] = {}
 _TRAVA = threading.Lock()
@@ -268,16 +291,17 @@ def tratar(numero: str, texto: str) -> str:
     if passo == "legenda":
         if limpo.startswith("1"):
             guardar_passo(numero, "serie", {**dados, "roteiro": "escrever"})
-            return "Qual série? " + ", ".join(SERIES)
+            return "Qual série? " + lista_de_series()
         if limpo.startswith("2"):
             guardar_passo(numero, "serie", {**dados, "roteiro": "pronto"})
-            return "Qual série? " + ", ".join(SERIES)
+            return "Qual série? " + lista_de_series()
         return "1 escrever o roteiro ou 2 pegar um roteiro pronto?"
 
     if passo == "serie":
-        serie = next((s for s in SERIES if s in limpo), "")
+        procurado = _sem_acento(limpo)
+        serie = next((s for s in SERIES if _sem_acento(NOMES.get(s, s)) in procurado), "")
         if not serie:
-            return "Não achei essa série. " + ", ".join(SERIES)
+            return "Não achei essa série. " + lista_de_series()
         registro = registrar(numero, dados, serie)
         limpar_passo(numero)
         if not registro:
