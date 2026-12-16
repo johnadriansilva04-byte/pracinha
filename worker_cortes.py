@@ -25,6 +25,17 @@ app = FastAPI(title="Pracinha — cortes")
 LARGURA, ALTURA = 720, 1280
 
 
+def _avisar_chave_repetida() -> None:
+    """Painel e motor de vídeo com a mesma senha: um vazamento abre os dois."""
+    painel = (os.environ.get("PAINEL_SENHA") or "").strip()
+    motor = (os.environ.get("CORTES_CHAVE") or "").strip()
+    if painel and motor and painel == motor:
+        print("[cortes] PAINEL_SENHA e CORTES_CHAVE são a mesma chave: separe as duas", flush=True)
+
+
+_avisar_chave_repetida()
+
+
 def _chave_ok(pedida: str) -> bool:
     esperada = (os.environ.get("CORTES_CHAVE") or os.environ.get("PAINEL_SENHA") or "").strip()
     return bool(esperada) and pedida == esperada

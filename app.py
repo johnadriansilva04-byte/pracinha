@@ -1451,8 +1451,12 @@ async def painel_atender(request: Request) -> dict:
 @app.get("/tique/posts")
 async def tique_posts(request: Request) -> dict:
     """Despertador externo (cron-job.org): acorda o Render e publica o que venceu."""
+    autorizacao = (request.headers.get("Authorization") or "").strip()
+    if autorizacao.lower().startswith("bearer "):
+        autorizacao = autorizacao[7:]
     chave = (
         request.headers.get("X-Posts-Chave")
+        or autorizacao
         or request.query_params.get("chave")
         or ""
     ).strip()

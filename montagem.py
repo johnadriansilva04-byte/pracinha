@@ -51,6 +51,37 @@ def beats(texto: str, quantos: int = 3) -> list[str]:
     return blocos
 
 
+def clipes(
+    url: str,
+    destino: Path,
+    inicio: float,
+    quantos: int = 6,
+    segundos: int = 3,
+    janela: float = 120.0,
+    pasta: Path | None = None,
+) -> Path:
+    """Corta a cada três segundos e junta: uma imagem parada não segura ninguém."""
+    pasta = Path(pasta or destino.parent)
+    pasta.mkdir(parents=True, exist_ok=True)
+    passo = janela / max(1, quantos)
+    pedacos: list[Path] = []
+    for indice in range(quantos):
+        pedaco = pasta / f"pedaco-{indice:02d}.mp4"
+        worker_cortes.cortar_em_vertical(url, pedaco, segundos, inicio + indice * passo)
+        pedacos.append(pedaco)
+    lista = pasta / "lista.txt"
+    lista.write_text("".join(f"file '{p.name}'\n" for p in pedacos), encoding="utf-8")
+    subprocess.run(
+        [
+            imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-f", "concat", "-safe", "0",
+            "-i", str(lista), "-c", "copy", str(destino),
+        ],
+        capture_output=True,
+        check=True,
+    )
+    return destino
+
+
 def montar(
     filme: dict, texto: str, quantos: int = 3, pasta: Path | None = None
 ) -> list[dict]:
@@ -70,8 +101,15 @@ def montar(
             continue
         segundos = min(MAX_SEG, max(MIN_SEG, math.ceil(_duracao(voz)) + 1))
         inicio = inicio_da_janela + indice * passo
-        corte = worker_cortes.cortar_em_vertical(
-            url, trabalhar / f"corte-{indice}.mp4", segundos, inicio
+        quantos = max(3, math.ceil(segundos / 3))
+        corte = clipes(
+            url,
+            trabalhar / f"corte-{indice}.mp4",
+            inicio,
+            quantos=quantos,
+            segundos=3,
+            janela=passo,
+            pasta=trabalhar / f"pedacos-{indice}",
         )
         pronto = narracao.misturar(corte, voz, trabalhar / f"pronto-{indice}.mp4")
         cortes.append(
