@@ -94,11 +94,19 @@ def test_comentario_da_categoria_abre_a_vitrine(monkeypatch):
     assert assunto.classificar("blusa") == ("vitrine", "pracinhafeb")
 
 
-def test_resposta_do_direct_leva_o_link(monkeypatch):
+def test_direct_manda_botao_e_nao_link_solto(monkeypatch):
     monkeypatch.setenv("VITRINE_LINK", "https://collshp.com/pracinhafeb?view=storefront")
     texto = vitrine.resposta()
-    assert "https://collshp.com/pracinhafeb?view=storefront" in texto
+    assert "http" not in texto
+    assert "botão" in texto
     assert "gerente da loja de afiliados" in texto
+    assert vitrine.botoes() == [("Ver a vitrine", "https://collshp.com/pracinhafeb?view=storefront")]
+
+
+def test_sem_link_nao_manda_botao_vazio(monkeypatch):
+    monkeypatch.delenv("VITRINE_LINK", raising=False)
+    monkeypatch.delenv("VITRINE_JSON", raising=False)
+    assert vitrine.botoes() == []
 
 
 def test_sem_link_o_direct_nao_promete_o_que_nao_tem(monkeypatch):

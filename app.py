@@ -820,6 +820,45 @@ async def send_private_reply(comment_id: str, text: str) -> httpx.Response | Non
     return resposta
 
 
+async def send_private_reply_botao(
+    comment_id: str, text: str, botoes: list[tuple[str, str]]
+) -> httpx.Response | None:
+    """Resposta privada do comentário com botão. Recusou o botão, vai o texto com o link."""
+    validos = [(titulo[:20], destino) for titulo, destino in botoes[:3] if destino][:3]
+    if not validos:
+        return await send_private_reply(comment_id, text)
+    if _dry_run():
+        print(f"[DRY_RUN] direct privado com botao -> {comment_id}: {text} {validos}", flush=True)
+        return None
+    conta = os.environ.get("IG_ID", "me")
+    corpo = {
+        "recipient": {"comment_id": comment_id},
+        "message": {
+            "attachment": {
+                "type": "template",
+                "payload": {
+                    "template_type": "button",
+                    "text": text,
+                    "buttons": [{"type": "web_url", "url": destino, "title": titulo} for titulo, destino in validos],
+                },
+            }
+        },
+    }
+    try:
+        resposta = await _http.post(
+            f"{GRAPH_URL}/{conta}/messages",
+            headers={"Authorization": f"Bearer {_access_token()}"},
+            json=corpo,
+        )
+    except Exception as exc:
+        print(f"[instagram] private reply com botao falhou: {exc}", flush=True)
+        return await send_private_reply(comment_id, f"{text} {validos[0][1]}")
+    if not resposta.is_success:
+        print(f"[instagram] private reply com botao recusado {resposta.status_code}: {resposta.text[:200]}", flush=True)
+        return await send_private_reply(comment_id, f"{text} {validos[0][1]}")
+    return resposta
+
+
 async def reply_to_comment(comment_id: str, text: str) -> httpx.Response | None:
     if _dry_run():
         print(f"[DRY_RUN] comment reply -> {comment_id}: {text}", flush=True)
@@ -959,7 +998,9 @@ async def _handle_message(event: dict, platform: str, send) -> None:
     elif assunto_da_vez == "brio":
         reply = brio.responder(sender, text if detalhe == "ativo" else None)
     elif assunto_da_vez == "vitrine":
-        reply = vitrine.resposta(detalhe)
+        await send_botao(platform, sender, vitrine.resposta(detalhe), vitrine.botoes(detalhe))
+        _seen_mids.append(key)
+        return
     elif assunto_da_vez in ("serie", "fluxo"):
         alvo = f"serie:{detalhe}" if assunto_da_vez == "serie" else detalhe
         await _abrir_fluxo(platform, sender, alvo)
@@ -1139,7 +1180,10 @@ async def _handle_comment(value: dict) -> None:
     escolhido = palavras.fluxo(text, comentario=True)
     if escolhido and escolhido.startswith("vitrine:"):
         await reply_to_comment(value["id"], "Te mandei o link no direct.")
-        await send_private_reply(value["id"], vitrine.resposta(escolhido.split(":", 1)[1]))
+        nome_da_vitrine = escolhido.split(":", 1)[1]
+        await send_private_reply_botao(
+            value["id"], vitrine.resposta(nome_da_vitrine), vitrine.botoes(nome_da_vitrine)
+        )
         return
     if escolhido:
         resposta = _publico_do_fluxo(escolhido)

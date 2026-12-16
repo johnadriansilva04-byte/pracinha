@@ -133,16 +133,22 @@ def por_palavra(texto: str) -> str:
 
 
 def resposta(nome: str = "") -> str:
-    """O que vai no direct: a apresentação e o link da vitrine."""
+    """O que vai no direct. Link solto não sai: a vitrine vai em botão."""
     item = _por_nome(nome)
     linhas = [ABERTURA, CORPO, ""]
     if item["link"]:
-        linhas.append(f"A vitrine da {item['loja']} é esta: {item['link']}")
+        linhas.append("Toca no botão aqui embaixo e cai direto na vitrine.")
         linhas.append("")
         linhas.append("Link de afiliado: eu recebo comissão se você comprar por ele, e o preço é o mesmo pra você.")
     else:
         linhas.append("A vitrine está fechando agora. Me chama daqui a pouco que eu te mando o link.")
     return "\n".join(linhas)
+
+
+def botoes(nome: str = "") -> list[tuple[str, str]]:
+    """O botão da vitrine: link nunca vai solto no texto."""
+    item = _por_nome(nome)
+    return [("Ver a vitrine", item["link"])] if item["link"] else []
 
 
 def capa(titulo: str = "", categoria: str = "") -> bytes:
