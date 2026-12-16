@@ -28,6 +28,12 @@ def sem_servicos_reais(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def busca_sem_rede(monkeypatch):
+    """A busca por assunto não pode depender do archive.org responder durante os testes."""
+    monkeypatch.setenv("BUSCA_DESLIGADA", "1")
+
+
+@pytest.fixture(autouse=True)
 def cliente_http_limpo(monkeypatch):
     """O lifespan fecha o cliente global; cada teste precisa do seu."""
     import app as app_module

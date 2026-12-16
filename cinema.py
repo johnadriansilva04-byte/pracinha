@@ -175,12 +175,31 @@ def filme_com_angulo(filme: dict, serie: str = "cinema") -> dict:
     return {**filme, **angulo} if angulo else filme
 
 
+SERIES_QUE_PROCURAM = {"guerra", "reversa", "replica"}
+
+
 def filmes(serie: str = "cinema") -> list[dict]:
-    return [filme_com_angulo(filme, serie) for filme in FILMES]
+    """Catálogo fixo mais o que a busca do assunto da série encontrar."""
+    fixos = [filme_com_angulo(filme, serie) for filme in FILMES]
+    try:
+        import busca
+
+        procurados = busca.procurar(serie) if serie in busca.TERMOS else []
+    except Exception:
+        procurados = []
+    if serie in SERIES_QUE_PROCURAM:
+        return procurados + fixos
+    return fixos + procurados
 
 
 def filme_por_id(serie: str, filme_id: str) -> dict | None:
-    return next((f for f in filmes(serie) if f["id"] == filme_id), None)
+    """Catálogo fixo primeiro; se não estiver lá, o assunto da série é procurado no acervo."""
+    achado = next((f for f in filmes(serie) if f["id"] == filme_id), None)
+    if achado:
+        return achado
+    import busca
+
+    return busca.filme(serie, filme_id)
 
 
 def fio(serie: str, numero: int) -> str:
@@ -253,7 +272,10 @@ def baixar(filme: dict, destino: Path) -> Path:
 
 
 def pergunta(filme: dict) -> str:
-    return f"Você sabia que o Brasil de {filme['ano']} já filmava {filme['titulo'].lower()}?"
+    ano = filme.get("ano") or 0
+    if not ano:
+        return f"Você sabia que o acervo guarda {filme['titulo'].lower()}?"
+    return f"Você sabia que o Brasil de {ano} já filmava {filme['titulo'].lower()}?"
 
 
 def legenda(filme: dict, episodio: int, cta: str, fio: str = "", voto: str = "") -> str:

@@ -38,12 +38,13 @@ def test_catalogo_so_tem_dominio_publico():
 
 
 def test_temporada_sai_em_ordem_e_sem_repetir(limpo):
+    total = len(cinema.temporada())
     vistos = []
-    for _ in range(len(cinema.FILMES)):
+    for _ in range(total):
         passo = cinema.proximo_episodio()
         vistos.append(passo["episodio"])
         cinema.marcar_episodio(passo["episodio"])
-    assert vistos == [1, 2, 3, 4, 5]
+    assert vistos == list(range(1, total + 1))
     assert cinema.proximo_episodio() is None
 
 
