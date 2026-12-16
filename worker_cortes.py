@@ -124,7 +124,12 @@ def raiz() -> dict:
 
 @app.get("/saude")
 def saude() -> dict:
-    return {"ok": True, "filmes": len(cinema.FILMES)}
+    return {
+        "ok": True,
+        "filmes": len(cinema.FILMES),
+        "commit": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7],
+        "rotas": sorted(r.path for r in app.routes if getattr(r, "path", "").startswith("/")),
+    }
 
 
 @app.post("/cortar")

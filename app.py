@@ -1223,7 +1223,12 @@ async def erro_inesperado(request: Request, exc: Exception) -> JSONResponse:
 
 @app.get("/healthz")
 async def healthz() -> dict:
-    return {"ok": True, "pagamento": pagamento.configurado(), "alerta": alerta.configurado()}
+    return {
+        "ok": True,
+        "pagamento": pagamento.configurado(),
+        "alerta": alerta.configurado(),
+        "commit": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7],
+    }
 
 
 @app.get("/kit/obrigado")
