@@ -229,6 +229,12 @@ def agendar(imagem: str, legenda: str, quando: str | None = None, serie: str = "
 
 
 def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> dict:
+    try:
+        import autonomia
+
+        autonomia.registrar("videos" if imagem.endswith(".mp4") else "posts")
+    except Exception:
+        pass
     # Post já publicado (ou já na fila) não volta: a série não repete conteúdo.
     repetido = [i for i in _ler() + _ler_publicados() if i.get("imagem") == imagem]
     if repetido:

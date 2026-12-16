@@ -146,10 +146,12 @@ def fontes(tema: str) -> list[dict]:
     tema = _limpo(tema)
     if not tema:
         return []
-    itens = _noticias(tema) + _acervo(tema)
-    resumo = _wikitexto(tema)
+    itens: list[dict] = []
+    resumo = _wikitexto(tema) or _wikitexto(" ".join(tema.split()[:2])) or _wikitexto(tema.split()[0])
     if resumo:
         itens.append({"fonte": "wikipedia", "titulo": tema, "trecho": resumo, "link": ""})
+    itens += _acervo(tema)
+    itens += _noticias(tema)[:2]
     return itens
 
 
@@ -172,6 +174,12 @@ def contexto(tema: str, validade: int = VALIDADE) -> str:
     dados["contextos"] = dict(list(contextos.items())[-80:])
     _gravar(dados)
     return texto
+
+
+def ultimos(quantos: int = 5) -> list[dict]:
+    """Dossiês já guardados, do mais novo para o mais velho."""
+    dossies = (_ler().get("dossies") or {}).values()
+    return sorted(dossies, key=lambda d: -float(d.get("quando") or 0))[:quantos]
 
 
 async def dossie(tema: str) -> dict:

@@ -7,6 +7,7 @@ import uuid
 import httpx
 
 import brain
+import orientacoes
 import series
 
 COFRE, OBJETO = "docs", "questoes.json"
@@ -145,6 +146,9 @@ async def planejar(serie: str, quantos: int = 5) -> list[dict]:
     pedido = PLANO.format(
         kicker=series.dados(serie)["kicker"], proximo=proximo, historico=historico, quantos=quantos
     )
+    recado = orientacoes.ultima(serie)
+    if recado:
+        pedido = f"{pedido}\n\nORIENTAÇÃO DO DONO PARA ESTA SÉRIE: {recado}"
     resposta = await modelo.chat.completions.create(
         model=nome,
         temperature=0.8,

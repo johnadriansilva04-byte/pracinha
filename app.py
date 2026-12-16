@@ -29,7 +29,10 @@ import brio
 import conversas
 import contato
 import pagamento
+import autonomia
+import orientacoes
 import painel
+import pesquisador
 import votos
 import palavras
 import posts
@@ -1505,6 +1508,8 @@ async def painel_dados(request: Request) -> dict:
         return {"nuvem": await asyncio.to_thread(nuvem.resumo)}
     if tipo == "votos":
         return {"votos": await asyncio.to_thread(votos.resumo)}
+    if tipo == "central":
+        return await central()
     if tipo == "posts":
         return {
             "series": [
@@ -1515,6 +1520,34 @@ async def painel_dados(request: Request) -> dict:
         pendentes = await painel.fila_de_gente()
         return {"chamados": pendentes, "abertos": len(pendentes)}
     return await painel.resumo()
+
+
+async def central() -> dict:
+    """Tudo o que o dono precisa ver de uma vez: situação, limites, pesquisa e placar."""
+    estado = await painel.resumo()
+    return {
+        "status": {"bot": estado.get("bot"), "pessoas": estado.get("pessoas"), "ultima": estado.get("ultima")},
+        "fila": len(posts.fila()),
+        "publicados": len(posts.publicados()),
+        "acervo": len(posts.publicados()) + len(posts.fila()),
+        "pesquisador": bool((os.environ.get("CF_API_TOKEN") or "").strip()),
+        "autonomia": await asyncio.to_thread(autonomia.resumo),
+        "votos": await asyncio.to_thread(votos.resumo),
+        "orientacoes": await asyncio.to_thread(orientacoes.listar, 10),
+        "pesquisas": await asyncio.to_thread(pesquisador.ultimos, 5),
+    }
+
+
+@app.post("/painel/orientar")
+async def painel_orientar(request: Request) -> dict:
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    corpo = await request.json()
+    try:
+        item = orientacoes.guardar(str(corpo.get("texto") or ""), str(corpo.get("serie") or ""))
+    except ValueError as erro:
+        return {"ok": False, "erro": str(erro)}
+    return {"ok": True, "orientacao": item}
 
 
 @app.post("/painel/testar-alerta")

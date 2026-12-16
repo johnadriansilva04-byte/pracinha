@@ -298,3 +298,19 @@ def test_so_aceita_pergunta_que_olha_pra_frente():
     assert questao._olha_pra_frente("O celular vai saber de você mais que sua família?")
     assert questao._olha_pra_frente("Em 2030, quem decide o que é verdade?")
     assert not questao._olha_pra_frente("Você confere quem pediu o PIX?")
+
+
+def test_central_de_comando_entrega_situacao_e_limites(client):
+    dados = client.get("/painel/dados?chave=tok&tipo=central").json()
+    assert dados["autonomia"]["teto"]["posts"] > 0
+    assert "missão" in dados["autonomia"]["missao"].lower()
+    assert isinstance(dados["votos"]["placar"], list)
+    assert "fila" in dados and "publicados" in dados
+
+
+def test_orientacao_do_dono_fica_guardada(client):
+    r = client.post("/painel/orientar?chave=tok", json={"texto": "puxar sempre para o futuro", "serie": "guerra"})
+    assert r.json()["ok"] is True
+    assert client.post("/painel/orientar?chave=tok", json={"texto": "  "}).json()["ok"] is False
+    guardadas = client.get("/painel/dados?chave=tok&tipo=central").json()["orientacoes"]
+    assert any("futuro" in o["texto"] for o in guardadas)

@@ -423,7 +423,8 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
   </div>
   <div class="chips" id="chips"></div>
   <nav id="abas" role="tablist">
-    <button role="tab" data-aba="resumo" aria-selected="true">Resumo</button>
+    <button role="tab" data-aba="central" aria-selected="true">Comando</button>
+    <button role="tab" data-aba="resumo" aria-selected="false">Resumo</button>
     <button role="tab" data-aba="conversas" aria-selected="false">Conversas</button>
     <button role="tab" data-aba="chamados" aria-selected="false">Me responder</button>
     <button role="tab" data-aba="raiox" aria-selected="false">Raio-x</button>
@@ -836,8 +837,85 @@ async function telaPosts() {
   });
 }
 
+async function telaCentral() {
+  const c = await dados('central');
+  const st = c.status || {};
+  const uso = c.autonomia.uso || {};
+  const teto = c.autonomia.teto || {};
+  const selo = (ok) => ok ? '<span class="selo on">ativo</span>' : '<span class="selo">parado</span>';
+  const cartaoBloco = (titulo, valor, detalhe, ok) =>
+    '<div class="cartao"><span class="rotulo">' + esc(titulo) + '</span><strong>' + esc(valor) + '</strong>' +
+    '<small>' + esc(detalhe) + '</small>' + (ok === undefined ? '' : ' ' + selo(ok)) + '</div>';
+
+  const placar = (c.votos.placar || []).map(function (v) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(v.serie) + '</span>' +
+      '<span class="previa">' + v.votos + ' voto(s)</span></span><span class="lado"><b>' + v.porcento + '%</b></span></div>';
+  }).join('') || '<p class="vazio">Nenhum voto ainda. O povo comenta o nome da série e o placar sobe.</p>';
+
+  const pesquisas = (c.pesquisas || []).map(function (x) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(x.tema || '') + '</span>' +
+      '<span class="previa">' + esc((x.resumo || '').slice(0, 130)) + '</span></span></div>';
+  }).join('') || '<p class="vazio">O pesquisador ainda não guardou dossiê.</p>';
+
+  const orientacoes = (c.orientacoes || []).map(function (o) {
+    return '<div class="item"><span class="corpo"><span class="nome">' + esc(o.texto) + '</span>' +
+      '<span class="previa">' + dia(new Date(o.quando * 1000).toISOString()) + (o.serie ? ' · ' + esc(o.serie) : '') + '</span></span></div>';
+  }).join('') || '<p class="vazio">Nenhuma orientação dada ainda.</p>';
+
+  tela.innerHTML =
+    '<h2>Situação</h2><div class="grade">' +
+    cartaoBloco('Operação', st.bot === 'pausado' ? 'Pausada' : 'Ativa', st.bot === 'pausado' ? 'nada sai até você mandar' : 'rotina rodando', st.bot !== 'pausado') +
+    cartaoBloco('Pesquisador', c.pesquisador ? 'Ativo' : 'Parado', (c.pesquisador ? 'coleta automática' : 'sem fonte configurada')) +
+    cartaoBloco('Publicações', 'Automáticas', (c.fila || 0) + ' na fila · ' + (c.publicados || 0) + ' publicados') +
+    cartaoBloco('Acervo', 'Preservado', (c.acervo || 0) + ' arquivo(s) guardado(s)') +
+    '</div>' +
+    '<h2>Limites de autonomia</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<p style="margin:0 0 8px;font-size:13px;color:var(--muted)"><b style="color:var(--text)">Missão:</b> ' + esc(c.autonomia.missao) + '</p>' +
+    '<p style="margin:0 0 10px;font-size:13px;color:var(--muted)">Hoje: <b>' + (uso.posts || 0) + '/' + teto.posts + '</b> posts · <b>' +
+    (uso.videos || 0) + '/' + teto.videos + '</b> vídeos</p>' +
+    (c.autonomia.regras || []).map(function (r) { return '<p style="margin:4px 0;font-size:12px;color:var(--muted)">· ' + esc(r) + '</p>'; }).join('') +
+    '</div>' +
+    '<h2>Comandos</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<div class="compor-linha"><button id="cmd-pausar" type="button">' + (st.bot === 'pausado' ? 'retomar operação' : 'pausar operação') + '</button>' +
+    '<button id="cmd-saude" type="button">saúde do servidor</button></div>' +
+    '<div class="compor-linha" style="margin-top:10px"><input id="cmd-recado" placeholder="nova orientação (ex.: falar mais de futuro nas perguntas)" style="flex:1;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:14px/1 ui-sans-serif;padding:11px 12px">' +
+    '<button id="cmd-enviar" type="button">enviar</button></div>' +
+    '<p id="cmd-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p></div>' +
+    '<h2>Pesquisas guardadas</h2><div class="lista">' + pesquisas + '</div>' +
+    '<h2>Placar das séries</h2><div class="lista">' + placar + '</div>' +
+    '<h2>Suas orientações</h2><div class="lista">' + orientacoes + '</div>';
+
+  const st1 = document.getElementById('cmd-status');
+  document.getElementById('cmd-pausar').onclick = async function () {
+    await fetch('/painel/pausar?chave=' + encodeURIComponent(chave), { method: 'POST' });
+    desenhar();
+  };
+  document.getElementById('cmd-saude').onclick = async function () {
+    st1.textContent = 'conferindo…';
+    try {
+      const r = await fetch('/saude');
+      const j = await r.json();
+      st1.textContent = 'servidor ' + (r.ok ? 'respondendo' : 'com problema') + ' · ' + JSON.stringify(j).slice(0, 160);
+    } catch (e) { st1.textContent = 'servidor não respondeu: ' + e.message; }
+  };
+  document.getElementById('cmd-enviar').onclick = async function () {
+    const texto = document.getElementById('cmd-recado').value.trim();
+    if (!texto) { st1.textContent = 'escreve a orientação primeiro'; return; }
+    this.disabled = true;
+    try {
+      const r = await fetch('/painel/orientar?chave=' + encodeURIComponent(chave), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: texto })
+      });
+      const j = await r.json();
+      st1.textContent = j.ok ? 'orientação guardada; entra na próxima produção' : (j.erro || 'não deu');
+      if (j.ok) setTimeout(desenhar, 900);
+    } catch (e) { st1.textContent = 'falhou: ' + e.message; }
+    this.disabled = false;
+  };
+}
+
 async function desenhar() {
-  const alvo = location.hash.replace('#', '') || 'resumo';
+  const alvo = location.hash.replace('#', '') || 'central';
   const partes = alvo.split('/');
   const aba = partes[0];
   const arg = partes.slice(1).join('/');
@@ -847,6 +925,7 @@ async function desenhar() {
   });
   tela.innerHTML = '<div class="esqueleto"></div>';
   try {
+    if (aba === 'central') return await telaCentral();
     if (aba === 'conversa') return await telaConversa(decodeURIComponent(arg || ''));
     if (aba === 'conversas') return await telaConversas();
     if (aba === 'chamados') return await telaChamados();

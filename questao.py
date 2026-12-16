@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import brain
 import cinema
+import orientacoes
 import pesquisador
 import cortes
 import nuvem
@@ -177,8 +178,11 @@ async def _formular(noticia: dict, serie: str = "questao") -> dict:
         f"Resumo: {noticia['resumo']}"
     )
     material = await _material(noticia["titulo"])
+    recado = orientacoes.ultima(serie)
     if material:
         pedido = f"{pedido}\n\n{material}"
+    if recado:
+        pedido = f"{pedido}\n\nORIENTAÇÃO DO DONO PARA ESTA SÉRIE: {recado}"
     conversa = [
         {"role": "system", "content": series.dados(serie)["instrucao"]},
         {"role": "user", "content": pedido},
