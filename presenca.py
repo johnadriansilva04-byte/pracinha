@@ -21,6 +21,9 @@ ARQUIVO = "presenca.json"
 
 FUSO_PADRAO = "America/Sao_Paulo"
 
+ESPERA_APOS_FALHA = timedelta(minutes=30)
+LIMITE_DE_FALHAS = 5
+
 CONFIG_PADRAO = {
     "frequencia_dias": 7,
     "hora": "10:00",
@@ -246,7 +249,7 @@ async def verificar(forcar: bool = False, enviar=None) -> dict | None:
     if ultimo and not forcar:
         if agora() - ultimo < timedelta(hours=int(config()["intervalo_lembrete_horas"])):
             return None
-    ok = await enviar(MENSAGEM_VERIFICACAO, f"presenca:{int(time.time())}")
+    ok = await enviar(MENSAGEM_VERIFICACAO, "presenca:verificacao")
     dados = _ler()
     if not ok:
         _anotar(dados, "falha", "WhatsApp não entregou a verificação")
@@ -269,17 +272,27 @@ async def lembrar(enviar=None) -> dict | None:
     limite = int(config()["tentativas"])
     if tentativas >= limite:
         return await ausentar()
+    if int(ciclo.get("falhas") or 0) >= LIMITE_DE_FALHAS:
+        return None  # o canal caiu de vez: queimar a cota do aviso não resolve, o doutor olha o painel
+    falhou = _quando(ciclo.get("ultima_falha"))
+    if falhou and agora() - falhou < ESPERA_APOS_FALHA:
+        return None  # canal fora do ar: meia hora de silêncio em vez de martelar a cada minuto
     ultimo = _quando(ciclo.get("ultimo_envio"))
     espera = timedelta(hours=int(config()["prazo_horas"]))
     if ultimo and agora() - ultimo < espera:
         return None
-    ok = await enviar(MENSAGEM_LEMBRETE, f"presenca:lembrete:{int(time.time())}")
+    ok = await enviar(MENSAGEM_LEMBRETE, "presenca:lembrete")
     dados = _ler()
     if not ok:
+        dados["ciclo"] = {
+            **(dados.get("ciclo") or {}),
+            "ultima_falha": _iso(),
+            "falhas": int((dados.get("ciclo") or {}).get("falhas") or 0) + 1,
+        }
         _anotar(dados, "falha", "lembrete não entregue")
         _gravar(dados)
         return None
-    dados["ciclo"] = {**ciclo, "tentativas": tentativas + 1, "ultimo_envio": _iso()}
+    dados["ciclo"] = {**ciclo, "tentativas": tentativas + 1, "ultimo_envio": _iso(), "falhas": 0}
     dados["estado"] = SEM_RESPOSTA
     _anotar(dados, "lembrete", f"lembrete {tentativas + 1} de {limite}")
     _gravar(dados)

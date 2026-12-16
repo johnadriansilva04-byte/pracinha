@@ -50,6 +50,29 @@ async def mandar_midia(link: str, legenda: str = "", tipo: str = "video") -> str
     """Manda o vídeo ou a foto publicada no zap, com a legenda do post."""
     telefone_id = (os.environ.get("WA_PHONE_ID") or "").strip()
     token = (os.environ.get("WA_TOKEN") or "").strip()
+    if not (telefone_id and token):
+        return False
+    async with httpx.AsyncClient(timeout=10) as http:
+        resposta = await http.post(
+            f"https://graph.facebook.com/v21.0/{telefone_id}/messages",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "messaging_product": "whatsapp",
+                "to": numero(),
+                "type": "text",
+                "text": {"body": texto},
+            },
+        )
+    if resposta.status_code >= 300:
+        print(f"[alerta] cloud api recusou {resposta.status_code}: {resposta.text[:200]}", flush=True)
+        return False
+    return True
+
+
+async def mandar_midia(link: str, legenda: str = "", tipo: str = "video") -> str:
+    """Manda o vídeo ou a foto publicada no zap, com a legenda do post."""
+    telefone_id = (os.environ.get("WA_PHONE_ID") or "").strip()
+    token = (os.environ.get("WA_TOKEN") or "").strip()
     if not (telefone_id and token and link):
         return ""
     try:
@@ -108,7 +131,7 @@ async def mandar(titulo: str, detalhe: str = "", chave: str = "geral", dica: str
     _ultimo[chave] = agora
 
     texto = _texto(titulo, detalhe, dica)
-    for transporte in (_pela_cloud_api, _pelo_callmebot, _pelo_webhook):
+    for transporte in (_pelo_callmebot, _pela_cloud_api, _pelo_webhook):
         try:
             if await transporte(texto):
                 return transporte.__name__.replace("_pelo_", "")
@@ -123,8 +146,8 @@ async def testar() -> dict:
     texto = _texto("Teste do aviso", "Se isso chegou, o zap do Pracinha está de pé.", "")
     saida: dict = {"numero": numero()}
     for nome, transporte in (
-        ("cloud_api", _pela_cloud_api),
         ("callmebot", _pelo_callmebot),
+        ("cloud_api", _pela_cloud_api),
         ("webhook", _pelo_webhook),
     ):
         try:

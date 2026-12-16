@@ -154,6 +154,9 @@ def publicar_slot() -> dict | None:
     import questao
 
     peca = post_do_slot()
+    for item in posts.listar()[-6:]:
+        if item.get("serie") == "ausencia" and item.get("legenda") == peca["legenda"]:
+            return None  # a mesma peça já entrou na fila: não publica duas vezes
     png = questao._card(peca["titulo"], "PESQUISA DO AUTOR", peca["angulo"] + 1)
     url = questao._subir(png)
     posts.agendar(url, peca["legenda"], serie="ausencia")
