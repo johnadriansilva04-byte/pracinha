@@ -1938,22 +1938,41 @@ async def painel_videos(request: Request) -> dict:
         arquivo = formulario.get("video")
         if arquivo is None or not hasattr(arquivo, "read"):
             return {"ok": False, "erro": "manda o arquivo no campo video"}
-        conteudo = await arquivo.read()
-        if len(conteudo) > LIMITE_VIDEO:
-            return {"ok": False, "erro": "vídeo maior que 200 MB"}
         nome = Path(getattr(arquivo, "filename", "") or "video.mp4").name
         if Path(nome).suffix.lower() not in EXTENSOES_VIDEO:
             return {"ok": False, "erro": "formato de vídeo não aceito"}
         pasta = Path("videos_entrada")
         pasta.mkdir(exist_ok=True)
         destino = pasta / nome
-        destino.write_bytes(conteudo)
+        # o arquivo vai para o disco em blocos: ler 200 MB de uma vez derruba o Render
+        with destino.open("wb") as saida:
+            while True:
+                bloco = await arquivo.read(1024 * 1024)
+                if not bloco:
+                    break
+                saida.write(bloco)
+                if destino.stat().st_size > LIMITE_VIDEO:
+                    saida.close()
+                    destino.unlink(missing_ok=True)
+                    return {"ok": False, "erro": "vídeo maior que 200 MB"}
         item = await asyncio.to_thread(
             autor.enviar, str(destino), formulario.get("titulo") or "",
             formulario.get("descricao") or "", formulario.get("tags") or "",
             formulario.get("gravado_em") or "",
         )
         destino.unlink(missing_ok=True)
+        serie = str(formulario.get("serie") or "").strip()
+        if serie and item.get("url"):
+            publico = str(item["url"]).replace("/object/", "/object/public/", 1)
+            asyncio.create_task(
+                _soltar_vitrine(
+                    publico,
+                    str(formulario.get("categoria") or "").strip(),
+                    serie,
+                    str(formulario.get("ideia") or "").strip(),
+                )
+            )
+            return {"ok": True, "video": item, "serie": serie, "recado": f"arquivo subiu; a série {serie} está sendo montada"}
         return {"ok": True, "video": item}
     return {"ok": True, "videos": await asyncio.to_thread(autor.listar)}
 

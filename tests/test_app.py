@@ -615,3 +615,25 @@ def test_painel_avisa_quando_o_motor_nao_esta_configurado(client, monkeypatch):
     monkeypatch.setenv("CORTES_URL", "https://pracinha-cortes.onrender.com")
     dados = client.get("/painel/dados?tipo=videos&chave=tok").json()
     assert dados["vitrine"]["motor"] is True
+
+
+def test_subir_video_com_serie_ja_monta_a_serie(client, monkeypatch):
+    import autor
+
+    monkeypatch.setattr(
+        autor, "enviar", lambda *a, **k: {"titulo": "geo", "url": "https://x.supabase.co/storage/v1/object/autor/a.mp4"}
+    )
+    chamadas = []
+
+    async def falso_soltar(link, categoria, serie, ideia):
+        chamadas.append((link, serie))
+
+    monkeypatch.setattr(app_module, "_soltar_vitrine", falso_soltar)
+    resposta = client.post(
+        "/painel/videos",
+        files={"video": ("geo.mp4", b"x" * 100, "video/mp4")},
+        data={"serie": "3", "ideia": "mostro o mapa"},
+        headers={"X-Painel-Chave": "tok"},
+    ).json()
+    assert resposta["ok"] is True
+    assert "série 3" in resposta["recado"]

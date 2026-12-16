@@ -1502,7 +1502,14 @@ async function telaVideos() {
     '<input id="vid-titulo" placeholder="título" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
     '<input id="vid-desc" placeholder="descrição" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
     '<input id="vid-tags" placeholder="tags, separadas" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
+    '<select id="vid-serie" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px">' +
+    '<option value="">só guardar no acervo</option>' +
+    '<option value="1">virar série 1</option><option value="2">virar série 2</option>' +
+    '<option value="3">virar série 3</option><option value="4">virar série 4</option>' +
+    '<option value="5">virar série 5</option><option value="6">virar série 6</option>' +
+    '<option value="7">virar série 7</option><option value="8">virar série 8</option></select>' +
     '<button id="vid-enviar" type="button">subir</button></div>' +
+    '<textarea id="vid-ideia" rows="2" placeholder="a ideia da série (opcional): uma frase por corte" style="width:100%;margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;resize:vertical"></textarea>' +
     '<p id="vid-status" style="margin:8px 0 0;font-size:12px;color:var(--muted)"></p></div>' +
     '<div class="lista">' + linhas + '</div></details>' +
     '<details><summary>áudios salvos (' + (v.audios || []).length + ')</summary><div class="cartao" style="margin-bottom:14px">' +
@@ -1565,10 +1572,12 @@ async function telaVideos() {
     corpo.append('titulo', document.getElementById('vid-titulo').value);
     corpo.append('descricao', document.getElementById('vid-desc').value);
     corpo.append('tags', document.getElementById('vid-tags').value);
+    corpo.append('serie', document.getElementById('vid-serie').value);
+    corpo.append('ideia', document.getElementById('vid-ideia').value);
     st.textContent = 'subindo...';
     const r = await pedir('/painel/videos', { method: 'POST', body: corpo });
     const j = await r.json();
-    st.textContent = j.ok ? 'subiu' : (j.erro || 'não deu');
+    st.textContent = j.ok ? (j.recado || 'subiu') : (j.erro || 'não deu');
     if (j.ok) setTimeout(desenhar, 900);
   };
 }
