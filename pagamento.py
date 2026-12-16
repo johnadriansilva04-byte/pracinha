@@ -89,8 +89,8 @@ def criar_link_inscricao(platform: str, sender: str, nome: str = "", email: str 
     corpo = {
         "items": [
             {
-                "title": "Pracinha — inscrição antecipada do beta",
-                "description": "Vaga na fila do beta: um Pracinha trabalhando no seu WhatsApp",
+                "title": "Pracinha — o código, no valor do beta",
+                "description": "Código do Pracinha e manual de instalação, pagamento único",
                 "quantity": 1,
                 "currency_id": "BRL",
                 "unit_price": preco_inscricao(),

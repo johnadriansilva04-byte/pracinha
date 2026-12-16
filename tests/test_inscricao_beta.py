@@ -6,7 +6,8 @@ def test_oferta_mostra_valor_cheio_e_antecipado(monkeypatch):
     monkeypatch.setenv("INCRI_PRECO_NORMAL", "97,99")
     texto = inscricao.oferta_beta()
     assert "97,99" in texto and "19,99" in texto
-    assert "por mês" in texto
+    assert "uma vez" in texto
+    assert "Sem mensalidade" in texto
 
 
 def test_email_valido():

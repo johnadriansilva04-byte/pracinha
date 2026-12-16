@@ -38,7 +38,6 @@ LINHA = colors.HexColor("#243033")
 
 LIBERA = os.environ.get("GUIA_LIBERA", "4 de maio")
 INSTAGRAM = os.environ.get("INSTAGRAM_ARROBA", "el_john_john04")
-MESES_PROMO = os.environ.get("GUIA_MESES_PROMO", "3")
 
 GUIAS = {
     "cinema": {
@@ -527,27 +526,75 @@ def _quebrar(texto: str, tela, fonte: str, tamanho: int, largura: float) -> list
     return linhas
 
 
+CAPITULO = [
+    ("O que é", [
+        "O Pracinha é uma sentinela de pesquisa autônoma. Ele fica de guarda no lugar de uma "
+        "equipe: vigia as fontes, guarda o que importa, transforma em conteúdo e responde quem "
+        "chega. Você não precisa estar junto — ele trabalha no seu computador, com o seu "
+        "WhatsApp e o seu perfil, inclusive quando você está dormindo.",
+        "Não é chatbot. Chatbot espera pergunta. O Pracinha tem rotina: acorda, pesquisa, "
+        "escreve, grava, publica, atende e anota o que aconteceu. Quando algo dá errado, ele "
+        "avisa em vez de fingir que deu certo.",
+    ]),
+    ("O que ele faz sozinho", [
+        "Pesquisa e guarda a fonte, com o link e o trecho que sustenta cada afirmação. Sem "
+        "fonte, não vira vídeo.",
+        "Escreve o roteiro em série fechada: dez episódios de trinta segundos por roteiro, um "
+        "por dia, sem repetir título.",
+        "Monta o vídeo: locução, capa, legenda e corte. Sai pronto para publicar.",
+        "Publica no horário, todos os dias, sem você abrir o aplicativo.",
+        "Responde comentário citando o autor e manda o material no direct.",
+        "Leva a conversa até a vitrine e até a venda, com botão.",
+        "Repõe roteiro quando a reserva baixa, para a série não parar no meio.",
+        "Registra tudo: quem comentou, o que pediu e o que ficou sem resposta.",
+    ]),
+    ("O que vem junto na adoção", [
+        "Você não aluga o Pracinha: você adota e leva o pacote inteiro. Vem o código que roda "
+        "aqui, o manual de instalação passo a passo e este guia da série.",
+        "O código é seu e roda na sua máquina, com a sua chave de inteligência artificial. Se "
+        "um dia você quiser mudar o comportamento, mudar é seu direito — está tudo escrito e "
+        "comentado.",
+    ]),
+    ("O que você precisa ter", [
+        "Um computador simples, ligado e com internet. Não precisa ser máquina forte: precisa "
+        "ficar ligado.",
+        "Uma conta de Instagram (ou WhatsApp Business) que vai ser a cara do Pracinha.",
+        "Um agente de inteligência artificial instalado — o manual ensina a baixar e configurar.",
+        "Uns vinte minutos para a instalação, seguindo o manual, e paciência com a primeira "
+        "semana: ele aprende a sua voz.",
+    ]),
+    ("Por que o beta é limitado", [
+        "Porque eu quero dar atenção. Cada pessoa que adota no beta entra com instalação "
+        "acompanhada, ajuste de voz, ajuste de pauta e resposta direta comigo. Isso não escala "
+        "para mil pessoas ao mesmo tempo, então as vagas são poucas e a fila anda por ordem de "
+        "entrada.",
+        "Depois do beta o preço volta ao normal e o acompanhamento individual acaba.",
+    ]),
+]
+
+
 def _pagina_da_chamada(estilos: dict, palavra: str) -> list:
     import pagamento
 
     cheio = pagamento.reais(pagamento.preco_cheio())
     antecipado = pagamento.reais(pagamento.preco_inscricao())
+    historia = [Paragraph("O PRACINHA, POR INTEIRO", estilos["titulo_secao"])]
+    for titulo, itens in CAPITULO:
+        historia.append(Paragraph(titulo.upper(), estilos["titulo_secao"]))
+        for texto in itens:
+            historia.append(Paragraph(texto, estilos["corpo"]))
+
     dentro = [
         Paragraph("ADOTE UM PRACINHA", estilos["chamada"]),
         Paragraph(
-            f"<b>{antecipado} por mês nos {MESES_PROMO} primeiros meses</b>, depois volta "
-            f"para {cheio} por mês.",
+            f"<b>{antecipado} no beta, uma vez só</b> — o código é seu. Depois do beta, "
+            f"o código custa {cheio}. Sem mensalidade.",
             estilos["chamada_corpo"],
         ),
         Paragraph(
-            "A adoção de Pracinhas é limitada: cada Pracinha trabalha no WhatsApp de um dono, "
-            f"então as vagas são poucas e a fila anda por ordem de entrada. A fila abre em "
-            f"{LIBERA}.",
-            estilos["chamada_corpo"],
-        ),
-        Paragraph(
-            "O Pracinha roda num computador simples, ligado e com internet. Não precisa ser "
-            "máquina forte — precisa ficar ligado.",
+            "A adoção é limitada porque cada adotante entra com acompanhamento individual: "
+            f"instalação, voz e pauta ajustadas comigo. A fila abre em {LIBERA} e anda por "
+            "ordem de entrada.",
             estilos["chamada_corpo"],
         ),
         Paragraph(
@@ -572,22 +619,13 @@ def _pagina_da_chamada(estilos: dict, palavra: str) -> list:
             ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
         ]),
     )
-    return [
-        Spacer(1, 4 * mm),
-        Paragraph("O QUE É O MÉTODO PRACINHA", estilos["titulo_secao"]),
-        Paragraph(FECHO, estilos["corpo"]),
-        Spacer(1, 3 * mm),
-        Paragraph(
-            "São vídeos curtos que saem sozinhos, feitos a partir de pesquisa de verdade, com "
-            "locução, capa e legenda prontas. A máquina publica, responde quem comenta e leva a "
-            "conversa para o direct. Você só decide o assunto e aprova o que sai.",
-            estilos["corpo"],
-        ),
+    historia.extend([
         Spacer(1, 5 * mm),
         painel,
         Spacer(1, 4 * mm),
         Paragraph("Pesquisa e acervo: doi.org/10.5281/zenodo.24755871", estilos["credito"]),
-    ]
+    ])
+    return historia
 
 
 def montar(tema: str, destino: Path | None = None) -> Path | None:

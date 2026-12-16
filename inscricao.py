@@ -91,13 +91,17 @@ _TRAVA = threading.Lock()
 
 
 def oferta_beta() -> str:
-    """O card da adoção: valor de entrada por três meses e o preço normal depois."""
+    """O card da adoção: o preço do código, pago uma vez, com o valor do beta."""
     cheio = pagamento.reais(pagamento.preco_cheio())
     antecipado = pagamento.reais(pagamento.preco_inscricao())
-    meses = os.environ.get("GUIA_MESES_PROMO", "3")
     return (
-        f"Adoção de Pracinha: {antecipado} por mês nos {meses} primeiros meses, "
-        f"depois volta para {cheio} por mês. As vagas são limitadas."
+        f"Adoção de Pracinha: {antecipado} no beta, uma vez só — o código é seu. Depois do "
+        f"beta, o código custa {cheio}. Sem mensalidade.\n\n"
+        "O Pracinha é uma sentinela de pesquisa autônoma: pesquisa com fonte, escreve a série, "
+        "monta e publica o vídeo, responde comentário e leva a conversa até a venda — sozinho, "
+        "no seu computador, com o seu perfil. Você leva o código e o manual de instalação.\n\n"
+        "As vagas são poucas porque cada adotante entra com acompanhamento meu: instalação, "
+        "voz e pauta."
     )
 
 
@@ -191,10 +195,13 @@ def aviso_pc(nome: str = "") -> str:
     primeiro = (nome or "").split()[0] if nome else ""
     return (
         f"{primeiro + ', ' if primeiro else ''}pagamento confirmado e você está na lista de "
-        "quem recebe o Pracinha. Duas coisas importantes: ele roda num computador simples, "
-        "ligado e com internet — não precisa ser máquina forte, precisa ficar ligado. E ele "
-        f"trabalha no seu WhatsApp, então a conta é a sua. Quando liberar, eu te chamo aqui. "
-        f"Dúvida no meio do caminho: {INSTAGRAM}."
+        "quem recebe o Pracinha. O pacote vem inteiro: o código, o manual de instalação e o "
+        "guia da série.\n\n"
+        "Três coisas para já ir preparando: um computador simples, ligado e com internet (não "
+        "precisa ser máquina forte, precisa ficar ligado); um agente de inteligência artificial "
+        "instalado, que o manual ensina a baixar; e uma conta de Instagram ou WhatsApp Business, "
+        f"porque ele trabalha com a sua conta. Quando liberar, eu te chamo aqui. Dúvida no meio "
+        f"do caminho: {INSTAGRAM}."
     )
 
 
