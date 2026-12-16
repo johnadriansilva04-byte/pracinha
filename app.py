@@ -1306,8 +1306,12 @@ JANELA_TENTATIVAS = 900
 
 
 def _ip(request: Request) -> str:
+    """Vale o último salto: o primeiro da lista é escrito por quem chama e dá para forjar."""
     encaminhado = request.headers.get("x-forwarded-for") or ""
-    return (encaminhado.split(",")[0].strip() or (request.client.host if request.client else "?"))
+    saltos = [p.strip() for p in encaminhado.split(",") if p.strip()]
+    if saltos:
+        return saltos[-1]
+    return request.client.host if request.client else "?"
 
 
 def _recentes(marcas: list[float]) -> list[float]:
@@ -1376,14 +1380,15 @@ async def entrar(request: Request) -> Response:
     campos = parse_qs(corpo.decode("utf-8", "replace"))
     senha = (campos.get("senha") or [""])[0]
     ip = _ip(request)
+    # a senha certa entra mesmo durante um ataque: ninguém tranca o doutor para fora
+    if _senha_painel() and _chave_ok(senha):
+        _acertou(ip)
+        return _entrar_de_vez(RedirectResponse("/painel", status_code=303), seguro=request.url.scheme == "https")
     if not _pode_tentar(ip):
         return RedirectResponse("/entrar?erro=2", status_code=303)
-    if not _senha_painel() or not _chave_ok(senha):
-        _errou(ip)
-        await asyncio.sleep(0.5)
-        return RedirectResponse("/entrar?erro=1", status_code=303)
-    _acertou(ip)
-    return _entrar_de_vez(RedirectResponse("/painel", status_code=303), seguro=request.url.scheme == "https")
+    _errou(ip)
+    await asyncio.sleep(0.5)
+    return RedirectResponse("/entrar?erro=1", status_code=303)
 
 
 @app.get("/sair")

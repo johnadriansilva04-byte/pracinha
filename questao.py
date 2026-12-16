@@ -385,7 +385,8 @@ def _subir(png: bytes, extensao: str = "png", tipo: str = "image/png") -> str:
     if not (url and chave):
         raise RuntimeError("Supabase não configurado")
     nuvem.abrir_espaco(len(png) / (1024 * 1024))
-    nome = f"questao-{int(time.time())}.{extensao}"
+    # dois uploads no mesmo segundo se sobrescreviam e um post ficava sem mídia
+    nome = f"questao-{int(time.time())}-{uuid.uuid4().hex[:8]}.{extensao}"
     cabecalhos = {"apikey": chave, "Authorization": f"Bearer {chave}", "Content-Type": tipo}
     subida = httpx.post(
         f"{url}/storage/v1/object/posts/{nome}", headers={**cabecalhos, "x-upsert": "true"}, content=png, timeout=60

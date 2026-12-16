@@ -119,8 +119,8 @@ def test_vinheta_gruda_na_frente_do_video(tmp_path, monkeypatch):
 
     import vinheta
 
-    if not shutil.which("ffmpeg"):
-        pytest.skip("sem ffmpeg nesta máquina")
+    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        pytest.skip("sem ffmpeg/ffprobe nesta máquina")
     origem = tmp_path / "conteudo.mp4"
     subprocess.run(
         ["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=size=720x1280:rate=30", "-t", "3",

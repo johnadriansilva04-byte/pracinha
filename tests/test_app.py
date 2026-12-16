@@ -406,7 +406,7 @@ def test_webhook_fecha_quando_falta_app_secret(client, monkeypatch):
 def test_cookie_do_painel_nao_vale_sem_segredo(monkeypatch):
     import app as app_module
 
-    for nome in ("APP_SECRET", "PAINEL_SENHA", "ADMIN_KEY", "META_VERIFY_TOKEN"):
+    for nome in ("APP_SECRET", "PAINEL_SENHA", "ADMIN_KEY", "META_VERIFY_TOKEN", "PAINEL_SEGREDO"):
         monkeypatch.delenv(nome, raising=False)
     assert app_module._segredo_cookie() == ""
     assert app_module._cookie_valido("9999999999.abc") is False
@@ -504,3 +504,35 @@ def test_quem_ja_tem_cookie_nao_e_afetado_pelo_freio(client, monkeypatch):
     for _ in range(6):
         client.get("/painel/dados?tipo=posts", headers={"X-Painel-Chave": "errada"})
     assert client.get("/painel/dados?tipo=posts", headers={"X-Painel-Chave": "tok"}).status_code == 200
+
+
+def test_ip_usa_o_ultimo_salto_do_cabecalho():
+    """O primeiro salto é escrito por quem chama: confiar nele fura o freio de força bruta."""
+    from starlette.requests import Request
+
+    import app as app_module
+
+    pedido = Request(
+        {
+            "type": "http",
+            "headers": [(b"x-forwarded-for", b"1.2.3.4, 5.6.7.8")],
+            "client": ("9.9.9.9", 1234),
+        }
+    )
+    assert app_module._ip(pedido) == "5.6.7.8"
+
+
+def test_senha_certa_entra_mesmo_com_o_freio_estourado(client, monkeypatch):
+    """Ataque não pode trancar o doutor para fora do próprio painel."""
+    import time as _tempo
+
+    import app as app_module
+
+    monkeypatch.setenv("PAINEL_SENHA", "senha-de-teste")
+    app_module.TENTATIVAS.clear()
+    app_module.TENTATIVAS["9.9.9.9"] = [_tempo.time()] * (app_module.LIMITE_GLOBAL + 1)
+
+    resposta = client.post("/entrar", data={"senha": "senha-de-teste"}, follow_redirects=False)
+
+    assert resposta.status_code == 303
+    assert resposta.headers["location"] == "/painel"
