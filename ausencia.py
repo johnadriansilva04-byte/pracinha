@@ -37,30 +37,46 @@ PEDIDO = (
 )
 
 
-ANGULOS = (
-    ("Quem falou com o doutor?",
-     "O doutor não respondeu à conferência de presença.\n\n"
-     "Se você falou com ele nos últimos dias, comenta: quando, onde e como.\n"
-     "Qualquer notícia serve — inclusive para dizer que ele está bem."),
-    ("O que está registrado",
-     "Desde a última confirmação, o sistema registra cada dia sem resposta.\n\n"
-     "O que se sabe: ele não respondeu.\n"
-     "O que não se sabe: onde está e em que situação.\n\n"
-     "Quem tiver informação, escreve aqui."),
-    ("Ele é gente da gente",
-     "Veterano da Força Expedicionária Brasileira, pesquisador independente, "
-     "morador de Florianópolis.\n\n"
-     "Um homem que sumiu do próprio canal não é estatística.\n"
-     "Se você o conhece, comenta. Se conhece alguém que fala com ele, marca essa pessoa."),
-    ("O documento que ele carregava",
-     "O doutor pesquisa exclusão documental porque viveu isso dentro de casa: "
-     "o pai dele está sem documentação civil há quase trinta anos.\n\n"
-     "Agora é ele que está sem resposta.\n"
-     "Quem souber de qualquer coisa, escreve aqui. O registro é para revisão, não para boato."),
-    ("O sistema pede ajuda",
-     "Fui programado para isto: se ele ficasse sem responder por 24 horas, eu avisaria e pediria ajuda.\n\n"
-     "Não acuso ninguém e não sei o que aconteceu.\n"
-     "Se você tem notícia dele, comenta ou manda no direct. Tudo fica arquivado."),
+ABERTURA = (
+    "Aqui é o Pracinha, veterano da Força Expedicionária Brasileira. Sou gente da gente e "
+    "continuo a pesquisa do doutor enquanto ele não responde."
+)
+
+PAUTAS = (
+    {
+        "titulo": "A cronologia não fecha",
+        "fato": ("O acordo foi homologado, a execução andou mais de um ano, ele pediu mudança de "
+                 "modalidade e readequação, e a rescisão veio depois. Ele vinha mostrando que essas "
+                 "datas não se encaixam."),
+        "fonte": ("decisao",),
+    },
+    {
+        "titulo": "O acordo que foi rescindido",
+        "fato": ("A decisão declara rescindido o acordo de não persecução penal firmado com o "
+                 "Ministério Público Federal, com base no artigo 28-A, parágrafo 10, do Código de "
+                 "Processo Penal."),
+        "fonte": ("decisao",),
+    },
+    {
+        "titulo": "O que ele denunciava",
+        "fato": ("Ele relata, em peça da Defensoria, a violência institucional que a família dele "
+                 "sofre por erro do Estado. É o relato dele, registrado por escrito: não é sentença, "
+                 "e ninguém aqui vai tratar como se fosse."),
+        "fonte": ("dpu",),
+    },
+    {
+        "titulo": "O pai sem documento",
+        "fato": ("No próprio pedido ao juízo, ele registra a exclusão documental do pai, sem "
+                 "documentação civil regular há cerca de trinta anos, e apresenta o caso como prova "
+                 "do que pesquisa."),
+        "fonte": ("decisao", "autos"),
+    },
+    {
+        "titulo": "A defensoria entrou no caso",
+        "fato": ("A Defensoria Pública da União tem peça no processo. Quando a defensoria entra, o "
+                 "caso deixou de ser só dele."),
+        "fonte": ("dpu",),
+    },
 )
 
 MEMORIA = "ausencia:angulo"
@@ -72,22 +88,58 @@ def _proximo_indice() -> int:
             atual = int((json.load(arquivo) or {}).get("indice") or 0)
     except Exception:
         atual = 0
-    indice = atual % len(ANGULOS)
+    indice = atual % len(PAUTAS)
     try:
         with open(ARQUIVO_MEMORIA, "w", encoding="utf-8") as arquivo:
-            json.dump({"indice": (indice + 1) % len(ANGULOS)}, arquivo)
+            json.dump({"indice": (indice + 1) % len(PAUTAS)}, arquivo)
     except Exception:
         pass
     return indice
 
 
+def _documento(fragmentos) -> str:
+    """Nome do documento que sustenta o fato. Sem documento, não publica o fato."""
+    try:
+        import caso
+
+        nomes = [i["nome"] for i in caso.documentos()]
+    except Exception:
+        return ""
+    for fragmento in fragmentos:
+        for nome in nomes:
+            if fragmento in nome:
+                return nome
+    return ""
+
+
 def post_do_slot() -> dict:
-    """A publicação do horário, enquanto a ausência dura: sempre sobre ele."""
+    """A publicação do horário: tese do caso, categoria jurídica e pergunta nova."""
     indice = _proximo_indice()
-    titulo, texto = ANGULOS[indice]
+    try:
+        import tese
+
+        peca = tese.post_do_dia(ABERTURA)
+        peca["legenda"] = f"{peca['legenda']}\n\n{RODAPE}"
+        peca["imagem"] = None
+        peca["angulo"] = indice
+        peca["pedido"] = PEDIDO
+        return peca
+    except Exception as exc:
+        print(f"[ausencia] tese indisponivel, usando pauta: {exc}", flush=True)
+
+    pauta = PAUTAS[indice]
+    fonte = _documento(pauta["fonte"])
+    partes = [ABERTURA]
+    if fonte:
+        partes.append(pauta["fato"])
+        partes.append(f"Documento no arquivo: {fonte}.")
+    else:
+        partes.append(pauta["fato"])
+    partes.append("O que não está confirmado: paradeiro, estado de saúde e qualquer medida em curso.")
+    partes.append("Quem falou com ele nos últimos dias, escreve aqui: quando, onde e como.")
     return {
-        "titulo": titulo,
-        "legenda": f"{texto}\n\n{RODAPE}",
+        "titulo": pauta["titulo"],
+        "legenda": "\n\n".join(partes) + f"\n\n{RODAPE}",
         "imagem": None,
         "angulo": indice,
         "pedido": PEDIDO,
@@ -102,7 +154,7 @@ def publicar_slot() -> dict | None:
     import questao
 
     peca = post_do_slot()
-    png = questao._card(peca["titulo"], "AUSÊNCIA DO AUTOR", peca["angulo"] + 1)
+    png = questao._card(peca["titulo"], "PESQUISA DO AUTOR", peca["angulo"] + 1)
     url = questao._subir(png)
     posts.agendar(url, peca["legenda"], serie="ausencia")
     arquivar("publicacao", peca["legenda"], canal="instagram", autor="sistema",

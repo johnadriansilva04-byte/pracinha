@@ -198,6 +198,36 @@ def resumo_publico() -> str:
     return "\n".join(linhas)
 
 
+def datas_do_texto() -> list[dict]:
+    """Toda data dd/mm/aaaa que aparece nos autos, com o documento de onde saiu."""
+    achados = []
+    for item in documentos():
+        for dia, mes, ano in re.findall(r"\b(\d{2})/(\d{2})/(\d{4})\b", item["texto"]):
+            achados.append({"data": f"{ano}-{mes}-{dia}", "documento": item["nome"]})
+    return achados
+
+
 def linha_do_tempo() -> list[dict]:
-    itens = [{"documento": i["nome"], "data": i.get("data", "")} for i in documentos()]
-    return sorted(itens, key=lambda i: i["data"] or "9999")
+    """Ordem dos fatos pelos documentos, do mais antigo ao mais recente."""
+    por_data: dict[str, set[str]] = {}
+    for item in documentos():
+        if item.get("data"):
+            por_data.setdefault(item["data"], set()).add(item["nome"])
+    for achado in datas_do_texto():
+        por_data.setdefault(achado["data"], set()).add(achado["documento"])
+    return [
+        {"data": data, "documentos": sorted(nomes)}
+        for data, nomes in sorted(por_data.items())
+    ]
+
+
+def cronologia() -> str:
+    """A linha do tempo em texto, para o Pracinha narrar sem inventar."""
+    itens = linha_do_tempo()
+    if not itens:
+        return ""
+    linhas = []
+    for item in itens:
+        dia = "/".join(reversed(item["data"].split("-")))
+        linhas.append(f"- {dia} · {', '.join(item['documentos'][:3])}")
+    return "LINHA DO TEMPO DOS AUTOS:\n" + "\n".join(linhas[:20])

@@ -1086,6 +1086,11 @@ async function telaPresenca() {
     '<button id="pre-salvar" type="button">salvar</button></div>' +
     '<p class="previa" style="margin:8px 0 0">Fuso: ' + esc(conf.fuso) + ' · o WhatsApp é o canal principal; o painel é a retaguarda.</p></div>' +
     '<h2>Histórico</h2><div class="lista">' + hist + '</div>' +
+    '<h2>A tese do caso</h2><div class="cartao" style="margin-bottom:14px">' +
+    '<p class="previa" style="white-space:pre-wrap;margin:0 0 8px">' + esc(p.tese || '') + '</p>' +
+    '<p class="previa" style="margin:0">' + (p.categorias || []).map(function (c) {
+      return esc(c.nome) + ' — ' + esc(c.base);
+    }).join('<br>') + '</p></div>' +
     '<h2>Relatos do público</h2><div class="lista">' + relatos + '</div>' +
     '<h2>Arquivo da ausência</h2><div class="lista">' + arquivo + '</div>';
 
