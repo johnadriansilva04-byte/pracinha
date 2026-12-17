@@ -57,11 +57,11 @@ if [ "$SECO" = "--seco" ]; then
     exit 0
 fi
 
-TOKEN="$(git config --get remote.origin.url | sed -E 's#.*x-access-token:([^@]+)@.*#\1#')"
+# A credencial fica no cofre do git (~/.git-credentials), nunca na URL do remote.
 TEMP="$(mktemp -d)"
 trap 'rm -rf "$TEMP"' EXIT
 
-git clone -q "https://x-access-token:${TOKEN}@github.com/${REPO}.git" "$TEMP/motor"
+git clone -q "https://github.com/${REPO}.git" "$TEMP/motor"
 cd "$TEMP/motor"
 
 while IFS= read -r arquivo; do
