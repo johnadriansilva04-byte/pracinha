@@ -136,6 +136,7 @@ SERIES = {
             "fonte sustentar a tese, mostre o documento. Nunca invente número, nunca ataque a "
             "pessoa: ataque o argumento."
         ),
+        "entrada": "Aqui é o Pracinha. Quem me contesta com fonte me faz melhorar.",
         "bordao": "Quem me contesta com fonte me faz melhorar.",
         "palavras": ("réplica do pracinha", "quem me contesta"),
         "cta": "Comenta a palavra REPLICA que eu te mando o resto no direct.",
@@ -153,6 +154,7 @@ SERIES = {
             "(cinejornais do DIP e filmes do INCE). Trate a imagem como documento, não como "
             "nostalgia. Sem inventar fato que o filme não mostra."
         ),
+        "entrada": "Aqui é o Pracinha. O baú do cinema brasileiro está aberto.",
         "bordao": "Imagem antiga é prova, não saudade.",
         "palavras": ("imagem antiga e prova", "cinema de arquivo"),
         "cta": "Comenta a palavra ARQUIVO que eu te mando o resto no direct.",
@@ -171,6 +173,7 @@ SERIES = {
             "forma de matar e o que isso mudou no jeito de viver. Fato conferido, sem inventar "
             "número, sem sensacionalismo e sem glorificar guerra."
         ),
+        "entrada": "Aqui é o Pracinha. O que a guerra ensinou ninguém devia esquecer.",
         "bordao": "Guerra não repete igual, mas começa sempre do mesmo jeito.",
         "palavras": ("guerra nao repete igual", "historia da guerra"),
         "cta": "Comenta a palavra TRINCHEIRA que eu te mando o resto no direct.",
@@ -188,6 +191,7 @@ SERIES = {
             "(cinejornais do DIP e filmes do INCE). Mostra o país que estava sendo construído em "
             "ciência, escola, floresta e trabalho, e pergunta o que foi feito desse país."
         ),
+        "entrada": "Aqui é o Pracinha. Este é o Brasil que podia ser.",
         "bordao": "País que não se lembra se vende de novo.",
         "palavras": ("pais que nao se lembra", "brasil que podia ser"),
         "cta": "Comenta a palavra PAIS que eu te mando o resto no direct.",
@@ -202,6 +206,7 @@ SERIES = {
         "video": False,
         "instrucao": INSTRUCAO_QUESTAO,
         # cada série tem a palavra que puxa a pessoa para um fluxo próprio
+        "entrada": "Aqui é o Pracinha. Hoje a pergunta é uma só, e ela vale o dia.",
         "bordao": "Quem responde não cai.",
         "palavras": ("quem responde nao cai", "questao do dia"),
         "cta": "Comenta a palavra FUTURO que eu te mando o resto no direct.",
@@ -219,6 +224,7 @@ SERIES = {
         "horario": "14:00",
         "video": False,
         "instrucao": INSTRUCAO_SOCIAL,
+        "entrada": "Aqui é o Pracinha. Golpe tem assinatura, e eu mostro a assinatura.",
         "bordao": "Pressa é o cheiro do golpe.",
         "palavras": ("pressa e o cheiro do golpe", "engenharia social"),
         "cta": "Comenta a palavra GOLPE que eu te mando o resto no direct.",
@@ -236,6 +242,7 @@ SERIES = {
         "horario": "16:00",
         "video": True,
         "instrucao": INSTRUCAO_REVERSA,
+        "entrada": "Aqui é o Pracinha. A gente abre a caixa antes de confiar.",
         "bordao": "Abre a caixa antes de confiar.",
         "palavras": ("abre a caixa antes de confiar", "engenharia reversa"),
         "cta": "Comenta a palavra CAIXA que eu te mando o resto no direct.",
@@ -259,6 +266,7 @@ SERIES = {
             "o documento e a data. O que não está escrito não é afirmado: hipótese vem marcada como "
             "hipótese. Nunca invente fato, número, nome ou data para fechar a história."
         ),
+        "entrada": "Aqui é o Pracinha. Este é o Estudo de Caso da Eugenia.",
         "bordao": "O documento não grita: ele fica.",
         "palavras": ("estudo de caso da eugenia", "eugenia burocratica"),
         "cta": "Comenta a palavra EUGENIA que eu te mando o dossiê no direct.",
@@ -472,6 +480,11 @@ def saudacao(hora: str = "") -> str:
 
 def bordao(serie: str) -> str:
     return dados(serie)["bordao"]
+
+
+def entrada(serie: str = "") -> str:
+    """A senha de cada série: é por ela que o público reconhece a peça na hora."""
+    return dados(serie).get("entrada") or "Aqui é o Pracinha."
 
 
 def dados(serie: str) -> dict:
