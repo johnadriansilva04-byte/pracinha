@@ -87,12 +87,22 @@ def do_dia(dia: date | None = None) -> list[dict]:
         estudo = eugenia.SERIE
     except Exception:
         estudo = "eugenia"
+    import posts
+
     rotativas = series_do_dia(dia)
     ocupantes = [rotativas[0], "comercial", rotativas[1], rotativas[2], estudo]
     itens = []
     for hora, serie in zip(HORARIOS, ocupantes):
         ficha = series.dados(serie) if serie not in ("comercial",) else {"kicker": "INTERVALO COMERCIAL"}
-        itens.append({"hora": hora, "serie": serie, "kicker": ficha.get("kicker", "")})
+        # a série manda no relógio: o horário do arco só decide a ordem do dia.
+        # Montar "cinema" às 09:00 criava um buraco às 09:00 e um post fora de hora.
+        itens.append(
+            {
+                "hora": posts._hora_da_serie(serie) or hora,
+                "serie": serie,
+                "kicker": ficha.get("kicker", ""),
+            }
+        )
     return itens
 
 

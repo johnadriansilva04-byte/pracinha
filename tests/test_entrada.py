@@ -198,9 +198,10 @@ def test_episodio_segue_a_serie_e_nao_recomeca_em_um(monkeypatch):
     )
     legenda = []
     monkeypatch.setattr(
-        entrada.posts, "fila", lambda: [{"id": "velho", "serie": "replica"}]
+        entrada.posts, "_ler",
+        lambda: [{"id": "velho", "serie": "replica", "legenda": "Episódio 1 da série replica."}],
     )
-    monkeypatch.setattr(entrada.posts, "publicados", lambda: [])
+    monkeypatch.setattr(entrada.posts, "_ler_publicados", lambda: [])
     monkeypatch.setattr(entrada.posts, "proximo_horario_livre", lambda: "2026-12-18T19:00:00")
     monkeypatch.setattr(
         entrada.posts,
@@ -260,3 +261,15 @@ def test_publicar_pendentes_tenta_de_novo_o_que_falhou(monkeypatch):
 
     assert entrada.publicar_pendentes()["publicados"] == ["p4"]
     assert memoria[0]["situacao"] == "publicado"
+
+
+def test_episodio_conta_o_post_arquivado(monkeypatch):
+    """Post arquivado sai da fila mas continua bloqueando a legenda: conta como episódio."""
+    monkeypatch.setattr(
+        entrada.posts, "_ler",
+        lambda: [{"id": "velho", "status": "arquivado", "serie": "replica",
+                  "legenda": "Episódio 1 da série replica.\nA história está na pesquisa."}],
+    )
+    monkeypatch.setattr(entrada.posts, "_ler_publicados", lambda: [])
+    assert entrada._ultimo_episodio("replica") == 1
+    assert entrada._ultimo_episodio("cinema") == 0

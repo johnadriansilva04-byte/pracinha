@@ -9,9 +9,13 @@ import votos
 
 
 def test_cinco_publicacoes_por_dia():
+    """Cinco posts, cada um na hora fixa da sua série: o horário não muda nunca."""
     itens = grade.do_dia()
     assert len(itens) == grade.POSTS_POR_DIA == 5
-    assert [i["hora"] for i in itens] == ["09:00", "12:00", "15:00", "18:00", "00:00"]
+    for item in itens:
+        fixa = posts._hora_da_serie(item["serie"])
+        assert item["hora"] == (fixa or item["hora"])
+    assert len({i["hora"] for i in itens}) == 5
 
 
 def test_um_comercial_so_e_em_horario_bom():

@@ -444,3 +444,14 @@ def test_roteiro_texto_aceita_roteiro_pronto(monkeypatch):
     assert "como você quer chamar" in zap.tratar(numero, "guerra").lower()
     zap.tratar(numero, "pronto")
     assert memoria[0]["roteiro"] == "pronto"
+
+
+def test_qualquer_palavra_abre_o_menu():
+    """O dono escreve "opa", "e aí", o que vier: o bot abre o menu, não reclama."""
+    for indice, texto in enumerate(("opa", "e aí doutor", "bom dia", "qualquer coisa")):
+        numero = f"55117777777{indice:02d}"
+        zap.limpar_passo(numero)
+        recado = zap.tratar(numero, texto, com_botoes=True)
+        assert "O que você quer" in recado
+        assert zap.passo_de(numero)[0] == "menu"
+        zap.limpar_passo(numero)

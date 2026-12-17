@@ -6,6 +6,7 @@ para o cofre não encher.
 """
 
 import os
+import re
 import subprocess
 from datetime import datetime, timedelta
 import tempfile
@@ -202,6 +203,23 @@ def _legenda(serie: str, episodio: int, roteiro: str) -> str:
     )
 
 
+def _ultimo_episodio(serie: str) -> int:
+    """Maior episódio já visto na legenda, inclusive os arquivados.
+
+    O número não pode sair de `fila()`: post arquivado some da fila e continua
+    bloqueando a mesma legenda por 24 h.
+    """
+    if not serie:
+        return 0
+    padrao = re.compile(rf"Episódio (\d+) da série {re.escape(serie)}\b")
+    maior = 0
+    for item in posts._ler() + posts._ler_publicados():
+        achado = padrao.search(str(item.get("legenda") or ""))
+        if achado:
+            maior = max(maior, int(achado.group(1)))
+    return maior
+
+
 def _midia_do_corte(corte: dict) -> str:
     """O Instagram não busca link assinado: o corte vai para o balde público."""
     arquivo = str(corte.get("arquivo") or "")
@@ -225,15 +243,13 @@ def publicar(item_id: str) -> dict:
     quando = item.get("publica_em") or posts.proximo_horario_livre()
     # o episódio segue a série, não o lote: "Episódio 1" repetido fazia o segundo
     # bloco ser recusado como legenda repetida e o vídeo sumia sem aviso
-    ja_na_grade = len(
-        [p for p in posts.fila() + posts.publicados() if str(p.get("serie") or "") == serie]
-    )
+    episodio_base = _ultimo_episodio(serie)
     agendados = []
     for indice, corte in enumerate(cortes, start=1):
         try:
             post = posts.agendar(
                 _midia_do_corte(corte),
-                _legenda(serie, ja_na_grade + indice, str(item.get("roteiro") or "")),
+                _legenda(serie, episodio_base + indice, str(item.get("roteiro") or "")),
                 quando=quando,
                 serie=serie,
             )

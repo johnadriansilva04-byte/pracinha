@@ -2005,12 +2005,48 @@ async def _tique() -> None:
             asyncio.create_task(_comercial(slot["hora"]))
         else:
             asyncio.create_task(_questao_do_dia(slot["serie"], slot["hora"]))
+    await _encher_buracos()
     asyncio.create_task(presenca.checar())
     asyncio.create_task(_acordar_cortes())
     if emergencia.deve_publicar():
         asyncio.create_task(asyncio.to_thread(emergencia.publicar_agora))
         asyncio.create_task(_pedido_de_ajuda())
     await _processar_posts()
+
+
+def _slot_tem_post(serie: str, dia: str, hora: str) -> bool:
+    for item in posts.fila():
+        if str(item.get("serie") or "") != serie:
+            continue
+        quando = str(item.get("quando") or "")
+        if quando[:10] == dia and quando[11:16] == hora:
+            return True
+    return False
+
+
+async def _encher_buracos(limite: int = 2) -> None:
+    """A grade é fixa: horário que ficou vazio hoje ou amanhã é montado agora.
+
+    O cron de fora falha e o Render dorme; montar só na janela do horário
+    deixava o dia com um ou dois posts e o resto em branco.
+    """
+    agora = posts._agora()
+    feitos = 0
+    for passo in range(2):
+        dia = (agora + timedelta(days=passo)).date().isoformat()
+        for slot in arco.slots(agora.date() + timedelta(days=passo)):
+            if feitos >= limite:
+                return
+            instante = posts._instante(f"{dia}T{slot['hora']}:00", agora.tzinfo)
+            if not instante or instante <= agora:
+                continue
+            if _slot_tem_post(slot["serie"], dia, slot["hora"]):
+                continue
+            feitos += 1
+            if slot["serie"] == "comercial":
+                asyncio.create_task(_comercial(slot["hora"]))
+            else:
+                asyncio.create_task(_questao_do_dia(slot["serie"], slot["hora"]))
 
 
 async def _acordar_cortes() -> None:

@@ -57,8 +57,11 @@ def test_buracos_aponta_o_slot_sem_post(fila, monkeypatch):
 
 def test_a_grade_de_hoje_tem_cinco_horarios():
     plano = grade.do_dia()
-    assert [i["hora"] for i in plano] == list(grade.HORARIOS)
+    assert len({i["hora"] for i in plano}) == 5
     assert len({i["serie"] for i in plano}) == 5
+    for item in plano:
+        fixa = posts._hora_da_serie(item["serie"])
+        assert item["hora"] == (fixa or item["hora"])
 
 
 def test_o_tique_nao_monta_post_por_cima_do_horario_cheio(fila, monkeypatch):
@@ -71,7 +74,11 @@ def test_o_tique_nao_monta_post_por_cima_do_horario_cheio(fila, monkeypatch):
     hora, minuto = (int(p) for p in posts._hora_da_serie("cinema").split(":"))
     cheio = agora.replace(hour=hora, minute=minuto)
     _entra(cheio.isoformat(), "cinema")
-    monkeypatch.setattr(app_module.arco, "slots", lambda: [{"hora": cheio.strftime("%H:%M"), "serie": "cinema"}])
+    monkeypatch.setattr(
+        app_module.arco,
+        "slots",
+        lambda dia=None: [{"hora": cheio.strftime("%H:%M"), "serie": "cinema"}],
+    )
     monkeypatch.setattr(app_module.arco, "na_janela", lambda hora, agora=None: True)
     feito = {}
 
@@ -85,6 +92,7 @@ def test_o_tique_nao_monta_post_por_cima_do_horario_cheio(fila, monkeypatch):
     monkeypatch.setattr(app_module.presenca, "checar", nada)
     monkeypatch.setattr(app_module, "_acordar_cortes", nada)
     monkeypatch.setattr(app_module, "_processar_posts", nada)
+    monkeypatch.setattr(app_module, "_encher_buracos", nada)
     monkeypatch.setattr(app_module.emergencia, "deve_publicar", lambda: False)
 
     asyncio.run(app_module._tique())

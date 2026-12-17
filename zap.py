@@ -391,7 +391,10 @@ def tratar(numero: str, texto: str, com_botoes: bool = False) -> str:
     estão nos botões. No WhatsApp e no Direct, sem botão, a lista escrita fica.
     """
     limpo = " ".join((texto or "").lower().split())
-    if limpo in {"oi", "olá", "ola", "menu", "bom dia", "boa tarde", "boa noite", "start"}:
+    if limpo in {
+        "oi", "olá", "ola", "opa", "eai", "eae", "e aí", "menu", "start",
+        "bom dia", "boa tarde", "boa noite", "tudo bem", "tudo bom", "fala",
+    }:
         guardar_passo(numero, "menu")
         return MENU_BOTOES if com_botoes else MENU
 
@@ -401,7 +404,9 @@ def tratar(numero: str, texto: str, com_botoes: bool = False) -> str:
         guardar_passo(numero, "menu")
         guardado = ("menu", {})
     if not guardado:
-        return "Não entendi. Toca num botão abaixo ou manda oi para abrir o menu."
+        # qualquer recado abre o menu: o dono escreve "opa", "e aí", o que vier
+        guardar_passo(numero, "menu")
+        return MENU_BOTOES if com_botoes else MENU
     passo, dados = guardado
 
     if passo == "menu":
