@@ -209,6 +209,10 @@ def montar(
     final: bool = False,
 ) -> Path:
     cenas = roteiro(pronto, edicao, kicker, bordao, final, vinheta_serie)
+    if vinheta_serie:
+        # a vinheta já abre dizendo "Aqui é o Pracinha": repetir na primeira cena
+        # fazia a mesma capa aparecer duas vezes na frente do vídeo
+        cenas = cenas[1:]
     return _gravar_cenas(cenas, destino, voz, estilo, bordao, vinheta_serie)
 
 
