@@ -730,6 +730,9 @@ async def _midia_viva(endereco: str) -> bool:
 
 
 async def _processar_posts() -> None:
+    if painel.pausado():
+        print("[posts] painel pausado: nada vai para a grade", flush=True)
+        return
     try:
         import roteiros as roteiros_module
 

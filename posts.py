@@ -290,12 +290,12 @@ def _com_rodape(legenda: str, serie: str) -> str:
     try:
         import series as series_module
 
-        blocos = [
-            series_module.pedido_de_palavra(serie),
-            _convite(serie),
-            series_module.gancho_do_caso(serie),
-            " ".join(series_module.hashtags(serie)),
-        ]
+        # uma ação por peça: a palavra no comentário abre o direct, e é a única
+        # chamada da legenda — empilhar convite, gancho e etiqueta derruba o alcance
+        pedido = series_module.pedido_de_palavra(serie) or series_module.chamada_do_dia(
+            serie, _agora().date().isoformat()
+        )
+        blocos = [pedido, " ".join(series_module.hashtags(serie))]
     except Exception:
         blocos = []
     for bloco in blocos:

@@ -127,7 +127,7 @@ SERIES = {
             "Fecho com o Método Pracinha: nove páginas de caso real, {preco}. Te mando o link: {link}"
         ),
         "kicker": "RÉPLICA DO PRACINHA",
-        "horario": "18:00",
+        "horario": "19:00",
         "video": True,
         "instrucao": (
             "Você responde a quem contestou o Pracinha nos comentários. Dá o salve pelo nome, "
@@ -146,7 +146,7 @@ SERIES = {
             "Se você quer o método que eu uso para ler documento antigo, é o Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "CINEMA DE ARQUIVO",
-        "horario": "02:00",
+        "horario": "15:00",
         "video": True,
         "instrucao": (
             "Você apresenta o Cinema de Arquivo: cenas de filmes brasileiros em domínio público "
@@ -163,7 +163,7 @@ SERIES = {
             "O que eu faço com documento de guerra está no Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "HISTÓRIA DA GUERRA",
-        "horario": "11:00",
+        "horario": "18:00",
         "video": True,
         "instrucao": (
             "Você conta a história da guerra na humanidade, do primeiro massacre da pré-história "
@@ -198,7 +198,7 @@ SERIES = {
             "A resposta completa é o Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "A QUESTÃO DO DIA",
-        "horario": "12:00",
+        "horario": "21:00",
         "video": False,
         "instrucao": INSTRUCAO_QUESTAO,
         # cada série tem a palavra que puxa a pessoa para um fluxo próprio
@@ -250,7 +250,7 @@ SERIES = {
             "Se você quer ler documento antigo como eu leio, é o Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "O ESTUDO DE CASO DA EUGENIA",
-        "horario": "21:00",
+        "horario": "20:00",
         "video": False,
         "instrucao": (
             "Você conduz o Estudo de Caso da Eugenia: investigação documental contínua do processo, "
@@ -564,6 +564,25 @@ def por_numero(numero_ou_nome: str) -> str:
 def palavra(serie: str) -> str:
     """A palavra que o post pede para comentar."""
     return (SERIES.get(serie) or {}).get("palavra") or ""
+
+
+CHAMADAS = (
+    "Se você concorda, comenta aqui embaixo.",
+    "Quer ver o caso inteiro? Me segue que eu mostro amanhã.",
+    "Compartilha com quem precisa ouvir isso.",
+)
+
+
+def chamada_do_dia(serie: str, dia: str = "") -> str:
+    """Toda peça ensina, pergunta e pede UMA ação: seguir, comentar ou compartilhar."""
+    escolhida = palavra(serie)
+    pergunta = (
+        f"Você sabia que isso ainda pesa hoje? Se quiser a fonte, comenta {escolhida}."
+        if escolhida
+        else "Você sabia que isso ainda pesa hoje?"
+    )
+    indice = sum(ord(c) for c in (dia or "")) % len(CHAMADAS)
+    return f"{pergunta}\n{CHAMADAS[indice]}"
 
 
 def pedido_de_palavra(serie: str) -> str:
