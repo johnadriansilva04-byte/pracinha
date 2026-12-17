@@ -279,7 +279,9 @@ def test_titulo_do_botao_e_cortado_em_vinte_caracteres(client, monkeypatch):
 
     monkeypatch.setattr(app_module, "_http", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
     asyncio.run(app_module.send_botao("instagram", "987", "t", [("Um titulo absurdamente comprido", "https://x.test/a")]))
-    assert json.loads(chamadas[0].content)["message"]["attachment"]["payload"]["buttons"][0]["title"] == "Um titulo absurdamen"
+    titulo = json.loads(chamadas[0].content)["message"]["attachment"]["payload"]["buttons"][0]["title"]
+    assert len(titulo) <= 20
+    assert titulo == "Um titulo"
 
 
 def test_pesquisa_online_exige_chave(client, monkeypatch, tmp_path):

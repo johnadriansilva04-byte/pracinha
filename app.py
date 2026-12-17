@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import threading
 import time
 from collections import deque
@@ -27,6 +28,7 @@ import alerta
 import nuvem
 import banco
 import brio
+import campanha
 import capas
 import conversas
 import contato
@@ -251,11 +253,20 @@ def _conta_do_canal(platform: str) -> str:
     return os.environ.get("IG_ID", "") or "me"
 
 
+def _titulo_curto(titulo: str, limite: int = 20) -> str:
+    """O Instagram corta em 20 caracteres: corta na palavra, não no meio dela."""
+    titulo = " ".join((titulo or "").split())
+    if len(titulo) <= limite:
+        return titulo
+    corte = titulo[: limite + 1].rsplit(" ", 1)[0]
+    return corte if len(corte) >= 3 else titulo[:limite]
+
+
 async def send_rapido(
     platform: str, sender: str, text: str, opcoes: list[tuple[str, str]]
 ) -> httpx.Response | None:
     """Resposta rápida numerada: no direct, o toque responde a pergunta."""
-    validos = [(titulo[:20], destino) for titulo, destino in opcoes[:13] if destino]
+    validos = [(_titulo_curto(titulo), destino) for titulo, destino in opcoes[:13] if destino]
     if not validos:
         return await (send_messenger if platform == "messenger" else send_dm)(
             _conta_do_canal(platform), sender, text
@@ -265,7 +276,7 @@ async def send_rapido(
         "message": {
             "text": text,
             "quick_replies": [
-                {"content_type": "text", "title": titulo, "payload": destino}
+                {"content_type": "text", "title": titulo, "payload": _payload_legivel(destino)}
                 for titulo, destino in validos
             ],
         },
@@ -295,8 +306,7 @@ async def send_botao(
     if postback:
         # botão de postback não existe no Instagram: ali a pergunta vai em resposta rápida
         return await send_rapido(platform, sender, text, botoes)
-    tipo = "postback" if postback else "web_url"
-    validos = [(titulo[:20], destino) for titulo, destino in botoes[:3] if destino][:3]
+    validos = [(_titulo_curto(titulo), destino) for titulo, destino in botoes[:3] if destino]
     if not validos:
         return await (send_messenger if platform == "messenger" else send_dm)(
             _conta_do_canal(platform), sender, text
@@ -312,7 +322,7 @@ async def send_botao(
                     "template_type": "button",
                     "text": text,
                     "buttons": [
-                        {"type": tipo, ("payload" if postback else "url"): destino, "title": titulo}
+                        {"type": "web_url", "url": destino, "title": titulo}
                         for titulo, destino in validos
                     ],
                 },
@@ -997,6 +1007,12 @@ async def _handle_message(event: dict, platform: str, send) -> None:
     await conversas.anotar(platform, sender, "entrada", text)
     ausencia.anotar_mensagem(text, str(sender), canal=platform)
 
+    atalho = _payload_do_texto(text)
+    if atalho:
+        await _tratar_payload(atalho, platform, sender)
+        _seen_mids.append(key)
+        return
+
     resposta_story = bool(((message.get("reply_to") or {}).get("story")))
 
     if painel.pausado():
@@ -1283,8 +1299,39 @@ MENU = {"MENU_METODO": "metodo", "MENU_SEGURANCA": "seguranca"}
 async def _handle_postback(event: dict, platform: str) -> None:
     payload = str((event.get("postback") or {}).get("payload") or "")
     sender = (event.get("sender") or {}).get("id")
-    if not sender:
-        return
+    if sender:
+        await _tratar_payload(payload, platform, sender)
+
+
+def _payload_legivel(payload: str) -> str:
+    """O que a pessoa lê no chat quando toca o botão: nada de "met:3" na conversa."""
+    if payload.startswith("met:pag:"):
+        inicio = int(payload.rsplit(":", 1)[-1]) * metodo.POR_TELA + 1
+        fim = min(inicio + metodo.POR_TELA - 1, metodo.total())
+        return f"ver os comandos {inicio} e {fim}" if fim > inicio else f"ver o comando {inicio}"
+    if payload.startswith("met:"):
+        return f"ver o comando {payload.split(':')[1]}"
+    if payload.startswith("pesq:"):
+        return "sim" if payload.endswith(":sim") else "não"
+    return {"MENU_METODO": "ver o método", "MENU_SEGURANCA": "fazer o teste"}.get(payload, payload)
+
+
+def _payload_do_texto(texto: str) -> str:
+    """Volta da frase para o payload: é assim que o botão do Instagram chega aqui."""
+    baixo = " ".join(texto.strip().lower().split())
+    achado = re.search(r"ver os comandos (\d+)", baixo)
+    if achado:
+        return f"met:pag:{(int(achado.group(1)) - 1) // metodo.POR_TELA}"
+    if baixo.startswith("ver o comando "):
+        return f"met:{baixo.rsplit(' ', 1)[-1]}"
+    if baixo == "ver o método":
+        return "MENU_METODO"
+    if baixo == "fazer o teste":
+        return "MENU_SEGURANCA"
+    return ""
+
+
+async def _tratar_payload(payload: str, platform: str, sender: str) -> None:
     if payload in MENU:
         await _abrir_fluxo(platform, sender, MENU[payload])
         return
@@ -1468,6 +1515,10 @@ async def healthz() -> dict:
         "ok": True,
         "pagamento": pagamento.configurado(),
         "alerta": alerta.configurado(),
+        # sem IG_ID o direct do Instagram sai de "me" e o Graph recusa: é o primeiro lugar a olhar
+        "instagram": bool(os.environ.get("IG_ID")),
+        "cortes": bool(os.environ.get("CORTES_URL")),
+        "campanha": campanha.ativa(),
         "commit": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7],
     }
 
