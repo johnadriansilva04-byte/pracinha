@@ -396,7 +396,7 @@ def test_menu_o_que_sai_hoje_mostra_saida_e_o_que_vem(monkeypatch):
         lambda: [{"serie": "cinema", "quando": f"{hoje}T15:00:00-03:00"}],
     )
     zap.tratar(numero, "oi", com_botoes=True)
-    recado = zap.tratar(numero, "3", com_botoes=True)
+    recado = zap.do_dia()
     assert "Já saiu hoje" in recado and "eugenia" in recado
     assert "Ainda sai hoje" in recado and "cinema" in recado
 

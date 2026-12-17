@@ -14,10 +14,11 @@ CORTE = 3
 
 # Seis publicações por dia: o Instagram não aguenta mais que isso sem perder alcance.
 # A grade vive em grade.py; aqui ficam os papéis de cada horário no fio do dia.
-HORARIOS = ("07:00", "12:00", "15:00", "18:00", "21:00", "00:00", "02:00")
+HORARIOS = ("07:00", "09:00", "12:00", "15:00", "18:00", "21:00", "00:00", "02:00")
 
 PAPEIS = (
     ("a abertura", "abre o fio do dia com o fato mais duro da manhã; quem lê aqui precisa querer saber o resto"),
+    ("o desdobramento", "pega o fato da abertura e mostra o primeiro documento que saiu depois dele"),
     ("o intervalo", "vende uma coisa só, com o preço e o link prontos, no meio do dia"),
     ("o caso", "desce do geral para o caso concreto, com nome de documento e data"),
     ("o erro", "aponta o erro de cronologia ou de rito, com a data que não fecha"),

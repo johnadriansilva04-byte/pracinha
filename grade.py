@@ -21,11 +21,11 @@ import cofre
 
 COFRE, OBJETO = "docs", "grade.json"
 
-HORARIOS = ("07:00", "12:00", "15:00", "18:00", "21:00", "00:00", "02:00")
+HORARIOS = ("07:00", "09:00", "12:00", "15:00", "18:00", "21:00", "00:00", "02:00")
 COMERCIAL = "12:00"
 MAQUINAS = "21:00"
 ESTUDO = "00:00"
-ROTATIVOS = ("07:00", "15:00", "18:00", "02:00")
+ROTATIVOS = ("07:00", "09:00", "15:00", "18:00", "02:00")
 ROTATIVAS = len(ROTATIVOS)
 POSTS_POR_DIA = len(HORARIOS)
 

@@ -40,6 +40,42 @@ LIBERA = os.environ.get("GUIA_LIBERA", "4 de maio")
 INSTAGRAM = os.environ.get("INSTAGRAM_ARROBA", "el_john_john04")
 
 GUIAS = {
+    "maquinas": {
+        "titulo": "O que a máquina responde",
+        "linha": "como conferir uma resposta de IA antes de acreditar",
+        "abertura": (
+            "Toda resposta de máquina parece confiante, inclusive quando está errada. Este guia "
+            "ensina a conferir o que ela diz em quatro passos simples, sem precisar de programa "
+            "nenhum: pedir a fonte, olhar a data, separar o que é fato do que é opinião e testar "
+            "o mesmo pedido de outro jeito."
+        ),
+        "secoes": [
+            ("Peça a fonte antes do resto", [
+                "Se a resposta não diz de onde tirou o dado, o dado não vale. Peça o documento, "
+                "o nome do órgão, a data da publicação. Quando a máquina inventa, ela inventa "
+                "justamente a fonte: um relatório que não existe, uma lei sem número.",
+                "Regra prática: sem fonte nomeada, trate a frase como opinião, não como informação.",
+            ]),
+            ("Olhe a data de tudo", [
+                "Modelo de linguagem repete texto velho com cara de novo. Confira se o número é "
+                "deste ano, se a lei ainda está em vigor, se a pessoa ainda ocupa o cargo. "
+                "Uma data errada derruba a conclusão inteira.",
+            ]),
+            ("Separe fato de opinião", [
+                "A mesma frase pode misturar os dois. Marque o que dá para provar com documento e "
+                "o que é leitura de quem escreveu. O que sobra depois da marcação é o que você "
+                "pode repetir sem risco.",
+            ]),
+            ("Teste pelo outro lado", [
+                "Faça a mesma pergunta pedindo o contrário. Se a máquina concordar com as duas "
+                "versões, ela não está analisando: está agradando. Aí o dado não serve.",
+            ]),
+        ],
+        "fecho": (
+            "Máquina boa é a que passa no teste, não a que responde bonito. Faça a conferência "
+            "sempre, e você usa a ferramenta sem ser usado por ela."
+        ),
+    },
     "cinema": {
         "titulo": "A História do Cinema no Brasil",
         "linha": "do cinejornal ao celular na mão",

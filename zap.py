@@ -39,11 +39,9 @@ MENU = (
     "O que você quer?\n"
     "\n"
     "1 mandar vídeo ou foto\n"
-    "2 a fila de posts\n"
-    "3 o que sai hoje\n"
-    "4 a fila de corte\n"
-    "5 pausar ou religar o robô\n"
-    "6 status do robô\n"
+    "2 a fila de hoje\n"
+    "3 pausar ou religar o robô\n"
+    "4 status do robô\n"
     "\n"
     "Responde com o número."
 )
@@ -429,7 +427,7 @@ def tratar(numero: str, texto: str, com_botoes: bool = False) -> str:
         return MENU_BOTOES if com_botoes else MENU
 
     guardado = passo_de(numero)
-    if not guardado and limpo[:1] in {"1", "2", "3", "4", "5", "6"}:
+    if not guardado and limpo[:1] in {"1", "2", "3", "4"}:
         # número solto sem menu aberto: trata como escolha do menu
         guardar_passo(numero, "menu")
         guardado = ("menu", {})
@@ -448,14 +446,8 @@ def tratar(numero: str, texto: str, com_botoes: bool = False) -> str:
             return fila_de_posts()
         if limpo.startswith("3"):
             guardar_passo(numero, "menu")
-            return do_dia()
-        if limpo.startswith("4"):
-            guardar_passo(numero, "menu")
-            return resumo_fila()
-        if limpo.startswith("5"):
-            guardar_passo(numero, "menu")
             return alternar_pausa()
-        if limpo.startswith("6"):
+        if limpo.startswith("4"):
             guardar_passo(numero, "menu")
             return status_do_robo()
         return "Toca num botão abaixo para escolher."
@@ -936,11 +928,9 @@ def botoes_do_passo(passo: str, dados: dict | None = None) -> list[list[dict]]:
 
         return [
             [{"text": "🎬 mandar vídeo ou foto", "callback_data": "1"},
-             {"text": "📋 a fila de posts", "callback_data": "2"}],
-            [{"text": "📅 o que sai hoje", "callback_data": "3"},
-             {"text": "🎞️ a fila de corte", "callback_data": "4"}],
-            [{"text": "▶ religar" if painel.pausado() else "⏸ pausar", "callback_data": "5"},
-             {"text": "📊 status do robô", "callback_data": "6"}],
+             {"text": "📋 a fila de hoje", "callback_data": "2"}],
+            [{"text": "▶ religar" if painel.pausado() else "⏸ pausar", "callback_data": "3"},
+             {"text": "📊 status do robô", "callback_data": "4"}],
         ]
     if passo == "tipo":
         return [
