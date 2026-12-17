@@ -106,12 +106,14 @@ def test_direct_manda_botao_e_nao_link_solto(monkeypatch):
 def test_sem_link_nao_manda_botao_vazio(monkeypatch):
     monkeypatch.delenv("VITRINE_LINK", raising=False)
     monkeypatch.delenv("VITRINE_JSON", raising=False)
+    monkeypatch.setattr(vitrine, "LOJA_PADRAO", "")
     assert vitrine.botoes() == []
 
 
 def test_sem_link_o_direct_nao_promete_o_que_nao_tem(monkeypatch):
     monkeypatch.delenv("VITRINE_LINK", raising=False)
     monkeypatch.delenv("VITRINE_JSON", raising=False)
+    monkeypatch.setattr(vitrine, "LOJA_PADRAO", "")
     texto = vitrine.resposta()
     assert "http" not in texto
     assert "me chama" in texto.lower() or "me chama" in texto.lower()

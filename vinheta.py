@@ -45,7 +45,8 @@ def quadro(serie: str) -> bytes:
         desenho.line([(0, linha), (LARGURA, linha)], fill=(tom, tom + 3, tom + 6))
     desenho.rectangle([28, 28, LARGURA - 28, ALTURA - 28], outline=BORDAO, width=2)
 
-    titulo = dados["kicker"].upper()
+    # "comercial" não é série de conteúdo: o cartão dela é o intervalo
+    titulo = ("INTERVALO COMERCIAL" if dados.get("nome") == "comercial" else dados["kicker"]).upper()
     fonte = questao._fonte_do_titulo(desenho, titulo, LARGURA - 140, 96)
     while desenho.textlength(titulo, font=fonte) > LARGURA - 140 and fonte.size > 40:
         fonte = questao._fonte("DejaVuSans-Bold.ttf", fonte.size - 4)

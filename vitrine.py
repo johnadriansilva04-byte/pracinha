@@ -21,6 +21,9 @@ DESTAQUE = "#ffd166"
 
 CATEGORIAS = ("roupa", "blusa", "calça", "vestido", "moda feminina", "achadinhos")
 
+# a vitrine do doutor; VITRINE_LINK no ambiente manda, se estiver preenchida
+LOJA_PADRAO = "https://collshp.com/pracinhafeb?view=storefront"
+
 ABERTURA = "Aqui é o Pracinha. Sou gerente da loja de afiliados do Dr. John."
 CORPO = "Clica e vê os melhores preços do mercado."
 
@@ -81,7 +84,7 @@ def vitrines() -> list[dict]:
         {
             "nome": "principal",
             "palavra": (os.environ.get("VITRINE_PALAVRA") or "VITRINE").strip().upper(),
-            "link": (os.environ.get("VITRINE_LINK") or "").strip(),
+            "link": (os.environ.get("VITRINE_LINK") or LOJA_PADRAO).strip(),
             "loja": (os.environ.get("VITRINE_LOJA") or "Shopee").strip(),
             "categorias": list(CATEGORIAS),
         }
