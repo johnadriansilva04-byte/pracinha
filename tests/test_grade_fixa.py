@@ -27,24 +27,28 @@ def test_arrumar_poe_tudo_nos_horarios_fixos(fila):
 
     resumo = grade.arrumar(3)
 
-    horas = [(i["quando"] or "")[11:16] for i in posts.fila()]
-    assert set(horas) <= set(grade.HORARIOS)
-    assert len(horas) == len(set(horas)) == 3
+    # cada série no seu horário fixo, um episódio por dia
+    esperado = {"questao": "12:00", "social": "14:00", "reversa": "16:00"}
+    for item in posts.fila():
+        assert (item["quando"] or "")[11:16] == esperado[item["serie"]]
     assert resumo["sobrando"] == 0
 
 
 def test_arrumar_nao_mexe_no_top_das_duas_e_meia(fila):
-    quando = (grade._agora() + timedelta(days=1)).replace(hour=2, minute=30, second=0, microsecond=0)
-    _entra(quando.isoformat(), "eugenia")
-    _entra((grade._agora() + timedelta(days=1)).replace(hour=4, minute=10, second=0, microsecond=0).isoformat(), "social")
+    """Cinema é das 02:00: arrumar a grade não pode empurrar esse post para outro horário."""
+    quando = (grade._agora() + timedelta(days=1)).replace(hour=2, minute=0, second=0, microsecond=0)
+    _entra(quando.isoformat(), "cinema")
+    _entra((grade._agora() + timedelta(days=1)).replace(hour=14, minute=0, second=0, microsecond=0).isoformat(), "social")
 
     grade.arrumar(3)
 
     horas = [(i["quando"] or "")[11:16] for i in posts.fila()]
-    assert "02:30" in horas
+    assert "02:00" in horas
 
 
-def test_buracos_aponta_o_slot_sem_post(fila):
+def test_buracos_aponta_o_slot_sem_post(fila, monkeypatch):
+    cedo = grade._agora().replace(hour=6, minute=0, second=0, microsecond=0)
+    monkeypatch.setattr(grade, "_agora", lambda: cedo)
     faltando = grade.buracos(1)
     assert faltando
     assert all(len(item.split()) == 2 for item in faltando)
@@ -61,9 +65,9 @@ def test_o_tique_nao_monta_post_por_cima_do_horario_cheio(fila, monkeypatch):
 
     import app as app_module
 
-    agora = posts._agora().replace(hour=8, minute=0, second=0, microsecond=0)
+    agora = posts._agora().replace(hour=1, minute=0, second=0, microsecond=0)
     monkeypatch.setattr(posts, "_agora", lambda: agora)
-    cheio = agora.replace(hour=9, minute=0)
+    cheio = agora.replace(hour=2, minute=0)
     _entra(cheio.isoformat(), "cinema")
     monkeypatch.setattr(app_module.arco, "slots", lambda: [{"hora": cheio.strftime("%H:%M"), "serie": "cinema"}])
     monkeypatch.setattr(app_module.arco, "na_janela", lambda hora, agora=None: True)

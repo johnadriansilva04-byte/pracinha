@@ -414,6 +414,24 @@ GANCHO_DO_ESTUDO = (
 )
 
 
+def horario_de(serie: str) -> str:
+    """Cada série tem hora fixa: o que muda é o dia e o conteúdo, nunca o horário."""
+    alvo = " ".join((serie or "").split()).lower()
+    if not alvo:
+        return ""
+    for nome, ficha in SERIES.items():
+        if " ".join(nome.split()).lower() == alvo:
+            return str(ficha.get("horario") or "")
+    if alvo in {"comercial", "intervalo", "comercial 1"}:
+        try:
+            import comercial
+
+            return str(comercial.HORARIOS[0])
+        except Exception:
+            return "12:00"
+    return ""
+
+
 def grade() -> list[dict]:
     """A grade do dia: horário e série, na ordem do relógio."""
     fichas = [dados(n) for n in ORDEM]

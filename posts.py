@@ -148,6 +148,31 @@ def _ocupados() -> set[str]:
     return ativos | saidos
 
 
+def _hora_da_serie(serie: str) -> str:
+    """A hora fixa da série, se ela tiver uma."""
+    if not _sem_espaco(serie):
+        return ""
+    try:
+        import series as series_module
+
+        return series_module.horario_de(serie)
+    except Exception as exc:
+        print(f"[posts] série sem hora fixa: {exc}", flush=True)
+        return ""
+
+
+def _slots_da_serie(dia: datetime, serie: str) -> list[datetime]:
+    """Série com hora fixa só concorre no próprio horário."""
+    hora = _hora_da_serie(serie)
+    if not hora:
+        return _slots_do_dia(dia)
+    try:
+        partes = [int(p) for p in hora.split(":")[:2]]
+    except ValueError:
+        return _slots_do_dia(dia)
+    return [dia.replace(hour=partes[0], minute=partes[1] if len(partes) > 1 else 0)]
+
+
 def _dias_da_serie(serie: str) -> set[str]:
     """Um episódio por dia: o dia que já tem post desta série fica fechado para ela."""
     alvo = _sem_espaco(serie)
@@ -177,7 +202,7 @@ def proximo_horario_livre(
         dia = (base + timedelta(days=passo)).replace(hour=0, minute=0, second=0, microsecond=0)
         if dia.date().isoformat() in dias_tomados:
             continue
-        for slot in _slots_do_dia(dia):
+        for slot in _slots_da_serie(dia, serie):
             if slot <= base:
                 continue
             iso = slot.isoformat(timespec="seconds")
@@ -328,9 +353,15 @@ def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> 
     if repetido:
         estado = "já foi publicado" if repetido[0].get("status") == "publicado" else "já está na fila"
         raise ValueError(f"essa imagem {estado}")
-    if quando:
-        # o segundo episódio da série não divide o dia com o primeiro: anda pro próximo
-        while quando in _ocupados() or quando[:10] in _dias_da_serie(serie):
+    instante = _instante(quando, _agora().tzinfo) if quando else None
+    if quando and instante and instante > _agora():
+        # episódio futuro só entra no horário fixo da série, em dia que ela ainda não tem
+        hora = _hora_da_serie(serie)
+        while (
+            quando in _ocupados()
+            or quando[:10] in _dias_da_serie(serie)
+            or (hora and quando[11:16] != hora)
+        ):
             seguinte = proximo_horario_livre(
                 depois_de=_instante(quando, _agora().tzinfo), serie=serie
             )
