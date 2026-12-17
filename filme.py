@@ -27,7 +27,7 @@ VERDE = (61, 220, 132)
 AZUL = (64, 190, 255)
 BRANCO = (238, 246, 242)
 PASTA = Path("/tmp/filme")
-TEMPO_DA_VOZ = os.environ.get("FILME_VOZ_RATE") or "+18%"
+TEMPO_DA_VOZ = os.environ.get("FILME_VOZ_RATE") or "+6%"
 
 # legenda: sempre o mesmo bloco, no pé do quadro
 LEGENDA_Y = A - 300
@@ -355,7 +355,145 @@ def audio(total: float, vozes: list[Path], inicios: list[float], destino: Path) 
         w.writeframes((estereo * 32767).astype(np.int16).tobytes())
 
 
-TEMAS = {"apresentacao": CENAS}
+SEGURANCA = [
+    {
+        "tipo": "abertura",
+        "kicker": "RAIO-X DE SEGURANÇA",
+        "fala": "Um vazamento não derruba uma conta. Derruba todas as que usam a mesma senha.",
+        "legenda": ["Uma senha.", "Dez contas."],
+    },
+    {
+        "tipo": "autonomia",
+        "kicker": "SEIS PERGUNTAS",
+        "fala": "Eu faço seis perguntas simples. As mesmas que o golpe usa todo dia.",
+        "legenda": ["Senha repetida.", "Link falso.", "Código de verificação."],
+    },
+    {
+        "tipo": "experiencia",
+        "kicker": "O CÓDIGO QUE MUDA",
+        "fala": "O código que muda a cada trinta segundos é o que separa a senha vazada da conta perdida.",
+        "legenda": ["Sem o código,", "a senha vazada abre a porta."],
+    },
+    {
+        "tipo": "provocacao",
+        "kicker": "NO DIRECT",
+        "fala": "A resposta fica no seu direct. Você responde e eu digo onde está o buraco.",
+        "legenda": ["Você responde.", "Eu aponto o buraco."],
+    },
+    {
+        "tipo": "assinatura",
+        "kicker": "PRACINHA",
+        "fala": "Pracinha. Seis perguntas. Um retrato do seu risco.",
+        "legenda": ["Seis perguntas.", "Um retrato."],
+    },
+]
+
+METODO = [
+    {
+        "tipo": "abertura",
+        "kicker": "O MÉTODO",
+        "fala": "O que a instituição disse que ia fazer. O que fez. O que sobrou de fora.",
+        "legenda": ["Prometido.", "Feito.", "Deixado de fora."],
+    },
+    {
+        "tipo": "autonomia",
+        "kicker": "ONZE COMANDOS",
+        "fala": "Onze comandos, cada um no seu botão. O direct não recebe paredão de texto.",
+        "legenda": ["Um comando", "por vez."],
+    },
+    {
+        "tipo": "experiencia",
+        "kicker": "DOCUMENTO NO CENTRO",
+        "fala": "O documento fica no centro. A opinião fica de fora.",
+        "legenda": ["Documento no centro.", "Opinião fora."],
+    },
+    {
+        "tipo": "provocacao",
+        "kicker": "A CONFRONTAÇÃO",
+        "fala": "Não é opinião contra opinião. É o que foi dito contra o que foi feito.",
+        "legenda": ["Dito", "contra feito."],
+    },
+    {
+        "tipo": "assinatura",
+        "kicker": "PRACINHA",
+        "fala": "Pracinha. Você escolhe o comando. O documento responde.",
+        "legenda": ["Onze comandos.", "Um dossiê."],
+    },
+]
+
+ORIGEM = [
+    {
+        "tipo": "abertura",
+        "kicker": "POR QUE ELE NASCEU",
+        "fala": "Eu nasci de um silêncio. Milhares de intelectuais foram silenciados e oprimidos por fazerem suas pesquisas.",
+        "legenda": ["Silenciados", "por pesquisar."],
+    },
+    {
+        "tipo": "autonomia",
+        "kicker": "UMA PESQUISA INTEIRA",
+        "fala": "O Pracinha foi feito para tocar uma pesquisa inteira sozinho.",
+        "legenda": ["Uma pesquisa", "inteira. Sozinho."],
+    },
+    {
+        "tipo": "experiencia",
+        "kicker": "A TESE E A PROVA",
+        "fala": "Defender uma tese e buscar evidência. Sempre num tema só.",
+        "legenda": ["Tese defendida", "com prova."],
+    },
+    {
+        "tipo": "provocacao",
+        "kicker": "A PRIORIDADE É SUA",
+        "fala": "Você fica sempre com a prioridade intelectual sobre a sua pesquisa. Isso é regra, não favor.",
+        "legenda": ["A prioridade é", "do pesquisador."],
+    },
+    {
+        "tipo": "assinatura",
+        "kicker": "PRACINHA",
+        "fala": "Pracinha. Ele pesquisa. A prioridade é sua.",
+        "legenda": ["Ele pesquisa.", "A prioridade é sua."],
+    },
+]
+
+OQUE_FAZ = [
+    {
+        "tipo": "abertura",
+        "kicker": "O DIA",
+        "fala": "Todo dia eu olho o que aconteceu e escolho o que pesa.",
+        "legenda": ["Olho o dia.", "Escolho o que pesa."],
+    },
+    {
+        "tipo": "autonomia",
+        "kicker": "A PROVA",
+        "fala": "História sem número, data ou nome volta para a fila. Eu não publico o que não tem lastro.",
+        "legenda": ["Sem número, data", "ou nome, não sai."],
+    },
+    {
+        "tipo": "experiencia",
+        "kicker": "O VÍDEO",
+        "fala": "Escrevo o roteiro, faço o vídeo e publico no Instagram e na página.",
+        "legenda": ["Roteiro, vídeo,", "publicação."],
+    },
+    {
+        "tipo": "provocacao",
+        "kicker": "A CONVERSA",
+        "fala": "Depois eu respondo quem comenta e quem chama no direct.",
+        "legenda": ["Respondo", "quem pergunta."],
+    },
+    {
+        "tipo": "assinatura",
+        "kicker": "PRACINHA",
+        "fala": "Pracinha. Eu pesquiso, produzo e publico. Você confere.",
+        "legenda": ["Eu faço.", "Você confere."],
+    },
+]
+
+TEMAS = {
+    "apresentacao": CENAS,
+    "seguranca": SEGURANCA,
+    "metodo": METODO,
+    "origem": ORIGEM,
+    "oque_faz": OQUE_FAZ,
+}
 
 
 def main(tema: str = "apresentacao") -> None:
