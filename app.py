@@ -17,7 +17,7 @@ from collections import deque
 from datetime import datetime, timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response, UploadFile
@@ -143,8 +143,13 @@ def _apontar_telegram() -> None:
         import telegram
 
         base = (os.environ.get("PUBLIC_URL") or "").strip().rstrip("/")
-        if telegram.token() and base.startswith("https://"):
-            print(f"[telegram] webhook: {telegram.configurar(base)}", flush=True)
+        if not (telegram.token() and base.startswith("https://")):
+            return
+        host = urlparse(base).hostname or ""
+        # rodar na máquina de trabalho não pode roubar o webhook da produção
+        if host.endswith("all-hands.dev") or host in {"localhost", "127.0.0.1"}:
+            return
+        print(f"[telegram] webhook: {telegram.configurar(base)}", flush=True)
     except Exception as exc:
         print(f"[telegram] webhook não configurado: {exc}", flush=True)
 
