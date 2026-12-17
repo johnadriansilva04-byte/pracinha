@@ -11,7 +11,9 @@ import tempfile
 import uuid
 from pathlib import Path
 
+import narracao
 import posts
+import vinheta
 import video
 
 OBJETO = "entradas.json"
@@ -100,6 +102,21 @@ def cortar_arquivo(bruto: Path, pasta: Path, cortes: int, duracao: float) -> lis
     return saida
 
 
+def _narrar_bloco(bloco: Path, texto: str, serie: str) -> Path:
+    """Bloco enviado pelo doutor não vai cru: entra a voz do Pracinha e a vinheta."""
+    if texto:
+        voz = bloco.with_name(bloco.stem + "-voz.mp3")
+        if narracao.falar_sincrono(texto, voz):
+            falado = bloco.with_name(bloco.stem + "-falado.mp4")
+            bloco = narracao.misturar(bloco, voz, falado)
+    try:
+        final = bloco.with_name(bloco.stem + "-vinheta.mp4")
+        return vinheta.aplicar(bloco, serie, final)
+    except Exception as exc:
+        print(f"[entrada] vinheta não entrou: {exc}", flush=True)
+        return bloco
+
+
 def cortar(item_id: str) -> dict:
     """Pega o bruto, corta em blocos e guarda cada bloco no cofre."""
     itens = todas()
@@ -110,6 +127,8 @@ def cortar(item_id: str) -> dict:
         raiz = Path(pasta)
         bruto = _baixar_bruto(item, raiz / "bruto.mp4")
         blocos = cortar_arquivo(bruto, raiz / "cortes", CORTES, DURACAO)
+        fala = str(item.get("roteiro") or "").strip()
+        blocos = [_narrar_bloco(b, fala, str(item.get("serie") or "")) for b in blocos]
         if not blocos:
             raise RuntimeError("o corte não produziu nenhum bloco")
         try:

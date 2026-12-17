@@ -12,6 +12,7 @@ import posts
 import questao
 import series
 import vendas
+import vitrine
 
 HORARIOS = ("12:00",)  # uma pausa por dia: a grade tem cinco publicações no total
 KICKER = "INTERVALO COMERCIAL"
@@ -118,6 +119,12 @@ def legenda(item: dict) -> str:
     link = vendas.link(vendas._item(item["chave"]) or {"link_env": (f"{item['chave']}_LINK",)})
     if link:
         linhas.append(link)
+    try:
+        loja = vitrine.escolher()
+        if loja.get("link"):
+            linhas.append(f"Vitrine {loja['loja']}: {loja['link']}")
+    except Exception:
+        pass
     linhas.append("")
     linhas.append(metodo.resumo_para_comercial())
     linhas.append(SOBERANIA)
