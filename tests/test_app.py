@@ -660,3 +660,35 @@ def test_comentario_repetido_da_meta_responde_uma_vez(client, monkeypatch):
     for _ in range(3):
         assert client.post("/webhook", json=corpo).status_code == 200
     assert atendidos == ["c-1"]
+
+
+def test_midia_da_serie_aceita_foto_e_video(client, monkeypatch):
+    import fotos
+
+    salvos = []
+
+    def falso(serie, nome, dados, tipo):
+        item = {"serie": serie, "tipo": "video" if tipo.startswith("video/") else "foto", "arquivo": nome}
+        salvos.append(item)
+        return item
+
+    monkeypatch.setattr(fotos, "salvar", falso)
+    resposta = client.post(
+        "/painel/serie/maquinas/midia?chave=tok",
+        files=[
+            ("arquivo", ("robo.jpg", b"jpg", "image/jpeg")),
+            ("arquivo", ("cena.mp4", b"mp4", "video/mp4")),
+        ],
+    )
+    assert resposta.status_code == 200
+    assert resposta.json()["ok"] is True
+    assert resposta.json()["serie"] == "maquinas"
+    assert [i["tipo"] for i in salvos] == ["foto", "video"]
+
+
+def test_midia_da_serie_recusa_arquivo_que_nao_e_foto_nem_video(client):
+    resposta = client.post(
+        "/painel/serie/maquinas/midia?chave=tok",
+        files={"arquivo": ("nota.txt", b"x", "text/plain")},
+    )
+    assert resposta.status_code == 415

@@ -1570,6 +1570,7 @@ async def oauth_callback(request: Request) -> Response:
 
 
 LIMITE_IMAGEM = 10 * 1024 * 1024
+LIMITE_VIDEO = 80 * 1024 * 1024
 LIMITE_VIDEO = 200 * 1024 * 1024
 EXTENSOES_VIDEO = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
 
@@ -2188,6 +2189,35 @@ async def _subir_imagem(arquivo: UploadFile) -> str:
     if subida.status_code >= 300:
         raise HTTPException(status_code=502, detail=f"upload recusado {subida.status_code}: {subida.text[:150]}")
     return f"{url}/storage/v1/object/public/posts/{nome}"
+
+
+@app.post("/painel/serie/{serie}/midia")
+async def painel_serie_midia(request: Request, serie: str) -> dict:
+    """O dono manda foto ou vídeo para uma série; o reel usa esse material primeiro."""
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    import fotos
+
+    formulario = await request.form()
+    arquivos = [valor for _, valor in formulario.multi_items() if hasattr(valor, "read")]
+    if not arquivos:
+        return {"ok": False, "erro": "manda os arquivos no campo arquivo"}
+    salvos = []
+    for arquivo in arquivos:
+        tipo = arquivo.content_type or ""
+        if not (tipo.startswith("image/") or tipo.startswith("video/")):
+            raise HTTPException(status_code=415, detail="só foto ou vídeo entra aqui")
+        dados = await arquivo.read()
+        if not dados:
+            continue
+        if len(dados) > LIMITE_VIDEO:
+            raise HTTPException(status_code=413, detail="arquivo maior que 80 MB")
+        item = await asyncio.to_thread(
+            fotos.salvar, serie, arquivo.filename or "", dados, arquivo.content_type or ""
+        )
+        if item:
+            salvos.append(item)
+    return {"ok": bool(salvos), "serie": serie, "salvos": salvos}
 
 
 @app.post("/painel/posts/imagem")

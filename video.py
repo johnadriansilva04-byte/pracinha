@@ -284,12 +284,61 @@ def _clipe_da_foto(pasta: Path, indice: int, duracao: float, link: str) -> Path 
     return saida if saida.exists() else None
 
 
+def _clipe_do_autor(pasta: Path, indice: int, duracao: float, serie: str) -> Path | None:
+    """O vídeo que o dono subiu para a série entra antes de qualquer filme de arquivo."""
+    if not serie:
+        return None
+    try:
+        import random
+
+        import fotos
+
+        itens = fotos.por_serie(serie, "video")
+        if not itens:
+            return None
+        link = random.Random(indice + len(itens)).choice(itens).get("link") or ""
+    except Exception:
+        return None
+    if not link:
+        return None
+    import httpx
+
+    try:
+        dados = httpx.get(link, timeout=120, follow_redirects=True).content
+    except Exception:
+        return None
+    if not dados:
+        return None
+    bruto = pasta / f"autor{indice}.mp4"
+    bruto.write_bytes(dados)
+    saida = pasta / f"autorclip{indice}.mp4"
+    try:
+        _rodar(
+            [
+                "-i", str(bruto), "-t", f"{duracao:.2f}",
+                "-vf", (
+                    f"scale={LARGURA}:{ALTURA}:force_original_aspect_ratio=increase,"
+                    f"crop={LARGURA}:{ALTURA},fps={FPS},format=yuv420p"
+                ),
+                "-an", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+                "-threads", "1", str(saida),
+            ]
+        )
+    except Exception:
+        return None
+    return saida if saida.exists() else None
+
+
 def _bruto(pasta: Path, indice: int, duracao: float, semente: int, serie: str = "") -> Path | None:
     """Pedaço curto de filme real, em 9:16, para a narração correr por cima.
 
     Não precisa da imagem inteira: cinco a dez segundos já dão movimento e cara de
     documento. O ffmpeg busca só o trecho, sem baixar o filme.
     """
+    autor = _clipe_do_autor(pasta, indice, duracao, serie)
+    if autor is not None:
+        return autor
+
     foto = _foto_da_serie(serie, semente)
     if foto:
         clipe = _clipe_da_foto(pasta, indice, duracao, foto)
