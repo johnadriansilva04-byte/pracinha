@@ -54,8 +54,13 @@ def test_documento_de_video_tambem_vale(monkeypatch):
 
 
 def test_chat_de_fora_nao_comanda(monkeypatch):
+    """Quem não é dono nem tem a chave conversa como cliente, sem menu da cozinha."""
     monkeypatch.setenv("TELEGRAM_DONO", "42")
-    assert telegram.tratar_mensagem({"chat": {"id": 99}, "text": "oi"}) is None
+    monkeypatch.setenv("PAINEL_SENHA", "chave-do-painel")
+    monkeypatch.setattr(telegram, "_admins", lambda: set())
+    monkeypatch.setattr(telegram, "_conversa_de_usuario", lambda chat, texto: "quem é você?")
+    recado = telegram.tratar_mensagem({"chat": {"id": 99}, "text": "oi"})
+    assert recado == "quem é você?"
 
 
 def test_sem_token_nao_responde(monkeypatch):
@@ -115,3 +120,36 @@ def test_botao_apertado_entra_no_fluxo(monkeypatch):
     monkeypatch.setattr(telegram, "enviar", lambda chat, texto, botoes=None: respondidos.append(texto) or True)
     telegram.responder_callback({"id": "cb1", "data": "1", "message": {"chat": {"id": 42}}})
     assert respondidos == ["vídeo ou foto?"]
+
+
+def test_quem_nao_tem_a_chave_conversa_como_usuario(monkeypatch):
+    monkeypatch.delenv("TELEGRAM_DONO", raising=False)
+    monkeypatch.setenv("PAINEL_SENHA", "chave-do-painel")
+    monkeypatch.setattr(telegram, "_admins", lambda: set())
+    monkeypatch.setattr(telegram, "_conversa_de_usuario", lambda chat, texto: f"venda: {texto}")
+    recado = telegram.tratar_mensagem({"chat": {"id": 999}, "text": "quanto custa?"})
+    assert recado == "venda: quanto custa?"
+
+
+def test_a_chave_do_painel_abre_o_comando(monkeypatch):
+    monkeypatch.delenv("TELEGRAM_DONO", raising=False)
+    monkeypatch.setenv("PAINEL_SENHA", "chave-do-painel")
+    guardados: list[dict] = []
+    monkeypatch.setattr(telegram, "_admins", lambda: {str(i.get("chat")) for i in guardados})
+    monkeypatch.setattr(telegram.posts, "_ler_de", lambda objeto, arquivo: list(guardados))
+    monkeypatch.setattr(
+        telegram.posts, "_gravar_em", lambda objeto, arquivo, itens: guardados.__setitem__(slice(None), itens)
+    )
+    monkeypatch.setattr(telegram.zap, "tratar", lambda chat, texto: "menu do dono")
+    recado = telegram.tratar_mensagem({"chat": {"id": 777}, "text": "chave-do-painel"})
+    assert "administrador" in recado.lower()
+    assert "menu do dono" in recado
+    assert guardados[0]["chat"] == "777"
+
+
+def test_pedido_de_entrada_nao_entrega_o_menu(monkeypatch):
+    monkeypatch.delenv("TELEGRAM_DONO", raising=False)
+    monkeypatch.setenv("PAINEL_SENHA", "chave-do-painel")
+    monkeypatch.setattr(telegram, "_admins", lambda: set())
+    recado = telegram.tratar_mensagem({"chat": {"id": 555}, "text": "/admin"})
+    assert "palavra-chave" in recado.lower()

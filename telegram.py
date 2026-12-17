@@ -62,11 +62,56 @@ def segredo() -> str:
     return (os.environ.get("TELEGRAM_SECRET") or "").strip()
 
 
-def autorizado(chat_id: str) -> bool:
+ADMIN_OBJETO = "admins.json"
+ADMIN_ARQUIVO = Path("admins.json")
+
+
+def _admins() -> set[str]:
+    return {str(i.get("chat")) for i in posts._ler_de(ADMIN_OBJETO, ADMIN_ARQUIVO)}
+
+
+def eh_admin(chat_id: str) -> bool:
+    """O dono entra de graça; quem tem a palavra do painel vira administrador."""
+    chat = str(chat_id).strip()
+    if not chat:
+        return False
     dono = (os.environ.get("TELEGRAM_DONO") or "").strip()
-    if not dono:
-        return True
-    return str(chat_id).strip() == dono
+    return chat == dono or chat in _admins()
+
+
+def virar_admin(chat_id: str, texto: str) -> bool:
+    """A senha do painel abre a porta: quem tem a chave comanda, quem não tem compra."""
+    senha = (os.environ.get("PAINEL_SENHA") or "").strip()
+    if not senha or str(texto or "").strip() != senha:
+        return False
+    with _TRAVA:
+        itens = posts._ler_de(ADMIN_OBJETO, ADMIN_ARQUIVO)
+        if not any(str(i.get("chat")) == str(chat_id) for i in itens):
+            itens.append({"chat": str(chat_id), "quando": zap._agora()})
+            posts._gravar_em(ADMIN_OBJETO, ADMIN_ARQUIVO, itens)
+    return True
+
+
+def autorizado(chat_id: str) -> bool:
+    return eh_admin(chat_id)
+
+
+def _conversa_de_usuario(chat_id: str, texto: str) -> str:
+    """Quem não é administrador conversa como cliente: compra, aprende, revende."""
+    if not texto:
+        return (
+            "Oi. Aqui é o Pracinha, a história do Dr. John Adrian da Silva do Rosário, "
+            "veterano da FEB.\nQuer conhecer o acervo?"
+        )
+    try:
+        import asyncio
+
+        import brain
+
+        return asyncio.run(brain.generate_reply(texto, channel="telegram"))
+    except Exception as exc:
+        print(f"[telegram] conversa de usuário falhou: {exc}", flush=True)
+        return "Não consegui responder agora. Tenta de novo em instantes."
 
 
 def botoes_do_chat(chat_id: str) -> list[list[dict]]:
@@ -75,6 +120,13 @@ def botoes_do_chat(chat_id: str) -> list[list[dict]]:
         return []
     passo, dados = guardado[0], guardado[1]
     return zap.botoes_do_passo(passo, dados)
+
+
+def botoes_para(chat_id: str) -> list[list[dict]]:
+    """Quem não é administrador recebe o convite, não o menu da cozinha."""
+    if not eh_admin(str(chat_id)):
+        return zap.botoes_do_passo("usuario")
+    return botoes_do_chat(chat_id)
 
 
 def enviar(chat_id: str, texto: str, botoes: list[list[dict]] | None = None) -> bool:
@@ -126,8 +178,21 @@ def baixar(file_id: str) -> bytes | None:
 def tratar_mensagem(mensagem: dict) -> str | None:
     """Texto vira menu; vídeo vira entrada na fila de corte."""
     chat = str((mensagem.get("chat") or {}).get("id") or "")
-    if not chat or not autorizado(chat):
+    if not chat:
         return None
+    if not eh_admin(chat):
+        texto = str(mensagem.get("text") or "").strip()
+        if texto.lower() in {"/admin", "admin", "entrar como administrador"}:
+            return "Manda a palavra-chave do painel que eu abro o comando."
+        if texto.lower() in {"/acervo", "acervo", "ver o acervo"}:
+            return (
+                "O acervo é a história do Dr. John Adrian da Silva do Rosário, "
+                "veterano da FEB de 1944.\nQuer ver os episódios ou saber dos planos?"
+            )
+        if virar_admin(chat, texto):
+            zap.limpar_passo(chat)
+            return "Você entrou como administrador.\n\n" + str(zap.tratar(chat, "oi") or "")
+        return _conversa_de_usuario(chat, texto)
     video = mensagem.get("video") or {}
     documento = mensagem.get("document") or {}
     if not video and str(documento.get("mime_type") or "").startswith("video"):

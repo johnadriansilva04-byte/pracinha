@@ -342,6 +342,11 @@ def tratar(numero: str, texto: str) -> str:
             "Se quiser sair do fluxo, manda menu."
         )
 
+    if passo == "usuario":
+        return [
+            [{"text": "🔑 entrar como administrador", "callback_data": "/admin"},
+             {"text": "🛒 ver o acervo", "callback_data": "/acervo"}],
+        ]
     if passo == "fechar_serie":
         if limpo.startswith("1"):
             guardar_passo(numero, "video", {"quando": "fila", "serie_fixa": dados.get("serie")})
@@ -464,6 +469,11 @@ def _repetir(passo: str) -> str:
         return "Qual série? " + lista_de_series()
     if passo == "nome_serie":
         return "Como você quer chamar esta série? Escreve o nome ou manda pronto."
+    if passo == "usuario":
+        return [
+            [{"text": "🔑 entrar como administrador", "callback_data": "/admin"},
+             {"text": "🛒 ver o acervo", "callback_data": "/acervo"}],
+        ]
     if passo == "fechar_serie":
         return "1 mandar mais um vídeo ou 2 encerrar a série?"
     if passo == "tipo":
@@ -629,6 +639,11 @@ def botoes_do_passo(passo: str, dados: dict | None = None) -> list[list[dict]]:
         return linhas
     if passo == "nome_serie":
         return [[{"text": "⏭ pronto, sem nome", "callback_data": "pronto"}]]
+    if passo == "usuario":
+        return [
+            [{"text": "🔑 entrar como administrador", "callback_data": "/admin"},
+             {"text": "🛒 ver o acervo", "callback_data": "/acervo"}],
+        ]
     if passo == "fechar_serie":
         return [
             [{"text": "➕ 1 · mandar mais um", "callback_data": "1"},

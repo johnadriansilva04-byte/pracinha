@@ -2740,7 +2740,7 @@ async def _atender_telegram(mensagem: dict) -> None:
         recado = await asyncio.to_thread(telegram.tratar_mensagem, mensagem)
         if recado:
             chat = str((mensagem.get("chat") or {}).get("id") or "")
-            botoes = await asyncio.to_thread(telegram.botoes_do_chat, chat)
+            botoes = await asyncio.to_thread(telegram.botoes_para, chat)
             await asyncio.to_thread(telegram.enviar, chat, recado, botoes)
     except Exception as exc:
         print(f"[telegram] falhou: {exc}", flush=True)
