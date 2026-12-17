@@ -2269,7 +2269,27 @@ async def painel_fila(request: Request) -> Response:
         uso = await asyncio.to_thread(nuvem.uso_mb)
     except Exception as exc:
         print(f"[fila] não consegui medir o cofre: {exc}", flush=True)
-    return HTMLResponse(painel.fila_do_dono(itens, uso))
+    combustivel = await asyncio.to_thread(_combustivel_da_grade, itens, uso)
+    return HTMLResponse(painel.fila_do_dono(itens, uso, combustivel))
+
+
+def _combustivel_da_grade(itens: list[dict], uso: float) -> dict:
+    """O tanque: quantas peças existem, quanto tempo cobrem e como está cada série."""
+    import entrada as fila_do_dono
+
+    na_grade = [i for i in posts.fila() if i.get("status") == "fila"]
+    series = []
+    for serie in zap.SERIES:
+        series.append(
+            (serie, {"prontos": fila_do_dono.prontos(serie), "total": fila_do_dono.EPISODIOS})
+        )
+    return {
+        "posts": len(na_grade),
+        "slots": len(posts.horarios()),
+        "segundos": 30,
+        "uso_mb": uso,
+        "series": series,
+    }
 
 
 @app.post("/painel/fila/cortar")
@@ -2504,7 +2524,7 @@ async def painel_dados(request: Request) -> dict:
         except Exception:
             fila = []
         cara = await asyncio.to_thread(mascote.do_sistema, len(fila))
-        return {"mascote": cara, "svg": mascote.svg(cara["cor"], cara["estado"], 64)}
+        return {"mascote": cara, "svg": mascote.svg(cara["cor"], cara["estado"], 62)}
     return await painel.resumo()
 
 

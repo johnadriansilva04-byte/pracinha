@@ -320,7 +320,31 @@ def _mb(bytes_: int) -> str:
     return f"{bytes_ / 1024 / 1024:.1f} MB" if bytes_ else "—"
 
 
-def fila_do_dono(itens: list[dict], uso_mb: float = 0.0) -> str:
+def _combustivel(combustivel: dict) -> str:
+    """Quanto conteúdo existe e por quanto tempo ele cobre a grade."""
+    posts = int(combustivel.get("posts") or 0)
+    slots = max(1, int(combustivel.get("slots") or 5))
+    horas = posts * float(combustivel.get("segundos") or 30) / 3600
+    dias = posts / slots
+    series = combustivel.get("series") or []
+    fichas = "".join(
+        f'<span class="serie-chip"><b>{_esc(nome)}</b> {int(dados.get("prontos") or 0)}/{int(dados.get("total") or 10)}</span>'
+        for nome, dados in series
+    )
+    return f'''<section class="combustivel">
+  <div class="tanque">
+    <span class="rotulo">combustível</span>
+    <strong>{posts}</strong>
+    <small>peça(s) na fila</small>
+  </div>
+  <div class="tanque"><span class="rotulo">no ar por</span><strong>{horas:.1f}h</strong><small>{posts} × {int(combustivel.get("segundos") or 30)}s</small></div>
+  <div class="tanque"><span class="rotulo">cobre</span><strong>{dias:.1f}</strong><small>dia(s) de grade</small></div>
+  <div class="tanque"><span class="rotulo">cofre</span><strong>{float(combustivel.get("uso_mb") or 0):.0f} MB</strong><small>de 1024 MB</small></div>
+  <div class="series">{fichas or '<span class="serie-chip">nenhuma série com episódio pronto</span>'}</div>
+</section>'''
+
+
+def fila_do_dono(itens: list[dict], uso_mb: float = 0.0, combustivel: dict | None = None) -> str:
     """A fila do dono: o que ele mandou, o que furou a fila e o que já está cortado."""
     def selo(item: dict) -> tuple[str, str]:
         situacao = item.get("situacao") or "na fila"
@@ -419,7 +443,17 @@ button.leve{{background:transparent;color:var(--muted);border-color:var(--line)}
 button:hover{{filter:brightness(1.08)}}
 .vazio{{grid-column:1/-1;background:var(--surface);border:1px dashed var(--line);border-radius:16px;padding:26px;text-align:center;color:var(--muted)}}
 .vazio b{{color:var(--text);display:block;margin-bottom:6px}}
-.uso{{max-width:1080px;margin:0 auto 18px;color:var(--muted);font:12px/1 var(--mono)}}
+.uso{{max-width:1080px;margin:0 auto 14px;color:var(--muted);font:12px/1 var(--mono)}}
+.combustivel{{max-width:1080px;margin:0 auto 18px;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}}
+.tanque{{display:flex;flex-direction:column;gap:3px}}
+.tanque .rotulo{{font:10px/1 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}}
+.tanque strong{{font:700 22px/1.1 var(--mono);letter-spacing:-.02em}}
+.tanque small{{color:var(--muted);font-size:11px}}
+.series{{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}}
+.serie-chip{{font:600 11px/1 var(--mono);padding:6px 9px;border-radius:999px;background:var(--surface2);
+border:1px solid var(--line);color:var(--muted)}}
+.serie-chip b{{color:var(--text)}}
 </style></head>
 <body>
 <div class="cabeca">
@@ -427,6 +461,7 @@ button:hover{{filter:brightness(1.08)}}
   <span class="sub">{len(itens)} vídeo(s) · cofre {uso_mb:.1f} MB</span>
   <a href="/painel">voltar ao painel</a>
 </div>
+{_combustivel(combustivel or {})}
 <div class="uso">Ordem de saída: "agora" primeiro, depois os seus por chegada. O bruto é apagado depois do corte.</div>
 <div class="grade">{corpo}</div>
 </body></html>"""
@@ -508,9 +543,9 @@ a{color:var(--accent);text-decoration:none}
 header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,rgba(8,12,13,.98),rgba(8,12,13,.86));
   backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:14px 16px 0}
 .linha-topo{display:flex;align-items:center;gap:12px}
-.marca{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;
-  background:var(--accent-soft);border:1px solid rgba(53,208,127,.35);color:var(--accent);
-  font:600 13px/1 var(--mono)}
+.marca{width:62px;height:62px;flex:0 0 auto;display:grid;place-items:center;background:transparent;
+  border:0;border-radius:50%;overflow:visible;filter:drop-shadow(0 0 12px rgba(53,208,127,.22))}
+.marca svg{width:100%;height:100%}
 h1{margin:0;font-size:16px;letter-spacing:-.01em}
 .sub{margin:1px 0 0;font-size:12px;color:var(--muted)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
