@@ -32,29 +32,38 @@ def test_conta_so_video_como_estoque(ambiente):
 
 def test_nivel_do_estoque(ambiente, monkeypatch):
     fila, _ = ambiente
-    monkeypatch.setattr(estoque, "ALVO", 4)
+    monkeypatch.setattr(estoque, "TETO", 4)
     fila.extend([_item(), _item(), _item(), _item()])
 
-    assert estoque.nivel()["estado"] == "cheio"
+    assert estoque.nivel("cinema")["estado"] == "cheio"
     fila.pop()
-    assert estoque.nivel()["estado"] == "medio"
+    assert estoque.nivel("cinema")["estado"] == "medio"
     fila[:] = fila[:1]
-    assert estoque.nivel()["estado"] == "baixo"
+    assert estoque.nivel("cinema")["estado"] == "baixo"
     fila.clear()
-    assert estoque.nivel()["estado"] == "vazio"
+    assert estoque.nivel("cinema")["estado"] == "vazio"
+
+
+def test_temporada_manda_no_teto(ambiente):
+    assert estoque.alvo("cinema") == 10
+    assert estoque.nivel("cinema")["alvo"] == 10
 
 
 def test_esteira_nao_produz_com_estoque_cheio(ambiente, monkeypatch):
     import questao
 
     fila, _ = ambiente
-    monkeypatch.setattr(estoque, "ALVO", 1)
-    fila.append(_item())
+    monkeypatch.setattr(estoque, "TETO", 1)
+    import series
+
+    for nome in series.ORDEM:
+        if series.dados(nome).get("video"):
+            fila.append(_item(serie=nome))
     chamadas = []
     monkeypatch.setattr(questao, "do_dia", lambda **k: chamadas.append(k))
 
     resultado = asyncio.run(estoque.puxar())
-    assert resultado["motivo"] == "estoque cheio"
+    assert resultado["motivo"] == "temporadas cheias ou encerradas"
     assert chamadas == []
 
 
@@ -62,7 +71,6 @@ def test_esteira_produz_um_por_vez_e_respeita_a_folga(ambiente, monkeypatch):
     import questao
 
     fila, marca = ambiente
-    monkeypatch.setattr(estoque, "ALVO", 10)
     monkeypatch.setattr(estoque, "FOLGA", 600)
     chamadas = []
 
@@ -88,7 +96,6 @@ def test_serie_mais_vazia_vai_primeiro(ambiente, monkeypatch):
     import series
 
     fila, _ = ambiente
-    monkeypatch.setattr(estoque, "ALVO", 10)
     for nome in series.ORDEM:
         if series.dados(nome).get("video") and nome != "maquinas":
             fila.append(_item(serie=nome))

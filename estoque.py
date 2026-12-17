@@ -12,7 +12,7 @@ from datetime import datetime
 import cofre
 import posts
 
-ALVO = int(os.environ.get("ESTOQUE_VIDEOS", "23"))
+TETO = int(os.environ.get("ESTOQUE_EPISODIOS", "10"))
 REPOR_EM = int(os.environ.get("ESTOQUE_MINIMO", "2"))
 FOLGA = int(os.environ.get("ESTEIRA_FOLGA_MIN", "12")) * 60
 
@@ -31,21 +31,37 @@ def prontos(serie: str = "") -> list[dict]:
     return itens
 
 
+def alvo(serie: str = "") -> int:
+    """Teto do estoque: a temporada manda — dez episódios por série, depois troca o tema."""
+    import series
+
+    if serie:
+        return min(TETO, series.EPISODIOS)
+    return sum(alvo(nome) for nome in _series_de_video()) or TETO
+
+
+def _series_de_video() -> list[str]:
+    import series
+
+    return [nome for nome in series.ORDEM if series.dados(nome).get("video")]
+
+
 def nivel(serie: str = "") -> dict:
     quantidade = len(prontos(serie))
-    if quantidade >= ALVO:
+    teto = alvo(serie)
+    if quantidade >= teto:
         estado = "cheio"
-    elif quantidade >= max(1, ALVO // 2):
+    elif quantidade >= max(1, teto // 2):
         estado = "medio"
     elif quantidade:
         estado = "baixo"
     else:
         estado = "vazio"
-    return {"serie": serie, "prontos": quantidade, "alvo": ALVO, "faltam": max(0, ALVO - quantidade), "estado": estado}
+    return {"serie": serie, "prontos": quantidade, "alvo": teto, "faltam": max(0, teto - quantidade), "estado": estado}
 
 
 def precisa_repor(serie: str = "") -> bool:
-    """Falta uma rodada para acabar: hora de programar a próxima."""
+    """Falta uma rodada para acabar a temporada: hora de programar a próxima."""
     return len(prontos(serie)) <= REPOR_EM
 
 
@@ -80,36 +96,35 @@ def _anotar(serie: str) -> None:
         pass
 
 
-def proxima_serie() -> str:
-    """A série de vídeo com o estoque mais curto é a próxima da esteira."""
-    import series
-
-    candidatas = [
-        (len(prontos(nome)), ordem, nome)
-        for ordem, nome in enumerate(series.ORDEM)
-        if series.dados(nome).get("video")
+def _candidatas() -> list[str]:
+    """A série com o estoque mais curto (em fração da temporada) vai primeiro."""
+    fila = [
+        (len(prontos(nome)) / max(1, alvo(nome)), ordem, nome)
+        for ordem, nome in enumerate(_series_de_video())
     ]
-    if not candidatas:
-        return ""
-    return sorted(candidatas)[0][2]
+    return [nome for _, _, nome in sorted(fila)]
+
+
+def proxima_serie() -> str:
+    candidatas = _candidatas()
+    return candidatas[0] if candidatas else ""
 
 
 async def puxar() -> dict:
     """Produz no máximo um episódio por chamada, se o estoque pedir e a folga deixar."""
     import questao
 
-    if len(prontos()) >= ALVO:
-        return {"ok": True, "produzidos": 0, "motivo": "estoque cheio"}
-    serie = proxima_serie()
-    if not serie:
-        return {"ok": True, "produzidos": 0, "motivo": "nenhuma série de vídeo"}
-    if not esfriou(serie):
-        return {"ok": True, "produzidos": 0, "motivo": "folga da esteira", "serie": serie}
-    pronto = await questao.do_dia(serie=serie)
-    if not pronto:
-        return {"ok": True, "produzidos": 0, "motivo": "slot do dia já saiu", "serie": serie}
-    _anotar(serie)
-    return {"ok": True, "produzidos": 1, "serie": serie, "nivel": nivel()}
+    if not esfriou():
+        return {"ok": True, "produzidos": 0, "motivo": "folga da esteira"}
+    for serie in _candidatas():
+        if len(prontos(serie)) >= alvo(serie):
+            continue
+        pronto = await questao.do_dia(serie=serie)
+        if not pronto:
+            continue
+        _anotar(serie)
+        return {"ok": True, "produzidos": 1, "serie": serie, "nivel": nivel(serie)}
+    return {"ok": True, "produzidos": 0, "motivo": "temporadas cheias ou encerradas"}
 
 
 def producao_do_dia() -> int:
