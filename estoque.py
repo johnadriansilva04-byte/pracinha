@@ -57,7 +57,19 @@ def nivel(serie: str = "") -> dict:
         estado = "baixo"
     else:
         estado = "vazio"
-    return {"serie": serie, "prontos": quantidade, "alvo": teto, "faltam": max(0, teto - quantidade), "estado": estado}
+    proximo = posts.proximo() or {}
+    return {
+        "serie": serie,
+        "prontos": quantidade,
+        "alvo": teto,
+        "faltam": max(0, teto - quantidade),
+        "estado": estado,
+        "proximo": {
+            "quando": str(proximo.get("quando") or ""),
+            "serie": str(proximo.get("serie") or ""),
+            "video": str(proximo.get("imagem") or ""),
+        },
+    }
 
 
 def precisa_repor(serie: str = "") -> bool:

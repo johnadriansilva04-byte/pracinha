@@ -234,6 +234,18 @@ def listar() -> list[dict]:
     return sorted(itens, key=lambda i: i.get("quando") or "", reverse=True)
 
 
+def fila_de_hoje() -> list[dict]:
+    """Só o que sai hoje: o que está marcado para amanhã é estoque, não fila do dia."""
+    hoje = _agora().date().isoformat()
+    return [i for i in fila() if str(i.get("quando") or "")[:10] == hoje]
+
+
+def proximo() -> dict | None:
+    """O próximo item com horário marcado — é o vídeo que vai ao ar."""
+    itens = [i for i in fila() if i.get("quando")]
+    return min(itens, key=lambda i: str(i.get("quando"))) if itens else None
+
+
 def fila() -> list[dict]:
     return sorted(
         (i for i in _ler() if i.get("status") == "fila"),

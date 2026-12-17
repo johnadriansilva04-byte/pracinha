@@ -628,3 +628,22 @@ def test_outra_serie_ainda_pode_usar_o_mesmo_dia(monkeypatch):
     escolhido = posts.proximo_horario_livre(serie="cinema")
     assert escolhido != primeiro
     assert escolhido[11:16] == series.horario_de("cinema")
+
+
+def test_fila_de_hoje_ignora_o_estoque_de_amanha(monkeypatch):
+    import datetime
+
+    import posts
+
+    monkeypatch.setattr(posts, "_agora", lambda: datetime.datetime(2026, 12, 17, 10, 0))
+    monkeypatch.setattr(
+        posts,
+        "fila",
+        lambda: [
+            {"quando": "2026-12-18T15:00:00-03:00", "imagem": "b.mp4"},
+            {"quando": "2026-12-17T15:00:00-03:00", "imagem": "a.mp4"},
+        ],
+    )
+
+    assert [i["imagem"] for i in posts.fila_de_hoje()] == ["a.mp4"]
+    assert posts.proximo()["imagem"] == "a.mp4"

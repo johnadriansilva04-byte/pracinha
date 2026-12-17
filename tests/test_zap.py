@@ -373,11 +373,14 @@ def test_menu_mostra_a_fila_de_posts(monkeypatch):
             {"id": "2", "quando": "2026-12-18T12:00:00-03:00", "serie": "comercial", "legenda": "Vitrine"},
         ],
     )
+    import datetime
+
+    monkeypatch.setattr(zap.posts, "_agora", lambda: datetime.datetime(2026, 12, 17, 10, 0))
     zap.tratar(numero, "oi", com_botoes=True)
     recado = zap.tratar(numero, "2", com_botoes=True)
-    assert "2 post(s) na fila" in recado
+    assert "1 post(s) saem hoje" in recado
     assert "17/12 às 15:00 — cinema" in recado
-    assert "18/12 às 12:00 — comercial" in recado
+    assert "18/12" not in recado
 
 
 def test_menu_o_que_sai_hoje_mostra_saida_e_o_que_vem(monkeypatch):
