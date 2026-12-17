@@ -5,13 +5,27 @@ Aqui só ficam os pedidos e o resultado, em `docs/cortes.json`.
 """
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import cofre
 import posts
 
 COFRE, OBJETO = "docs", "cortes.json"
 LIMITE_RESERVA = timedelta(minutes=20)
+
+
+def _vencido(item: dict) -> bool:
+    """Reserva parada além do limite é motor que caiu no meio do corte: a vaga volta."""
+    if item.get("status") != "cortando":
+        return False
+    try:
+        reservado = datetime.fromisoformat(str(item.get("reservado_em") or ""))
+    except ValueError:
+        return True
+    agora = posts._agora()
+    if reservado.tzinfo is None:
+        reservado = reservado.replace(tzinfo=agora.tzinfo)
+    return agora - reservado > LIMITE_RESERVA
 
 
 def _ler() -> list[dict]:
@@ -25,7 +39,18 @@ def _gravar(itens: list[dict]) -> None:
 def enfileirar(fonte: str, serie: str, duracao: int = 45, rotulo: str = "", episodio: int = 0) -> dict:
     itens = _ler()
     for item in itens:
-        if item.get("fonte") == fonte and item.get("status") in {"pedido", "cortando", "pronto"}:
+        if item.get("fonte") != fonte:
+            continue
+        if item.get("status") in {"pedido", "pronto"} or (item.get("status") == "cortando" and not _vencido(item)):
+            return item
+        if _vencido(item):
+            item.update(
+                status="pedido",
+                pedido_em=posts._agora().isoformat(timespec="seconds"),
+                episodio=episodio or item.get("episodio") or 0,
+            )
+            item.pop("reservado_em", None)
+            _gravar(itens)
             return item
     pedido = {
         "id": uuid.uuid4().hex[:12],
@@ -43,7 +68,7 @@ def enfileirar(fonte: str, serie: str, duracao: int = 45, rotulo: str = "", epis
 
 
 def pendentes() -> list[dict]:
-    return [i for i in _ler() if i.get("status") == "pedido"]
+    return [i for i in _ler() if i.get("status") == "pedido" or _vencido(i)]
 
 
 def prontos(serie: str = "") -> list[dict]:
@@ -57,7 +82,9 @@ def prontos(serie: str = "") -> list[dict]:
 def reservar(corte_id: str) -> dict | None:
     itens = _ler()
     for item in itens:
-        if item.get("id") != corte_id or item.get("status") != "pedido":
+        if item.get("id") != corte_id:
+            continue
+        if item.get("status") != "pedido" and not _vencido(item):
             continue
         item["status"] = "cortando"
         item["reservado_em"] = posts._agora().isoformat(timespec="seconds")
@@ -84,6 +111,15 @@ def falhar(corte_id: str, erro: str) -> None:
     for item in itens:
         if item.get("id") == corte_id:
             item.update(status="erro", erro=erro[:300])
+    _gravar(itens)
+
+
+def descartar(corte_id: str, motivo: str = "") -> None:
+    """Corte que só ficou pronto depois de o episódio ir ao ar não entra mais na fila."""
+    itens = _ler()
+    for item in itens:
+        if item.get("id") == corte_id:
+            item.update(status="descartado", erro=motivo[:300])
     _gravar(itens)
 
 

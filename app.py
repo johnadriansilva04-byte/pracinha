@@ -1876,6 +1876,10 @@ async def _tique() -> None:
         else:
             asyncio.create_task(_questao_do_dia(slot["serie"], slot["hora"]))
     await _encher_buracos()
+    try:
+        await asyncio.to_thread(questao.trocar_cards_por_cortes)
+    except Exception as exc:
+        print(f"[cinema] card não virou vídeo: {exc}", flush=True)
     asyncio.create_task(presenca.checar())
     asyncio.create_task(_acordar_cortes())
     if emergencia.deve_publicar():

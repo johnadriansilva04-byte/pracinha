@@ -814,6 +814,40 @@ async def _pedir_corte(pedido: dict) -> None:
         print(f"[cinema] serviço de corte não respondeu: {exc}", flush=True)
 
 
+def trocar_cards_por_cortes() -> dict | None:
+    """Vídeo pronto entra no lugar do card do mesmo episódio, antes de publicar.
+
+    O card garante o horário; quando o motor termina, o vídeo assume o lugar dele.
+    Devolve o primeiro post trocado, para o dia já sair com o vídeo.
+    """
+    primeiro = None
+    for corte in cortes.prontos():
+        serie = str(corte.get("serie") or "")
+        rotulo = str(corte.get("rotulo") or "").strip()
+        episodio = int(corte.get("episodio") or 0)
+        if not serie or not (rotulo or episodio):
+            continue
+        for item in posts.listar():
+            if item.get("serie") != serie or item.get("status") != "fila":
+                continue
+            legenda = str(item.get("legenda") or "")
+            if not ((rotulo and rotulo in legenda) or (episodio and f"Episódio {episodio}" in legenda)):
+                continue
+            posts._atualizar(item["id"], imagem=corte["imagem"], legenda=corte["legenda"], tentativas=0, erro="")
+            cortes.marcar_publicado(corte["id"])
+            if episodio:
+                cinema.marcar_episodio(episodio, serie)
+            if primeiro is None:
+                primeiro = {
+                    "pergunta": rotulo,
+                    "imagem": corte["imagem"],
+                    "serie": serie,
+                    "post": posts.por_id(item["id"]),
+                }
+            break
+    return primeiro
+
+
 async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: str | None = None) -> dict | None:
     """Sai o próximo episódio da temporada de arquivo, na ordem (Cinema de Arquivo ou Brasil)."""
     slot = hora or series.dados(serie)["horario"]
@@ -822,41 +856,33 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
     if alvo is None:
         return None
 
-    # corte que ficou pronto depois do card entra no lugar do card, no mesmo horário
-    for corte in cortes.prontos(serie):
-        if not corte.get("rotulo"):
-            continue
-        for item in posts.listar():
-            if item.get("serie") != serie or item.get("status") != "fila":
-                continue
-            if corte["rotulo"] in (item.get("legenda") or ""):
-                posts._atualizar(
-                    item["id"], imagem=corte["imagem"], legenda=corte["legenda"], tentativas=0, erro=""
-                )
-                cortes.marcar_publicado(corte["id"])
-                if corte.get("episodio"):
-                    cinema.marcar_episodio(int(corte["episodio"]), serie)
-                return {"pergunta": corte["rotulo"], "imagem": corte["imagem"], "serie": serie, "post": posts.por_id(item["id"])}
+    trocado = trocar_cards_por_cortes()
+    if trocado:
+        return trocado
 
     if _memoria().get(f"ultimo_dia:{serie}:{slot}") == hoje:
         return None
     if any(item.get("serie") == serie and (item.get("quando") or "")[:10] == alvo[:10] for item in posts.listar()):
         return None
 
-    pronto = cortes.prontos(serie)
-    if pronto:
-        corte = pronto[0]
-        item = posts.agendar(corte["imagem"], corte["legenda"], alvo, serie=serie)
-        cortes.marcar_publicado(corte["id"])
-        if corte.get("episodio"):
-            cinema.marcar_episodio(int(corte["episodio"]), serie)
-        _anotar_dia(slot, hoje, serie)
-        return {"pergunta": corte.get("rotulo", ""), "imagem": corte["imagem"], "serie": serie, "post": item}
-
     passo = cinema.proximo_episodio(serie)
     if passo is None:
         return None
     filme, episodio = passo["filme"], passo["episodio"]
+
+    for velho in cortes.prontos(serie):
+        if int(velho.get("episodio") or 0) and int(velho["episodio"]) < episodio:
+            cortes.descartar(velho["id"], "episódio já foi ao ar")
+
+    pronto = next(
+        (c for c in cortes.prontos(serie) if int(c.get("episodio") or 0) in {0, episodio}), None
+    )
+    if pronto:
+        item = posts.agendar(pronto["imagem"], pronto["legenda"], alvo, serie=serie)
+        cortes.marcar_publicado(pronto["id"])
+        cinema.marcar_episodio(episodio, serie)
+        _anotar_dia(slot, hoje, serie)
+        return {"pergunta": pronto.get("rotulo", ""), "imagem": pronto["imagem"], "serie": serie, "post": item}
 
     pedido = cortes.enfileirar(f"{serie}:{filme['id']}", serie, 45, filme["titulo"], episodio=episodio)
     await _pedir_corte(pedido)
