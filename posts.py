@@ -539,6 +539,42 @@ def apagar_bytes(objeto: str) -> bool:
         return False
 
 
+def url_publica(objeto: str) -> str:
+    """O Instagram não busca link assinado: mídia de post mora no balde público.
+
+    Copia o arquivo do cofre privado para o balde público e devolve o link direto.
+    """
+    caminho = str(objeto or "").strip().lstrip("/")
+    if not caminho:
+        return ""
+    if caminho.startswith("http"):
+        return caminho
+    url, chave = _cofre()
+    if not url:
+        return ""
+    balde = os.environ.get("POSTS_BUCKET_PUBLICO", "posts")
+    tipo = "video/mp4" if caminho.lower().endswith((".mp4", ".mov", ".m4v")) else "image/jpeg"
+    cabecalhos = {"apikey": chave, "Authorization": f"Bearer {chave}"}
+    try:
+        baixado = httpx.get(f"{url}/storage/v1/object/{COFRE}/{caminho}", headers=cabecalhos, timeout=180)
+        if baixado.status_code >= 300:
+            print(f"[posts] não baixei {caminho}: {baixado.status_code}", flush=True)
+            return ""
+        subido = httpx.post(
+            f"{url}/storage/v1/object/{balde}/{caminho}",
+            content=baixado.content,
+            headers={**cabecalhos, "Content-Type": tipo, "x-upsert": "true"},
+            timeout=300,
+        )
+        if subido.status_code >= 300:
+            print(f"[posts] não subi {caminho}: {subido.status_code} {subido.text[:120]}", flush=True)
+            return ""
+        return f"{url}/storage/v1/object/public/{balde}/{caminho}"
+    except Exception as exc:
+        print(f"[posts] cópia para o balde público falhou: {exc}", flush=True)
+        return ""
+
+
 def link_temporario(objeto: str, horas: int = 3) -> str:
     """Link assinado para o cofre privado: o Instagram busca na hora de publicar."""
     caminho = str(objeto or "").strip()

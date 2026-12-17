@@ -161,12 +161,12 @@ def _legenda(serie: str, episodio: int, roteiro: str) -> str:
 
 
 def _midia_do_corte(corte: dict) -> str:
-    """O cofre é privado: a grade recebe um link assinado, não o caminho cru."""
+    """O Instagram não busca link assinado: o corte vai para o balde público."""
     arquivo = str(corte.get("arquivo") or "")
     if arquivo:
-        assinado = posts.link_temporario(arquivo)
-        if assinado:
-            return assinado
+        publico = posts.url_publica(arquivo)
+        if publico:
+            return publico
     return str(corte.get("link") or "")
 
 
