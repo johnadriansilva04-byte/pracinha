@@ -692,3 +692,15 @@ def test_midia_da_serie_recusa_arquivo_que_nao_e_foto_nem_video(client):
         files={"arquivo": ("nota.txt", b"x", "text/plain")},
     )
     assert resposta.status_code == 415
+
+
+def test_painel_mostra_o_caderno_de_comentarios(client, monkeypatch):
+    import comentarios
+
+    monkeypatch.setattr(comentarios, "listar", lambda limite=50: [{"autor": "maria", "tipo": "pedido"}])
+    monkeypatch.setattr(comentarios, "resumo", lambda: {"pedido": 1})
+
+    resposta = client.get("/painel/comentarios?chave=tok")
+    assert resposta.status_code == 200
+    assert resposta.json()["resumo"] == {"pedido": 1}
+    assert resposta.json()["comentarios"][0]["autor"] == "maria"

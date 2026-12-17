@@ -28,6 +28,7 @@ import alerta
 import nuvem
 import brio
 import campanha
+import comentarios
 import conversas
 import contato
 import pagamento
@@ -1318,6 +1319,10 @@ async def _handle_comment(value: dict) -> None:
     if veredito["motivos"]:
         inspecao.registrar(f"comentario:{autor}", veredito)
     text = veredito["texto"]
+    try:
+        comentarios.registrar(autor, text, origem="comentario")
+    except Exception as exc:
+        print(f"[comentarios] não guardou: {exc}", flush=True)
     votos.registrar(text)
     if presenca.estado()["estado"] == presenca.AUSENTE or emergencia.ativo():
         ausencia.anotar_comentario(text, autor)
@@ -2189,6 +2194,14 @@ async def _subir_imagem(arquivo: UploadFile) -> str:
     if subida.status_code >= 300:
         raise HTTPException(status_code=502, detail=f"upload recusado {subida.status_code}: {subida.text[:150]}")
     return f"{url}/storage/v1/object/public/posts/{nome}"
+
+
+@app.get("/painel/comentarios")
+async def painel_comentarios(request: Request) -> dict:
+    """O caderno de comentários: o que o público disse, separado por tipo."""
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    return {"ok": True, "resumo": comentarios.resumo(), "comentarios": comentarios.listar(50)}
 
 
 @app.post("/painel/serie/{serie}/midia")
