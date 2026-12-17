@@ -11,6 +11,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
+import musica
 import narracao
 import posts
 import vinheta
@@ -111,17 +112,26 @@ def _narrar_bloco(bloco: Path, texto: str, serie: str) -> Path:
     elif serie == "comercial" and texto in ("", "pronto"):
         segundos = int(narracao.duracao(bloco) or 30)
         texto = vitrine.roteiro(segundos, 0, "", "", venda=True)
+    falou = 0.0
     if texto:
         voz = bloco.with_name(bloco.stem + "-voz.mp3")
         if narracao.falar_sincrono(texto, voz):
             falado = bloco.with_name(bloco.stem + "-falado.mp4")
             bloco = narracao.misturar(bloco, voz, falado)
+            falou = narracao.duracao(voz)
     try:
         final = bloco.with_name(bloco.stem + "-vinheta.mp4")
-        return vinheta.aplicar(bloco, serie, final)
+        final = vinheta.aplicar(bloco, serie, final)
     except Exception as exc:
         print(f"[entrada] vinheta não entrou: {exc}", flush=True)
-        return bloco
+        final = bloco
+    if falou:
+        # música só quando o Pracinha fala: com o som do vídeo do doutor, ela brigaria
+        com_musica = final.with_name(final.stem + "-musica.mp4")
+        trilha = musica.trilha(final, com_musica, abertura=vinheta.DURACAO, fala=falou)
+        if trilha:
+            return trilha
+    return final
 
 
 def cortar(item_id: str) -> dict:

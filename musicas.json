@@ -1,0 +1,52 @@
+[
+ {
+  "titulo": "Varella",
+  "autor": "gravação brasileira de 78 rpm",
+  "obra": "1912",
+  "licenca": "dominio_publico",
+  "fonte": "Internet Archive · loc-jukebox-326288-varella",
+  "url": "https://archive.org/download/loc-jukebox-326288-varella/jukebox-326288_varella.mp3",
+  "uso": "abertura e fecho das peças, baixa por baixo da fala",
+  "arquivo": "varella.mp3"
+ },
+ {
+  "titulo": "Noite serena",
+  "autor": "gravação brasileira de 78 rpm",
+  "obra": "1910",
+  "licenca": "dominio_publico",
+  "fonte": "Internet Archive · loc-jukebox-129204-noite-serena",
+  "url": "https://archive.org/download/loc-jukebox-129204-noite-serena/jukebox-129204_noite-serena.mp3",
+  "uso": "abertura e fecho das peças, baixa por baixo da fala",
+  "arquivo": "noite-serena.mp3"
+ },
+ {
+  "titulo": "Balancé das Brasileiras",
+  "autor": "gravação brasileira de 78 rpm",
+  "obra": "1912",
+  "licenca": "dominio_publico",
+  "fonte": "Internet Archive · loc-jukebox-307161-balanc-das-brasileiras",
+  "url": "https://archive.org/download/loc-jukebox-307161-balanc-das-brasileiras/jukebox-307161_balanc-das-brasileiras.mp3",
+  "uso": "abertura e fecho das peças, baixa por baixo da fala",
+  "arquivo": "balancé-das-brasileiras.mp3"
+ },
+ {
+  "titulo": "Banda do Batalhão Naval — Capitão Caçula",
+  "autor": "gravação brasileira de 78 rpm",
+  "obra": "1918",
+  "licenca": "dominio_publico",
+  "fonte": "Internet Archive · sem-titulo_202208",
+  "url": "https://archive.org/download/sem-titulo_202208/sem-título.mp3",
+  "uso": "abertura e fecho das peças, baixa por baixo da fala",
+  "arquivo": "banda-do-batalhão-naval.mp3"
+ },
+ {
+  "titulo": "Zezé (polca)",
+  "autor": "gravação brasileira de 78 rpm",
+  "obra": "1910",
+  "licenca": "dominio_publico",
+  "fonte": "Internet Archive · PolcaZeze",
+  "url": "https://archive.org/download/PolcaZeze/JooAntnioRomo-Zezpolca.mp3",
+  "uso": "abertura e fecho das peças, baixa por baixo da fala",
+  "arquivo": "zezé.mp3"
+ }
+]

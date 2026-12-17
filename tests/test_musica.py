@@ -57,3 +57,28 @@ def test_comercial_cita_trilha_quando_existe_arquivo(catalogo, monkeypatch):
     texto = comercial.trilha("15:00")
     assert faixa["autor"] in texto
     assert "domínio público" in texto
+
+
+def test_rodizio_nao_repete_a_mesma_faixa(catalogo, monkeypatch):
+    from pathlib import Path
+
+    faixas = [
+        {"titulo": "samba um", "licenca": "dominio_publico"},
+        {"titulo": "samba dois", "licenca": "dominio_publico"},
+    ]
+    monkeypatch.setattr(musica, "listar", lambda somente_livres=True: faixas)
+    monkeypatch.setattr(musica, "arquivo_local", lambda f: Path("/tmp") / f"{f['titulo']}.mp3")
+    monkeypatch.setattr(musica, "USO", catalogo / "uso.json")
+    primeira = musica._proxima_faixa()["titulo"]
+    segunda = musica._proxima_faixa()["titulo"]
+    assert primeira != segunda
+    assert {primeira, segunda} == {"samba um", "samba dois"}
+
+
+def test_catalogo_brasileiro_e_todo_de_uso_livre():
+    import json
+
+    itens = json.loads(open("musicas.json", encoding="utf-8").read())
+    assert len(itens) >= 3
+    assert all(musica.pode_usar(i) for i in itens)
+    assert all(i.get("arquivo") for i in itens)

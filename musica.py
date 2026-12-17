@@ -6,10 +6,12 @@ e a lista de uso nasce só com CC0/domínio público.
 """
 
 import json
+import subprocess
 from datetime import datetime
 from pathlib import Path
 
 import httpx
+import imageio_ffmpeg
 
 PASTA = Path("musicas")
 ARQUIVO = "musicas.json"
@@ -100,6 +102,20 @@ def faixa_do_slot(hora: str = "") -> dict | None:
     return itens[(dia + len(hora)) % len(itens)]
 
 
+def _ffmpeg() -> str:
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def _duracao(arquivo: Path) -> float:
+    import re
+
+    saida = subprocess.run([_ffmpeg(), "-i", str(arquivo)], capture_output=True, text=True)
+    achado = re.search(r"Duration: (\d+):(\d+):(\d+\.\d+)", saida.stderr)
+    if not achado:
+        return 0.0
+    return int(achado.group(1)) * 3600 + int(achado.group(2)) * 60 + float(achado.group(3))
+
+
 def _slug(texto: str) -> str:
     limpo = "".join(c if c.isalnum() else "-" for c in texto.lower())
     return "-".join(parte for parte in limpo.split("-") if parte)
@@ -109,7 +125,7 @@ def arquivo_local(faixa: dict | None) -> Path | None:
     """O arquivo baixado, se já estiver na pasta de músicas."""
     if not faixa:
         return None
-    alvo = PASTA / f"{_slug(faixa['titulo'])}.mp3"
+    alvo = PASTA / (faixa.get("arquivo") or f"{_slug(faixa['titulo'])}.mp3")
     return alvo if alvo.exists() else None
 
 
@@ -127,6 +143,82 @@ def baixar(faixa: dict, destino: Path | None = None) -> Path | None:
                 for pedaco in resposta.iter_bytes():
                     arquivo.write(pedaco)
     except Exception:
+        return None
+    return destino
+
+
+USO = Path("musicas-uso.json")
+
+
+def _proxima_faixa() -> dict | None:
+    """Rodízio: cada peça pega a faixa seguinte, para a abertura nunca repetir."""
+    itens = [i for i in listar() if arquivo_local(i)]
+    if not itens:
+        return None
+    try:
+        ultimo = int(json.loads(USO.read_text(encoding="utf-8")).get("ultimo", -1))
+    except Exception:
+        ultimo = -1
+    escolhida = itens[(ultimo + 1) % len(itens)]
+    try:
+        USO.write_text(json.dumps({"ultimo": (ultimo + 1) % len(itens)}), encoding="utf-8")
+    except OSError:
+        pass
+    return escolhida
+
+
+def trilha(
+    video: Path,
+    destino: Path,
+    abertura: float,
+    fecho: float = 3.0,
+    alto: float = 0.5,
+    baixo: float = 0.10,
+    fala: float = 0.0,
+) -> Path | None:
+    """Música de fundo: entra forte na vinheta, abaixa sob a fala e volta no fim.
+
+    `fala` é quanto tempo de voz existe no vídeo; sem fala, a música só embala a
+    abertura e o fecho, e o miolo fica no volume de conversa.
+    """
+    faixa = _proxima_faixa()
+    if not faixa:
+        return None
+    # o Render tem disco temporário: a faixa vem da fonte na primeira vez
+    arquivo = arquivo_local(faixa) or baixar(faixa)
+    if not arquivo:
+        return None
+    total = _duracao(video)
+    if total <= 1:
+        return None
+    trecho = min(total + 1.0, _duracao(arquivo) - 0.5)
+    if trecho <= abertura:
+        return None
+    # cada peça começa num ponto diferente da mesma faixa: a abertura nunca é igual
+    inicio = (int(datetime.now().timestamp() * 7) % max(1, int(_duracao(arquivo) - trecho)))
+    fim_alto = max(abertura + 1.0, total - fecho)
+    curva = (
+        f"if(lt(t,{abertura}),{alto},"
+        f"if(lt(t,{abertura + 0.6}),{alto}-({alto}-{baixo})*(t-{abertura})/0.6,"
+        f"if(lt(t,{fim_alto - 0.8}),{baixo},"
+        f"if(lt(t,{fim_alto}),{baixo}+({alto}-{baixo})*(t-({fim_alto - 0.8}))/0.8,{alto}))))"
+    )
+    filtro = (
+        f"[1:a]atrim=start={inicio}:duration={trecho:.2f},asetpts=N/SR/TB,"
+        f"volume=8dB,"  # gravação de 78 rpm é fraca: sobe antes de entrar na curva
+        f"volume='{curva}':eval=frame,"
+        f"afade=t=in:st=0:d=0.5,afade=t=out:st={max(0.0, total - 1.2):.2f}:d=1.2[bed];"
+        f"[0:a][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]"
+    )
+    try:
+        subprocess.run(
+            [_ffmpeg(), "-y", "-i", str(video), "-i", str(arquivo),
+             "-filter_complex", filtro, "-map", "0:v", "-map", "[a]",
+             "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", str(destino)],
+            capture_output=True, text=True, check=True,
+        )
+    except Exception as exc:
+        print(f"[musica] trilha não entrou: {exc}", flush=True)
         return None
     return destino
 
