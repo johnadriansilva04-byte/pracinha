@@ -18,7 +18,8 @@ def test_chamada_entrega_a_palavra(monkeypatch):
     assert "ACHADINHO" in vitrine.chamada()
 
 
-def test_roteiro_de_30s_tem_a_entrada_e_a_saida():
+def test_roteiro_de_30s_tem_a_entrada_e_a_saida(monkeypatch):
+    monkeypatch.setattr(vitrine, "LOJA_PADRAO", "")
     texto = vitrine.roteiro(30)
     assert texto.startswith("Salve")
     assert "Pracinha" in texto
@@ -26,7 +27,8 @@ def test_roteiro_de_30s_tem_a_entrada_e_a_saida():
     assert "o que você ach" in texto
 
 
-def test_roteiro_de_15s_entrega_a_palavra_do_mesmo_jeito():
+def test_roteiro_de_15s_entrega_a_palavra_do_mesmo_jeito(monkeypatch):
+    monkeypatch.setattr(vitrine, "LOJA_PADRAO", "")
     texto = vitrine.roteiro(15)
     assert vitrine.palavra() in texto
     assert texto.startswith("Salve")
@@ -134,7 +136,8 @@ def test_sem_ideia_o_pracinha_fala_sozinho():
     assert vitrine.frases("") == []
 
 
-def test_entrada_e_saida_sao_sempre_as_mesmas():
+def test_entrada_e_saida_sao_sempre_as_mesmas(monkeypatch):
+    monkeypatch.setattr(vitrine, "LOJA_PADRAO", "")
     for indice in range(6):
         texto = vitrine.roteiro(30, indice, "blusa", "Mostro a blusa.")
         assert "Pracinha" in texto
@@ -143,7 +146,14 @@ def test_entrada_e_saida_sao_sempre_as_mesmas():
         assert "VITRINE" in texto
 
 
-def test_ultimo_corte_chama_para_comprar():
+def test_ultimo_corte_chama_para_comprar(monkeypatch):
+    monkeypatch.setattr(vitrine, "LOJA_PADRAO", "")
     texto = vitrine.roteiro(30, 0, "blusa", "Mostro a blusa.", venda=True)
     assert "comprar" in texto or "levar" in texto
     assert "o que você ach" not in texto
+
+
+def test_com_link_o_fecho_aponta_o_link_e_nao_pede_a_palavra():
+    texto = vitrine.roteiro(30, 0, "blusa", "Mostro a blusa.", venda=True)
+    assert "aqui embaixo" in texto
+    assert "escreve" not in texto.lower()
