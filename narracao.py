@@ -4,6 +4,7 @@ O filme de arquivo é mudo, então a narração é a história. Quando o vídeo 
 a voz original fica baixa e entra a narração nova por cima.
 """
 
+import json
 import os
 import asyncio
 import re
@@ -166,20 +167,8 @@ def _marca(segundos: float) -> str:
     return f"{horas}:{minutos:02d}:{resto:05.2f}"
 
 
-def legendas(texto: str, duracao_voz: float) -> str:
-    """ASS pronto para queimar: frases curtas, tempo proporcional ao tamanho."""
-    # no máximo duas linhas por legenda: três linhas cobrem o vídeo e poluem
-    frases = []
-    for frase in (f.strip() for f in re.split(r"(?<=[.!?])\s+", texto)):
-        if not frase:
-            continue
-        linhas = _quebrar(frase)
-        for inicio in range(0, len(linhas), 2):
-            frases.append(" ".join(linhas[inicio:inicio + 2]))
-    if not frases or duracao_voz <= 0:
-        return ""
-    total = sum(len(f) for f in frases)
-    linhas = [
+def _cabecalho_ass() -> list[str]:
+    return [
         "[Script Info]",
         "ScriptType: v4.00+",
         "PlayResX: 720",
@@ -196,6 +185,83 @@ def legendas(texto: str, duracao_voz: float) -> str:
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
+
+
+def _legendas_das_marcas(marcas: list[dict], atraso: float = 0.0) -> str:
+    """ASS com o tempo real de cada palavra: a legenda acende junto com a voz."""
+    palavras = [
+        {**m, "palavra": (m.get("palavra") or "").strip()}
+        for m in marcas
+        if (m.get("palavra") or "").strip()
+    ]
+    if not palavras:
+        return ""
+
+    blocos: list[list[dict]] = []
+    atual: list[dict] = []
+    for indice, marca in enumerate(palavras):
+        anterior = atual[-1] if atual else None
+        pausa = anterior is not None and float(marca["inicio"]) - float(anterior["fim"]) > 0.40
+        fecha_frase = anterior is not None and (anterior["palavra"][-1:] in ".!?")
+        comprido = anterior is not None and len(" ".join(m["palavra"] for m in atual) + " " + marca["palavra"]) > 60
+        if atual and (pausa or fecha_frase or comprido):
+            blocos.append(atual)
+            atual = []
+        atual.append(marca)
+    if atual:
+        blocos.append(atual)
+
+    linhas = _cabecalho_ass()
+    for posicao, bloco in enumerate(blocos):
+        inicio = max(0.0, float(bloco[0]["inicio"]) + atraso)
+        falado = float(bloco[-1]["fim"]) + atraso
+        proximo = (
+            float(blocos[posicao + 1][0]["inicio"]) + atraso if posicao + 1 < len(blocos) else falado + 0.6
+        )
+        fim = max(inicio + 0.3, min(falado + 0.45, proximo - 0.04))
+
+        partes, na_primeira = [], True
+        quebra = _ponto_de_quebra(bloco)
+        for indice, marca in enumerate(bloco):
+            termino = float(bloco[indice + 1]["inicio"]) if indice + 1 < len(bloco) else fim
+            passo = max(1, int(round((termino - float(marca["inicio"]) - atraso) * 100)))
+            partes.append(f"{{\\k{passo}}}{marca['palavra']}")
+            if na_primeira and indice + 1 == quebra and len(bloco) > 3:
+                partes.append("\\N")
+                na_primeira = False
+        linhas.append(f"Dialogue: 0,{_marca(inicio)},{_marca(fim)},Pracinha,,0,0,0,," + " ".join(partes))
+    return "\n".join(linhas) + "\n"
+
+
+def _ponto_de_quebra(bloco: list[dict]) -> int:
+    """Onde virar a linha: o espaço mais perto da metade do texto, sem cortar palavra."""
+    alvo = len(" ".join(m["palavra"] for m in bloco)) / 2
+    corrido, melhor, distancia = 0, len(bloco) // 2, 1e9
+    for indice, marca in enumerate(bloco[:-1], start=1):
+        corrido += len(marca["palavra"]) + 1
+        if abs(corrido - alvo) < distancia:
+            melhor, distancia = indice, abs(corrido - alvo)
+    return max(1, melhor)
+
+
+def legendas(texto: str, duracao_voz: float, marcas: list[dict] | None = None, atraso: float = 0.0) -> str:
+    """ASS pronto para queimar. Com marcas da voz, usa o tempo real de cada palavra."""
+    if marcas:
+        pronto = _legendas_das_marcas(marcas, atraso)
+        if pronto:
+            return pronto
+    # no máximo duas linhas por legenda: três linhas cobrem o vídeo e poluem
+    frases = []
+    for frase in (f.strip() for f in re.split(r"(?<=[.!?])\s+", texto)):
+        if not frase:
+            continue
+        linhas = _quebrar(frase)
+        for inicio in range(0, len(linhas), 2):
+            frases.append(" ".join(linhas[inicio:inicio + 2]))
+    if not frases or duracao_voz <= 0:
+        return ""
+    total = sum(len(f) for f in frases)
+    linhas = _cabecalho_ass()
     relogio = 0.0
     for frase in frases:
         fatia = duracao_voz * len(frase) / total
@@ -207,12 +273,14 @@ def legendas(texto: str, duracao_voz: float) -> str:
     return "\n".join(linhas) + "\n"
 
 
-def queimar_legendas(video: Path, texto: str, destino: Path) -> Path:
+def queimar_legendas(
+    video: Path, texto: str, destino: Path, marcas: list[dict] | None = None, atraso: float = 0.0
+) -> Path:
     """Grava a legenda no próprio quadro: vale onde o app silencia o vídeo."""
     if (os.environ.get("LEGENDAS_NO_VIDEO") or "1").strip() == "0":
         return video
     arquivo = destino.with_suffix(".ass")
-    ass = legendas(texto, duracao(video))
+    ass = legendas(texto, duracao(video), marcas=marcas, atraso=atraso)
     if not ass:
         return video
     arquivo.write_text(ass, encoding="utf-8")
@@ -226,8 +294,22 @@ def queimar_legendas(video: Path, texto: str, destino: Path) -> Path:
     return destino
 
 
-def roteiro(filme: dict, segundos: int = 45, fio: str = "", fecho: str = "") -> str:
-    """Fala do corte: uma história com cena, o que está na tela e o que fica."""
+def roteiro(
+    filme: dict, segundos: int = 45, fio: str = "", fecho: str = "", dossie: dict | None = None
+) -> str:
+    """Fala do corte: com dossiê, o roteirista escreve; sem, a história do acervo."""
+    if dossie:
+        import roteirista
+
+        pronto = roteirista.escrever(dossie, serie=str((filme or {}).get("serie") or ""), segundos=segundos)
+        if pronto.get("fala"):
+            if not pronto.get("pronto"):
+                print(
+                    f"[narracao] roteiro sem os mínimos ({'; '.join(pronto.get('problemas') or [])}): "
+                    "o vídeo sairia pela metade",
+                    flush=True,
+                )
+            return _sem_repeticao(pronto["fala"])
     texto = _sem_repeticao(_historia(filme, segundos, fio, fecho) or _de_reserva(filme, segundos, fio, fecho))
     limite = int(segundos * 14)
     return texto if len(texto) <= limite else texto[: limite - 1].rsplit(" ", 1)[0] + "."
@@ -251,13 +333,34 @@ def _blocos(texto: str, limite: int = 140) -> list[str]:
 
 
 async def _falar_blocos(blocos: list[str], pasta: Path) -> list[Path]:
+    """Sintetiza bloco por bloco guardando a marca de cada palavra.
+
+    A legenda precisa do instante em que a palavra é falada, não de uma conta de
+    três por quatro: sem isso o texto acende antes ou depois da voz.
+    """
     import edge_tts
 
     pedacos = []
     for indice, bloco in enumerate(blocos):
         alvo = pasta / f"bloco-{indice}.mp3"
-        await edge_tts.Communicate(bloco, VOZ_PADRAO, rate=VOZ_RITMO, pitch=VOZ_TOM).save(str(alvo))
+        marcas: list[dict] = []
+        comunicacao = edge_tts.Communicate(
+            bloco, VOZ_PADRAO, rate=VOZ_RITMO, pitch=VOZ_TOM, boundary="WordBoundary"
+        )
+        with open(alvo, "wb") as saida:
+            async for pedaco in comunicacao.stream():
+                if pedaco.get("type") == "audio":
+                    saida.write(pedaco["data"])
+                elif pedaco.get("type") == "WordBoundary":
+                    marcas.append(
+                        {
+                            "palavra": pedaco.get("text") or "",
+                            "inicio": pedaco.get("offset", 0) / 10_000_000,
+                            "fim": (pedaco.get("offset", 0) + pedaco.get("duration", 0)) / 10_000_000,
+                        }
+                    )
         if alvo.exists() and alvo.stat().st_size > 500:
+            alvo.with_suffix(".marcas.json").write_text(json.dumps(marcas, ensure_ascii=False), encoding="utf-8")
             pedacos.append(alvo)
     return pedacos
 
@@ -283,11 +386,48 @@ def _emendar(pedacos: list[Path], destino: Path, pausa: float = 0.45) -> bool:
     return destino.exists() and destino.stat().st_size > 1000
 
 
+def _gravar_marcas(pedacos: list[Path], destino: Path, pausa: float = 0.45) -> list[dict]:
+    """Marca de cada palavra no tempo do mp3 final: soma a duração dos blocos e as pausas."""
+    marcas: list[dict] = []
+    relogio = 0.0
+    for indice, pedaco in enumerate(pedacos):
+        lado = pedaco.with_suffix(".marcas.json")
+        if lado.exists():
+            try:
+                for marca in json.loads(lado.read_text(encoding="utf-8")):
+                    marcas.append(
+                        {
+                            "palavra": marca.get("palavra") or "",
+                            "inicio": relogio + float(marca.get("inicio") or 0),
+                            "fim": relogio + float(marca.get("fim") or 0),
+                        }
+                    )
+            except (json.JSONDecodeError, OSError, TypeError):
+                pass
+        relogio += duracao(pedaco) + (pausa if indice < len(pedacos) - 1 else 0)
+    if marcas:
+        destino.with_suffix(".marcas.json").write_text(json.dumps(marcas, ensure_ascii=False), encoding="utf-8")
+    return marcas
+
+
+def ler_marcas(voz: Path) -> list[dict]:
+    lado = voz.with_suffix(".marcas.json")
+    if not lado.exists():
+        return []
+    try:
+        return list(json.loads(lado.read_text(encoding="utf-8")))
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
 async def falar(texto: str, destino: Path) -> bool:
     try:
         with tempfile.TemporaryDirectory() as pasta:
             pedacos = await _falar_blocos(_blocos(texto), Path(pasta))
-            return _emendar(pedacos, destino)
+            if not _emendar(pedacos, destino):
+                return False
+            _gravar_marcas(pedacos, destino)
+            return True
     except Exception as exc:
         print(f"[narracao] voz não saiu: {exc}", flush=True)
         return False
@@ -366,25 +506,33 @@ def misturar(video: Path, voz: Path, destino: Path) -> Path:
 
 
 def narrar(
-    filme: dict, corte: Path, destino: Path | None = None, segundos: int = 45, fio: str = "", fecho: str = ""
+    filme: dict,
+    corte: Path,
+    destino: Path | None = None,
+    segundos: int = 45,
+    fio: str = "",
+    fecho: str = "",
+    dossie: dict | None = None,
 ) -> Path:
     """Corta, fala e entrega o vídeo com a narração do Pracinha por cima."""
     destino = destino or corte.with_name(corte.stem + "-narrado.mp4")
     with tempfile.TemporaryDirectory() as pasta:
         voz = Path(pasta) / "voz.mp3"
-        texto = roteiro(filme, segundos, fio, fecho)
+        texto = roteiro(filme, segundos, fio, fecho, dossie=dossie)
         if not asyncio.run(falar(texto, voz)):
             return corte
         # fala curta deixa o fim mudo: pede mais uma vez, agora sabendo quanto faltou
         falado = duracao(voz)
         if falado and falado < segundos * 0.85:
             alvo = int(min(segundos * 1.5, segundos * segundos / max(falado, 1.0)))
-            maior = roteiro(filme, alvo, fio, fecho)
+            maior = roteiro(filme, alvo, fio, fecho, dossie=dossie)
             outra = Path(pasta) / "voz-longa.mp3"
             if maior != texto and asyncio.run(falar(maior, outra)) and duracao(outra) > falado:
                 voz, texto = outra, maior
         misturado = misturar(corte, voz, destino)
-        final = queimar_legendas(misturado, texto, destino.with_name(destino.stem + "-legenda.mp4"))
+        final = queimar_legendas(
+            misturado, texto, destino.with_name(destino.stem + "-legenda.mp4"), marcas=ler_marcas(voz)
+        )
         return final if final != misturado else misturado
 
 

@@ -202,6 +202,37 @@ def filme_por_id(serie: str, filme_id: str) -> dict | None:
     return busca.filme(serie, filme_id)
 
 
+def dossie(filme: dict, serie: str = "") -> dict:
+    """O que o pesquisador entrega ao roteirista: fato datado, instituição e a dica do acervo."""
+    ano = filme.get("ano")
+    instituicao = str(filme.get("acervo") or "").strip()
+    fato = str(filme.get("fato") or "").strip()
+    gancho = str(filme.get("gancho") or "").strip()
+    dica = str(filme.get("dica") or "").strip()
+    fatos = []
+    if fato:
+        fatos.append(
+            {
+                "fato": f"Em {ano}, {fato[0].lower() + fato[1:]}" if ano else fato,
+                "fonte": instituicao or "o filme",
+            }
+        )
+    if gancho:
+        fatos.append({"fato": gancho, "fonte": instituicao or "o filme"})
+    if dica:
+        fatos.append({"fato": dica, "fonte": instituicao or "o filme"})
+    return {
+        "tema": f"{filme.get('titulo')} ({ano})",
+        "resumo": " ".join(p for p in (gancho, fato) if p),
+        "fatos": fatos,
+        "tese": dica,
+        "contra": [],
+        "veredito": "",
+        "ganchos": [gancho],
+        "serie": serie,
+    }
+
+
 def fio(serie: str, numero: int) -> str:
     return (FIOS.get(serie) or {}).get(numero, "")
 

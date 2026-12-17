@@ -11,18 +11,28 @@ descreve o método como "onze passos" está errado.
 import os
 
 DEFINICAO = (
-    "O Método Pracinha é o aplicativo, a metodologia e a fórmula, juntos: um modelo lógico que "
-    "organiza a trajetória institucional de uma pessoa de forma documental, cronológica, argumentativa "
-    "e rastreável, para responder em que ponto exato o direito deixou de ser considerado."
+    "O Método Pracinha é o aplicativo, a metodologia e a fórmula, juntos: um modelo lógico, genérico, "
+    "que organiza de forma documental, cronológica, argumentativa e rastreável qualquer confronto entre "
+    "teses sobre um mesmo fato, para responder em que ponto exato a decisão deixou de considerar o fato."
+)
+
+APLICACOES = (
+    "direito e petição (é uma aplicação, não a definição)",
+    "plano de saúde que nega cobertura",
+    "banco que cobra o que não foi contratado",
+    "escola que reprova sem laudo",
+    "condomínio, família, empresa, órgão público",
 )
 
 FORMULA = "A + B¹/Bₙ = D"
 
 CAMPOS = (
-    ("A", "realidade factual", "acontecimentos, documentos, registros e elementos concretos da situação"),
-    ("B¹", "tese do cidadão", "interpretação, argumentos, requerimentos e fundamentos apresentados sobre A"),
-    ("B₂", "tese do Estado", "interpretação, fundamentos e posicionamentos da instituição sobre a mesma A"),
-    ("D", "decisão institucional", "resultado produzido pela autoridade após o confronto das teses"),
+    ("A", "realidade factual", "o fato que qualquer um reconhece como real, provado por documento: certidão, "
+                               "nota, laudo, contrato, print com data, foto com hora"),
+    ("B¹", "tese de quem reivindica", "interpretação, argumentos, pedidos e fundamentos apresentados sobre A"),
+    ("B₂", "tese de quem contesta ou decide", "interpretação, fundamentos e posicionamentos da outra parte "
+                                              "sobre a mesma A"),
+    ("D", "decisão", "resultado produzido por quem tinha o poder de decidir, depois do confronto das teses"),
 )
 
 COMANDOS = (
@@ -30,19 +40,20 @@ COMANDOS = (
         "n": 1,
         "titulo": "O que é o método",
         "texto": (
-            "Um modelo lógico que organiza a trajetória institucional de uma pessoa de forma documental, "
-            "cronológica, argumentativa e rastreável. Responde à pergunta que quase ninguém consegue "
-            "formular: em que ponto exato o direito deixou de ser considerado? É o aplicativo, a "
-            "metodologia e a fórmula, juntos."
+            "Um modelo lógico, genérico, que organiza qualquer confronto entre teses sobre um mesmo fato, "
+            "de forma documental, cronológica, argumentativa e rastreável. Responde à pergunta que quase "
+            "ninguém consegue formular: em que ponto exato a decisão deixou de considerar o fato? É o "
+            "aplicativo, a metodologia e a fórmula, juntos — e serve a qualquer caso, não só ao direito."
         ),
     },
     {
         "n": 2,
         "titulo": "A fórmula",
         "texto": (
-            f"{FORMULA}. A é a realidade factual: documentos e registros. B¹ é a tese do cidadão. "
-            "B₂ é a tese do Estado sobre a mesma A. D é a decisão institucional. A barra é o confronto, "
-            "não divisão aritmética."
+            f"{FORMULA}. A é a realidade factual: o que o documento prova. B¹ é a tese de quem reivindica. "
+            "B₂ é a tese de quem contesta ou decide, sobre a mesma A. D é a decisão. A barra é o confronto, "
+            "não divisão aritmética. A mesma fórmula mede um plano de saúde, um banco, uma escola ou um "
+            "processo: o jurídico é uma aplicação entre outras."
         ),
     },
     {
@@ -58,10 +69,10 @@ COMANDOS = (
         "n": 4,
         "titulo": "Admissibilidade de A",
         "texto": (
-            "A é o direito que todo mundo tem no dia a dia e que qualquer um reconhece como real — menos o "
-            "cidadão a quem ele é negado. Serve: nome em cartório, data de nascimento, boletim de ocorrência, "
-            "artigo da Constituição, cláusula escrita em acordo. Não serve: intenção, vontade por trás de uma "
-            "omissão, expectativa. Se A depende de interpretação, não é A."
+            "A é o fato que qualquer um reconhece como real — menos quem está sendo prejudicado por ele. "
+            "Serve: nome em cartório, data de nascimento, boletim de ocorrência, nota fiscal, laudo, "
+            "cláusula escrita, print com data. Não serve: intenção, vontade por trás de uma omissão, "
+            "expectativa. Se A depende de interpretação, não é A — e a fórmula não mede nada."
         ),
     },
     {
@@ -94,9 +105,9 @@ COMANDOS = (
         "n": 8,
         "titulo": "Os limites declarados",
         "texto": (
-            "É estudo qualitativo: não generaliza estatisticamente. Não pressupõe intenção subjetiva dos "
-            "agentes: mede a eficácia do sistema em produzir o resultado. Não substitui advogado nem parecer "
-            "jurídico."
+            "É estudo qualitativo: não generaliza estatisticamente. Não pressupõe intenção subjetiva de "
+            "ninguém: mede o que o sistema produziu de fato. E não substitui o profissional da área — "
+            "advogado, contador, médico, engenheiro: quem assina a peça responde por ela."
         ),
     },
     {
@@ -183,7 +194,8 @@ def resposta(n: int) -> tuple[str, list[tuple[str, str]]] | None:
 def resumo_para_comercial() -> str:
     return (
         "O Método Pracinha é o aplicativo, a metodologia e a fórmula A + B¹/Bₙ = D: "
-        "em que ponto exato o direito deixou de ser considerado."
+        "mede qualquer confronto entre teses sobre um fato — e mostra em que ponto a decisão "
+        "deixou de considerar o fato."
     )
 
 
@@ -197,5 +209,7 @@ def para_prompt() -> str:
         f"{campos}\n"
         "Nunca chame o método de \"onze passos\" nem de \"onze comandos\": as onze seções são só a forma "
         "de entregar o manual no direct. O método é o aplicativo, a metodologia e a fórmula.\n"
-        "Limites: é estudo qualitativo, não mede intenção dos agentes e não substitui advogado."
+        "A fórmula é GENÉRICA: mede qualquer confronto entre teses sobre um fato. Direito, petição e "
+        "exclusão civil são UMA aplicação, não a definição.\n"
+        "Limites: é estudo qualitativo, não mede intenção de ninguém e não substitui o profissional da área."
     )

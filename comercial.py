@@ -40,7 +40,7 @@ PECAS = (
             "O que você assiste aqui é pesquisa automatizada: robô varre documento, separa fato de "
             "interpretação e monta a série — episódio por episódio, todo dia no mesmo horário.",
             "O Método Pracinha é o aplicativo, a metodologia e a fórmula A + B¹/Bₙ = D: "
-            "o roteiro que eu uso para achar o ponto em que o direito deixou de ser considerado.",
+            "o roteiro que eu uso para achar o ponto em que a decisão deixou de considerar o fato.",
             "Gostou do canal? Você pode ter um Pracinha assim trabalhando para você. "
             "Começa pelo método. Link na bio.",
         ),

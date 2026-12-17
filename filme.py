@@ -410,13 +410,13 @@ METODO = [
     {
         "tipo": "provocacao",
         "kicker": "A CONFRONTAÇÃO",
-        "fala": "Não é opinião contra opinião. É o que foi dito contra o que foi feito.",
-        "legenda": ["Dito", "contra feito."],
+        "fala": "Não é opinião contra opinião. É o fato contra as duas teses.",
+        "legenda": ["Fato", "contra teses."],
     },
     {
         "tipo": "assinatura",
         "kicker": "PRACINHA",
-        "fala": "Pracinha. O documento responde.",
+        "fala": "Serve a qualquer caso: banco, escola, plano, processo. O documento responde.",
         "legenda": ["Documento", "no centro."],
     },
 ]
