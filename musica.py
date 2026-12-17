@@ -167,13 +167,77 @@ def _proxima_faixa() -> dict | None:
     return escolhida
 
 
+CONSULTA = (
+    'collection:78rpm AND (subject:"Brazil" OR subject:"samba" OR subject:"choro" '
+    'OR subject:"modinha" OR subject:"baiao") AND date:[1900-01-01 TO 1928-12-31]'
+)
+
+
+def repor(quantidade: int = 3) -> int:
+    """Baixa faixas novas para a abertura nunca repetir: o acervo cresce sozinho."""
+    import random
+
+    conhecidos = {i.get("fonte", "") for i in _carregar()}
+    try:
+        busca = httpx.get(
+            "https://archive.org/advancedsearch.php",
+            params={"q": CONSULTA, "fl[]": ["identifier", "title", "date"],
+                    "rows": 40, "output": "json"},
+            timeout=60,
+        ).json()
+    except Exception:
+        return 0
+    candidatos = [d for d in busca.get("response", {}).get("docs", [])
+                  if f"Internet Archive · {d['identifier']}" not in conhecidos]
+    random.shuffle(candidatos)
+    novos = 0
+    itens = _carregar()
+    for doc in candidatos:
+        if novos >= quantidade:
+            break
+        try:
+            meta = httpx.get(f"https://archive.org/metadata/{doc['identifier']}", timeout=60).json()
+        except Exception:
+            continue
+        licenca = ((meta.get("metadata") or {}).get("licenseurl") or "")
+        if "publicdomain" not in licenca:
+            continue  # só entra gravação liberada para uso comercial
+        audios = [f for f in meta.get("files", []) if f.get("name", "").endswith(".mp3")]
+        if not audios:
+            continue
+        arquivo = audios[0]["name"]
+        titulo = " ".join(str(meta["metadata"].get("title") or doc["identifier"]).split())[:60]
+        faixa = {
+            "titulo": titulo,
+            "autor": "gravação brasileira de 78 rpm",
+            "obra": str(meta["metadata"].get("date") or doc.get("date") or "")[:4],
+            "licenca": "dominio_publico",
+            "fonte": f"Internet Archive · {doc['identifier']}",
+            "url": f"https://archive.org/download/{doc['identifier']}/{arquivo}",
+            "uso": "abertura e fecho das peças, baixa por baixo da fala",
+            "arquivo": f"{_slug(titulo)}.mp3",
+        }
+        destino = baixar(faixa)
+        if not destino:
+            continue
+        itens.append(faixa)
+        novos += 1
+    if novos:
+        try:
+            Path(ARQUIVO).write_text(json.dumps(itens, ensure_ascii=False, indent=1), encoding="utf-8")
+        except OSError:
+            pass
+        print(f"[musica] {novos} faixa(s) nova(s) no acervo", flush=True)
+    return novos
+
+
 def trilha(
     video: Path,
     destino: Path,
     abertura: float,
     fecho: float = 3.0,
     alto: float = 0.5,
-    baixo: float = 0.10,
+    baixo: float = 0.22,
     fala: float = 0.0,
 ) -> Path | None:
     """Música de fundo: entra forte na vinheta, abaixa sob a fala e volta no fim.
@@ -181,6 +245,14 @@ def trilha(
     `fala` é quanto tempo de voz existe no vídeo; sem fala, a música só embala a
     abertura e o fecho, e o miolo fica no volume de conversa.
     """
+    total = len(listar())
+    if total < 40 and (total < 12 or total % 5 == 0):
+        try:  # acervo cresce sozinho: cada cinco peças, entra faixa nova
+            import threading
+
+            threading.Thread(target=repor, args=(2 if total < 12 else 1,), daemon=True).start()
+        except Exception:
+            pass
     faixa = _proxima_faixa()
     if not faixa:
         return None

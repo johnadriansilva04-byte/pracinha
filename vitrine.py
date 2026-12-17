@@ -51,12 +51,15 @@ GANCHOS = (
 SAIDAS = (
     "Comenta aí o que você acha. E escreve {palavra} que eu te mando o link.",
     "Me diz nos comentários o que você achou. Escreve {palavra} que o link cai no seu direct.",
+    "Não deixa pra depois: escreve {palavra} e o link chega no seu direct.",
 )
 
 # Fim do dia e comercial: a conversa termina em compra.
 VENDAS = (
-    "Se você quer comprar agora, escreve {palavra} que eu te mando o link da {loja}.",
-    "Quer levar? Comenta {palavra} e o link da {loja} vai no seu direct.",
+    "Se você quer comprar agora, escreve {palavra} que eu te mando o link da plataforma.",
+    "Quer levar? Comenta {palavra} e o link da plataforma vai no seu direct.",
+    "Corre: escreve {palavra} que eu mando o link da plataforma agora no seu direct.",
+    "É só escrever {palavra} aqui embaixo que o link da plataforma cai no seu direct.",
 )
 
 # com o link na mão, pedir a palavra é pedir duas vezes a mesma coisa
@@ -76,7 +79,7 @@ def _limpa(item: dict, indice: int) -> dict:
         "nome": str(item.get("nome") or f"vitrine {indice + 1}").strip(),
         "palavra": str(item.get("palavra") or "VITRINE").strip().upper(),
         "link": str(item.get("link") or "").strip(),
-        "loja": str(item.get("loja") or "Shopee").strip(),
+        "loja": str(item.get("loja") or "plataforma").strip(),
         "categorias": [str(c).strip().lower() for c in (item.get("categorias") or CATEGORIAS)],
     }
 
@@ -96,7 +99,7 @@ def vitrines() -> list[dict]:
             "nome": "principal",
             "palavra": (os.environ.get("VITRINE_PALAVRA") or "VITRINE").strip().upper(),
             "link": (os.environ.get("VITRINE_LINK") or LOJA_PADRAO).strip(),
-            "loja": (os.environ.get("VITRINE_LOJA") or "Shopee").strip(),
+            "loja": (os.environ.get("VITRINE_LOJA") or "plataforma").strip(),
             "categorias": list(CATEGORIAS),
         }
     ]
@@ -149,7 +152,8 @@ def entrada(indice: int = 0) -> str:
 def saida(indice: int = 0, categoria: str = "", venda: bool = False) -> str:
     """O fecho: pede a palavra no comentário. O link sai no direct, nunca na legenda."""
     item = escolher(categoria)
-    modelo = (VENDAS if venda else SAIDAS)[indice % 2]
+    lista = VENDAS if venda else SAIDAS
+    modelo = lista[indice % len(lista)]
     return modelo.format(palavra=item["palavra"], loja=item["loja"])
 
 
@@ -158,7 +162,7 @@ def saida(indice: int = 0, categoria: str = "", venda: bool = False) -> str:
 ENCHIMENTO = (
     "A vitrine é minha: eu garimpo preço de roupa, calçado, casa e achadinho de tecnologia.",
     "Todo dia eu confiro o que baixou antes de pôr na lista.",
-    "Não é loja nova: é a mesma Shopee, com o preço que eu achei pra você.",
+    "Não é loja nova: é a mesma plataforma, com o preço que eu garimpei pra você.",
     "Tem coisa de vestir, tem coisa de calçar e tem coisa pra deixar a casa melhor.",
     "Se o preço subiu, sai da vitrine. Se apareceu melhor, entra no lugar.",
     "Quem me acompanha já sabe: eu só ponho o que eu compraria.",
@@ -170,6 +174,19 @@ ENCHIMENTO = (
 
 # ritmo médio da voz do Pracinha: serve para medir o texto pelo tamanho do vídeo
 PALAVRAS_POR_SEGUNDO = 2.9
+
+
+# Bordão de venda: o Pracinha se apresenta e promete o trabalho, sempre na mesma voz.
+BORDAO = (
+    "É o Pracinha trazendo o melhor pra você.",
+    "É o Pracinha pesquisando sempre o melhor pra você.",
+    "É o Pracinha, trazendo sempre o melhor pra você.",
+    "Aqui é o Pracinha, pesquisando sempre o melhor pra você.",
+)
+
+
+def bordao(indice: int = 0) -> str:
+    return BORDAO[indice % len(BORDAO)]
 
 
 def roteiro(
@@ -184,7 +201,11 @@ def roteiro(
     sobra = alvo - len(fecho.split())
     apoio = ENCHIMENTO[indice % len(ENCHIMENTO):] + ENCHIMENTO[: indice % len(ENCHIMENTO)]
     texto = ""
-    for parte in [entrada(indice), corpo, *apoio]:
+    abertura = entrada(indice)
+    if venda:
+        # o bordão entra logo depois da saudação: é a assinatura que o público reconhece
+        abertura = f"{abertura} {bordao(indice)}".strip()
+    for parte in [abertura, corpo, *apoio]:
         if not parte or parte.lower() in texto.lower():
             continue
         if len(texto.split()) + len(parte.split()) > sobra:

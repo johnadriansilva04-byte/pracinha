@@ -33,11 +33,11 @@ def acervo(monkeypatch):
 
 def test_serie_fecha_o_dia_e_fica_dez_horas_no_ar():
     assert "eugenia" in series.ORDEM
-    assert series.dados("eugenia")["horario"] == eugenia.HORARIO == "21:00"
+    assert series.dados("eugenia")["horario"] == eugenia.HORARIO == "00:00"
     grade = arco.slots()
     ultimo = grade[-1]
     assert ultimo["serie"] == "eugenia"
-    assert ultimo["hora"] == "21:00"  # até as 9 da manhã: dez horas no ar
+    assert ultimo["hora"] == "00:00"  # até as 9 da manhã: dez horas no ar
 
 
 def test_na_ausencia_a_serie_assume_a_grade(monkeypatch):
@@ -171,7 +171,7 @@ def test_citacao_do_publico_sai_uma_vez_so(acervo, monkeypatch):
     eugenia.anotar_do_publico("a rescisão do acordo saiu sem intimação da DPU em 2026", autor="ana")
     monkeypatch.setattr(questao, "_card", lambda *a, **k: b"png")
     monkeypatch.setattr(questao, "_subir", lambda png: "https://exemplo/x.png")
-    primeiro = eugenia.publicar_slot("21:00")
+    primeiro = eugenia.publicar_slot("00:00")
     assert primeiro["citados"] == ["ana"]
     assert eugenia.citacoes_do_publico() == []
 

@@ -17,9 +17,9 @@ import asyncio
 import os
 from datetime import date, datetime, time, timedelta
 
-HORARIOS = ("09:00", "12:00", "15:00", "18:00", "21:00")
+HORARIOS = ("09:00", "12:00", "15:00", "18:00", "00:00")
 COMERCIAL = "12:00"
-ESTUDO = "21:00"
+ESTUDO = "00:00"
 POSTS_POR_DIA = len(HORARIOS)
 ROTATIVAS = 3
 

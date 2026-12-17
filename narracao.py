@@ -100,7 +100,15 @@ def misturar(video: Path, voz: Path, destino: Path) -> Path:
     Se a fala passar da imagem, o último quadro se estica — cortar o fim comeria
     justamente o fecho, que é onde está a palavra da série.
     """
-    sobra = duracao(voz) - duracao(video)
+    folga = duracao(video) - duracao(voz)
+    sobra = -folga
+    # fala curta demais: estica de leve em vez de deixar o fim mudo
+    if folga > 0.8:
+        alvo = max(0.88, duracao(voz) / duracao(video))
+        esticada = destino.with_name(destino.stem + "-lenta.mp3")
+        _rodar(["-i", str(voz), "-filter:a", f"atempo={alvo:.3f}", "-c:a", "libmp3lame", "-q:a", "4", str(esticada)])
+        voz = esticada
+        sobra = duracao(voz) - duracao(video)
     if sobra > 0.1:
         _rodar(
             [

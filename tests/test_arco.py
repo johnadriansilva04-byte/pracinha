@@ -8,7 +8,7 @@ import arco
 def test_cinco_horarios_por_dia():
     itens = arco.plano()
     assert len(itens) == 5
-    assert [i["hora"] for i in itens] == ["09:00", "12:00", "15:00", "18:00", "21:00"]
+    assert [i["hora"] for i in itens] == ["09:00", "12:00", "15:00", "18:00", "00:00"]
 
 
 def test_abre_as_nove_e_fecha_no_fecho():
@@ -38,7 +38,7 @@ def test_abertura_nao_retoma_nada():
 
 
 def test_fecho_so_aparece_no_ultimo_horario():
-    assert "Fecha o dia chamando para o manual" in arco.contexto("21:00")
+    assert "Fecha o dia chamando para o manual" in arco.contexto("00:00")
     assert "Fecha o dia chamando para o manual" not in arco.contexto("18:00")
 
 

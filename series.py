@@ -250,7 +250,7 @@ SERIES = {
             "Se você quer ler documento antigo como eu leio, é o Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "O ESTUDO DE CASO DA EUGENIA",
-        "horario": "20:00",
+        "horario": "00:00",
         "video": False,
         "instrucao": (
             "Você conduz o Estudo de Caso da Eugenia: investigação documental contínua do processo, "

@@ -11,7 +11,7 @@ import votos
 def test_cinco_publicacoes_por_dia():
     itens = grade.do_dia()
     assert len(itens) == grade.POSTS_POR_DIA == 5
-    assert [i["hora"] for i in itens] == ["09:00", "12:00", "15:00", "18:00", "21:00"]
+    assert [i["hora"] for i in itens] == ["09:00", "12:00", "15:00", "18:00", "00:00"]
 
 
 def test_um_comercial_so_e_em_horario_bom():
@@ -23,7 +23,7 @@ def test_um_comercial_so_e_em_horario_bom():
 def test_estudo_de_caso_fecha_o_dia_e_fica_dez_horas_no_ar():
     ultimo = grade.do_dia()[-1]
     assert ultimo["serie"] == eugenia.SERIE
-    assert ultimo["hora"] == "21:00"
+    assert ultimo["hora"] == "00:00"
 
 
 def test_tres_series_de_tema_sem_repetir():
