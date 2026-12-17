@@ -1,67 +1,47 @@
-# Lista de espera — "Adote um Pracinha" (handoff)
+# Lista de espera / adoção — alinhamento com o PDF (handoff)
 
-Spec para implementar no bot. O PDF do Método Pracinha (versão nova, já no
-Supabase) revela no último capítulo uma palavra-senha e o fluxo de fila.
+O fluxo de inscrição + beta pago já existe (`inscricao.py`,
+`assunto.py`, `app.py`). O PDF novo (já no Supabase) anuncia o funil
+com duas palavras-gatilho que o bot ainda não reconhece.
 
-## Modelo do produto (importante — mudou)
+## O que o livro promete (Cap. Fecho)
 
-- **Método Pracinha (PDF)** — à venda agora. É a camada de informação E a
-  especificação: o livro ensina o método e o caminho de instalação.
-- **O código-fonte do sistema** — liberado para a fila a partir de
-  **4 de maio de 2027**. NÃO é plataforma/assinatura: o comprador recebe
-  o código e instala o próprio Pracinha no próprio Instagram/Facebook,
-  geralmente entregando PDF + código a um agente de IA que instala.
-- A fila "adote um pracinha" é para a **liberação do código**.
+Quem chamar o Pracinha no direct e escrever **"adotar"** ou
+**"prova viva"** deve abrir o fluxo de adoção antecipada:
 
-## A palavra-senha
+- nome → e-mail → chave de pagamento (beta, uma vez só, sem mensalidade)
+- aprovado → entra na fila de quem recebe o código a partir de
+  **4 de maio de 2027** (código + manual de instalação + guia)
 
-**`prova viva`** — só existe no final do PDF. **Não publicar em post,
-comentário, legenda ou story**: ela é a prova de que a pessoa leu o livro
-até o fim. Se vazar, a fila perde o filtro.
+## O que falta no código
 
-## O fluxo
+1. **Gatilhos novos** em `inscricao.PALAVRAS` (ou equivalente):
+   `"adotar"`, `"adoção"`, `"adocao"`, `"prova viva"`.
+   "prova viva" é a palavra-senha do livro — só a acha quem leu até o
+   fim. **Não publicar em post/legenda/story.**
+2. Ao abrir por esses gatilhos, o fluxo deve ser o do beta
+   (`guardar_passo(sender, "nome")` → `pedir_nome()` → e-mail →
+   `criar_link_inscricao`), igual ao que `serie:` já faz.
+3. **Renomear "manual" → "Método Pracinha"** nos textos ao cliente
+   (lista completa no histórico deste arquivo / spec anterior):
+   botões "Comprar o manual"/"Ver o manual", `comercial.py`,
+   `arco.py`, mensagem de entrega, `filename=` do PDF
+   (`metodo-pracinha.pdf`), cartão do painel "MÉTODO PRACINHA".
+   Manter "manual" como gatilho em `palavras.py` para quem já conhece
+   o nome antigo.
 
-1. A pessoa manda a palavra no direct do Instagram (ou Messenger).
-2. O Pracinha responde com **dois comandos/botões**:
-   - **Adotar um Pracinha**
-   - **Agora não**
-3. Se "adotar": o bot pede **somente nome e e-mail** (o mínimo para
-   contato). Nada mais. Nada é cobrado antes da liberação do código.
-4. Confirmar o cadastro e dizer que a pessoa está na fila — a partir de
-   **4 de maio de 2027** o código começa a ser liberado, na ordem da
-   fila, e ela recebe o acesso direto.
-5. Se "agora não": encerrar com educação, sem pressão. (Se a pessoa
-   mandar a palavra de novo depois, o fluxo reabre.)
+## Decisões já tomadas (não regredir)
 
-## Onde guardar
+- **Sem palavra-senha obrigatória**: a fila é aberta — o beta pago
+  (R$19,99) é o filtro. "prova viva" entra como gatilho EXTRA para
+  leitores do livro, não como porteiro.
+- **Pago desde já**: a inscrição/beta cobra antecipado; o código só
+  é liberado a partir de 4 de maio de 2027, na ordem da fila.
+- O livro diz "preço de beta, menos que o de lançamento" — o valor
+  exato o bot informa (`preco_inscricao`/`preco_cheio`).
 
-Sugestão: arquivo `espera.jsonl` + tabela Supabase (ex.: `pracinha_espera`)
-com colunas `nome`, `email`, `plataforma`, `sender`, `criado_em`. Expor
-no painel (aba própria ou seção em Leads) para o dono ver a fila crescer.
+## Flags
 
-## Renomeação do produto (aproveitar o mesmo deploy)
-
-O produto vendido hoje é o **Método Pracinha** (o PDF). Não é "manual".
-Trocar nos textos voltados ao cliente:
-
-- "Comprar o manual" / "Ver o manual" / "manual analítico" →
-  "Método Pracinha" / "o método"
-- `comercial.py`: "Manual analítico do Método Pracinha" → "Método
-  Pracinha"
-- `arco.py`: "chamando para o manual" → "chamando para o método"
-- `app.py`: mensagem de entrega "manual analítico" → "Método Pracinha";
-  `filename=` do PDF → `metodo-pracinha.pdf`
-- `painel.py`: cartão "MANUAL DO MÉTODO" → "MÉTODO PRACINHA"
-- Manter `manual` como palavra-gatilho em `palavras.py` (clientes antigos
-  ainda vão digitar), mas o fluxo se chama `metodo`.
-- Nomes internos (`KIT_PDF`, `link_do_manual`, objeto
-  `metodo-pracinha-manual-analitico.pdf` no bucket) podem ficar — são
-  invisíveis pro cliente.
-
-## Testes
-
-- Palavra exata "prova viva" (e variações de caixa/acento) abre o fluxo.
-- "Adotar" → pede nome → pede e-mail → grava → confirma.
-- "Agora não" → encerra sem gravar.
-- Palavra no meio de frase longa também deve pegar (match por
-  substring normalizada, como os outros gatilhos).
+- `video-auditoria.mp4` está commitado no git — binário no repo.
+  Mover para Supabase/docs e tirar do histórico se der.
+- Repo está **privado** — manter assim (o código é o produto).
