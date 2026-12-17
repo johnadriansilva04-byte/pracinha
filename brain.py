@@ -17,6 +17,7 @@ import musica
 import autor
 import emergencia
 import identidade
+import metodo
 from acervo import buscar as buscar_acervo
 from acervo import como_contexto
 
@@ -230,6 +231,8 @@ async def generate_reply(
     obra = artigos.contexto(text)
     if obra:
         system = f"{system}\n\n{obra}"
+    if re.search(r"m[eé]todo|f[oó]rmula|pracinha", text or "", re.IGNORECASE):
+        system = f"{system}\n\n{metodo.para_prompt()}"
     if recent:
         ja_ditas = " / ".join(r[:120] for r in recent)
         system = f"{system}\n\nJá respondido nesta conversa (não repita estas frases nem a mesma abertura): {ja_ditas}"

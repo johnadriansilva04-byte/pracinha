@@ -392,14 +392,14 @@ METODO = [
     {
         "tipo": "abertura",
         "kicker": "O MÉTODO",
-        "fala": "O que a instituição disse que ia fazer. O que fez. O que sobrou de fora.",
-        "legenda": ["Prometido.", "Feito.", "Deixado de fora."],
+        "fala": "O aplicativo, a metodologia e a fórmula, juntos.",
+        "legenda": ["Aplicativo.", "Metodologia.", "Fórmula."],
     },
     {
         "tipo": "autonomia",
-        "kicker": "ONZE COMANDOS",
-        "fala": "Onze comandos, cada um no seu botão. O direct não recebe paredão de texto.",
-        "legenda": ["Um comando", "por vez."],
+        "kicker": "A FÓRMULA",
+        "fala": "A mais B um sobre B ene, igual a D. A barra é o confronto, não divisão.",
+        "legenda": ["A + B¹/Bₙ = D"],
     },
     {
         "tipo": "experiencia",
@@ -416,8 +416,8 @@ METODO = [
     {
         "tipo": "assinatura",
         "kicker": "PRACINHA",
-        "fala": "Pracinha. Você escolhe o comando. O documento responde.",
-        "legenda": ["Onze comandos.", "Um dossiê."],
+        "fala": "Pracinha. O documento responde.",
+        "legenda": ["Documento", "no centro."],
     },
 ]
 

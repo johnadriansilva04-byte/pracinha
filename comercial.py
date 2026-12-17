@@ -39,8 +39,8 @@ PECAS = (
         "linhas": (
             "O que você assiste aqui é pesquisa automatizada: robô varre documento, separa fato de "
             "interpretação e monta a série — episódio por episódio, todo dia no mesmo horário.",
-            "O Método Pracinha em 11 comandos é o roteiro que eu uso para auditar qualquer caso, "
-            "inclusive o seu.",
+            "O Método Pracinha é o aplicativo, a metodologia e a fórmula A + B¹/Bₙ = D: "
+            "o roteiro que eu uso para achar o ponto em que o direito deixou de ser considerado.",
             "Gostou do canal? Você pode ter um Pracinha assim trabalhando para você. "
             "Começa pelo método. Link na bio.",
         ),
@@ -48,7 +48,7 @@ PECAS = (
         "padrao": ("Manual analítico do Método Pracinha", "R$ 49,99"),
     },
     {
-        "titulo": "Seu caso organizado em A, B e D",
+        "titulo": "Seu caso organizado em A, B¹, B₂ e D",
         "linhas": (
             "Auditoria documental: cada peça no lugar, cada lacuna apontada.",
             "Serve para quem já tem processo e não sabe o que provar primeiro.",
