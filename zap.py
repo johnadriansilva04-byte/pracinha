@@ -22,6 +22,7 @@ import posts
 OBJETO = "entradas.json"
 ARQUIVO = Path("entradas.json")
 PASTA_VIDEOS = "videos"
+PASTA_FOTOS_ENTRADA = "fotos/entrada"
 
 GRAPH = "https://graph.facebook.com/v21.0"
 
@@ -263,8 +264,8 @@ def tratar(numero: str, texto: str) -> str:
 
     if passo == "menu":
         if limpo.startswith("1"):
-            guardar_passo(numero, "quando")
-            return "Publicar agora ou entrar na fila?\n1 agora\n2 entrar na fila"
+            guardar_passo(numero, "tipo")
+            return "Vídeo ou foto?\n1 vídeo\n2 foto (pode mandar um grupo)"
         if limpo.startswith("2"):
             guardar_passo(numero, "menu")
             return f"{resumo_fila()}\n\n{MENU}"
@@ -278,6 +279,48 @@ def tratar(numero: str, texto: str) -> str:
             guardar_passo(numero, "menu")
             return f"{do_dia()}\n\n{MENU}"
         return f"Escolhe pelo número.\n{MENU}"
+
+    if passo == "tipo":
+        if limpo.startswith("1"):
+            guardar_passo(numero, "quando")
+            return "Publicar agora ou entrar na fila?\n1 agora\n2 entrar na fila"
+        if limpo.startswith("2"):
+            guardar_passo(numero, "fotos", {"quando": "fila", "fotos": []})
+            return "Manda as fotos. Eu junto todas e depois você escolhe a série. Escreve pronto quando acabar."
+        return "1 vídeo ou 2 foto?"
+
+    if passo == "fotos":
+        if limpo in {"pronto", "acabei", "fim", "ok", "isso"}:
+            fotos = dados.get("fotos") or []
+            if not fotos:
+                return "Ainda não chegou nenhuma foto. Manda as fotos ou escreve menu pra sair."
+            guardar_passo(numero, "serie_foto", dados)
+            return f"{len(fotos)} foto(s) guardada(s). Qual série? " + lista_de_series()
+        return "Manda as fotos e escreve pronto quando acabar."
+
+    if passo == "serie_foto":
+        procurado = _sem_acento(limpo)
+        serie = next((s for s in SERIES if _sem_acento(NOMES.get(s, s)) in procurado), "")
+        if not serie:
+            return "Não achei essa série. " + lista_de_series()
+        guardar_passo(numero, "origem_foto", {**dados, "serie": serie})
+        return "Essas fotos são de câmera ou geradas por IA?\n1 câmera\n2 IA"
+
+    if passo == "origem_foto":
+        import fotos as banco
+
+        origem = "ia" if limpo.startswith("2") else "camera"
+        serie = str(dados.get("serie") or "")
+        temporarias = dados.get("fotos") or []
+        limpar_passo(numero)
+        salvos = banco.guardar(serie, temporarias, origem)
+        if not salvos:
+            return "Não consegui guardar as fotos. Tenta de novo."
+        gasto = sum(int(i.get("custo") or 0) for i in salvos)
+        return (
+            f"{len(salvos)} foto(s) na pasta da série {serie}, origem {banco.TIPOS.get(origem, origem)}.\n"
+            f"Custo {gasto}. {banco.resumo()}"
+        )
 
     if passo == "quando":
         if limpo.startswith("1"):
@@ -354,6 +397,48 @@ def tratar(numero: str, texto: str) -> str:
 
 def _repetir(passo: str) -> str:
     """Texto solto no meio do fluxo: repete a pergunta, não derruba o dono no menu."""
+    if passo == "tipo":
+        if limpo.startswith("1"):
+            guardar_passo(numero, "quando")
+            return "Publicar agora ou entrar na fila?\n1 agora\n2 entrar na fila"
+        if limpo.startswith("2"):
+            guardar_passo(numero, "fotos", {"quando": "fila", "fotos": []})
+            return "Manda as fotos. Eu junto todas e depois você escolhe a série. Escreve pronto quando acabar."
+        return "1 vídeo ou 2 foto?"
+
+    if passo == "fotos":
+        if limpo in {"pronto", "acabei", "fim", "ok", "isso"}:
+            fotos = dados.get("fotos") or []
+            if not fotos:
+                return "Ainda não chegou nenhuma foto. Manda as fotos ou escreve menu pra sair."
+            guardar_passo(numero, "serie_foto", dados)
+            return f"{len(fotos)} foto(s) guardada(s). Qual série? " + lista_de_series()
+        return "Manda as fotos e escreve pronto quando acabar."
+
+    if passo == "serie_foto":
+        procurado = _sem_acento(limpo)
+        serie = next((s for s in SERIES if _sem_acento(NOMES.get(s, s)) in procurado), "")
+        if not serie:
+            return "Não achei essa série. " + lista_de_series()
+        guardar_passo(numero, "origem_foto", {**dados, "serie": serie})
+        return "Essas fotos são de câmera ou geradas por IA?\n1 câmera\n2 IA"
+
+    if passo == "origem_foto":
+        import fotos as banco
+
+        origem = "ia" if limpo.startswith("2") else "camera"
+        serie = str(dados.get("serie") or "")
+        temporarias = dados.get("fotos") or []
+        limpar_passo(numero)
+        salvos = banco.guardar(serie, temporarias, origem)
+        if not salvos:
+            return "Não consegui guardar as fotos. Tenta de novo."
+        gasto = sum(int(i.get("custo") or 0) for i in salvos)
+        return (
+            f"{len(salvos)} foto(s) na pasta da série {serie}, origem {banco.TIPOS.get(origem, origem)}.\n"
+            f"Custo {gasto}. {banco.resumo()}"
+        )
+
     if passo == "quando":
         return "1 agora ou 2 entrar na fila?"
     if passo == "video":
@@ -364,7 +449,35 @@ def _repetir(passo: str) -> str:
         return "Qual série? " + lista_de_series()
     if passo == "fechar_serie":
         return "1 mandar mais um vídeo ou 2 encerrar a série?"
+    if passo == "tipo":
+        return "1 vídeo ou 2 foto?"
+    if passo == "fotos":
+        return "Manda as fotos e escreve pronto quando acabar."
+    if passo == "serie_foto":
+        return "Qual série? " + lista_de_series()
+    if passo == "origem_foto":
+        return "1 câmera ou 2 IA?"
     return MENU
+
+
+def receber_foto(numero: str, media_id: str, baixar=None) -> str:
+    """Foto que chega vira item do lote; a série é escolhida no fim do grupo."""
+    guardado = passo_de(numero)
+    passo, dados = guardado if guardado else ("fotos", {"quando": "fila", "fotos": []})
+    if passo not in ("fotos", "video"):
+        passo, dados = "fotos", {"quando": "fila", "fotos": []}
+    bytes_da_foto = (baixar or baixar_video)(media_id)
+    if not bytes_da_foto:
+        return "Não consegui baixar a foto. Tenta mandar de novo."
+    nome = f"{PASTA_FOTOS_ENTRADA}/{uuid.uuid4().hex[:12]}.jpg"
+    caminho = posts.subir_bytes(nome, bytes_da_foto, "image/jpeg")
+    lote = list(dados.get("fotos") or [])
+    lote.append(caminho or nome)
+    guardar_passo(numero, "fotos", {**dados, "fotos": lote})
+    return (
+        f"Foto {len(lote)} recebida ({len(bytes_da_foto) // 1024} KB). "
+        "Manda mais ou escreve pronto."
+    )
 
 
 def receber_video(numero: str, media_id: str, legenda: str = "", baixar=None) -> str:

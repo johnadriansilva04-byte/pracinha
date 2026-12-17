@@ -84,6 +84,14 @@ def tratar_mensagem(mensagem: dict) -> str | None:
         return zap.receber_video(
             chat, str(video["file_id"]), str(mensagem.get("caption") or ""), baixar=baixar
         )
+    fotos = mensagem.get("photo") or []
+    if fotos:
+        maior = fotos[-1] if isinstance(fotos, list) else fotos
+        if maior.get("file_id"):
+            return zap.receber_foto(chat, str(maior["file_id"]), baixar=baixar)
+    if str(documento.get("mime_type") or "").startswith("image") and documento.get("file_id"):
+        return zap.receber_foto(chat, str(documento["file_id"]), baixar=baixar)
+
     texto = str(mensagem.get("text") or "").strip()
     if texto:
         return zap.tratar(chat, texto)

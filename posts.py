@@ -455,3 +455,22 @@ def baixar_bytes(objeto: str) -> bytes | None:
     except Exception as exc:
         print(f"[cofre] falha no download: {exc}", flush=True)
         return None
+
+
+def apagar_bytes(objeto: str) -> bool:
+    """Tira do cofre o que já foi copiado para outro lugar."""
+    url, chave = _cofre()
+    if not url:
+        return False
+    try:
+        resposta = httpx.request(
+            "DELETE",
+            f"{url}/storage/v1/object/{COFRE}/{objeto}",
+            headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
+            json={"prefixes": [objeto]},
+            timeout=60,
+        )
+        return resposta.status_code < 300
+    except Exception as exc:
+        print(f"[cofre] falha ao apagar: {exc}", flush=True)
+        return False

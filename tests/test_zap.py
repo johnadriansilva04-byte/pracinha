@@ -21,6 +21,7 @@ def test_caminho_do_video_ate_a_fila(monkeypatch):
     monkeypatch.setattr(zap.posts, "subir_bytes", lambda nome, dados, tipo: nome)
 
     assert "1 publicar" in zap.tratar(numero, "oi")
+    assert "vídeo ou foto" in zap.tratar(numero, "1").lower()
     assert "agora" in zap.tratar(numero, "1").lower()
     assert "manda o vídeo" in zap.tratar(numero, "2").lower()
     assert "legenda" in zap.receber_video(numero, "midia-1").lower()
@@ -150,6 +151,50 @@ def test_audio_em_serie_ja_escolhida(monkeypatch):
     zap.tratar(numero, "3")
     assert memoria[0]["serie"] == "comercial"
     assert memoria[0]["roteiro"] == "audio"
+
+
+def test_lote_de_fotos_vai_para_a_pasta_da_serie(monkeypatch):
+    import fotos as banco
+
+    memoria: list[dict] = []
+    monkeypatch.setattr(zap, "entradas", lambda: memoria)
+    monkeypatch.setattr(zap.posts, "subir_bytes", lambda objeto, dados, tipo: objeto)
+    guardados = {}
+
+    def guardar(serie, temporarias, origem="camera"):
+        guardados.update({"serie": serie, "quantas": len(temporarias), "origem": origem})
+        return [{"arquivo": f"fotos/{serie}/a.jpg", "custo": 1}]
+
+    monkeypatch.setattr(banco, "guardar", guardar)
+    monkeypatch.setattr(banco, "resumo", lambda: "Banco de fotos: 1 foto(s) na série cinema.")
+
+    numero = "5511000000001"
+    zap.tratar(numero, "oi")
+    assert "Vídeo ou foto?" in zap.tratar(numero, "1")
+    zap.tratar(numero, "2")
+    recado = zap.receber_foto(numero, "file1", baixar=lambda media: b"jpg" * 100)
+    assert "Foto 1 recebida" in recado
+    zap.receber_foto(numero, "file2", baixar=lambda media: b"jpg" * 100)
+    assert "Qual série?" in zap.tratar(numero, "pronto")
+    assert "câmera ou geradas por IA" in zap.tratar(numero, "cinema")
+    final = zap.tratar(numero, "1")
+    assert "na pasta da série cinema" in final
+    assert guardados == {"serie": "cinema", "quantas": 2, "origem": "camera"}
+
+
+def test_fotos_de_ia_custam_mais(monkeypatch):
+    import fotos as banco
+
+    monkeypatch.setattr(zap.posts, "subir_bytes", lambda objeto, dados, tipo: objeto)
+    monkeypatch.setattr(
+        banco, "guardar", lambda serie, temporarias, origem="camera": [{"custo": banco.custo(origem)}]
+    )
+    monkeypatch.setattr(banco, "resumo", lambda: "Banco de fotos: 1 foto(s).")
+    numero = "5511000000002"
+    zap.guardar_passo(numero, "origem_foto", {"serie": "guerra", "fotos": ["fotos/entrada/x.jpg"]})
+    recado = zap.tratar(numero, "2")
+    assert "origem IA" in recado
+    assert banco.custo("ia") > banco.custo("camera")
 
 
 def test_fila_vazia_avisa(monkeypatch):
