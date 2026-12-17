@@ -2697,6 +2697,43 @@ async def painel_testar_alerta(request: Request) -> dict:
     return {"ok": entregue}
 
 
+@app.post("/painel/apagar-ig")
+async def painel_apagar_ig(request: Request) -> dict:
+    """Tira do ar peça publicada errada: casa pela legenda e apaga no Instagram e na página."""
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    dados = await request.json()
+    trecho = str(dados.get("trecho") or "").strip().lower()
+    if len(trecho) < 12:
+        raise HTTPException(status_code=400, detail="trecho curto demais")
+    token = _access_token()
+    alvos = [("instagram", _conta_do_instagram(), "media", "caption")]
+    pagina = (os.environ.get("PAGE_ID") or PAGINA_PADRAO).strip()
+    if pagina:
+        alvos.append(("pagina", pagina, "posts", "message"))
+    apagados = []
+    for canal, conta, caminho, campo in alvos:
+        try:
+            listagem = await _http.get(
+                f"{GRAPH_URL}/{conta}/{caminho}",
+                params={"fields": campo, "limit": 20, "access_token": token},
+                timeout=30,
+            )
+            for achado in listagem.json().get("data") or []:
+                if trecho not in str(achado.get(campo) or "").lower():
+                    continue
+                saiu = await _http.delete(
+                    f"{GRAPH_URL}/{achado['id']}", params={"access_token": token}, timeout=30
+                )
+                apagados.append(
+                    {"canal": canal, "id": achado["id"], "ok": saiu.status_code < 300,
+                     "erro": "" if saiu.status_code < 300 else saiu.text[:120]}
+                )
+        except Exception as exc:
+            apagados.append({"canal": canal, "id": "", "ok": False, "erro": str(exc)[:120]})
+    return {"apagados": apagados}
+
+
 @app.post("/painel/pausar")
 async def painel_pausar(request: Request) -> dict:
     if not _autorizado(request):

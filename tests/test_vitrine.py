@@ -44,12 +44,13 @@ def test_capa_e_png_de_retrato():
     assert Image.open(io.BytesIO(dados)).size == (720, 1280)
 
 
-def test_legenda_avisa_que_e_link_de_afiliado_e_nao_cita_preco(monkeypatch):
+def test_legenda_nao_carrega_link_e_nao_cita_preco(monkeypatch):
     monkeypatch.setenv("VITRINE_LINK", "https://s.shopee.com.br/exemplo")
     texto = vitrine.legenda("blusa")
-    assert "afiliado" in texto.lower()
-    assert "https://s.shopee.com.br/exemplo" in texto
+    # link só no direct: a legenda pede a palavra, o aviso de afiliado vai junto do link
+    assert "https://s.shopee.com.br/exemplo" not in texto
     assert "R$" not in texto
+    assert vitrine.palavra("blusa") in texto
 
 
 def test_varias_vitrines_escolhem_pela_categoria(monkeypatch):
@@ -70,7 +71,8 @@ def test_varias_vitrines_escolhem_pela_categoria(monkeypatch):
     assert vitrine.palavra("cozinha") == "CASA"
     assert "CASA" in vitrine.chamada(0, "casa")
     assert vitrine.escolher("bicicleta")["nome"] == "moda"
-    assert "https://s.shopee.com.br/casa" in vitrine.legenda("casa")
+    assert "https://s.shopee.com.br/casa" not in vitrine.legenda("casa")
+    assert any("https://s.shopee.com.br/casa" in str(b) for linha in vitrine.botoes("casa") for b in linha)
 
 
 def test_vitrine_json_quebrado_nao_derruba_o_bot(monkeypatch):
@@ -153,7 +155,15 @@ def test_ultimo_corte_chama_para_comprar(monkeypatch):
     assert "o que você ach" not in texto
 
 
-def test_com_link_o_fecho_aponta_o_link_e_nao_pede_a_palavra():
-    texto = vitrine.roteiro(30, 0, "blusa", "Mostro a blusa.", venda=True)
-    assert "aqui embaixo" in texto
-    assert "escreve" not in texto.lower()
+def test_legenda_nao_leva_link_da_loja():
+    texto = vitrine.legenda("", "", 0, venda=True)
+    assert "collshp.com" not in texto
+    assert "http" not in texto
+    assert vitrine.palavra() in texto
+
+
+def test_roteiro_cobre_o_video_inteiro():
+    curto = vitrine.roteiro(15, 0, "", "", venda=True)
+    longo = vitrine.roteiro(60, 0, "", "", venda=True)
+    assert len(longo.split()) > len(curto.split()) * 3
+    assert longo.count("Salve") == 1

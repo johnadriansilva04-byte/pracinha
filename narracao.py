@@ -80,15 +80,40 @@ def falar_sincrono(texto: str, destino: Path) -> bool:
         return bool(pool.submit(asyncio.run, falar(texto, destino)).result())
 
 
+def duracao(arquivo: Path) -> float:
+    """Segundos do arquivo, lidos do próprio ffmpeg."""
+    saida = subprocess.run([_ffmpeg(), "-i", str(arquivo)], capture_output=True, text=True)
+    achado = re.search(r"Duration: (\d+):(\d+):(\d+\.\d+)", saida.stderr)
+    if not achado:
+        return 0.0
+    return int(achado.group(1)) * 3600 + int(achado.group(2)) * 60 + float(achado.group(3))
+
+
 def tem_som(arquivo: Path) -> bool:
     resultado = subprocess.run([_ffmpeg(), "-i", str(arquivo)], capture_output=True, text=True)
     return "Audio:" in resultado.stderr
 
 
 def misturar(video: Path, voz: Path, destino: Path) -> Path:
-    """Voz no lugar do som do vídeo: duas falas no mesmo canal viram ruído."""
-    # narração manda: o som do vídeo original sai de cena, senão viram duas falas
-    # brigando no mesmo canal. Silêncio até o fim para o áudio não morrer antes da imagem.
+    """Voz no lugar do som do vídeo: duas falas no mesmo canal viram ruído.
+
+    Se a fala passar da imagem, o último quadro se estica — cortar o fim comeria
+    justamente o fecho, que é onde está a palavra da série.
+    """
+    sobra = duracao(voz) - duracao(video)
+    if sobra > 0.1:
+        _rodar(
+            [
+                "-i", str(video), "-i", str(voz),
+                "-filter_complex",
+                f"[0:v]tpad=stop_mode=clone:stop_duration={sobra + 0.3:.2f},setsar=1[v];[1:a]apad[a]",
+                "-map", "[v]", "-map", "[a]",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "128k", "-shortest", str(destino),
+            ]
+        )
+        return destino
+    # silêncio até o fim para o áudio não morrer antes da imagem
     _rodar(
         [
             "-i", str(video), "-i", str(voz),

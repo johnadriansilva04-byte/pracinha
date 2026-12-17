@@ -146,25 +146,51 @@ def entrada(indice: int = 0) -> str:
     return modelo.format(gancho=GANCHOS[indice % len(GANCHOS)])
 
 
-def saida(indice: int = 0, categoria: str = "", venda: bool = False, com_link: bool | None = None) -> str:
-    """O fecho: pede o comentário e a palavra. No fim do dia, chama para comprar."""
+def saida(indice: int = 0, categoria: str = "", venda: bool = False) -> str:
+    """O fecho: pede a palavra no comentário. O link sai no direct, nunca na legenda."""
     item = escolher(categoria)
-    if com_link is None:
-        com_link = bool(item["link"])
-    if com_link:
-        modelo = (VENDAS_COM_LINK if venda else SAIDAS_COM_LINK)[indice % 2]
-    else:
-        modelo = (VENDAS if venda else SAIDAS)[indice % 2]
+    modelo = (VENDAS if venda else SAIDAS)[indice % 2]
     return modelo.format(palavra=item["palavra"], loja=item["loja"])
+
+
+# Fala de apoio: cobre o vídeo inteiro sem repetir frase. Nada de preço nem de
+# promessa — o que muda de preço não vira texto.
+ENCHIMENTO = (
+    "A vitrine é minha: eu garimpo preço de roupa, calçado, casa e achadinho de tecnologia.",
+    "Todo dia eu confiro o que baixou antes de pôr na lista.",
+    "Não é loja nova: é a mesma Shopee, com o preço que eu achei pra você.",
+    "Tem coisa de vestir, tem coisa de calçar e tem coisa pra deixar a casa melhor.",
+    "Se o preço subiu, sai da vitrine. Se apareceu melhor, entra no lugar.",
+    "Quem me acompanha já sabe: eu só ponho o que eu compraria.",
+    "Tem achadinho barato e tem coisa de gente grande.",
+    "A lista muda toda semana, então vale voltar pra olhar de novo.",
+    "Eu não invento promoção: eu mostro o que está na loja agora.",
+    "Se você gosta de preço bom, essa vitrine é pra você.",
+)
+
+# ritmo médio da voz do Pracinha: serve para medir o texto pelo tamanho do vídeo
+PALAVRAS_POR_SEGUNDO = 2.9
 
 
 def roteiro(
     segundos: int = 30, indice: int = 0, categoria: str = "", ideia: str = "", venda: bool = False
 ) -> str:
-    """Entrada fixa, corpo com a ideia do doutor e saída que pede o comentário."""
+    """Fala que cobre o vídeo inteiro: entra, fala do que está na tela e fecha na palavra."""
     pedacos = frases(ideia)
     corpo = pedacos[indice % len(pedacos)] if pedacos else CORPO
-    return f"{entrada(indice)} {corpo} {saida(indice, categoria, venda)}"
+    fecho = saida(indice, categoria, venda)
+    alvo = max(8, int(segundos * PALAVRAS_POR_SEGUNDO))
+    # o fecho é o que fecha a venda: entra inteiro, e o resto cabe no que sobra
+    sobra = alvo - len(fecho.split())
+    apoio = ENCHIMENTO[indice % len(ENCHIMENTO):] + ENCHIMENTO[: indice % len(ENCHIMENTO)]
+    texto = ""
+    for parte in [entrada(indice), corpo, *apoio]:
+        if not parte or parte.lower() in texto.lower():
+            continue
+        if len(texto.split()) + len(parte.split()) > sobra:
+            continue
+        texto = f"{texto} {parte}".strip()
+    return f"{texto} {fecho}".strip()
 
 
 def legenda(categoria: str = "", ideia: str = "", indice: int = 0, venda: bool = False) -> str:
@@ -179,10 +205,7 @@ def legenda(categoria: str = "", ideia: str = "", indice: int = 0, venda: bool =
         "",
         saida(indice, categoria, venda),
     ]
-    if item["link"]:
-        linhas.append(item["link"])
-    linhas.append("")
-    linhas.append("Link de afiliado: eu recebo comissão se você comprar por ele, e o preço é o mesmo pra você.")
+    # link de loja não vai na legenda: a palavra no comentário abre o direct
     return "\n".join(linhas)
 
 

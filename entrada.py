@@ -109,7 +109,8 @@ def _narrar_bloco(bloco: Path, texto: str, serie: str) -> Path:
         # o doutor pediu o som do próprio vídeo: nada de voz por cima
         texto = ""
     elif serie == "comercial" and texto in ("", "pronto"):
-        texto = vitrine.roteiro(30, 0, "", "", venda=True)
+        segundos = int(narracao.duracao(bloco) or 30)
+        texto = vitrine.roteiro(segundos, 0, "", "", venda=True)
     if texto:
         voz = bloco.with_name(bloco.stem + "-voz.mp3")
         if narracao.falar_sincrono(texto, voz):
