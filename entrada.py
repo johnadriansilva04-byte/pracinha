@@ -223,12 +223,17 @@ def publicar(item_id: str) -> dict:
         raise RuntimeError("nada cortado ainda")
     serie = str(item.get("serie") or "")
     quando = item.get("publica_em") or posts.proximo_horario_livre()
+    # o episódio segue a série, não o lote: "Episódio 1" repetido fazia o segundo
+    # bloco ser recusado como legenda repetida e o vídeo sumia sem aviso
+    ja_na_grade = len(
+        [p for p in posts.fila() + posts.publicados() if str(p.get("serie") or "") == serie]
+    )
     agendados = []
     for indice, corte in enumerate(cortes, start=1):
         try:
             post = posts.agendar(
                 _midia_do_corte(corte),
-                _legenda(serie, indice, str(item.get("roteiro") or "")),
+                _legenda(serie, ja_na_grade + indice, str(item.get("roteiro") or "")),
                 quando=quando,
                 serie=serie,
             )
@@ -239,7 +244,11 @@ def publicar(item_id: str) -> dict:
         quando = posts.proximo_horario_livre()
         if quando is None:
             break
-    item = {**item, "situacao": "publicado", "posts": agendados}
+    item = {
+        **item,
+        "posts": agendados,
+        "situacao": "publicado" if agendados else str(item.get("situacao") or "cortado"),
+    }
     _gravar([item if i.get("id") == item_id else i for i in itens])
     return item
 
@@ -343,17 +352,35 @@ def _avisar(texto: str, serie: str = "", entrada_id: str = "") -> None:
     zap.enviar(dono, texto)
 
 
+def _marcar(item_id: str, **campos) -> None:
+    itens = todas()
+    _gravar([{**i, **campos} if i.get("id") == item_id else i for i in itens])
+
+
 def publicar_pendentes() -> dict:
     """Quem está cortado e ainda não foi para a grade entra agora."""
     feitos = []
     for item in todas():
-        if item.get("situacao") != "cortado" or not item.get("cortes"):
+        if item.get("situacao") not in ("cortado", "erro") or not item.get("cortes"):
+            continue
+        tentativas = int(item.get("tentativas_publicacao") or 0)
+        if tentativas >= 3:
             continue
         try:
-            publicar(str(item["id"]))
-            feitos.append(item["id"])
+            publicado = publicar(str(item["id"]))
         except Exception as exc:
             print(f"[entrada] não consegui publicar {item.get('id')}: {exc}", flush=True)
+            _marcar(str(item["id"]), tentativas_publicacao=tentativas + 1, erro=str(exc)[:300])
+            continue
+        if publicado.get("posts"):
+            feitos.append(item["id"])
+        else:
+            print(f"[entrada] {item.get('id')} não entrou na grade", flush=True)
+            _marcar(
+                str(item["id"]),
+                tentativas_publicacao=tentativas + 1,
+                erro="nenhum bloco entrou na grade",
+            )
     return {"ok": True, "publicados": feitos}
 
 
@@ -365,6 +392,8 @@ def _reabrir_erros(limite: int = 3, espera: int = 30) -> int:
     for item in itens:
         if item.get("situacao") != "erro":
             continue
+        if item.get("cortes"):
+            continue  # já cortado: quem resolve é publicar_pendentes
         if int(item.get("tentativas") or 0) >= limite:
             continue
         try:

@@ -180,3 +180,83 @@ def test_erro_passageiro_volta_para_a_fila(monkeypatch, tmp_path):
     assert estados["a"]["tentativas"] == 1
     assert estados["b"]["situacao"] == "erro"
     assert estados["c"]["situacao"] == "erro"
+
+
+def test_episodio_segue_a_serie_e_nao_recomeca_em_um(monkeypatch):
+    """Dois lotes da mesma série não podem virar "Episódio 1" duas vezes:
+    a legenda repetida fazia o segundo bloco ser recusado e o vídeo sumia."""
+    _fila(
+        monkeypatch,
+        [
+            {
+                "id": "p1",
+                "serie": "replica",
+                "situacao": "cortado",
+                "cortes": [{"link": "https://x/1.mp4"}],
+            }
+        ],
+    )
+    legenda = []
+    monkeypatch.setattr(
+        entrada.posts, "fila", lambda: [{"id": "velho", "serie": "replica"}]
+    )
+    monkeypatch.setattr(entrada.posts, "publicados", lambda: [])
+    monkeypatch.setattr(entrada.posts, "proximo_horario_livre", lambda: "2026-12-18T19:00:00")
+    monkeypatch.setattr(
+        entrada.posts,
+        "agendar",
+        lambda imagem, texto, quando=None, serie="": legenda.append(texto) or {"id": "post"},
+    )
+
+    entrada.publicar("p1")
+    assert "Episódio 2" in legenda[0]
+
+
+def test_publicar_sem_entrar_na_grade_nao_diz_publicado(monkeypatch):
+    """Se a grade recusou, a entrada não pode ficar marcada como publicada."""
+    memoria = _fila(
+        monkeypatch,
+        [
+            {
+                "id": "p3",
+                "serie": "replica",
+                "situacao": "cortado",
+                "cortes": [{"link": "https://x/1.mp4"}],
+            }
+        ],
+    )
+    monkeypatch.setattr(entrada.posts, "fila", lambda: [])
+    monkeypatch.setattr(entrada.posts, "publicados", lambda: [])
+
+    def recusa(imagem, texto, quando=None, serie=""):
+        raise ValueError("legenda repetida")
+
+    monkeypatch.setattr(entrada.posts, "agendar", recusa)
+    item = entrada.publicar("p3")
+    assert item["posts"] == []
+    assert item["situacao"] == "cortado"
+    assert memoria[0]["situacao"] == "cortado"
+
+
+def test_publicar_pendentes_tenta_de_novo_o_que_falhou(monkeypatch):
+    memoria = _fila(
+        monkeypatch,
+        [
+            {
+                "id": "p4",
+                "serie": "cinema",
+                "situacao": "erro",
+                "erro": "nenhum bloco entrou na grade",
+                "cortes": [{"link": "https://x/1.mp4"}],
+            }
+        ],
+    )
+    monkeypatch.setattr(entrada.posts, "fila", lambda: [])
+    monkeypatch.setattr(entrada.posts, "publicados", lambda: [])
+    monkeypatch.setattr(entrada.posts, "proximo_horario_livre", lambda: "2026-12-18T15:00:00")
+    monkeypatch.setattr(
+        entrada.posts, "agendar", lambda imagem, texto, quando=None, serie="": {"id": "post"}
+    )
+
+    assert entrada.publicar_pendentes()["publicados"] == ["p4"]
+    assert memoria[0]["situacao"] == "publicado"
