@@ -35,9 +35,9 @@ def test_serie_fecha_o_dia_e_fica_dez_horas_no_ar():
     assert "eugenia" in series.ORDEM
     assert series.dados("eugenia")["horario"] == eugenia.HORARIO == "00:00"
     grade = arco.slots()
-    ultimo = grade[-1]
-    assert ultimo["serie"] == "eugenia"
-    assert ultimo["hora"] == "00:00"  # até as 9 da manhã: dez horas no ar
+    estudo = [slot for slot in grade if slot["serie"] == "eugenia"]
+    assert len(estudo) == 1
+    assert estudo[0]["hora"] == "00:00"  # até as 7 da manhã: sete horas no ar
 
 
 def test_na_ausencia_a_serie_assume_a_grade(monkeypatch):
@@ -57,7 +57,7 @@ def test_quando_o_doutor_retorna_a_grade_volta(monkeypatch):
     series_na_grade = [s["serie"] for s in grade]
     assert "eugenia" in series_na_grade and "comercial" in series_na_grade
     de_tema = [n for n in series_na_grade if n not in ("eugenia", "comercial")]
-    assert len(de_tema) == 3 and len(set(de_tema)) == 3
+    assert len(de_tema) == 4 and len(set(de_tema)) == 4
 
 
 def test_episodio_cita_documento_e_data(acervo):

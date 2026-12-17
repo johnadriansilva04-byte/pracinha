@@ -29,7 +29,7 @@ _TRAVA = threading.Lock()
 
 # Horários do dia no fuso de Brasília (UTC-3 fixo; o Brasil não tem horário de verão).
 FUSO = timezone(timedelta(hours=-3))
-HORARIOS_PADRAO = "02:00,07:00,12:00,18:00,21:00"
+HORARIOS_PADRAO = "07:00,12:00,15:00,18:00,00:00,02:00"
 
 
 def _agora() -> datetime:
@@ -152,6 +152,14 @@ def _hora_da_serie(serie: str) -> str:
     """A hora fixa da série, se ela tiver uma."""
     if not _sem_espaco(serie):
         return ""
+    try:
+        import grade
+
+        hora = grade.hora_da_serie(serie)
+        if hora:
+            return hora
+    except Exception as exc:
+        print(f"[posts] grade sem hora para {serie}: {exc}", flush=True)
     try:
         import series as series_module
 

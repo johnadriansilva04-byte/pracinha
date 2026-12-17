@@ -1,27 +1,34 @@
-"""A grade do dia: cinco publicações, nem uma a mais.
+"""A grade do dia: seis publicações, cada série no seu horário.
 
-O Instagram não aguenta mais do que isso sem perder alcance. A divisão é fixa:
+O relógio é fixo e o público já sabe:
 
-    09:00  série de tema (abre o fio)
+    07:00  série de tema (abre o dia)
     12:00  intervalo comercial
     15:00  série de tema
     18:00  série de tema
-    21:00  O Estudo de Caso da Eugenia — fica dez horas no ar e fecha o dia
+    00:00  O Estudo de Caso da Eugenia fecha o dia
+    02:00  série de tema (madrugada)
 
-Os três horários de tema são rotativos: entram as séries que estão no ar, na
-ordem que o público pediu nos comentários. Quando uma temporada acaba, a
-seguinte da fila assume o horário sem deixar buraco.
+São mais séries de tema do que horários: quem ocupa cada vaga é a votação dos
+comentários. O dono do horário não muda enquanto a temporada dura; quando ela
+acaba, a vaga vai para a mais votada da fila.
 """
 
-import asyncio
 import os
 from datetime import date, datetime, time, timedelta
 
-HORARIOS = ("09:00", "12:00", "15:00", "18:00", "00:00")
+import cofre
+
+COFRE, OBJETO = "docs", "grade.json"
+
+HORARIOS = ("07:00", "12:00", "15:00", "18:00", "00:00", "02:00")
 COMERCIAL = "12:00"
 ESTUDO = "00:00"
+ROTATIVOS = ("07:00", "15:00", "18:00", "02:00")
+ROTATIVAS = len(ROTATIVOS)
 POSTS_POR_DIA = len(HORARIOS)
-ROTATIVAS = 3
+
+_MAPA: dict[str, str] | None = None
 
 
 def _agora() -> datetime:
@@ -35,12 +42,66 @@ def _dia(dia: date | None = None) -> date:
     return hoje.date() if isinstance(hoje, datetime) else hoje
 
 
+def _chave(nome: str) -> str:
+    return " ".join((nome or "").split()).lower()
+
+
+def _estudo() -> str:
+    try:
+        import eugenia
+
+        return eugenia.SERIE
+    except Exception:
+        return "eugenia"
+
+
+def serie_do_estudo() -> str:
+    return _estudo()
+
+
+def _mapa() -> dict[str, str]:
+    global _MAPA
+    if _MAPA is None:
+        dados = cofre.ler(COFRE, OBJETO, dict, padrao={})
+        _MAPA = {str(hora): str(nome) for hora, nome in (dados.get("slots") or {}).items()}
+    return _MAPA
+
+
+def _guardar(mapa: dict[str, str]) -> None:
+    global _MAPA
+    _MAPA = dict(mapa)
+    cofre.gravar(COFRE, OBJETO, {"slots": dict(mapa)})
+
+
+def hora_da_serie(serie: str) -> str:
+    """O horário em que a série está de verdade, não o que ela prefere."""
+    alvo = _chave(serie)
+    if not alvo:
+        return ""
+    if alvo == _chave(_estudo()):
+        return ESTUDO
+    if alvo in {"comercial", "intervalo", "comercial 1"}:
+        return COMERCIAL
+    for hora, nome in _mapa().items():
+        if hora in ROTATIVOS and _chave(nome) == alvo:
+            return hora
+    return ""
+
+
 def _no_ar(nome: str) -> bool:
-    """Série que já começou e ainda não terminou a temporada."""
     try:
         import temporada
 
         return bool(temporada.total(nome)) and not temporada.acabou(nome)
+    except Exception:
+        return False
+
+
+def _acabou(nome: str) -> bool:
+    try:
+        import temporada
+
+        return bool(temporada.total(nome)) and bool(temporada.acabou(nome))
     except Exception:
         return False
 
@@ -54,55 +115,77 @@ def _votos() -> dict[str, int]:
         return {}
 
 
-def series_do_dia(dia: date | None = None) -> list[str]:
-    """As três séries que ocupam os horários de tema hoje."""
+def _fila() -> list[str]:
+    """Quem entra primeiro numa vaga: quem está no ar, depois a mais votada.
+
+    Temporada encerrada sai da fila: ela só volta quando `rodizio.assumir` abre
+    uma temporada nova, senão a mesma série retomaria a vaga que acabou de deixar.
+    """
     import series
 
-    try:
-        import eugenia
-
-        estudo = eugenia.SERIE
-    except Exception:
-        estudo = "eugenia"
-    pool = [nome for nome in series.ORDEM if nome != estudo]
+    estudo = _estudo()
+    pool = [nome for nome in series.ORDEM if nome != estudo and not _acabou(nome)]
     votos = _votos()
+    return sorted(pool, key=lambda nome: (0 if _no_ar(nome) else 1, -votos.get(nome, 0), pool.index(nome)))
 
-    def peso(nome: str) -> tuple[int, int]:
-        return (-votos.get(nome, 0), pool.index(nome))
 
-    no_ar = sorted([nome for nome in pool if _no_ar(nome)], key=peso)
-    if len(no_ar) < ROTATIVAS:
-        fora = sorted([nome for nome in pool if nome not in no_ar], key=peso)
-        no_ar += fora[: ROTATIVAS - len(no_ar)]
-    return no_ar[:ROTATIVAS]
+def _preferida(nome: str) -> str:
+    try:
+        import series
+
+        return series.horario_de(nome)
+    except Exception:
+        return ""
+
+
+def atribuir() -> dict[str, str]:
+    """Mapa horário → série: mantém quem está no ar e preenche vaga com a fila.
+
+    Vaga aberta vai primeiro para quem já tem aquele horário como preferido
+    (cinema às 15h, brasil às 7h...) e só depois para a mais votada.
+    """
+    mapa = {hora: nome for hora, nome in _mapa().items() if hora in ROTATIVOS}
+    for hora, nome in list(mapa.items()):
+        if _acabou(nome) or nome == _estudo():
+            mapa.pop(hora)
+    ocupadas = set(mapa.values())
+    livres = [hora for hora in ROTATIVOS if hora not in mapa]
+    fila = [nome for nome in _fila() if nome not in ocupadas]
+    for hora in list(livres):
+        for nome in fila:
+            if _preferida(nome) == hora:
+                mapa[hora] = nome
+                ocupadas.add(nome)
+                livres.remove(hora)
+                break
+    for hora, nome in zip(livres, [n for n in fila if n not in ocupadas]):
+        mapa[hora] = nome
+    if mapa != _mapa():
+        _guardar(mapa)
+    return mapa
+
+
+def series_do_dia(dia: date | None = None) -> list[str]:
+    """As quatro séries de tema, na ordem dos horários."""
+    mapa = atribuir()
+    return [mapa[hora] for hora in ROTATIVOS if hora in mapa]
 
 
 def do_dia(dia: date | None = None) -> list[dict]:
-    """As cinco publicações, na ordem do relógio, com quem ocupa cada horário."""
+    """As seis publicações, na ordem do relógio, com quem ocupa cada horário."""
     import series
 
-    try:
-        import eugenia
-
-        estudo = eugenia.SERIE
-    except Exception:
-        estudo = "eugenia"
-    import posts
-
-    rotativas = series_do_dia(dia)
-    ocupantes = [rotativas[0], "comercial", rotativas[1], rotativas[2], estudo]
+    mapa = atribuir()
+    ocupantes = {hora: mapa.get(hora, "") for hora in ROTATIVOS}
+    ocupantes[COMERCIAL] = "comercial"
+    ocupantes[ESTUDO] = _estudo()
     itens = []
-    for hora, serie in zip(HORARIOS, ocupantes):
-        ficha = series.dados(serie) if serie not in ("comercial",) else {"kicker": "INTERVALO COMERCIAL"}
-        # a série manda no relógio: o horário do arco só decide a ordem do dia.
-        # Montar "cinema" às 09:00 criava um buraco às 09:00 e um post fora de hora.
-        itens.append(
-            {
-                "hora": posts._hora_da_serie(serie) or hora,
-                "serie": serie,
-                "kicker": ficha.get("kicker", ""),
-            }
-        )
+    for hora in HORARIOS:
+        serie = ocupantes.get(hora) or ""
+        if not serie:
+            continue
+        ficha = {"kicker": "INTERVALO COMERCIAL"} if serie == "comercial" else series.dados(serie)
+        itens.append({"hora": hora, "serie": serie, "kicker": ficha.get("kicker", "")})
     return itens
 
 
@@ -114,8 +197,7 @@ def _alvo(dia: date, hora: str) -> datetime:
 def arrumar(dias: int = 7) -> dict:
     """Cada episódio no horário fixo da sua série, um por dia, sem perder nada.
 
-    A série manda no relógio: cinema às 02:00, guerra às 11:00, comercial às 12:00.
-    O que a grade decide é o dia, nunca o horário.
+    A série manda no relógio; o que a grade decide é o dia, nunca o horário.
     """
     import posts
 
@@ -134,7 +216,8 @@ def arrumar(dias: int = 7) -> dict:
         hora = posts._hora_da_serie(serie)
         no_lugar = (
             quando
-            and (not hora or quando[11:16] == hora)
+            and hora
+            and quando[11:16] == hora
             and quando not in usados
             and quando[:10] not in dias_da_serie.get(chave, set())
         )
@@ -175,7 +258,7 @@ def buracos(dias: int = 7) -> list[str]:
 
 
 def confere() -> list[str]:
-    """O que está fora do combinado: mais de cinco posts, horário repetido, série repetida."""
+    """O que está fora do combinado: mais de seis posts, horário repetido, série repetida."""
     itens = do_dia()
     problemas = []
     if len(itens) != POSTS_POR_DIA:

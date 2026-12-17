@@ -4,62 +4,22 @@ O app nunca baixa nem renderiza vídeo — no plano free ele não tem memória p
 Aqui só ficam os pedidos e o resultado, em `docs/cortes.json`.
 """
 
-import json
-import os
 import uuid
 from datetime import timedelta
 
-import httpx
-
+import cofre
 import posts
 
 COFRE, OBJETO = "docs", "cortes.json"
 LIMITE_RESERVA = timedelta(minutes=20)
 
 
-def _chave() -> tuple[str, str]:
-    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
-    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
-    return url, chave
-
-
 def _ler() -> list[dict]:
-    url, chave = _chave()
-    if not (url and chave):
-        return []
-    try:
-        resposta = httpx.get(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
-            headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
-            params={"t": uuid.uuid4().hex},
-            timeout=15,
-        )
-        if resposta.status_code == 200:
-            dados = resposta.json()
-            return dados if isinstance(dados, list) else []
-    except Exception:
-        pass
-    return []
+    return cofre.ler(COFRE, OBJETO, list)
 
 
 def _gravar(itens: list[dict]) -> None:
-    url, chave = _chave()
-    if not (url and chave):
-        return
-    try:
-        httpx.post(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
-            headers={
-                "apikey": chave,
-                "Authorization": f"Bearer {chave}",
-                "Content-Type": "application/json",
-                "x-upsert": "true",
-            },
-            content=json.dumps(itens[-200:]).encode(),
-            timeout=15,
-        )
-    except Exception:
-        pass
+    cofre.gravar(COFRE, OBJETO, itens[-200:])
 
 
 def enfileirar(fonte: str, serie: str, duracao: int = 45, rotulo: str = "", episodio: int = 0) -> dict:

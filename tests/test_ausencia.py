@@ -14,9 +14,16 @@ def arquivo(monkeypatch, tmp_path):
     monkeypatch.setattr(ausencia, "ativa", lambda: True)
     monkeypatch.setattr(ausencia, "ARQUIVO_MEMORIA", str(tmp_path / "angulo.json"))
 
+    import caso
     import tese
 
     monkeypatch.setattr(tese, "ARQUIVO", str(tmp_path / "tese.json"))
+    # o acervo do caso é privado e não vive no git: o teste entrega o documento
+    monkeypatch.setattr(
+        caso,
+        "documentos",
+        lambda: [{"nome": "decisao-2026-05-11.pdf", "data": "2026-05-11", "texto": "x" * 300}],
+    )
     return tmp_path
 
 

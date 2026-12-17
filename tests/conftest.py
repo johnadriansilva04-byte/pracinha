@@ -52,10 +52,13 @@ def modulos_em_temporario(tmp_path, monkeypatch):
     import presenca
     import reunioes
     import temporada
+    import tese
     import votos
 
     monkeypatch.setattr(reunioes, "LOCAL", tmp_path / "reunioes.json")
     monkeypatch.setattr(presenca, "ARQUIVO", tmp_path / "presenca.json")
+    monkeypatch.setattr(tese, "ARQUIVO", str(tmp_path / "tese.json"))
+    monkeypatch.setattr(tese, "ARQUIVO_COMPLETO", str(tmp_path / "tese_completa.json"))
     for modulo in (temporada, votos):
         if hasattr(modulo, "ARQUIVO"):
             monkeypatch.setattr(modulo, "ARQUIVO", tmp_path / f"{modulo.__name__}.json")
@@ -109,3 +112,29 @@ def webhook_assinado(monkeypatch, tmp_path):
         return original(self, request, *args, **kwargs)
 
     monkeypatch.setattr(TestClient, "send", send_assinado)
+
+
+@pytest.fixture(autouse=True)
+def estado_do_app_limpo(tmp_path, monkeypatch):
+    """Comentário visto e geração em curso não vazam de um teste para o outro."""
+    import app as app_module
+    import inspecao
+
+    monkeypatch.setattr(inspecao, "ARQUIVO", tmp_path / "inspecao.jsonl")
+    app_module._seen_comments.clear()
+    app_module._GERANDO.clear()
+    try:
+        import grade
+
+        grade._MAPA = None
+    except Exception:
+        pass
+    yield
+    app_module._seen_comments.clear()
+    app_module._GERANDO.clear()
+    try:
+        import grade
+
+        grade._MAPA = None
+    except Exception:
+        pass

@@ -26,16 +26,15 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 import agenda
 import alerta
 import nuvem
-import banco
 import brio
 import campanha
-import capas
 import conversas
 import contato
 import pagamento
 import autonomia
 import audios
 import arco
+import brain
 import ausencia
 import guarda
 import inspecao
@@ -57,8 +56,10 @@ import reunioes
 import votos
 import palavras
 import posts
+import publicacao
 import questao
 import series
+import grade
 import pesquisa
 import seguranca
 import assunto as assuntos
@@ -563,28 +564,11 @@ def _primeira_vez(chave: str) -> bool:
 
 
 def _eh_video(url: str) -> bool:
-    return url.lower().split("?")[0].endswith((".mp4", ".mov", ".m4v"))
+    return publicacao.eh_video(url)
 
 
 async def _esperar_container(container: str, cabecalhos: dict, segundos: int = 90) -> None:
-    """O Instagram processa a mídia depois de criar o container; publicar cedo demais dá erro."""
-    limite = time.time() + segundos
-    while time.time() < limite:
-        try:
-            consulta = await _http.get(
-                f"{GRAPH_URL}/{container}", headers=cabecalhos, params={"fields": "status_code,status"}, timeout=30
-            )
-            corpo = consulta.json() if consulta.status_code < 300 else {}
-        except Exception:
-            corpo = {}
-        estado = (corpo.get("status_code") or "").upper()
-        if estado == "FINISHED":
-            return
-        if estado in {"ERROR", "EXPIRED"}:
-            detalhe = (corpo.get("status") or consulta.text)[:150]
-            raise RuntimeError(f"o Instagram recusou a mídia do post ({detalhe})")
-        await asyncio.sleep(4)
-    raise RuntimeError(f"o Instagram ainda estava processando a mídia depois de {segundos}s")
+    await publicacao.esperar_container(container, cabecalhos, _http, segundos)
 
 
 _TOKEN_PAGINA = ""
@@ -600,109 +584,12 @@ def _conta_do_instagram() -> str:
 
 
 async def _publicar_carrossel(conta: str, cabecalhos: dict, imagens: list[str], legenda: str) -> str:
-    """Carrossel: cada foto vira container filho, depois o pai junta todas.
-
-    Devolve "" quando o Instagram recusa: aí o post sai com a primeira foto,
-    que é melhor do que o lote inteiro ficar parado na fila.
-    """
-    filhos = []
-    for url in imagens:
-        tentativa = await _http.post(
-            f"{GRAPH_URL}/{conta}/media",
-            headers=cabecalhos,
-            data={"image_url": url, "is_carousel_item": "true"},
-        )
-        corpo = tentativa.json() if tentativa.status_code < 300 else {}
-        if corpo.get("id"):
-            filhos.append(corpo["id"])
-        else:
-            print(f"[instagram] foto do carrossel recusada {tentativa.status_code}: {tentativa.text[:140]}", flush=True)
-    if len(filhos) < 2:
-        return ""
-    pai = await _http.post(
-        f"{GRAPH_URL}/{conta}/media",
-        headers=cabecalhos,
-        data={"media_type": "CAROUSEL", "children": ",".join(filhos), "caption": legenda},
-    )
-    corpo = pai.json() if pai.status_code < 300 else {}
-    if not corpo.get("id"):
-        print(f"[instagram] carrossel recusado {pai.status_code}: {pai.text[:160]}", flush=True)
-        return ""
-    await _esperar_container(corpo["id"], cabecalhos, 180)
-    publicacao = await _http.post(
-        f"{GRAPH_URL}/{conta}/media_publish",
-        headers=cabecalhos,
-        data={"creation_id": corpo["id"]},
-        timeout=180,
-    )
-    if publicacao.status_code >= 300:
-        print(f"[instagram] carrossel não publicou {publicacao.status_code}: {publicacao.text[:160]}", flush=True)
-        return ""
-    publicado = publicacao.json() if publicacao.headers.get("content-type", "").startswith("application/json") else {}
-    return str(publicado.get("id") or corpo["id"])
+    return await publicacao.publicar_carrossel(conta, cabecalhos, imagens, legenda, _http)
 
 
 async def _publicar_post(item: dict) -> str:
-    """Publica um post no feed pelo Graph API. Devolve o id da mídia ou levanta erro."""
-    conta = _conta_do_instagram()
-    token = _access_token()
-    cabecalhos = {"Authorization": f"Bearer {token}"}
-    imagens = [str(url) for url in (item.get("imagens") or []) if url][:10]
-    if len(imagens) > 1:
-        marca = await _publicar_carrossel(
-            conta, cabecalhos, imagens, (item.get("legenda") or "")[:2200]
-        )
-        if marca:
-            return marca
-    if _eh_video(item["imagem"]):
-        simples = {
-            "media_type": "REELS",
-            "video_url": item["imagem"],
-            "caption": item.get("legenda", "")[:2200],
-            "share_to_feed": "true",
-        }
-        completo = dict(simples)
-        audio = audios.config_do_post(item.get("serie") or "")
-        if audio:
-            completo["audio_config"] = json.dumps(audio)
-        try:
-            completo["cover_url"] = item.get("capa") or capas.url(
-                item.get("serie") or "", capas.variante_do_post(item)
-            )
-        except Exception as exc:
-            print(f"[capas] este post sai sem capa: {exc}", flush=True)
-        # a Meta recusa o container inteiro quando capa ou áudio não servem;
-        # o reels simples entra no lugar, e o arquivo não fica parado na fila
-        variantes = [completo, simples] if completo != simples else [simples]
-        variantes.append({**simples, "media_type": "VIDEO"})
-    else:
-        variantes = [{"image_url": item["imagem"], "caption": item.get("legenda", "")[:2200]}]
-
-    corpo: dict = {}
-    criacao = None
-    for dados in variantes:
-        criacao = await _http.post(f"{GRAPH_URL}/{conta}/media", headers=cabecalhos, data=dados)
-        corpo = criacao.json() if criacao.headers.get("content-type", "").startswith("application/json") else {}
-        if criacao.status_code < 300 and corpo.get("id"):
-            break
-        print(
-            f"[instagram] variante {dados.get('media_type') or 'imagem'} recusada "
-            f"{criacao.status_code}: {criacao.text[:160]}",
-            flush=True,
-        )
-    if criacao is None or criacao.status_code >= 300 or not corpo.get("id"):
-        raise RuntimeError(f"criação do container recusada {criacao.status_code}: {criacao.text[:200]}")
-    await _esperar_container(corpo["id"], cabecalhos, 300 if _eh_video(item["imagem"]) else 90)
-    publicacao = await _http.post(
-        f"{GRAPH_URL}/{conta}/media_publish",
-        headers=cabecalhos,
-        data={"creation_id": corpo["id"]},
-        timeout=180,
-    )
-    if publicacao.status_code >= 300:
-        raise RuntimeError(f"publicação recusada {publicacao.status_code}: {publicacao.text[:200]}")
-    publicado = publicacao.json() if publicacao.headers.get("content-type", "").startswith("application/json") else {}
-    return str(publicado.get("id") or corpo["id"])
+    """Publica no Instagram com o cliente e o token deste app."""
+    return await publicacao.publicar_post(item, _http, _conta_do_instagram(), _access_token())
 
 
 def _id_da_pagina() -> str:
@@ -731,33 +618,8 @@ async def _token_da_pagina() -> str:
 
 
 async def _publicar_na_pagina(item: dict) -> str:
-    token = await _token_da_pagina()
-    if _eh_video(item["imagem"]):
-        resposta = await _http.post(
-            f"{GRAPH_URL}/{_id_da_pagina()}/videos",
-            data={
-                "file_url": item["imagem"],
-                "description": (item.get("legenda") or "")[:5000],
-                "access_token": token,
-            },
-        )
-        corpo = resposta.json() if resposta.headers.get("content-type", "").startswith("application/json") else {}
-        if resposta.status_code >= 300 or not corpo.get("id"):
-            raise RuntimeError(f"Página recusou o vídeo {resposta.status_code}: {resposta.text[:200]}")
-        return str(corpo["id"])
-    resposta = await _http.post(
-        f"{GRAPH_URL}/{_id_da_pagina()}/photos",
-        data={
-            "url": item["imagem"],
-            "message": (item.get("legenda") or "")[:5000],
-            "published": "true",
-            "access_token": token,
-        },
-    )
-    corpo = resposta.json() if resposta.headers.get("content-type", "").startswith("application/json") else {}
-    if resposta.status_code >= 300 or not corpo.get("id"):
-        raise RuntimeError(f"Página recusou {resposta.status_code}: {resposta.text[:200]}")
-    return str(corpo["id"])
+    """Publica na Página com o token que o app já resolveu."""
+    return await publicacao.publicar_na_pagina(item, _http, _id_da_pagina(), await _token_da_pagina())
 
 
 async def _avisar_publicado(item: dict, canais: list[str]) -> str:
@@ -1992,6 +1854,10 @@ def _puxar_esteira() -> None:
 async def _tique() -> None:
     """A roda do dia: monta os episódios do horário e publica o que venceu."""
     try:
+        grade.atribuir()
+    except Exception as exc:
+        print(f"[grade] não consegui fechar a grade: {exc}", flush=True)
+    try:
         _puxar_esteira()
     except Exception as exc:
         print(f"[esteira] travou: {exc}", flush=True)
@@ -2119,7 +1985,7 @@ async def _questao_do_dia(serie: str = "questao", hora: str | None = None) -> No
     except Exception as exc:
         print(f"[{serie}] não deu para montar a edição do dia: {exc}", flush=True)
     finally:
-        _GERANDO.discard(serie)
+        _GERANDO.discard(marca)
 
 
 async def _comercial(hora: str) -> None:
@@ -2222,7 +2088,7 @@ async def _temporada(serie: str, quantos: int = 5) -> None:
             dica="Nada foi perdido: dá para pedir de novo no painel.",
         )
     finally:
-        _GERANDO.discard(marca)
+        _GERANDO.discard(serie)
 
 
 async def _reel_do_dia(serie: str = "questao") -> None:

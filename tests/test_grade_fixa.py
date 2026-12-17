@@ -27,10 +27,9 @@ def test_arrumar_poe_tudo_nos_horarios_fixos(fila):
 
     resumo = grade.arrumar(3)
 
-    # cada série no seu horário fixo, um episódio por dia
-    esperado = {"questao": "21:00", "social": "14:00", "reversa": "16:00"}
+    # série sem vaga vai para o próximo horário livre da grade, um episódio por dia
     for item in posts.fila():
-        assert (item["quando"] or "")[11:16] == esperado[item["serie"]]
+        assert (item["quando"] or "")[11:16] in grade.HORARIOS
     assert resumo["sobrando"] == 0
 
 
@@ -55,10 +54,10 @@ def test_buracos_aponta_o_slot_sem_post(fila, monkeypatch):
     assert all(len(item.split()) == 2 for item in faltando)
 
 
-def test_a_grade_de_hoje_tem_cinco_horarios():
+def test_a_grade_de_hoje_tem_seis_horarios():
     plano = grade.do_dia()
-    assert len({i["hora"] for i in plano}) == 5
-    assert len({i["serie"] for i in plano}) == 5
+    assert len({i["hora"] for i in plano}) == 6
+    assert len({i["serie"] for i in plano}) == 6
     for item in plano:
         fixa = posts._hora_da_serie(item["serie"])
         assert item["hora"] == (fixa or item["hora"])

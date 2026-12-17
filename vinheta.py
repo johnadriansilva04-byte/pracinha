@@ -211,7 +211,7 @@ def aplicar(conteudo: Path, serie: str, destino: Path, titulo: str = "") -> Path
                 "[s][c]concat=n=2:v=0:a=1[a]",
                 "-map", "[v]", "-map", "[a]",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
-                "-c:a", "aac", "-b:a", "128k", "-shortest", str(destino),
+                "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", str(destino),
             ]
         )
     else:
@@ -224,7 +224,7 @@ def aplicar(conteudo: Path, serie: str, destino: Path, titulo: str = "") -> Path
                 f"[1:v]scale={LARGURA}:{ALTURA}:force_original_aspect_ratio=decrease,"
                 f"pad={LARGURA}:{ALTURA}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={FPS}[v1];"
                 "[v0][v1]concat=n=2:v=1:a=0[v]",
-                "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", str(destino),
+                "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-movflags", "+faststart", str(destino),
             ]
         )
     return destino

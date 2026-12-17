@@ -398,11 +398,11 @@ def _gravar_cenas(
                     "-i", str(mudo), "-i", str(audio),
                     "-filter_complex", "[1:a]apad[a]",
                     "-map", "0:v", "-map", "[a]",
-                    "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", str(destino),
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", str(destino),
                 ]
             )
         else:
-            _rodar(["-i", str(mudo), "-c", "copy", str(destino)])
+            _rodar(["-i", str(mudo), "-c", "copy", "-movflags", "+faststart", str(destino)])
     if vinheta_serie:
         com_vinheta = destino.with_name(destino.stem + "-vinheta.mp4")
         vinheta.aplicar(destino, vinheta_serie, com_vinheta)

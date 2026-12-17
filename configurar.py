@@ -1,6 +1,6 @@
 """Validates the Instagram token and subscribes the webhook, via API.
 
-Usage: python3 setup.py <public-base-url>
+Usage: python3 configurar.py <public-base-url>
 """
 
 import json
@@ -24,7 +24,7 @@ def read_token() -> str:
 
 def main() -> None:
     if len(sys.argv) < 2:
-        sys.exit("uso: python3 setup.py https://seu-dominio")
+        sys.exit("uso: python3 configurar.py https://seu-dominio")
 
     base = sys.argv[1].rstrip("/")
     app_id = os.environ["APP_ID"]

@@ -46,13 +46,13 @@ def test_temporada_enche_a_fila_um_episodio_por_dia(limpo, monkeypatch):
 
     monkeypatch.setattr(temporada, "planejar", falso_planejar)
     monkeypatch.setattr(posts, "_agora", lambda: datetime(2026, 12, 16, 9, 0, tzinfo=posts.FUSO))
-    feitos = asyncio.run(questao.gerar_temporada("social", 5))
+    feitos = asyncio.run(questao.gerar_temporada("social", 5, hora="07:00"))
 
     assert [e["ep"] for e in feitos] == [1, 2, 3, 4, 5]
     dias = [e["post"]["quando"][:10] for e in feitos]
     assert len(set(dias)) == 5
     assert dias == sorted(dias)
-    assert all(e["post"]["quando"].endswith("14:00:00-03:00") for e in feitos)
+    assert all(e["post"]["quando"].endswith("07:00:00-03:00") for e in feitos)
     assert all(e["post"]["serie"] == "social" for e in feitos)
     assert all("Episódio" in e["pergunta"] for e in feitos)
 
@@ -101,7 +101,7 @@ def test_quando_da_serie_pula_dias_ocupados(limpo, monkeypatch):
     posts.agendar("https://x.test/ocupado.png", "x", ocupado, serie="social")
     seguinte = questao.quando_da_serie("social", 1)
     assert seguinte != ocupado
-    assert seguinte.endswith("14:00:00-03:00")
+    assert seguinte[11:16] in posts.horarios()
 
 
 def test_cinema_tem_hora_propria_e_video():
@@ -111,3 +111,21 @@ def test_cinema_tem_hora_propria_e_video():
     assert series.dados("cinema")["video"] is True
     assert series.bordao("cinema") == "Imagem antiga é prova, não saudade."
     assert "cinema" in series.ORDEM
+
+
+def test_temporada_que_falha_libera_a_serie(monkeypatch):
+    import app as app_module
+
+    async def quebra(serie, quantos):
+        raise RuntimeError("modelo fora do ar")
+
+    async def aviso(*a, **k):
+        return None
+
+    monkeypatch.setattr(app_module.questao, "gerar_temporada", quebra)
+    monkeypatch.setattr(app_module, "avisar_falha", aviso)
+    app_module._GERANDO.discard("social")
+
+    asyncio.run(app_module._temporada("social", 2))
+
+    assert "social" not in app_module._GERANDO

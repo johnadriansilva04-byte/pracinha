@@ -1,7 +1,7 @@
 """Intervalo comercial: horário fixo que o público já sabe que é oferta.
 
-Três pausas por dia, entre as sessões. Cada uma vende uma coisa só, com o link
-pronto, para o afiliado cair direto no checkout.
+Uma pausa por dia, entre as sessões. Vende uma coisa só, com o link pronto,
+para o afiliado cair direto no checkout.
 """
 
 import os
@@ -11,11 +11,10 @@ import campanha
 import metodo
 import posts
 import questao
-import series
 import vendas
 import vitrine
 
-HORARIOS = ("12:00",)  # uma pausa por dia: a grade tem cinco publicações no total
+HORARIOS = ("12:00",)  # uma pausa por dia: a grade tem seis publicações no total
 KICKER = "INTERVALO COMERCIAL"
 
 SOBERANIA = (

@@ -27,7 +27,7 @@ import httpx
 SERIE = "eugenia"
 KICKER = "O ESTUDO DE CASO DA EUGENIA"
 PALAVRA = "EUGENIA"
-HORARIO = "00:00"  # fecha o dia: fica no ar até a abertura das 9
+HORARIO = "00:00"  # fecha o dia: fica no ar até a abertura das 7
 HORARIOS_DE_AUSENCIA = ("07:00", "10:00", "13:00", "16:00", "19:00")
 ARQUIVO = Path(os.environ.get("EUGENIA_ESTADO") or "eugenia.json")
 COFRE, OBJETO = "docs", "eugenia.json"  # o disco do Render é temporário: a memória mora no Supabase

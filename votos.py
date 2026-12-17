@@ -4,12 +4,9 @@ Cada comentário que cita o nome de uma série conta um voto. O placar decide
 qual série ganha espaço extra na programação.
 """
 
-import json
-import os
 import unicodedata
-import uuid
 
-import httpx
+import cofre
 
 COFRE, OBJETO = "docs", "votos.json"
 
@@ -35,51 +32,14 @@ def serie_do_comentario(texto: str) -> str | None:
     return achados[0] if len(achados) == 1 else None
 
 
-def _chave() -> tuple[str, str]:
-    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
-    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
-    return url, chave
-
-
 def _ler() -> dict:
-    url, chave = _chave()
-    if not (url and chave):
-        return dict(_MEMORIA)
-    try:
-        resposta = httpx.get(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
-            headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
-            params={"t": uuid.uuid4().hex},
-            timeout=15,
-        )
-        if resposta.status_code == 200:
-            dados = resposta.json()
-            return dados if isinstance(dados, dict) else {}
-    except Exception:
-        pass
-    return {}
+    return cofre.ler(COFRE, OBJETO, dict, padrao=dict(_MEMORIA))
 
 
 def _gravar(dados: dict) -> None:
     _MEMORIA.clear()
     _MEMORIA.update(dados)
-    url, chave = _chave()
-    if not (url and chave):
-        return
-    try:
-        httpx.post(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
-            headers={
-                "apikey": chave,
-                "Authorization": f"Bearer {chave}",
-                "Content-Type": "application/json",
-                "x-upsert": "true",
-            },
-            content=json.dumps(dados).encode(),
-            timeout=15,
-        )
-    except Exception:
-        pass
+    cofre.gravar(COFRE, OBJETO, dados)
 
 
 _MEMORIA: dict = {}

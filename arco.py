@@ -1,7 +1,6 @@
-"""O arco do dia: onze slots que contam uma história só e fecham no funil.
+"""O arco do dia: seis slots que contam uma história só e fecham no funil.
 
-Sete da manhã abre o fio, cada horário continua o anterior, e o último horário
-vende. A área de estudo do dia entra no meio do texto, sem virar aula: segunda é
+Sete da manhã abre o fio, cada horário continua o anterior, e a madrugada fecha. A área de estudo do dia entra no meio do texto, sem virar aula: segunda é
 matemática, terça filosofia, quarta história, quinta direito, sexta ciência,
 sábado arte, domingo música.
 """
@@ -13,15 +12,16 @@ FUSO = ZoneInfo("America/Sao_Paulo")
 # O fio do dia só fecha de madrugada: 00:00 e 02:00 ainda são o dia que começou às 7h.
 CORTE = 3
 
-# Cinco publicações por dia: o Instagram não aguenta mais que isso sem perder alcance.
+# Seis publicações por dia: o Instagram não aguenta mais que isso sem perder alcance.
 # A grade vive em grade.py; aqui ficam os papéis de cada horário no fio do dia.
-HORARIOS = ("09:00", "12:00", "15:00", "18:00", "00:00")
+HORARIOS = ("07:00", "12:00", "15:00", "18:00", "00:00", "02:00")
 
 PAPEIS = (
     ("a abertura", "abre o fio do dia com o fato mais duro da manhã; quem lê aqui precisa querer saber o resto"),
     ("o intervalo", "vende uma coisa só, com o preço e o link prontos, no meio do dia"),
     ("o caso", "desce do geral para o caso concreto, com nome de documento e data"),
     ("o erro", "aponta o erro de cronologia ou de rito, com a data que não fecha"),
+    ("o estudo", "mostra o documento que sustenta o fio do dia, com nome e data"),
     ("o fecho", "reúne o que passou na grade do dia e liga tudo ao estudo de caso"),
 )
 
@@ -96,7 +96,7 @@ def area_do_dia(dia: date | None = None) -> tuple[str, tuple[str, ...]]:
 
 
 def plano(dia: date | None = None) -> list[dict]:
-    """Os onze slots do dia, com papel, área e se fecham o funil."""
+    """Os seis slots do dia, com papel, área e se fecham o funil."""
     nome_area, movimentos = area_do_dia(dia)
     itens = []
     for indice, (hora, (papel, objetivo)) in enumerate(zip(HORARIOS, PAPEIS), start=1):
@@ -126,10 +126,10 @@ def na_janela(hora: str, agora: datetime | None = None, minutos: int = 30) -> bo
 
 
 def slots(dia: date | None = None) -> list[dict]:
-    """As cinco publicações do dia, na ordem do relógio.
+    """As seis publicações do dia, na ordem do relógio.
 
-    Três horários são das séries de tema (rodízio por voto), um é o comercial e
-    o último é o Estudo de Caso da Eugenia, que fecha o dia ligando tudo.
+    Quatro horários são das séries de tema (a vaga é da votação), um é o comercial
+    e o outro é o Estudo de Caso da Eugenia, que fecha o dia ligando tudo.
     """
     import grade
 

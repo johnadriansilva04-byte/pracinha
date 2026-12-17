@@ -210,6 +210,7 @@ def _legendas_das_marcas(marcas: list[dict], atraso: float = 0.0) -> str:
         atual.append(marca)
     if atual:
         blocos.append(atual)
+    _sem_orfas(blocos)
 
     linhas = _cabecalho_ass()
     for posicao, bloco in enumerate(blocos):
@@ -223,14 +224,29 @@ def _legendas_das_marcas(marcas: list[dict], atraso: float = 0.0) -> str:
         partes, na_primeira = [], True
         quebra = _ponto_de_quebra(bloco)
         for indice, marca in enumerate(bloco):
-            termino = float(bloco[indice + 1]["inicio"]) if indice + 1 < len(bloco) else fim
-            passo = max(1, int(round((termino - float(marca["inicio"]) - atraso) * 100)))
+            comeco = float(marca["inicio"]) + atraso
+            termino = float(bloco[indice + 1]["inicio"]) + atraso if indice + 1 < len(bloco) else fim
+            passo = max(1, int(round((termino - comeco) * 100)))
             partes.append(f"{{\\k{passo}}}{marca['palavra']}")
             if na_primeira and indice + 1 == quebra and len(bloco) > 3:
                 partes.append("\\N")
                 na_primeira = False
         linhas.append(f"Dialogue: 0,{_marca(inicio)},{_marca(fim)},Pracinha,,0,0,0,," + " ".join(partes))
     return "\n".join(linhas) + "\n"
+
+
+def _sem_orfas(blocos: list[list[dict]]) -> None:
+    """Bloco de uma ou duas palavras pisca sozinho na tela: puxa palavra do anterior.
+
+    Só dentro da mesma frase: atravessar o ponto trocaria a página de uma fala
+    que já terminou.
+    """
+    for indice in range(len(blocos) - 1):
+        anterior, seguinte = blocos[indice], blocos[indice + 1]
+        if anterior[-1]["palavra"][-1:] in ".!?":
+            continue
+        while len(seguinte) < 3 and len(anterior) > 4:
+            seguinte.insert(0, anterior.pop())
 
 
 def _ponto_de_quebra(bloco: list[dict]) -> int:
@@ -284,9 +300,13 @@ def queimar_legendas(
     if not ass:
         return video
     arquivo.write_text(ass, encoding="utf-8")
+    # o ffmpeg do servidor pode não ter fonte instalada: as DejaVu do repositório
+    # entram pelo fontsdir e a legenda sai igual à do teste
+    fontes = Path(__file__).with_name("assets") / "fontes"
+    filtro = f"ass={arquivo}" + (f":fontsdir={fontes}" if fontes.is_dir() else "")
     _rodar(
         [
-            "-i", str(video), "-vf", f"ass={arquivo}",
+            "-i", str(video), "-vf", filtro,
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
             "-c:a", "copy", str(destino),
         ]
@@ -301,7 +321,9 @@ def roteiro(
     if dossie:
         import roteirista
 
-        pronto = roteirista.escrever(dossie, serie=str((filme or {}).get("serie") or ""), segundos=segundos)
+        pronto = roteirista.escrever(
+            dossie, serie=str(dossie.get("serie") or (filme or {}).get("serie") or ""), segundos=segundos
+        )
         if pronto.get("fala"):
             if not pronto.get("pronto"):
                 print(
@@ -462,7 +484,7 @@ def misturar(video: Path, voz: Path, destino: Path) -> Path:
     justamente o fecho, que é onde está a palavra da série.
     """
     d_video, d_voz = duracao(video), duracao(voz)
-    # fala curta: estica até 0,75 e, se ainda faltar, o vídeo acaba junto com ela.
+    # fala curta: estica até 8% e, se ainda faltar, o vídeo acaba junto com ela.
     # O fim mudo era o defeito mais reclamado: a voz morria e a imagem continuava.
     if d_voz and d_video and d_voz < d_video - 0.6:
         alvo = max(0.92, d_voz / d_video)

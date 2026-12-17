@@ -6,13 +6,11 @@ fonte der razão ao outro, ele diz isso na cara. Confronto com documento, não c
 ofensa.
 """
 
-import json
-import os
 import re
 import time
 import uuid
 
-import httpx
+import cofre
 
 COFRE, OBJETO = "docs", "desafios.json"
 _MEMORIA: dict = {}
@@ -29,52 +27,20 @@ CONTESTA = re.compile(
 )
 
 
-def _chave() -> tuple[str, str]:
-    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
-    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
-    return url, chave
 
 
 def _ler() -> dict:
-    url, chave = _chave()
-    if not url:
-        return dict(_MEMORIA)
-    try:
-        resposta = httpx.get(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
-            headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
-            params={"t": uuid.uuid4().hex},
-            timeout=15,
-        )
-        if resposta.status_code == 200:
-            dados = resposta.json()
-            if isinstance(dados, dict):
-                return dados
-    except Exception:
-        pass
-    return dict(_MEMORIA)
+    return cofre.ler(COFRE, OBJETO, dict, padrao=dict(_MEMORIA))
+
+
 
 
 def _gravar(dados: dict) -> None:
     _MEMORIA.clear()
     _MEMORIA.update(dados)
-    url, chave = _chave()
-    if not url:
-        return
-    try:
-        httpx.post(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
-            headers={
-                "apikey": chave,
-                "Authorization": f"Bearer {chave}",
-                "Content-Type": "application/json",
-                "x-upsert": "true",
-            },
-            content=json.dumps(dados, ensure_ascii=False).encode(),
-            timeout=15,
-        )
-    except Exception:
-        pass
+    cofre.gravar(COFRE, OBJETO, dados)
+
+
 
 
 def pediu_citacao(texto: str) -> bool:

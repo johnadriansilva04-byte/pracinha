@@ -26,8 +26,8 @@ São dois serviços no Render, um projeto no Supabase e dois aplicativos na Meta
 
 ## Passo 2 — Render, serviço do bot
 
-Serviço web, runtime Docker, a partir deste repositório. O `Dockerfile` já traz
-ffmpeg, fontes e as dependências.
+Serviço web, runtime Docker, a partir deste repositório. O `Dockerfile` já traz as
+dependências e as fontes; o ffmpeg do motor vem no `Dockerfile.cortes`.
 
 Variáveis obrigatórias:
 
@@ -51,7 +51,9 @@ Resultado esperado: `GET /healthz` responde 200 e o painel abre em `/painel`.
 
 ## Passo 3 — Render, serviço do motor de vídeo
 
-Segundo serviço web, mesmo repositório, comando de início:
+Segundo serviço web, mesmo repositório, runtime Docker com
+`dockerfilePath: ./Dockerfile.cortes` (é ele que instala o ffmpeg). O comando de
+início do container é:
 
 ```
 uvicorn worker_cortes:app --host 0.0.0.0 --port $PORT

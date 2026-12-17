@@ -1,27 +1,13 @@
 """Rodízio dos horários: cada hora tem a sua série até a temporada acabar.
 
-Quando os episódios de uma série terminam, o mesmo horário recebe a próxima da
-fila e o público não vê buraco na grade.
+Quando os episódios de uma série terminam, a vaga do horário vai para a mais
+votada da fila e o público não vê buraco na grade.
 """
 
-import series
+import grade
 import temporada
 
-# A fila de cada horário nasce da ordem das séries: a dona do horário primeiro,
-# depois as outras na ordem, para que temporada acabada não deixe buraco na grade.
-FILA = {}
-for _nome in series.ORDEM:
-    _hora = series.horario_de(_nome)
-    if not _hora:
-        continue
-    _i = list(series.ORDEM).index(_nome)
-    FILA[_hora] = [_nome] + list(series.ORDEM)[_i + 1 :] + list(series.ORDEM)[:_i]
-
 TEMPORADAS = {"cinema": 5, "brasil": 5, "guerra": 15}
-
-
-def _no_ar(nome: str) -> bool:
-    return bool(temporada.total(nome)) and not temporada.acabou(nome)
 
 
 def _disponivel(nome: str) -> bool:
@@ -30,22 +16,23 @@ def _disponivel(nome: str) -> bool:
 
 
 def da_vez(horario: str) -> str | None:
-    """Série que ocupa o horário agora: a primeira que está no ar."""
-    for nome in FILA.get(horario, []):
-        if _no_ar(nome):
-            return nome
-    return None
+    """Série que ocupa o horário agora."""
+    if horario == grade.COMERCIAL:
+        return "comercial"
+    if horario == grade.ESTUDO:
+        return grade.serie_do_estudo()
+    return grade.atribuir().get(horario)
 
 
 def proxima(serie: str) -> str | None:
-    horario = series.dados(serie)["horario"]
-    fila = FILA.get(horario, [])
-    if serie not in fila:
+    """Quem já assumiu a vaga de quem saiu: a grade preenche a vaga pela votação."""
+    import series
+
+    hora = grade.hora_da_serie(serie) or series.horario_de(serie)
+    if not hora or hora not in grade.ROTATIVOS:
         return None
-    for candidata in fila[fila.index(serie) + 1 :]:
-        if _disponivel(candidata):
-            return candidata
-    return None
+    nome = grade.atribuir().get(hora)
+    return nome if nome and nome != serie else None
 
 
 def assumir(serie: str) -> str | None:

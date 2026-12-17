@@ -235,7 +235,8 @@ def test_nome_da_serie_pode_ficar_vazio(monkeypatch):
 
 def test_fila_vazia_avisa(monkeypatch):
     monkeypatch.setattr(zap, "entradas", lambda: [])
-    assert "vazia" in zap.resumo_fila().lower()
+    monkeypatch.setattr(zap, "_fila_do_motor", lambda: (0, 0))
+    assert "nenhum vídeo na fila" in zap.resumo_fila().lower()
 
 
 def test_promessa_antiga_nao_se_repete_no_mesmo_horario(monkeypatch):

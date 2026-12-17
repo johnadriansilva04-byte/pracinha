@@ -5,11 +5,9 @@ Duas origens: `presente` é a filmagem do doutor (rua, movimento, o hoje) e
 A-001 — para nunca se perder no meio do caminho.
 """
 
-import json
 import os
-import uuid
 
-import httpx
+import cofre
 
 COFRE, OBJETO = "docs", "inventario.json"
 
@@ -17,49 +15,12 @@ PREFIXOS = {"presente": "P", "arquivo": "A"}
 SITUACOES = ("recebido", "cortado", "na_fila", "publicado")
 
 
-def _chave() -> tuple[str, str]:
-    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
-    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
-    return url, chave
-
-
 def _ler() -> list[dict]:
-    url, chave = _chave()
-    if not (url and chave):
-        return []
-    try:
-        resposta = httpx.get(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
-            headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
-            params={"t": uuid.uuid4().hex},
-            timeout=15,
-        )
-        if resposta.status_code == 200:
-            dados = resposta.json()
-            return dados if isinstance(dados, list) else []
-    except Exception:
-        pass
-    return []
+    return cofre.ler(COFRE, OBJETO, list)
 
 
 def _gravar(itens: list[dict]) -> None:
-    url, chave = _chave()
-    if not (url and chave):
-        return
-    try:
-        httpx.post(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
-            headers={
-                "apikey": chave,
-                "Authorization": f"Bearer {chave}",
-                "Content-Type": "application/json",
-                "x-upsert": "true",
-            },
-            content=json.dumps(itens[-2000:]).encode(),
-            timeout=20,
-        )
-    except Exception:
-        pass
+    cofre.gravar(COFRE, OBJETO, itens)
 
 
 def _proximo_numero(itens: list[dict], tipo: str) -> str:

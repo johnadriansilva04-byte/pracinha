@@ -150,7 +150,7 @@ def test_intervalo_comercial_tem_horario_fixo_e_link(monkeypatch, tmp_path):
 
 
 def test_grade_anuncia_o_comercial():
-    assert "Comercial fixo às 08h" in series.resposta_horarios()
+    assert "Comercial fixo ao meio-dia" in series.resposta_horarios()
 
 
 def test_artigos_do_autor_sao_a_fonte_primaria(monkeypatch):
@@ -174,7 +174,7 @@ def test_artigos_do_autor_sao_a_fonte_primaria(monkeypatch):
     assert contexto.startswith("OBRA DO AUTOR")
 
 
-def test_metodo_tem_onze_comandos_em_botoes():
+def test_metodo_tem_onze_secoes_em_botoes():
     import metodo
 
     assert metodo.total() == 11
@@ -183,7 +183,7 @@ def test_metodo_tem_onze_comandos_em_botoes():
         assert len(botoes) <= 3
         assert all(len(titulo) <= 20 for titulo, _ in botoes)
     texto, botoes = metodo.resposta(4)
-    assert "Comando 4" in texto
+    assert "Seção 4" in texto
     assert len(botoes) <= 3
 
 

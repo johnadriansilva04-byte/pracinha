@@ -257,16 +257,34 @@ def na_fila() -> list[dict]:
     return [item for item in entradas() if item.get("situacao") == "na fila"]
 
 
+def _fila_do_motor() -> tuple[int, int]:
+    """Pedidos no motor de vídeo: quantos esperam corte e quantos já estão prontos."""
+    try:
+        import cortes
+
+        return len(cortes.pendentes()), len(cortes.prontos())
+    except Exception:
+        return 0, 0
+
+
 def resumo_fila() -> str:
+    """A fila do dono e a do motor: vazia de verdade é quando as duas estão zeradas."""
     fila = na_fila()
-    if not fila:
-        return "A fila de corte está vazia."
-    linhas = [f"{len(fila)} vídeo(s) na fila:", ""]
-    for item in fila[-5:]:
-        linhas.append(
-            f"· {item.get('serie', '?')} — {item.get('roteiro', '?')} "
-            f"({int(item.get('tamanho') or 0) // 1024} KB)"
-        )
+    pedidos, prontos = _fila_do_motor()
+    if not fila and not pedidos and not prontos:
+        return "Nenhum vídeo na fila: nem seu, nem do motor."
+    linhas = []
+    if fila:
+        linhas += [f"{len(fila)} vídeo(s) na fila:", ""]
+        for item in fila[-5:]:
+            linhas.append(
+                f"· {item.get('serie', '?')} — {item.get('roteiro', '?')} "
+                f"({int(item.get('tamanho') or 0) // 1024} KB)"
+            )
+    else:
+        linhas.append("Nenhum vídeo seu na fila.")
+    if pedidos or prontos:
+        linhas += ["", f"Motor de corte: {pedidos} pedido(s) na fila, {prontos} pronto(s) para publicar."]
     linhas += ["", "Escreve menu para voltar."]
     return "\n".join(linhas)
 
@@ -365,7 +383,8 @@ def status_do_robo() -> str:
     except Exception as exc:
         linhas.append(f"Fila de posts: erro ({exc})")
     try:
-        linhas.append(f"Vídeos esperando corte: {len(na_fila())}")
+        pedidos, _prontos = _fila_do_motor()
+        linhas.append(f"Vídeos esperando corte: {len(na_fila()) + pedidos}")
     except Exception:
         pass
     return "\n".join(linhas)
@@ -731,6 +750,16 @@ def _legenda_pronta(numero: str, dados: dict, com_botoes: bool) -> str:
     import roteiros
 
     serie = str(dados.get("serie") or "")
+    if serie == "comercial":
+        import comercial
+
+        peca = comercial.peca_do_dia(len(posts.publicados()))
+        legenda = comercial.legenda(peca).strip()
+        guardar_passo(numero, "quando_foto", {**dados, "legenda": legenda})
+        return (
+            f"Legenda do intervalo: {legenda}\n\n"
+            + _pergunta("Publicar agora ou entrar na grade?", ("agora", "na grade"), com_botoes)
+        )
     item = roteiros.sortear(serie)
     legenda = str((item or {}).get("fala") or "").strip()
     if not legenda:

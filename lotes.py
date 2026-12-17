@@ -5,59 +5,20 @@ série que está no ar termina, o próximo lote fechado daquela série assume e 
 episódios entram na fila, um por dia. Nada publica fora de hora.
 """
 
-import json
-import os
 import uuid
 
-import httpx
+import cofre
 
 COFRE, OBJETO = "docs", "lotes.json"
 ESTADOS = ("montando", "fechada", "no_ar", "encerrada")
 
 
-def _chave() -> tuple[str, str]:
-    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
-    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
-    return url, chave
-
-
 def _ler() -> list[dict]:
-    url, chave = _chave()
-    if not (url and chave):
-        return []
-    try:
-        resposta = httpx.get(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
-            headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
-            params={"t": uuid.uuid4().hex},
-            timeout=15,
-        )
-        if resposta.status_code == 200:
-            dados = resposta.json()
-            return dados if isinstance(dados, list) else []
-    except Exception:
-        pass
-    return []
+    return cofre.ler(COFRE, OBJETO, list)
 
 
 def _gravar(itens: list[dict]) -> None:
-    url, chave = _chave()
-    if not (url and chave):
-        return
-    try:
-        httpx.post(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
-            headers={
-                "apikey": chave,
-                "Authorization": f"Bearer {chave}",
-                "Content-Type": "application/json",
-                "x-upsert": "true",
-            },
-            content=json.dumps(itens[-500:]).encode(),
-            timeout=20,
-        )
-    except Exception:
-        pass
+    cofre.gravar(COFRE, OBJETO, itens[-500:], timeout=20)
 
 
 def _agora() -> str:

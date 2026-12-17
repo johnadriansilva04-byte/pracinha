@@ -5,13 +5,13 @@ from datetime import date
 import arco
 
 
-def test_cinco_horarios_por_dia():
+def test_seis_horarios_por_dia():
     itens = arco.plano()
-    assert len(itens) == 5
-    assert [i["hora"] for i in itens] == ["09:00", "12:00", "15:00", "18:00", "00:00"]
+    assert len(itens) == 6
+    assert [i["hora"] for i in itens] == ["07:00", "12:00", "15:00", "18:00", "00:00", "02:00"]
 
 
-def test_abre_as_nove_e_fecha_no_fecho():
+def test_abre_as_sete_e_fecha_no_fecho():
     itens = arco.plano()
     assert itens[0]["papel"] == "a abertura"
     assert itens[-1]["papel"] == "o fecho"
@@ -28,18 +28,18 @@ def test_uma_area_por_dia_e_rotacao_semanal():
 
 def test_contexto_retoma_o_fio_do_slot_anterior():
     texto = arco.contexto("15:00")
-    assert "peça 3 de 5" in texto
+    assert "peça 3 de 6" in texto
     assert "continua a peça das 12:00" in texto
     # a área roda com o dia da semana: cobra a de hoje, não três nomes fixos
     assert arco.area_do_dia()[0] in texto
 
 
 def test_abertura_nao_retoma_nada():
-    assert "nada de retomar" in arco.contexto("09:00")
+    assert "nada de retomar" in arco.contexto("07:00")
 
 
 def test_fecho_so_aparece_no_ultimo_horario():
-    assert "Fecha o dia chamando para o manual" in arco.contexto("00:00")
+    assert "Fecha o dia chamando para o manual" in arco.contexto("02:00")
     assert "Fecha o dia chamando para o manual" not in arco.contexto("18:00")
 
 
@@ -47,9 +47,9 @@ def test_confere_nao_acha_problema():
     assert arco.confere() == []
 
 
-def test_slots_dao_cinco_publicacoes_com_serie_por_horario():
+def test_slots_dao_seis_publicacoes_com_serie_por_horario():
     itens = arco.slots()
-    assert len(itens) == 5
+    assert len(itens) == 6
     assert len({i["hora"] for i in itens}) == len(itens)
     assert all(i["serie"] for i in itens)
 

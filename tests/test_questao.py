@@ -92,7 +92,7 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
 
     async def falso_agendar(quando=None, com_video=False, serie="questao", hora=None):
         chamadas.append((quando, com_video))
-        memoria[f"ultimo_dia:{serie}:{hora or '12:00'}"] = posts._agora().date().isoformat()
+        memoria[f"ultimo_dia:{serie}:{hora or ''}"] = posts._agora().date().isoformat()
         return {"pergunta": "vale?", "post": {"id": "x"}}
 
     monkeypatch.setattr(questao, "gerar_e_agendar", falso_agendar)
@@ -153,12 +153,12 @@ def test_series_tem_horario_e_formato_proprios():
 
     assert [series.SERIES[n]["horario"] for n in series.ORDEM] == [
         "15:00",
-        "09:00",
+        "07:00",
         "18:00",
-        "21:00",
-        "14:00",
-        "16:00",
-        "19:00",
+        "",
+        "",
+        "",
+        "02:00",
         "00:00",
     ]
     assert series.SERIES["reversa"]["video"] is True
@@ -187,11 +187,11 @@ def test_gerar_e_agendar_guarda_a_serie_e_usa_o_horario_dela(monkeypatch, fila_l
     monkeypatch.setattr(questao, "_memoria", lambda: {})
     monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: None)
     monkeypatch.setattr(posts, "_agora", lambda: datetime(2026, 12, 16, 9, 0, tzinfo=posts.FUSO))
-    pronto = asyncio.run(questao.gerar_e_agendar(serie="social"))
+    pronto = asyncio.run(questao.gerar_e_agendar(serie="brasil"))
 
-    assert pronto["post"]["serie"] == "social"
-    assert pronto["post"]["quando"].endswith("14:00:00-03:00")
-    assert series.SERIES["social"]["horario"] in pronto["post"]["quando"]
+    assert pronto["post"]["serie"] == "brasil"
+    assert pronto["post"]["quando"].endswith("07:00:00-03:00")
+    assert series.SERIES["brasil"]["horario"] in pronto["post"]["quando"]
 
 
 def test_cada_serie_usa_um_estilo_diferente_no_mesmo_dia(monkeypatch):
@@ -332,6 +332,7 @@ def test_orientacao_do_dono_fica_guardada(client):
 
 
 def test_horario_recebe_a_proxima_serie_quando_a_temporada_acaba(monkeypatch):
+    import grade
     import rodizio
     import temporada
 
@@ -344,12 +345,15 @@ def test_horario_recebe_a_proxima_serie_quando_a_temporada_acaba(monkeypatch):
     monkeypatch.setattr(temporada, "definir_total", lambda serie, quantos: registros.append((serie, quantos)))
 
     assert rodizio.da_vez("03:00") is None  # horário sem série na grade
-    assert rodizio.proxima("cinema") == "brasil"
-    assert rodizio.assumir("cinema") == "brasil"
-    assert registros == [("brasil", 5)]
+    nova = rodizio.proxima("cinema")
+    assert nova and nova != "cinema"
+    assert grade.hora_da_serie(nova) == "15:00"  # a vaga do cinema foi preenchida
+    assert rodizio.assumir("cinema") == nova
+    assert registros == [(nova, 5)]
 
 
 def test_sem_fila_a_serie_volta_com_temporada_nova(monkeypatch):
+    import grade
     import rodizio
     import series
     import temporada
@@ -361,7 +365,6 @@ def test_sem_fila_a_serie_volta_com_temporada_nova(monkeypatch):
     monkeypatch.setattr(temporada, "definir_total", lambda serie, quantos: registros.append((serie, quantos)))
 
     # sem ninguém na fila daquele horário, a própria série volta com temporada nova
-    monkeypatch.setitem(rodizio.FILA, series.dados("reversa")["horario"], ["reversa"])
     assert rodizio.assumir("reversa") == "reversa"
     assert registros == [("reversa", 10)]
 

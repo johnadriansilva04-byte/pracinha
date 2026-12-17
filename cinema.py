@@ -8,12 +8,11 @@ Só entra no catálogo o que tem acervo e direito conferidos: os filmes do INCE
 (Instituto Nacional de Cinema Educativo) vêm com marca de domínio público.
 """
 
-import json
-import os
-import uuid
 from pathlib import Path
 
 import httpx
+
+import cofre
 
 COFRE, OBJETO = "docs", "cinema.json"
 ACERVO = "https://archive.org"
@@ -124,49 +123,18 @@ FECHOS = {
 OBJETOS = {"cinema": "cinema.json", "brasil": "brasil.json"}
 
 
-def _chave() -> tuple[str, str]:
-    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
-    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
-    return url, chave
 
 
 def _ler(serie: str = "cinema") -> dict:
-    url, chave = _chave()
-    if not (url and chave):
-        return {}
-    try:
-        resposta = httpx.get(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETOS.get(serie, OBJETO)}",
-            headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
-            params={"t": uuid.uuid4().hex},
-            timeout=15,
-        )
-        if resposta.status_code == 200:
-            dados = resposta.json()
-            return dados if isinstance(dados, dict) else {}
-    except Exception:
-        pass
-    return {}
+    return cofre.ler(COFRE, OBJETOS.get(serie, OBJETO), dict)
+
+
 
 
 def _gravar(dados: dict, serie: str = "cinema") -> None:
-    url, chave = _chave()
-    if not (url and chave):
-        return
-    try:
-        httpx.post(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETOS.get(serie, OBJETO)}",
-            headers={
-                "apikey": chave,
-                "Authorization": f"Bearer {chave}",
-                "Content-Type": "application/json",
-                "x-upsert": "true",
-            },
-            content=json.dumps(dados).encode(),
-            timeout=15,
-        )
-    except Exception:
-        pass
+    cofre.gravar(COFRE, OBJETOS.get(serie, OBJETO), dados)
+
+
 
 
 def filme_com_angulo(filme: dict, serie: str = "cinema") -> dict:

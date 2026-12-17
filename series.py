@@ -127,7 +127,7 @@ SERIES = {
             "Fecho com o Método Pracinha: nove páginas de caso real, {preco}. Te mando o link: {link}"
         ),
         "kicker": "RÉPLICA DO PRACINHA",
-        "horario": "19:00",
+        "horario": "02:00",
         "video": True,
         "instrucao": (
             "Você responde a quem contestou o Pracinha nos comentários. Dá o salve pelo nome, "
@@ -184,7 +184,7 @@ SERIES = {
             "O método para separar promessa de projeto está no Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "O BRASIL QUE PODIA SER",
-        "horario": "09:00",
+        "horario": "07:00",
         "video": True,
         "instrucao": (
             "Você apresenta o Brasil que podia ser: cenas de filmes brasileiros em domínio público "
@@ -202,7 +202,7 @@ SERIES = {
             "A resposta completa é o Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "A QUESTÃO DO DIA",
-        "horario": "21:00",
+        "horario": "",
         "video": False,
         "instrucao": INSTRUCAO_QUESTAO,
         # cada série tem a palavra que puxa a pessoa para um fluxo próprio
@@ -221,7 +221,7 @@ SERIES = {
             "O passo a passo para não cair está no Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "ENGENHARIA SOCIAL",
-        "horario": "14:00",
+        "horario": "",
         "video": False,
         "instrucao": INSTRUCAO_SOCIAL,
         "entrada": "Aqui é o Pracinha. Golpe tem assinatura, e eu mostro a assinatura.",
@@ -239,7 +239,7 @@ SERIES = {
             "Abrir a caixa antes de confiar é o Método Pracinha, {preco}. Te mando o link: {link}"
         ),
         "kicker": "ENGENHARIA REVERSA",
-        "horario": "16:00",
+        "horario": "",
         "video": True,
         "instrucao": INSTRUCAO_REVERSA,
         "entrada": "Aqui é o Pracinha. A gente abre a caixa antes de confiar.",
@@ -444,21 +444,41 @@ def horario_de(serie: str) -> str:
 
 
 def grade() -> list[dict]:
-    """A grade do dia: horário e série, na ordem do relógio."""
+    """A grade do dia: horário e série, na ordem do relógio.
+
+    Série sem vaga (a votação ainda não deu horário a ela) não entra na lista.
+    """
+    import grade
+
     fichas = [dados(n) for n in ORDEM]
+    ordem = {hora: indice for indice, hora in enumerate(grade.HORARIOS)}
     return sorted(
-        [{"horario": f["horario"], "serie": n, "kicker": f["kicker"]} for n, f in zip(ORDEM, fichas)],
-        key=lambda x: x["horario"],
+        [
+            {"horario": f["horario"], "serie": n, "kicker": f["kicker"]}
+            for n, f in zip(ORDEM, fichas)
+            if f["horario"]
+        ],
+        key=lambda x: ordem.get(x["horario"], len(ordem)),
     )
 
 
 def resposta_horarios() -> str:
     linhas = "\n".join(f"{g['horario'].replace(':00', 'h')} · {g['kicker']}" for g in grade())
+    na_votacao = [
+        f["kicker"] for f in (dados(n) for n in ORDEM) if not f["horario"]
+    ]
+    espera = ""
+    if na_votacao:
+        espera = (
+            "\n\nNa votação, esperando vaga: " + ", ".join(na_votacao)
+            + ". Comenta o nome da série que você quer ver na grade."
+        )
     return (
         "A grade é fixa, companheiro, e é de propósito:\n\n"
         + linhas
-        + "\n\nComercial fixo às 08h, 15h e 22h, entre as sessões.\n\n"
-        "Quem acompanha há tempo já decorou e chega na hora certa. "
+        + "\n\nComercial fixo ao meio-dia, entre as sessões."
+        + espera
+        + "\n\nQuem acompanha há tempo já decorou e chega na hora certa. "
         "Quem chegou agora acha que está vendo padrão onde não tem — mas aqui o padrão é real. "
         "É assim que o perfil vira hábito."
     )
@@ -576,11 +596,23 @@ for _ficha in SERIES.values():
 
 
 def dados(serie: str) -> dict:
-    """Ficha da série; sem nome, cai na Questão do Dia."""
+    """Ficha da série; sem nome, cai na Questão do Dia.
+
+    O horário é o da grade (a vaga que a votação deu à série), não o preferido:
+    é ele que o agendamento e a saudação do vídeo usam.
+    """
     nome = serie if serie in SERIES else "questao"
     ficha = dict(SERIES[nome])
     if nome in RESPOSTAS:
         ficha["resposta"] = RESPOSTAS[nome]
+    try:
+        import grade
+
+        hora = grade.hora_da_serie(nome)
+    except Exception:
+        hora = ""
+    if hora:
+        ficha["horario"] = hora
     return ficha
 
 

@@ -94,7 +94,7 @@ COMANDOS = (
     },
     {
         "n": 7,
-        "titulo": "O filtro de fracionamento",
+        "titulo": "O fracionamento",
         "texto": (
             "A demanda é recortada em processos isolados por órgãos diferentes. Separar o erro de identidade "
             "da falha de assistência dilui a responsabilidade e impede que a exclusão seja vista como um todo. "
@@ -103,7 +103,7 @@ COMANDOS = (
     },
     {
         "n": 8,
-        "titulo": "Os limites declarados",
+        "titulo": "Limites do estudo",
         "texto": (
             "É estudo qualitativo: não generaliza estatisticamente. Não pressupõe intenção subjetiva de "
             "ninguém: mede o que o sistema produziu de fato. E não substitui o profissional da área — "

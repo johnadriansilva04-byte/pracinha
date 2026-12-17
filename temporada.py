@@ -1,12 +1,9 @@
 """Temporadas: cada série conta uma história em episódios numerados."""
 
 import json
-import os
-import uuid
-
-import httpx
 
 import brain
+import cofre
 import orientacoes
 import series
 
@@ -41,49 +38,12 @@ vira o estranho; o funcionário vira o cliente. O mecanismo do golpe não muda, 
 de vista. O gancho sempre abre com a pergunta "já pensou se fosse você nesse lugar?"."""
 
 
-def _chave() -> tuple[str, str]:
-    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
-    chave = (os.environ.get("SUPABASE_KEY") or "").strip()
-    return url, chave
-
-
 def _ler() -> dict:
-    url, chave = _chave()
-    if not (url and chave):
-        return {}
-    try:
-        resposta = httpx.get(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
-            headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
-            params={"t": uuid.uuid4().hex},
-            timeout=15,
-        )
-        if resposta.status_code == 200:
-            dados = resposta.json()
-            return dados if isinstance(dados, dict) else {}
-    except Exception:
-        pass
-    return {}
+    return cofre.ler(COFRE, OBJETO, dict)
 
 
 def _gravar(dados: dict) -> None:
-    url, chave = _chave()
-    if not (url and chave):
-        return
-    try:
-        httpx.post(
-            f"{url}/storage/v1/object/{COFRE}/{OBJETO}",
-            headers={
-                "apikey": chave,
-                "Authorization": f"Bearer {chave}",
-                "Content-Type": "application/json",
-                "x-upsert": "true",
-            },
-            content=json.dumps(dados).encode(),
-            timeout=15,
-        )
-    except Exception:
-        pass
+    cofre.gravar(COFRE, OBJETO, dados)
 
 
 def proximo_episodio(serie: str) -> int:

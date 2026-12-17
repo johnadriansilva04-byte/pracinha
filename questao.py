@@ -8,7 +8,7 @@ import re
 import time
 import uuid
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import httpx
@@ -751,7 +751,8 @@ def quando_da_serie(serie: str = "questao", dias: int = 0, hora: str | None = No
     try:
         h, m = (int(p) for p in hora.split(":"))
     except (ValueError, TypeError):
-        return None
+        # série sem vaga fixa (a votação ainda não deu horário): entra no próximo livre
+        return posts.proximo_horario_livre(serie=serie)
     agora = posts._agora()
     ocupados = posts._ocupados()
     for passo in range(dias, dias + 8):
