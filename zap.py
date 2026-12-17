@@ -383,6 +383,13 @@ def status_do_robo() -> str:
         proximo = min((str(i.get("quando") or "") for i in fila), default="")
         if proximo:
             linhas.append(f"Próximo post: {_horario_do_dia(proximo)}")
+        try:
+            import estoque
+
+            geral = estoque.nivel()
+            linhas.append(f"Estoque de vídeo: {geral['prontos']}/{geral['alvo']} ({geral['estado']})")
+        except Exception:
+            pass
     except Exception as exc:
         linhas.append(f"Fila de posts: erro ({exc})")
     try:
