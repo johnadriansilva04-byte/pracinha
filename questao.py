@@ -200,7 +200,7 @@ async def _material(tema: str) -> str:
 
 async def _pedir(modelo, nome: str, conversa: list[dict]) -> dict:
     resposta = await modelo.chat.completions.create(
-        model=nome, temperature=0.7, max_tokens=700, messages=conversa
+        model=nome, temperature=0.7, max_tokens=1100, messages=conversa
     )
     return _ler_json(resposta.choices[0].message.content or "")
 
@@ -292,6 +292,13 @@ async def _formular(noticia: dict, serie: str = "questao", hora: str = "") -> di
         dados = await _revisar(modelo, nome, conversa, dados)
         historia = _historia(dados.get("historia")) or historia
     pergunta = _limpar(dados.get("pergunta", ""))
+    if not pergunta:
+        # o modelo às vezes devolve prosa ou JSON cortado: cobra uma vez, só o JSON
+        dados = await _pedir(modelo, nome, _corrigir(conversa, dados, (
+            "Devolva SÓ o JSON, sem texto em volta, com as chaves \"pergunta\", \"legenda\", "
+            "\"historia\" (lista de cinco frases) e \"dica\". A pergunta olha para a frente."
+        )))
+        pergunta = _limpar(dados.get("pergunta", ""))
     legenda = (dados.get("legenda") or "").strip()
     if not pergunta:
         raise RuntimeError("o modelo não devolveu pergunta")

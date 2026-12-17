@@ -113,3 +113,24 @@ def test_maquinas_nunca_fecha(ambiente, monkeypatch):
     assert estoque._aberta("maquinas") is True
     assert abertas == [("maquinas", 0)]
     assert estoque._aberta("cinema") is False
+
+
+def test_esteira_segue_quando_uma_serie_falha(ambiente, monkeypatch):
+    import questao
+
+    fila, _ = ambiente
+    chamadas = []
+
+    async def falso_do_dia(serie="questao"):
+        chamadas.append(serie)
+        if len(chamadas) == 1:
+            raise RuntimeError("o modelo não devolveu pergunta")
+        fila.append(_item(serie=serie))
+        return {"serie": serie}
+
+    monkeypatch.setattr(questao, "do_dia", falso_do_dia)
+
+    resultado = asyncio.run(estoque.puxar())
+    assert resultado["produzidos"] == 1
+    assert len(chamadas) == 2
+    assert chamadas[0] != chamadas[1]

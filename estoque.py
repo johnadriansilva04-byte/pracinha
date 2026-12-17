@@ -148,7 +148,11 @@ async def puxar() -> dict:
             continue
         if not _aberta(serie):
             continue
-        pronto = await questao.do_dia(serie=serie)
+        try:
+            pronto = await questao.do_dia(serie=serie)
+        except Exception as exc:
+            print(f"[esteira] {serie} não saiu: {exc}", flush=True)
+            continue
         if not pronto:
             continue
         _anotar(serie)
