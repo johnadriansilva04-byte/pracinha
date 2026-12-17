@@ -304,7 +304,8 @@ def fila_de_posts() -> str:
     try:
         import posts
 
-        fila = sorted(posts.fila_de_hoje(), key=lambda item: str(item.get("quando") or ""))
+        do_dia = getattr(posts, "fila_de_hoje", None) or posts.fila
+        fila = sorted(do_dia(), key=lambda item: str(item.get("quando") or ""))
     except Exception as exc:
         return f"Não consegui ler a fila: {exc}"
     if not fila:
@@ -317,7 +318,7 @@ def fila_de_posts() -> str:
         linhas.append(f"· {hora} — {serie}: {ideia}")
     if len(fila) > 8:
         linhas.append(f"· e mais {len(fila) - 8} post(s)")
-    primeiro = str(fila[0].get("imagem") or "")
+    primeiro = str((fila[0] or {}).get("imagem") or "")
     if primeiro.lower().split("?")[0].endswith((".mp4", ".mov", ".m4v")):
         linhas += ["", f"Vídeo do próximo: {primeiro}"]
     linhas += ["", "Escreve menu para voltar."]
