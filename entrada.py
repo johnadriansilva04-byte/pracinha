@@ -7,6 +7,7 @@ para o cofre não encher.
 
 import os
 import subprocess
+from datetime import datetime, timedelta
 import tempfile
 import uuid
 from pathlib import Path
@@ -356,8 +357,36 @@ def publicar_pendentes() -> dict:
     return {"ok": True, "publicados": feitos}
 
 
+def _reabrir_erros(limite: int = 3, espera: int = 30) -> int:
+    """Falha passageira (429 do YouTube, rede) não pode matar o vídeo para sempre."""
+    itens = todas()
+    agora = datetime.now()
+    reabertos = 0
+    for item in itens:
+        if item.get("situacao") != "erro":
+            continue
+        if int(item.get("tentativas") or 0) >= limite:
+            continue
+        try:
+            falhou = datetime.fromisoformat(str(item.get("erro_em") or item.get("criado_em") or ""))
+        except ValueError:
+            falhou = None
+        if falhou and (agora - falhou) < timedelta(minutes=espera):
+            continue
+        item["situacao"] = "na fila"
+        item["tentativas"] = int(item.get("tentativas") or 0) + 1
+        item["erro_em"] = agora.isoformat(timespec="seconds")
+        item["erro"] = ""
+        reabertos += 1
+    if reabertos:
+        _gravar(itens)
+        print(f"[entrada] {reabertos} vídeo(s) voltaram para a fila depois do erro", flush=True)
+    return reabertos
+
+
 def trabalhar() -> dict:
     """Uma passada: corta o próximo da fila e apaga o bruto."""
+    _reabrir_erros()
     item = proxima()
     if not item:
         return {"ok": True, "recado": "fila vazia"}
@@ -365,7 +394,12 @@ def trabalhar() -> dict:
         cortado = cortar(str(item["id"]))
     except Exception as exc:
         itens = todas()
-        item = {**item, "situacao": "erro", "erro": str(exc)[:300]}
+        item = {
+            **item,
+            "situacao": "erro",
+            "erro": str(exc)[:300],
+            "erro_em": datetime.now().isoformat(timespec="seconds"),
+        }
         _gravar([item if i.get("id") == item["id"] else i for i in itens])
         return {"ok": False, "erro": str(exc)[:300]}
     limpar(str(item["id"]))

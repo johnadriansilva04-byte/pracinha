@@ -1,4 +1,4 @@
-"""Avisa o dono no WhatsApp quando o bot falha, dizendo qual foi o erro."""
+"""Avisa o dono no Telegram quando o bot falha, dizendo qual foi o erro."""
 
 import asyncio
 import os
@@ -7,7 +7,6 @@ import time
 import httpx
 
 NUMERO_PADRAO = "554899880030"  # zap do doutor: é este o número que o CallMeBot tem na chave
-ATIVACAO = "+34 663 59 19 47"  # é para este número que o celular manda a liberação uma vez
 ESPERA = 300  # segundos entre dois avisos do mesmo tipo
 SILENCIADO = "silenciado"  # aviso repetido dentro da espera: não saiu, mas também não falhou
 
@@ -85,7 +84,8 @@ async def mandar(titulo: str, detalhe: str = "", chave: str = "geral", dica: str
 
     texto = _texto(titulo, detalhe, dica)
     entregues = []
-    for transporte in (_pelo_telegram, _pelo_callmebot, _pelo_webhook):
+    # o doutor lê o Telegram: o WhatsApp ficou só para quem escreve para o bot
+    for transporte in (_pelo_telegram, _pelo_webhook):
         try:
             if await transporte(texto):
                 entregues.append(transporte.__name__.replace("_pelo_", ""))
@@ -105,21 +105,11 @@ async def testar() -> dict:
         saida["telegram"] = await _pelo_telegram(texto) if saida["telegram_dono"] else "sem TELEGRAM_DONO"
     except Exception as exc:
         saida["telegram"] = f"erro: {exc}"
-    for nome, transporte in (
-        ("callmebot", _pelo_callmebot),
-        ("webhook", _pelo_webhook),
-    ):
-        try:
-            saida[nome] = await transporte(texto)
-        except Exception as exc:
-            saida[nome] = f"erro: {exc}"
     try:
-        ok, disse = await _callmebot(texto)
-        saida["callmebot_disse"] = disse
-        if not ok:
-            saida["ativacao"] = f"libere o número: mande a mensagem de permissão no WhatsApp para {ATIVACAO}"
+        saida["webhook"] = await _pelo_webhook(texto)
     except Exception as exc:
-        saida["callmebot_disse"] = f"erro: {exc}"
+        saida["webhook"] = f"erro: {exc}"
+    saida["whatsapp"] = "desligado" if not os.environ.get("CALLMEBOT_KEY") else "configurado, mas o aviso vai só no Telegram"
     return saida
 
 

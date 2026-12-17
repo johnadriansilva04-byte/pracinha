@@ -90,3 +90,15 @@ def test_o_tique_nao_monta_post_por_cima_do_horario_cheio(fila, monkeypatch):
     asyncio.run(app_module._tique())
 
     assert not feito
+
+
+def test_slot_e_montado_adiantado_e_com_atraso_curto():
+    """O despertador atrasa: montar só na janela de 30 min deixava o dia vazio."""
+    import app as app_module
+
+    agora = posts._agora().replace(hour=9, minute=0, second=0, microsecond=0)
+    assert app_module._hora_de_montar("12:00", agora)
+    assert app_module._hora_de_montar("07:00", agora)
+    assert not app_module._hora_de_montar("21:00", agora)
+    assert not app_module._hora_de_montar("02:00", agora)
+    assert not app_module._hora_de_montar("hora errada", agora)

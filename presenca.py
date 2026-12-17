@@ -235,7 +235,7 @@ async def _enviar(texto: str, chave: str) -> bool:
     try:
         return await alerta.mandar("Conferência de presença", texto, chave=chave)
     except Exception as exc:
-        print(f"[presenca] WhatsApp falhou: {exc}", flush=True)
+        print(f"[presenca] o aviso não saiu: {exc}", flush=True)
         return False
 
 
@@ -255,12 +255,12 @@ async def verificar(forcar: bool = False, enviar=None) -> dict | None:
         return None
     dados = _ler()
     if not ok:
-        _anotar(dados, "falha", "WhatsApp não entregou a verificação")
+        _anotar(dados, "falha", "o aviso da verificação não entregou")
         _gravar(dados)
         return None
     dados["ciclo"] = {"iniciado": _iso(), "tentativas": 1, "ultimo_envio": _iso()}
     dados["estado"] = PENDENTE
-    _anotar(dados, "envio", "verificação enviada pelo WhatsApp")
+    _anotar(dados, "envio", "verificação enviada no Telegram")
     _gravar(dados)
     return estado()
 

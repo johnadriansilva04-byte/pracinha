@@ -155,3 +155,28 @@ def test_atendimento_novo_abre_serie_nova_no_mesmo_tema(monkeypatch):
     assert entrada.prontos("comercial") == 1
     assert entrada.prontos("comercial", 1) == 2
     assert "comercial #2" in entrada.aviso_da_serie(memoria[1])
+
+
+def test_erro_passageiro_volta_para_a_fila(monkeypatch, tmp_path):
+    """Um 429 do YouTube não pode matar o vídeo do doutor para sempre."""
+    from datetime import datetime, timedelta
+
+    import entrada
+
+    velho = (datetime.now() - timedelta(hours=2)).isoformat(timespec="seconds")
+    itens = [
+        {"id": "a", "situacao": "erro", "erro": "429", "erro_em": velho, "tentativas": 0},
+        {"id": "b", "situacao": "erro", "erro": "429", "erro_em": velho, "tentativas": 3},
+        {"id": "c", "situacao": "erro", "erro": "429",
+         "erro_em": datetime.now().isoformat(timespec="seconds"), "tentativas": 0},
+    ]
+    monkeypatch.setattr(entrada, "todas", lambda: [dict(i) for i in itens])
+    gravado: list[dict] = []
+    monkeypatch.setattr(entrada, "_gravar", lambda novos: gravado.extend(novos))
+
+    assert entrada._reabrir_erros() == 1
+    estados = {i["id"]: i for i in gravado}
+    assert estados["a"]["situacao"] == "na fila"
+    assert estados["a"]["tentativas"] == 1
+    assert estados["b"]["situacao"] == "erro"
+    assert estados["c"]["situacao"] == "erro"

@@ -387,16 +387,45 @@ def tratar(numero: str, texto: str, com_botoes: bool = False) -> str:
         origem = "ia" if limpo.startswith("2") else "camera"
         serie = str(dados.get("serie") or "")
         temporarias = dados.get("fotos") or []
-        limpar_passo(numero)
         salvos = banco.guardar(serie, temporarias, origem)
         if not salvos:
             return "Não consegui guardar as fotos. Tenta de novo."
         gasto = sum(int(i.get("custo") or 0) for i in salvos)
+        guardar_passo(numero, "legenda_foto", {**dados, "serie": serie, "salvos": salvos})
         return (
-            f"{len(salvos)} foto(s) na pasta da série {serie}, "
-            f"origem {banco.TIPOS.get(origem, origem)}.\n"
-            f"Custo {gasto}. {banco.resumo()}"
+            f"{len(salvos)} foto(s) na pasta da série {serie or 'livre'}, "
+            f"origem {banco.TIPOS.get(origem, origem)}, custo {gasto}.\n\n"
+            + _pergunta(
+                "Como fica a legenda?",
+                ("escrever a legenda", "pegar um roteiro pronto"),
+                com_botoes,
+            )
         )
+
+    if passo == "legenda_foto":
+        if limpo.startswith("2"):
+            return _legenda_pronta(numero, dados, com_botoes)
+        if limpo.startswith("1"):
+            guardar_passo(numero, "texto_foto", dados)
+            return "Escreve a legenda. Eu publico com as fotos que acabei de guardar."
+        if len(limpo) >= 10:
+            return _pedir_quando_foto(numero, dados, (texto or "").strip(), com_botoes)
+        return _pergunta(
+            "Como fica a legenda?",
+            ("escrever a legenda", "pegar um roteiro pronto"),
+            com_botoes,
+        )
+
+    if passo == "texto_foto":
+        legenda = (texto or "").strip()
+        if len(legenda) < 10:
+            return "Legenda curta demais. Escreve pelo menos uma frase."
+        return _pedir_quando_foto(numero, dados, legenda, com_botoes)
+
+    if passo == "quando_foto":
+        if not limpo.startswith(("1", "2")):
+            return _pergunta("Publicar agora ou entrar na grade?", ("agora", "na grade"), com_botoes)
+        return _agendar_foto(numero, dados, limpo.startswith("1"))
 
     if passo == "quando" and limpo.startswith(("http://", "https://")):
         guardar_passo(numero, "legenda", {"quando": "fila", "link": limpo})
@@ -524,6 +553,14 @@ def _repetir(numero: str, passo: str, dados: dict, limpo: str, com_botoes: bool)
         return "Manda as fotos e escreve pronto quando acabar."
     if passo == "serie_foto":
         return _com_series("Qual série?", com_botoes)
+    if passo == "legenda_foto":
+        return _pergunta(
+            "Como fica a legenda?", ("escrever a legenda", "pegar um roteiro pronto"), com_botoes
+        )
+    if passo == "texto_foto":
+        return "Escreve a legenda. Eu publico com as fotos que guardei."
+    if passo == "quando_foto":
+        return _pergunta("Publicar agora ou entrar na grade?", ("agora", "na grade"), com_botoes)
     if passo == "origem_foto":
         return _pergunta("Essas fotos são de câmera ou geradas por IA?", ("câmera", "IA"), com_botoes)
     if passo == "quando":
@@ -584,6 +621,62 @@ def receber_video(numero: str, media_id: str, legenda: str = "", baixar=None) ->
     return (
         f"Vídeo recebido ({len(bytes_do_video) // 1024} KB).\n"
         "Legenda: 1 escrever o roteiro, 2 pegar um roteiro pronto ou 3 usar o áudio do próprio vídeo?"
+    )
+
+
+def _legenda_pronta(numero: str, dados: dict, com_botoes: bool) -> str:
+    """Legenda da foto sai do banco de roteiros da série, quando tem."""
+    import roteiros
+
+    serie = str(dados.get("serie") or "")
+    item = roteiros.sortear(serie)
+    legenda = str((item or {}).get("fala") or "").strip()
+    if not legenda:
+        guardar_passo(numero, "texto_foto", dados)
+        return f"Sem roteiro pronto em {serie or 'geral'}. Escreve a legenda que eu publico."
+    roteiros.usar(str(item.get("id") or ""))
+    guardar_passo(numero, "quando_foto", {**dados, "legenda": legenda})
+    return (
+        f"Legenda do roteiro: {legenda}\n\n"
+        + _pergunta("Publicar agora ou entrar na grade?", ("agora", "na grade"), com_botoes)
+    )
+
+
+def _pedir_quando_foto(numero: str, dados: dict, legenda: str, com_botoes: bool) -> str:
+    guardar_passo(numero, "quando_foto", {**dados, "legenda": legenda})
+    return (
+        f"Legenda: {legenda[:140]}\n\n"
+        + _pergunta("Publicar agora ou entrar na grade?", ("agora", "na grade"), com_botoes)
+    )
+
+
+def _agendar_foto(numero: str, dados: dict, agora: bool) -> str:
+    """A foto vira post na fila: sem isso ela só ficava guardada na pasta da série."""
+    import posts
+
+    links = [str(i.get("link") or "") for i in (dados.get("salvos") or []) if i.get("link")]
+    legenda = str(dados.get("legenda") or "").strip()
+    serie = str(dados.get("serie") or "")
+    limpar_passo(numero)
+    if not links or not legenda:
+        return "Perdi as fotos no caminho. Manda de novo, por favor."
+    quando = posts._agora().isoformat(timespec="seconds") if agora else None
+    try:
+        item = posts.agendar(links[0], legenda, quando=quando, serie=serie)
+    except ValueError as exc:
+        return f"Não entrou na fila: {exc}."
+    if len(links) > 1:
+        posts._atualizar(item["id"], imagens=links[:10])
+    if agora:
+        return (
+            f"{len(links)} foto(s) marcadas para sair agora. "
+            "Eu publico no próximo ciclo (até 5 minutos) e te aviso."
+        )
+    hora = _horario_do_dia(item.get("quando") or "")
+    return (
+        f"Marcado para {hora or 'o próximo horário livre'}, série {serie or 'livre'}.\n"
+        f"{len(links)} foto(s) no carrossel, legenda de {len(legenda)} caracteres.\n"
+        "Eu te aviso quando sair."
     )
 
 
@@ -725,6 +818,25 @@ def botoes_do_passo(passo: str, dados: dict | None = None) -> list[list[dict]]:
         nomes = [NOMES.get(serie, serie) for serie in SERIES]
         return [[{"text": nome, "callback_data": nome} for nome in nomes[i:i + 2]]
                 for i in range(0, len(nomes), 2)]
+    if passo == "fotos":
+        return [[{"text": "✅ pronto, acabou", "callback_data": "pronto"}]]
+    if passo == "serie_foto":
+        return botoes_do_passo("serie", dados)
+    if passo == "origem_foto":
+        return [
+            [{"text": "📷 câmera", "callback_data": "1"},
+             {"text": "🤖 gerada por IA", "callback_data": "2"}],
+        ]
+    if passo == "legenda_foto":
+        return [
+            [{"text": "✍️ escrevo eu", "callback_data": "1"},
+             {"text": "📜 roteiro pronto", "callback_data": "2"}],
+        ]
+    if passo == "quando_foto":
+        return [
+            [{"text": "⚡ agora", "callback_data": "1"},
+             {"text": "🗓 na grade", "callback_data": "2"}],
+        ]
     if passo == "nome_serie":
         return [[{"text": "⏭ pronto, sem nome", "callback_data": "pronto"}]]
     if passo == "usuario":

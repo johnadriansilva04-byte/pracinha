@@ -110,27 +110,35 @@ def test_aviso_repetido_nao_conta_como_falha(monkeypatch):
     import asyncio
 
     import alerta
+    import telegram
 
-    class Cliente:
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            return False
-
-        async def get(self, *args, **kwargs):
-            class Ok:
-                status_code = 200
-                text = "<b>Message queued.</b>"
-
-            return Ok()
-
-    monkeypatch.setenv("CALLMEBOT_KEY", "8636736")
-    monkeypatch.setattr(alerta.httpx, "AsyncClient", lambda *a, **k: Cliente())
+    monkeypatch.setenv("TELEGRAM_TOKEN", "tok")
+    monkeypatch.setenv("TELEGRAM_DONO", "123")
+    monkeypatch.setattr(telegram, "enviar", lambda dono, texto, botoes=None: True)
     alerta._ultimo.clear()
 
-    assert asyncio.run(alerta.mandar("teste", "corpo", chave="repetido")) == "callmebot"
+    assert asyncio.run(alerta.mandar("teste", "corpo", chave="repetido")) == "telegram"
     assert asyncio.run(alerta.mandar("teste", "corpo", chave="repetido")) == alerta.SILENCIADO
+
+
+def test_aviso_nao_vai_mais_para_o_whatsapp(monkeypatch):
+    """O doutor lê no Telegram: o CallMeBot saiu do caminho do aviso."""
+    import asyncio
+
+    import alerta
+
+    chamadas: list[str] = []
+
+    async def callmebot(texto):
+        chamadas.append(texto)
+        return True
+
+    monkeypatch.setenv("CALLMEBOT_KEY", "8636736")
+    monkeypatch.setattr(alerta, "_pelo_callmebot", callmebot)
+    alerta._ultimo.clear()
+
+    assert asyncio.run(alerta.mandar("teste", "corpo", chave="so-zap")) == ""
+    assert chamadas == []
 
 
 def test_numero_do_doutor_tem_o_formato_da_chave_do_callmebot(monkeypatch):

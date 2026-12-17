@@ -124,8 +124,9 @@ _http = httpx.AsyncClient(timeout=15)
 async def lifespan(_: FastAPI):
     _esperando_zap.update(_ler_zap())
     tarefa = asyncio.create_task(_loop_agenda())
+    # o cron do GitHub atrasa horas; enquanto o app está acordado, ele mesmo bate o tique
     relogio = None
-    if (os.environ.get("TICK_LOCAL") or "0").strip() == "1":
+    if (os.environ.get("TICK_LOCAL") or "1").strip() != "0":
         relogio = asyncio.create_task(_relogio_de_casa())
     await configurar_menu()
     # o botão só chega aqui se o webhook aceitar callback_query: reafirma a cada boot
@@ -421,7 +422,7 @@ def _resumo_da_falha(item: dict, erros: list[str]) -> str:
 
 
 async def avisar_falha(titulo: str, detalhe: str = "", chave: str = "geral", dica: str = "") -> None:
-    """Avisa o Dr. John no WhatsApp quando algo quebra, dizendo qual foi o erro."""
+    """Avisa o Dr. John no Telegram quando algo quebra, dizendo qual foi o erro."""
     await alerta.mandar(titulo, detalhe, chave=chave, dica=dica)
 
 
@@ -458,7 +459,7 @@ async def _perfil(platform: str, sender: str) -> str:
 
 
 async def avisar_lead(platform: str, sender: str, motivo: str, texto: str = "", extra: str = "") -> None:
-    """Manda no WhatsApp do Dr. John quem procurou gente de verdade."""
+    """Manda no Telegram do Dr. John quem procurou gente de verdade."""
     nome = await _perfil(platform, sender)
     linhas = [f"Quem: {nome or 'perfil sem nome'}", f"Onde: {platform}", f"Assunto: {motivo}"]
     if texto:
@@ -598,11 +599,61 @@ def _conta_do_instagram() -> str:
     return conta
 
 
+async def _publicar_carrossel(conta: str, cabecalhos: dict, imagens: list[str], legenda: str) -> str:
+    """Carrossel: cada foto vira container filho, depois o pai junta todas.
+
+    Devolve "" quando o Instagram recusa: aí o post sai com a primeira foto,
+    que é melhor do que o lote inteiro ficar parado na fila.
+    """
+    filhos = []
+    for url in imagens:
+        tentativa = await _http.post(
+            f"{GRAPH_URL}/{conta}/media",
+            headers=cabecalhos,
+            data={"image_url": url, "is_carousel_item": "true"},
+        )
+        corpo = tentativa.json() if tentativa.status_code < 300 else {}
+        if corpo.get("id"):
+            filhos.append(corpo["id"])
+        else:
+            print(f"[instagram] foto do carrossel recusada {tentativa.status_code}: {tentativa.text[:140]}", flush=True)
+    if len(filhos) < 2:
+        return ""
+    pai = await _http.post(
+        f"{GRAPH_URL}/{conta}/media",
+        headers=cabecalhos,
+        data={"media_type": "CAROUSEL", "children": ",".join(filhos), "caption": legenda},
+    )
+    corpo = pai.json() if pai.status_code < 300 else {}
+    if not corpo.get("id"):
+        print(f"[instagram] carrossel recusado {pai.status_code}: {pai.text[:160]}", flush=True)
+        return ""
+    await _esperar_container(corpo["id"], cabecalhos, 180)
+    publicacao = await _http.post(
+        f"{GRAPH_URL}/{conta}/media_publish",
+        headers=cabecalhos,
+        data={"creation_id": corpo["id"]},
+        timeout=180,
+    )
+    if publicacao.status_code >= 300:
+        print(f"[instagram] carrossel não publicou {publicacao.status_code}: {publicacao.text[:160]}", flush=True)
+        return ""
+    publicado = publicacao.json() if publicacao.headers.get("content-type", "").startswith("application/json") else {}
+    return str(publicado.get("id") or corpo["id"])
+
+
 async def _publicar_post(item: dict) -> str:
     """Publica um post no feed pelo Graph API. Devolve o id da mídia ou levanta erro."""
     conta = _conta_do_instagram()
     token = _access_token()
     cabecalhos = {"Authorization": f"Bearer {token}"}
+    imagens = [str(url) for url in (item.get("imagens") or []) if url][:10]
+    if len(imagens) > 1:
+        marca = await _publicar_carrossel(
+            conta, cabecalhos, imagens, (item.get("legenda") or "")[:2200]
+        )
+        if marca:
+            return marca
     if _eh_video(item["imagem"]):
         simples = {
             "media_type": "REELS",
@@ -1894,6 +1945,23 @@ async def tique_entrada(request: Request) -> dict:
     return {**resultado, "grade": publicado}
 
 
+def _hora_de_montar(hora: str, agora=None) -> bool:
+    """Monta o slot adiantado (até 6h) ou com atraso curto (até 3h).
+
+    O cron de fora falha e o Render dorme; montar só na janela de 30 minutos
+    deixava o dia inteiro vazio quando o despertador atrasava. O post só sai
+    quando chega a hora, então adiantar não publica nada antes do tempo.
+    """
+    agora = agora or posts._agora()
+    try:
+        h, minuto = (int(parte) for parte in hora.split(":"))
+    except (ValueError, AttributeError):
+        return False
+    alvo = agora.replace(hour=h, minute=minuto, second=0, microsecond=0)
+    atraso = (agora - alvo).total_seconds()
+    return -6 * 3600 <= atraso <= 3 * 3600
+
+
 def _slot_ja_tem(hora: str) -> bool:
     """O horário já está preenchido na fila: não monta outro por cima."""
     alvo = f"{posts._agora().date().isoformat()}T{hora}"
@@ -1927,10 +1995,11 @@ async def _tique() -> None:
         _puxar_esteira()
     except Exception as exc:
         print(f"[esteira] travou: {exc}", flush=True)
+    agora = posts._agora()
     for slot in arco.slots():
-        if not arco.na_janela(slot["hora"]):
-            continue
         if _slot_ja_tem(slot["hora"]):
+            continue
+        if not _hora_de_montar(slot["hora"], agora):
             continue
         if slot["serie"] == "comercial":
             asyncio.create_task(_comercial(slot["hora"]))

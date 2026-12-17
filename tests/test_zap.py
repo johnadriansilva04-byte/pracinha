@@ -281,3 +281,81 @@ def test_calendario_lista_um_episodio_por_dia(monkeypatch):
     )
     linhas = zap.calendario_da_serie("cinema").splitlines()
     assert linhas == ["1 · 18/12 às 02:00", "2 · 19/12 às 02:00"]
+
+
+def test_fluxo_da_foto_termina_em_post_na_fila(monkeypatch):
+    """A foto não pode parar em "câmera ou IA": ela tem que virar post na fila."""
+    import fotos
+    import posts
+
+    numero = "5511666666666"
+    zap.limpar_passo(numero)
+    monkeypatch.setattr(zap.posts, "subir_bytes", lambda nome, dados, tipo: nome)
+
+    def guardar(serie, temporarias, origem="camera"):
+        return [
+            {"arquivo": f"fotos/{serie}/{i}.jpg", "link": f"https://cofre/{serie}/{i}.jpg",
+             "serie": serie, "origem": origem, "custo": 1}
+            for i in (1, 2)
+        ]
+
+    monkeypatch.setattr(fotos, "guardar", guardar)
+
+    assert "vídeo ou foto" in zap.tratar(numero, "1").lower()
+    assert "manda as fotos" in zap.tratar(numero, "2").lower()
+    assert "foto 1 recebida" in zap.receber_foto(numero, "midia-1", baixar=lambda _: b"x" * 512).lower()
+    assert "qual série" in zap.tratar(numero, "pronto").lower()
+    assert "câmera" in zap.tratar(numero, "cinema").lower()
+    pergunta = zap.tratar(numero, "1")
+    assert "legenda" in pergunta.lower()
+    assert "escreve a legenda" in zap.tratar(numero, "1").lower()
+    assert "agora" in zap.tratar(numero, "A polícia da eugenia em 1932.").lower()
+    recado = zap.tratar(numero, "2")
+    assert "marcado para" in recado.lower()
+
+    fila = posts.fila()
+    assert len(fila) == 1
+    assert fila[0]["imagens"] == ["https://cofre/cinema/1.jpg", "https://cofre/cinema/2.jpg"]
+    assert fila[0]["imagem"] == "https://cofre/cinema/1.jpg"
+    assert "polícia" in fila[0]["legenda"].lower()
+
+
+def test_foto_com_roteiro_pronto_usa_o_banco_da_serie(monkeypatch):
+    import fotos
+    import posts
+    import roteiros
+
+    numero = "5511555555555"
+    zap.limpar_passo(numero)
+    monkeypatch.setattr(zap.posts, "subir_bytes", lambda nome, dados, tipo: nome)
+    monkeypatch.setattr(
+        fotos, "guardar",
+        lambda serie, temporarias, origem="camera": [
+            {"arquivo": "fotos/guerra/1.jpg", "link": "https://cofre/guerra/1.jpg",
+             "serie": serie, "origem": origem, "custo": 1}
+        ],
+    )
+    monkeypatch.setattr(
+        roteiros, "sortear",
+        lambda serie: {"id": "r1", "serie": serie, "titulo": "A VOLTA",
+                       "fala": "O pracinha voltou da Itália e ninguém sabia o nome dele."},
+    )
+    usado: list[str] = []
+    monkeypatch.setattr(roteiros, "usar", lambda item_id, post_id="": usado.append(item_id))
+
+    zap.tratar(numero, "oi")
+    zap.tratar(numero, "1")
+    zap.tratar(numero, "2")
+    zap.receber_foto(numero, "midia-1", baixar=lambda _: b"x" * 512)
+    zap.tratar(numero, "pronto")
+    zap.tratar(numero, "guerra")
+    zap.tratar(numero, "1")
+    resposta = zap.tratar(numero, "2")
+    assert "legenda do roteiro" in resposta.lower()
+    assert usado == ["r1"]
+
+    zap.tratar(numero, "2")
+    fila = posts.fila()
+    assert len(fila) == 1
+    assert "ninguém sabia o nome" in fila[0]["legenda"].lower()
+    assert "imagens" not in fila[0]
