@@ -1858,6 +1858,10 @@ async def _tique() -> None:
     except Exception as exc:
         print(f"[grade] não consegui fechar a grade: {exc}", flush=True)
     try:
+        await asyncio.to_thread(grade.arrumar)
+    except Exception as exc:
+        print(f"[grade] a fila não endireitou: {exc}", flush=True)
+    try:
         _puxar_esteira()
     except Exception as exc:
         print(f"[esteira] travou: {exc}", flush=True)

@@ -194,16 +194,25 @@ def _alvo(dia: date, hora: str) -> datetime:
     return datetime.combine(dia, time(h, m), tzinfo=_agora().tzinfo)
 
 
-def arrumar(dias: int = 7) -> dict:
-    """Cada episódio no horário fixo da sua série, um por dia, sem perder nada.
+def arrumar(dias: int = 30) -> dict:
+    """Cada episódio no horário da sua série, um por dia, sem perder nada.
 
-    A série manda no relógio; o que a grade decide é o dia, nunca o horário.
+    Quem tem horário fixo entra primeiro e fica com a vaga; série sem vaga ocupa
+    o que sobrar da grade. O que já vai sair (duas horas ou menos) não é tocado:
+    o dono mandou publicar agora.
     """
     import posts
 
     agora = _agora()
     limite = agora + timedelta(days=dias)
-    pendentes = sorted(posts.fila(), key=lambda i: (i.get("quando") or "", i.get("criado_em") or ""))
+    pendentes = sorted(
+        posts.fila(),
+        key=lambda i: (
+            0 if posts._hora_da_serie(str(i.get("serie") or "")) else 1,
+            i.get("quando") or "",
+            i.get("criado_em") or "",
+        ),
+    )
     usados: set[str] = set()
     dias_da_serie: dict[str, set[str]] = {}
     movidos = 0
@@ -213,11 +222,17 @@ def arrumar(dias: int = 7) -> dict:
         serie = str(item.get("serie") or "")
         chave = posts._sem_espaco(serie)
         quando = str(item.get("quando") or "")
+        instante = posts._instante(quando, agora.tzinfo) if quando else None
+        if serie == "emergencia" or (instante and instante <= agora + timedelta(hours=2)):
+            if quando:
+                usados.add(quando)
+                dias_da_serie.setdefault(chave, set()).add(quando[:10])
+            continue
         hora = posts._hora_da_serie(serie)
         no_lugar = (
             quando
-            and hora
-            and quando[11:16] == hora
+            and quando[11:16] in HORARIOS
+            and (not hora or quando[11:16] == hora)
             and quando not in usados
             and quando[:10] not in dias_da_serie.get(chave, set())
         )

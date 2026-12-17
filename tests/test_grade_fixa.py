@@ -46,6 +46,29 @@ def test_arrumar_nao_mexe_no_post_que_ja_esta_na_hora_da_serie(fila):
     assert posts._hora_da_serie("cinema") in horas
 
 
+def test_arrumar_nao_mexe_no_post_que_vai_sair_agora(fila):
+    """O dono mandou publicar agora: a grade não empurra o post para outro horário."""
+    agora = grade._agora()
+    _entra((agora + timedelta(minutes=30)).isoformat(), "social")
+    antes = [item["quando"] for item in posts.fila()]
+
+    grade.arrumar()
+
+    assert [item["quando"] for item in posts.fila()] == antes
+
+
+def test_arrumar_roda_duas_vezes_e_na_segunda_nao_mexe(fila):
+    agora = grade._agora()
+    _entra((agora + timedelta(days=1)).replace(hour=3, minute=40, second=0, microsecond=0).isoformat(), "questao")
+
+    grade.arrumar()
+    depois = [(item["id"], item["quando"]) for item in posts.fila()]
+    segunda = grade.arrumar()
+
+    assert segunda["movidos"] == 0
+    assert [(item["id"], item["quando"]) for item in posts.fila()] == depois
+
+
 def test_buracos_aponta_o_slot_sem_post(fila, monkeypatch):
     cedo = grade._agora().replace(hour=6, minute=0, second=0, microsecond=0)
     monkeypatch.setattr(grade, "_agora", lambda: cedo)
