@@ -14,6 +14,7 @@ from pathlib import Path
 import narracao
 import posts
 import vinheta
+import vitrine
 import video
 
 OBJETO = "entradas.json"
@@ -104,6 +105,8 @@ def cortar_arquivo(bruto: Path, pasta: Path, cortes: int, duracao: float) -> lis
 
 def _narrar_bloco(bloco: Path, texto: str, serie: str) -> Path:
     """Bloco enviado pelo doutor não vai cru: entra a voz do Pracinha e a vinheta."""
+    if serie == "comercial" and texto in ("", "pronto", "audio"):
+        texto = vitrine.roteiro(30, 0, "", "", venda=True)
     if texto:
         voz = bloco.with_name(bloco.stem + "-voz.mp3")
         if narracao.falar_sincrono(texto, voz):
@@ -166,6 +169,11 @@ def limpar(item_id: str) -> bool:
 
 def _legenda(serie: str, episodio: int, roteiro: str) -> str:
     """A legenda do corte: série, número e convite, sem promessa."""
+    if serie == "comercial":
+        # peça da loja fala da loja; falar de investigação em vídeo de vitrine
+        # era legenda de outra peça colada no vídeo do doutor
+        ideia = "" if roteiro in ("", "pronto", "audio") else roteiro
+        return vitrine.legenda("", ideia, episodio - 1, venda=True)
     if roteiro == "audio":
         return (
             f"Episódio {episodio} da série {serie}.\n"
