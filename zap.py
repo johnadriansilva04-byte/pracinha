@@ -38,11 +38,12 @@ MENU = (
     "\n"
     "O que você quer?\n"
     "\n"
-    "1 publicar vídeo\n"
-    "2 ver a fila\n"
-    "3 status do robô\n"
-    "4 pausar ou religar o robô\n"
-    "5 o que saiu hoje\n"
+    "1 mandar vídeo ou foto\n"
+    "2 a fila de posts\n"
+    "3 o que sai hoje\n"
+    "4 a fila de corte\n"
+    "5 pausar ou religar o robô\n"
+    "6 status do robô\n"
     "\n"
     "Responde com o número."
 )
@@ -280,22 +281,94 @@ def alternar_pausa() -> str:
     return "Robô de volta ao ar.\n\nO público volta a ser atendido agora."
 
 
+def fila_de_posts() -> str:
+    """A fila que o doutor quer ver: a de publicação, não a de corte."""
+    try:
+        import posts
+
+        fila = sorted(posts.fila(), key=lambda item: str(item.get("quando") or ""))
+    except Exception as exc:
+        return f"Não consegui ler a fila: {exc}"
+    if not fila:
+        return "A fila de posts está vazia.\n\nEscreve menu para voltar."
+    linhas = [f"{len(fila)} post(s) na fila:", ""]
+    for item in fila[:8]:
+        hora = _horario_do_dia(item.get("quando") or "") or "sem hora"
+        serie = str(item.get("serie") or "livre")
+        ideia = str(item.get("legenda") or "").split("\n")[0][:44]
+        linhas.append(f"· {hora} — {serie}: {ideia}")
+    if len(fila) > 8:
+        linhas.append(f"· e mais {len(fila) - 8} post(s)")
+    linhas += ["", "Escreve menu para voltar."]
+    return "\n".join(linhas)
+
+
 def do_dia() -> str:
-    """O que já saiu hoje, para o dono conferir pelo celular."""
+    """O que saiu hoje e o que ainda sai, para o dono conferir pelo celular."""
     try:
         import posts
 
         publicados = posts.publicados()
+        fila = posts.fila()
     except Exception as exc:
-        return f"Não consegui ler o que saiu: {exc}"
+        return f"Não consegui ler o dia: {exc}"
     hoje = _agora()[:10]
-    saida = [p for p in publicados if str(p.get("quando") or "")[:10] == hoje]
-    if not saida:
-        return "Nada saiu hoje ainda."
-    return "Hoje saiu:\n\n" + "\n".join(
-        f"- {item.get('serie') or item.get('tipo') or '?'} às {str(item.get('quando') or '')[11:16]}"
-        for item in saida[-8:]
+    saiu = sorted(
+        [p for p in publicados if str(p.get("publicado_em") or "")[:10] == hoje],
+        key=lambda item: str(item.get("publicado_em") or ""),
     )
+    vem = sorted(
+        [p for p in fila if str(p.get("quando") or "")[:10] == hoje],
+        key=lambda item: str(item.get("quando") or ""),
+    )
+    blocos = []
+    if saiu:
+        blocos.append(
+            "Já saiu hoje:\n"
+            + "\n".join(
+                f"- {item.get('serie') or 'livre'} às {str(item.get('publicado_em') or '')[11:16]}"
+                for item in saiu
+            )
+        )
+    else:
+        blocos.append("Nada saiu hoje ainda.")
+    if vem:
+        blocos.append(
+            "Ainda sai hoje:\n"
+            + "\n".join(
+                f"- {item.get('serie') or 'livre'} às {str(item.get('quando') or '')[11:16]}"
+                for item in vem
+            )
+        )
+    else:
+        blocos.append("Nada mais marcado para hoje.")
+    return "\n\n".join(blocos)
+
+
+def status_do_robo() -> str:
+    """Um retrato do que está de pé, sem precisar abrir o painel."""
+    linhas = []
+    try:
+        import painel
+
+        linhas.append("Robô: pausado" if painel.pausado() else "Robô: de pé")
+    except Exception as exc:
+        linhas.append(f"Robô: sem leitura do painel ({exc})")
+    try:
+        import posts
+
+        fila = posts.fila()
+        linhas.append(f"Posts na fila: {len(fila)}")
+        proximo = min((str(i.get("quando") or "") for i in fila), default="")
+        if proximo:
+            linhas.append(f"Próximo post: {_horario_do_dia(proximo)}")
+    except Exception as exc:
+        linhas.append(f"Fila de posts: erro ({exc})")
+    try:
+        linhas.append(f"Vídeos esperando corte: {len(na_fila())}")
+    except Exception:
+        pass
+    return "\n".join(linhas)
 
 
 def _pergunta(titulo: str, opcoes: tuple[str, ...], com_botoes: bool) -> str:
@@ -323,7 +396,7 @@ def tratar(numero: str, texto: str, com_botoes: bool = False) -> str:
         return MENU_BOTOES if com_botoes else MENU
 
     guardado = passo_de(numero)
-    if not guardado and limpo[:1] in {"1", "2", "3", "4", "5"}:
+    if not guardado and limpo[:1] in {"1", "2", "3", "4", "5", "6"}:
         # número solto sem menu aberto: trata como escolha do menu
         guardar_passo(numero, "menu")
         guardado = ("menu", {})
@@ -337,16 +410,19 @@ def tratar(numero: str, texto: str, com_botoes: bool = False) -> str:
             return _pergunta("Vídeo ou foto?", ("vídeo", "foto (pode mandar um grupo)"), com_botoes)
         if limpo.startswith("2"):
             guardar_passo(numero, "menu")
-            return resumo_fila()
+            return fila_de_posts()
         if limpo.startswith("3"):
             guardar_passo(numero, "menu")
-            return f"Robô de pé.\n\n{resumo_fila()}"
+            return do_dia()
         if limpo.startswith("4"):
             guardar_passo(numero, "menu")
-            return alternar_pausa()
+            return resumo_fila()
         if limpo.startswith("5"):
             guardar_passo(numero, "menu")
-            return do_dia()
+            return alternar_pausa()
+        if limpo.startswith("6"):
+            guardar_passo(numero, "menu")
+            return status_do_robo()
         return "Toca num botão abaixo para escolher."
 
     if passo == "tipo":
@@ -498,12 +574,13 @@ def tratar(numero: str, texto: str, com_botoes: bool = False) -> str:
             guardar_passo(numero, "serie", {**dados, "roteiro": escolha})
             return _com_series("Sem narração, fica o som do vídeo.\n\nQual série?", com_botoes)
         if limpo.startswith("1") and fixa:
-            return _fechar_registro(numero, {**dados, "roteiro": "escrever"}, fixa)
+            guardar_passo(numero, "roteiro_texto", {**dados, "serie_fixa": fixa})
+            return "Escreve o roteiro. Eu narro esse texto no vídeo."
         if limpo.startswith("2") and fixa:
             return _fechar_registro(numero, {**dados, "roteiro": "pronto"}, fixa)
         if limpo.startswith("1"):
-            guardar_passo(numero, "serie", {**dados, "roteiro": "escrever"})
-            return _com_series("Qual série?", com_botoes)
+            guardar_passo(numero, "roteiro_texto", dados)
+            return "Escreve o roteiro. Eu narro esse texto no vídeo."
         if limpo.startswith("2"):
             guardar_passo(numero, "serie", {**dados, "roteiro": "pronto"})
             return _com_series("Qual série?", com_botoes)
@@ -512,6 +589,24 @@ def tratar(numero: str, texto: str, com_botoes: bool = False) -> str:
             ("escrever o roteiro", "pegar um roteiro pronto", "usar o áudio do vídeo"),
             com_botoes,
         )
+
+    if passo == "roteiro_texto":
+        escrito = (texto or "").strip()
+        if limpo.startswith("2") and len(escrito) < 20:
+            novos = {**dados, "roteiro": "pronto"}
+            fixa = str(dados.get("serie_fixa") or "")
+            if fixa:
+                return _fechar_registro(numero, novos, fixa)
+            guardar_passo(numero, "serie", novos)
+            return _com_series("Qual série?", com_botoes)
+        if len(escrito) < 20:
+            return "Roteiro curto demais. Escreve pelo menos uma frase inteira."
+        novos = {**dados, "roteiro": escrito}
+        fixa = str(dados.get("serie_fixa") or "")
+        if fixa:
+            return _fechar_registro(numero, novos, fixa)
+        guardar_passo(numero, "serie", novos)
+        return _com_series("Roteiro anotado.\n\nQual série?", com_botoes)
 
     if passo == "serie":
         serie = _serie_escolhida(limpo)
@@ -577,6 +672,8 @@ def _repetir(numero: str, passo: str, dados: dict, limpo: str, com_botoes: bool)
         )
     if passo == "serie":
         return _com_series("Qual série?", com_botoes)
+    if passo == "roteiro_texto":
+        return "Escreve o roteiro. Eu narro esse texto no vídeo."
     if passo == "nome_serie":
         return "Como você quer chamar esta série? Escreve o nome ou toca em pronto."
     if passo == "fechar_serie":
@@ -794,9 +891,11 @@ def botoes_do_passo(passo: str, dados: dict | None = None) -> list[list[dict]]:
 
         return [
             [{"text": "🎬 mandar vídeo ou foto", "callback_data": "1"},
-             {"text": "📋 ver a fila", "callback_data": "2"}],
+             {"text": "📋 a fila de posts", "callback_data": "2"}],
             [{"text": "📅 o que sai hoje", "callback_data": "3"},
-             {"text": "▶ religar" if painel.pausado() else "⏸ pausar", "callback_data": "4"}],
+             {"text": "🎞️ a fila de corte", "callback_data": "4"}],
+            [{"text": "▶ religar" if painel.pausado() else "⏸ pausar", "callback_data": "5"},
+             {"text": "📊 status do robô", "callback_data": "6"}],
         ]
     if passo == "tipo":
         return [
@@ -837,6 +936,8 @@ def botoes_do_passo(passo: str, dados: dict | None = None) -> list[list[dict]]:
             [{"text": "⚡ agora", "callback_data": "1"},
              {"text": "🗓 na grade", "callback_data": "2"}],
         ]
+    if passo == "roteiro_texto":
+        return [[{"text": "⏭ usar roteiro pronto", "callback_data": "2"}]]
     if passo == "nome_serie":
         return [[{"text": "⏭ pronto, sem nome", "callback_data": "pronto"}]]
     if passo == "usuario":

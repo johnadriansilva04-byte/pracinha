@@ -4,7 +4,7 @@ import zap
 def test_menu_abre_com_oi():
     zap.limpar_passo("5511999999999")
     resposta = zap.tratar("5511999999999", "oi")
-    assert "1 publicar vídeo" in resposta
+    assert "1 mandar vídeo ou foto" in resposta
 
 
 def test_caminho_do_video_ate_a_fila(monkeypatch):
@@ -20,7 +20,7 @@ def test_caminho_do_video_ate_a_fila(monkeypatch):
     monkeypatch.setattr(zap, "baixar_video", lambda midia: b"x" * 2048)
     monkeypatch.setattr(zap.posts, "subir_bytes", lambda nome, dados, tipo: nome)
 
-    assert "1 publicar" in zap.tratar(numero, "oi")
+    assert "1 mandar vídeo ou foto" in zap.tratar(numero, "oi")
     assert "vídeo ou foto" in zap.tratar(numero, "1").lower()
     assert "agora" in zap.tratar(numero, "1").lower()
     assert "manda o vídeo" in zap.tratar(numero, "2").lower()
@@ -123,7 +123,7 @@ def test_texto_solto_no_passo_do_video_nao_derruba_no_menu():
     zap.guardar_passo(numero, "video", {"quando": "agora"})
     recado = zap.tratar(numero, "1")
     assert "esperando o vídeo" in recado.lower()
-    assert "publicar vídeo" not in recado
+    assert "mandar vídeo ou foto" not in recado
     assert zap.passo_de(numero)[0] == "video"
 
 
@@ -359,3 +359,88 @@ def test_foto_com_roteiro_pronto_usa_o_banco_da_serie(monkeypatch):
     assert len(fila) == 1
     assert "ninguém sabia o nome" in fila[0]["legenda"].lower()
     assert "imagens" not in fila[0]
+
+
+def test_menu_mostra_a_fila_de_posts(monkeypatch):
+    """O dono quer ver o que vai sair, não a fila de corte."""
+    numero = "5511444444444"
+    zap.limpar_passo(numero)
+    monkeypatch.setattr(
+        zap.posts, "fila",
+        lambda: [
+            {"id": "1", "quando": "2026-12-17T15:00:00-03:00", "serie": "cinema", "legenda": "Episódio 7"},
+            {"id": "2", "quando": "2026-12-18T12:00:00-03:00", "serie": "comercial", "legenda": "Vitrine"},
+        ],
+    )
+    zap.tratar(numero, "oi", com_botoes=True)
+    recado = zap.tratar(numero, "2", com_botoes=True)
+    assert "2 post(s) na fila" in recado
+    assert "17/12 às 15:00 — cinema" in recado
+    assert "18/12 às 12:00 — comercial" in recado
+
+
+def test_menu_o_que_sai_hoje_mostra_saida_e_o_que_vem(monkeypatch):
+    numero = "5511333333333"
+    zap.limpar_passo(numero)
+    hoje = zap._agora()[:10]
+    monkeypatch.setattr(
+        zap.posts, "publicados",
+        lambda: [{"serie": "eugenia", "publicado_em": f"{hoje}T02:01:42-03:00"}],
+    )
+    monkeypatch.setattr(
+        zap.posts, "fila",
+        lambda: [{"serie": "cinema", "quando": f"{hoje}T15:00:00-03:00"}],
+    )
+    zap.tratar(numero, "oi", com_botoes=True)
+    recado = zap.tratar(numero, "3", com_botoes=True)
+    assert "Já saiu hoje" in recado and "eugenia" in recado
+    assert "Ainda sai hoje" in recado and "cinema" in recado
+
+
+def test_roteiro_escrito_vai_para_o_registro(monkeypatch):
+    """Quem escolhe "escrever o roteiro" precisa escrever: antes a voz lia a palavra."""
+    numero = "5511222222222"
+    memoria: list[dict] = []
+    monkeypatch.setattr(zap, "_ler_inscritos", lambda: memoria, raising=False)
+    monkeypatch.setattr(zap, "entradas", lambda: memoria)
+    def gravar(itens):
+        memoria[:] = [dict(item) for item in itens]
+
+    monkeypatch.setattr(zap, "_gravar", gravar)
+    monkeypatch.setattr(zap, "baixar_video", lambda midia: b"x" * 2048)
+    monkeypatch.setattr(zap.posts, "subir_bytes", lambda nome, dados, tipo: nome)
+
+    zap.limpar_passo(numero)
+    zap.tratar(numero, "oi")
+    zap.tratar(numero, "1")
+    zap.tratar(numero, "1")
+    zap.receber_video(numero, "midia-1")
+    assert "escreve o roteiro" in zap.tratar(numero, "1").lower()
+    texto = "O pracinha voltou da Itália e ninguém sabia o nome dele."
+    assert "qual série" in zap.tratar(numero, texto).lower()
+    zap.tratar(numero, "cinema")
+    zap.tratar(numero, "pronto")
+    assert memoria[0]["roteiro"] == texto
+
+
+def test_roteiro_texto_aceita_roteiro_pronto(monkeypatch):
+    numero = "5511111111111"
+    memoria: list[dict] = []
+    monkeypatch.setattr(zap, "entradas", lambda: memoria)
+    def gravar(itens):
+        memoria[:] = [dict(item) for item in itens]
+
+    monkeypatch.setattr(zap, "_gravar", gravar)
+    monkeypatch.setattr(zap.posts, "subir_bytes", lambda nome, dados, tipo: nome)
+    monkeypatch.setattr(zap, "baixar_video", lambda midia: b"x" * 1024)
+
+    zap.limpar_passo(numero)
+    zap.tratar(numero, "oi")
+    zap.tratar(numero, "1")
+    zap.tratar(numero, "1")
+    zap.receber_video(numero, "midia-1")
+    zap.tratar(numero, "1")
+    zap.tratar(numero, "2")
+    assert "como você quer chamar" in zap.tratar(numero, "guerra").lower()
+    zap.tratar(numero, "pronto")
+    assert memoria[0]["roteiro"] == "pronto"
