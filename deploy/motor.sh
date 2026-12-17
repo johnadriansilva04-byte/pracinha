@@ -58,10 +58,13 @@ if [ "$SECO" = "--seco" ]; then
 fi
 
 # A credencial fica no cofre do git (~/.git-credentials), nunca na URL do remote.
+# O helper da máquina pode estar na frente da lista e servir um token vencido: aqui
+# a lista é zerada e só o cofre responde.
+CRED=(-c credential.https://github.com.helper= -c credential.https://github.com.helper=store)
 TEMP="$(mktemp -d)"
 trap 'rm -rf "$TEMP"' EXIT
 
-git clone -q "https://github.com/${REPO}.git" "$TEMP/motor"
+git "${CRED[@]}" clone -q "https://github.com/${REPO}.git" "$TEMP/motor"
 cd "$TEMP/motor"
 
 while IFS= read -r arquivo; do
