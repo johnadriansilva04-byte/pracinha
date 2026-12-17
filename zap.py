@@ -16,6 +16,7 @@ from datetime import datetime
 
 from pathlib import Path
 
+import entrada
 import httpx
 import posts
 
@@ -342,14 +343,18 @@ def tratar(numero: str, texto: str) -> str:
         )
 
     if passo == "fechar_serie":
-        import entrada as fila_do_dono
-
         if limpo.startswith("1"):
             guardar_passo(numero, "video", {"quando": "fila", "serie_fixa": dados.get("serie")})
             return "Beleza. Manda o próximo vídeo da série."
         if limpo.startswith("2"):
+            encerrada = entrada.fechar(str(dados.get("entrada_id") or ""))
             limpar_passo(numero)
-            return "Série encerrada com o que já foi cortado. Eu aviso quando for ao ar."
+            if not encerrada:
+                return "Série encerrada com o que já foi cortado. Eu aviso quando for ao ar."
+            return (
+                f"Série {encerrada.get('serie')} #{encerrada.get('temporada') or 1} fechada. "
+                "O próximo vídeo começa uma série nova, mesmo no mesmo tema."
+            )
         return "1 mandar mais um vídeo ou 2 encerrar a série?"
 
     if passo == "legenda":
@@ -377,7 +382,16 @@ def tratar(numero: str, texto: str) -> str:
         serie = next((s for s in SERIES if _sem_acento(NOMES.get(s, s)) in procurado), "")
         if not serie:
             return "Não achei essa série. " + lista_de_series()
-        registro = registrar(numero, dados, serie)
+        guardar_passo(numero, "nome_serie", {**dados, "serie": serie})
+        return (
+            f"Série {serie}. Como você quer chamar esta série?\n"
+            "Escreve o nome (ex: A volta) ou manda pronto pra ficar sem nome."
+        )
+
+    if passo == "nome_serie":
+        serie = str(dados.get("serie") or "")
+        nome = "" if limpo in {"pronto", "nao", "não", "-", "sem nome"} else (texto or "").strip()[:60]
+        registro = registrar(numero, {**dados, "nome": nome}, serie)
         limpar_passo(numero)
         if not registro:
             return "Perdi o vídeo no caminho. Manda de novo, por favor."
@@ -385,8 +399,9 @@ def tratar(numero: str, texto: str) -> str:
         aviso = (
             f"Vai ao ar em {quando}." if quando else "Entra no próximo horário livre da grade."
         )
+        titulo = f"{serie} #{registro.get('temporada') or 1}" + (f" · {nome}" if nome else "")
         return (
-            f"Guardado: {serie}, roteiro {registro['roteiro']}, "
+            f"Guardado: {titulo}, roteiro {registro['roteiro']}, "
             f"{registro['tamanho'] // 1024} KB no cofre.\n"
             f"{aviso}\n"
             "Eu te aviso quando estiver cortado."
@@ -447,6 +462,8 @@ def _repetir(passo: str) -> str:
         return "1 escrever o roteiro, 2 pegar um roteiro pronto ou 3 usar o áudio do vídeo?"
     if passo == "serie":
         return "Qual série? " + lista_de_series()
+    if passo == "nome_serie":
+        return "Como você quer chamar esta série? Escreve o nome ou manda pronto."
     if passo == "fechar_serie":
         return "1 mandar mais um vídeo ou 2 encerrar a série?"
     if passo == "tipo":
@@ -513,11 +530,21 @@ def _horario_do_dia(texto: str) -> str:
 
 
 def proximo_do_serie(serie: str) -> str:
-    """O horário em que o vídeo deve ir ao ar: o próximo slot livre da grade."""
+    """O horário em que o vídeo vai ao ar: o próximo slot livre, contando as promessas."""
     try:
         import posts
 
-        quando = posts.proximo_horario_livre()
+        prometidos = set()
+        try:
+            for item in entrada.todas():
+                if item.get("situacao") == "publicado":
+                    continue
+                quando = posts._instante(str(item.get("publica_em") or ""), posts._agora().tzinfo)
+                if quando:
+                    prometidos.add(quando.isoformat(timespec="seconds"))
+        except Exception as exc:
+            print(f"[zap] promessas antigas fora da conta: {exc}", flush=True)
+        quando = posts.proximo_horario_livre(reservados=prometidos)
     except Exception as exc:
         print(f"[zap] não consegui ver a grade: {exc}", flush=True)
         return ""
@@ -547,12 +574,13 @@ def registrar(numero: str, dados: dict, serie: str) -> dict | None:
         "numero": _digitos(numero),
         "serie": serie,
         "roteiro": dados.get("roteiro", "pronto"),
+        "nome": dados.get("nome", ""),
         "quando": dados.get("quando", "fila"),
         "legenda": dados.get("legenda", ""),
         "arquivo": dados.get("arquivo") or "",
         "link": dados.get("link") or "",
         "tamanho": int(dados.get("tamanho") or 0),
-        "temporada": __import__("entrada").temporada_aberta(serie),
+        "temporada": entrada.temporada_aberta(serie),
         "situacao": "na fila",
         "publica_em": proximo_do_serie(serie),
         "criado_em": _agora(),

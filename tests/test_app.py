@@ -637,3 +637,24 @@ def test_subir_video_com_serie_ja_monta_a_serie(client, monkeypatch):
     ).json()
     assert resposta["ok"] is True
     assert "série 3" in resposta["recado"]
+
+
+def test_comentario_repetido_da_meta_responde_uma_vez(client, monkeypatch):
+    atendidos: list[str] = []
+
+    async def falso(valor):
+        atendidos.append(str(valor.get("id")))
+
+    async def nada():
+        return None
+
+    monkeypatch.setattr(app_module, "_handle_comment", falso)
+    monkeypatch.setattr(app_module, "_processar_agenda", nada)
+    monkeypatch.setattr(app_module, "_processar_posts", nada)
+    corpo = {
+        "object": "instagram",
+        "entry": [{"id": "1784", "changes": [{"field": "comments", "value": {"id": "c-1", "text": "oi"}}]}],
+    }
+    for _ in range(3):
+        assert client.post("/webhook", json=corpo).status_code == 200
+    assert atendidos == ["c-1"]

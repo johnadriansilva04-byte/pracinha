@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import os
+import threading
 import time
 from collections import deque
 from datetime import datetime, timedelta
@@ -470,6 +471,26 @@ async def _oferecer_auditoria(platform: str, sender: str) -> None:
     await (send_messenger if platform == "messenger" else send_dm)("", sender, texto)
 
 
+EM_SEGUNDO_PLANO = True
+_VISTOS_OBJETO = "webhook_vistos.json"
+_VISTOS_ARQUIVO = Path("webhook_vistos.json")
+_VISTOS_TRAVA = threading.Lock()
+
+
+def _primeira_vez(chave: str) -> bool:
+    """A Meta repete o mesmo evento quando a resposta demora: atender uma vez só."""
+    chave = str(chave or "").strip()
+    if not chave:
+        return True
+    with _VISTOS_TRAVA:
+        vistos = posts._ler_de(_VISTOS_OBJETO, _VISTOS_ARQUIVO)
+        if any(str(v.get("id")) == chave for v in vistos):
+            return False
+        vistos.append({"id": chave, "quando": datetime.now().isoformat(timespec="seconds")})
+        posts._gravar_em(_VISTOS_OBJETO, _VISTOS_ARQUIVO, vistos[-800:])
+        return True
+
+
 def _eh_video(url: str) -> bool:
     return url.lower().split("?")[0].endswith((".mp4", ".mov", ".m4v"))
 
@@ -505,26 +526,42 @@ async def _publicar_post(item: dict) -> str:
     token = _access_token()
     cabecalhos = {"Authorization": f"Bearer {token}"}
     if _eh_video(item["imagem"]):
-        dados = {
+        simples = {
             "media_type": "REELS",
             "video_url": item["imagem"],
             "caption": item.get("legenda", "")[:2200],
             "share_to_feed": "true",
         }
+        completo = dict(simples)
         audio = audios.config_do_post(item.get("serie") or "")
         if audio:
-            dados["audio_config"] = json.dumps(audio)
+            completo["audio_config"] = json.dumps(audio)
         try:
-            dados["cover_url"] = item.get("capa") or capas.url(
+            completo["cover_url"] = item.get("capa") or capas.url(
                 item.get("serie") or "", capas.variante_do_post(item)
             )
         except Exception as exc:
             print(f"[capas] este post sai sem capa: {exc}", flush=True)
+        # a Meta recusa o container inteiro quando capa ou áudio não servem;
+        # o reels simples entra no lugar, e o arquivo não fica parado na fila
+        variantes = [completo, simples] if completo != simples else [simples]
+        variantes.append({**simples, "media_type": "VIDEO"})
     else:
-        dados = {"image_url": item["imagem"], "caption": item.get("legenda", "")[:2200]}
-    criacao = await _http.post(f"{GRAPH_URL}/{conta}/media", headers=cabecalhos, data=dados)
-    corpo = criacao.json() if criacao.headers.get("content-type", "").startswith("application/json") else {}
-    if criacao.status_code >= 300 or not corpo.get("id"):
+        variantes = [{"image_url": item["imagem"], "caption": item.get("legenda", "")[:2200]}]
+
+    corpo: dict = {}
+    criacao = None
+    for dados in variantes:
+        criacao = await _http.post(f"{GRAPH_URL}/{conta}/media", headers=cabecalhos, data=dados)
+        corpo = criacao.json() if criacao.headers.get("content-type", "").startswith("application/json") else {}
+        if criacao.status_code < 300 and corpo.get("id"):
+            break
+        print(
+            f"[instagram] variante {dados.get('media_type') or 'imagem'} recusada "
+            f"{criacao.status_code}: {criacao.text[:160]}",
+            flush=True,
+        )
+    if criacao is None or criacao.status_code >= 300 or not corpo.get("id"):
         raise RuntimeError(f"criação do container recusada {criacao.status_code}: {criacao.text[:200]}")
     await _esperar_container(corpo["id"], cabecalhos, 300 if _eh_video(item["imagem"]) else 90)
     publicacao = await _http.post(
@@ -2683,12 +2720,26 @@ async def telegram_webhook(request: Request) -> dict:
     if esperado and request.headers.get("x-telegram-bot-api-secret-token") != esperado:
         raise HTTPException(status_code=403, detail="segredo inválido")
     dados = await request.json()
+    # o Telegram repete o update quando a resposta demora; atender duas vezes fazia
+    # o robô mandar a mesma resposta em rajada (67 vezes numa noite)
+    if not await asyncio.to_thread(telegram.primeira_vez, dados.get("update_id")):
+        return {"ok": True, "repetido": True}
     mensagem = dados.get("message") or dados.get("edited_message") or {}
-    recado = await asyncio.to_thread(telegram.tratar_mensagem, mensagem)
-    if recado:
-        chat = str((mensagem.get("chat") or {}).get("id") or "")
-        await asyncio.to_thread(telegram.enviar, chat, recado)
+    asyncio.create_task(_atender_telegram(mensagem))
     return {"ok": True}
+
+
+async def _atender_telegram(mensagem: dict) -> None:
+    """Responde depois do 200: baixar 20 MB dentro do webhook estourava o prazo."""
+    import telegram
+
+    try:
+        recado = await asyncio.to_thread(telegram.tratar_mensagem, mensagem)
+        if recado:
+            chat = str((mensagem.get("chat") or {}).get("id") or "")
+            await asyncio.to_thread(telegram.enviar, chat, recado)
+    except Exception as exc:
+        print(f"[telegram] falhou: {exc}", flush=True)
 
 
 @app.post("/whatsapp")
@@ -2751,29 +2802,46 @@ async def webhook(request: Request) -> dict:
         raise HTTPException(status_code=503, detail="APP_SECRET não configurado")
     if not _assinatura_valida(corpo, request.headers.get("X-Hub-Signature-256", ""), segredo):
         raise HTTPException(status_code=403, detail="assinatura invalida")
+    body = json.loads(corpo or b"{}")
+    # resposta rápida: a Meta reenvia o evento (e o robô responde de novo) quando demora
+    if not _primeira_vez(f"corpo:{hashlib.sha256(corpo).hexdigest()[:32]}"):
+        return {"status": "ok", "repetido": True}
+    if EM_SEGUNDO_PLANO:
+        asyncio.create_task(_atender_eventos(body))
+    else:
+        await _atender_eventos(body)
+    return {"status": "ok"}
+
+
+async def _atender_eventos(body: dict) -> None:
+    """Roda fora do webhook: agenda, fila e respostas não seguram a Meta."""
     try:
         await _processar_agenda()
         await _processar_posts()
     except Exception as exc:
         print(f"[agenda] falha ao processar no webhook: {exc}", flush=True)
-    body = json.loads(corpo or b"{}")
-    for entry in body.get("entry", []):
-        account_id = entry.get("id") or os.environ.get("IG_ID", "me")
+    try:
+        for entry in body.get("entry", []):
+            account_id = entry.get("id") or os.environ.get("IG_ID", "me")
 
-        if body.get("object") == "page":
+            if body.get("object") == "page":
+                for event in entry.get("messaging", []):
+                    if "postback" in event:
+                        await _handle_postback(event, "messenger")
+                        continue
+                    await _handle_message(event, "messenger", lambda to, text: send_messenger(account_id, to, text))
+                continue
+
             for event in entry.get("messaging", []):
                 if "postback" in event:
-                    await _handle_postback(event, "messenger")
+                    await _handle_postback(event, "instagram")
                     continue
-                await _handle_message(event, "messenger", lambda to, text: send_messenger(account_id, to, text))
-            continue
-
-        for event in entry.get("messaging", []):
-            if "postback" in event:
-                await _handle_postback(event, "instagram")
-                continue
-            await _handle_message(event, "instagram", lambda to, text: send_dm(account_id, to, text))
-        for change in entry.get("changes", []):
-            if change.get("field") in {"comments", "live_comments"}:
-                await _handle_comment(change.get("value") or {})
-    return {"status": "ok"}
+                await _handle_message(event, "instagram", lambda to, text: send_dm(account_id, to, text))
+            for change in entry.get("changes", []):
+                if change.get("field") in {"comments", "live_comments"}:
+                    valor = change.get("value") or {}
+                    if not _primeira_vez(f"comentario:{valor.get('id')}"):
+                        continue
+                    await _handle_comment(valor)
+    except Exception as exc:
+        print(f"[webhook] falha ao atender evento: {exc}", flush=True)

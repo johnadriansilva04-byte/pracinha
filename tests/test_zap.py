@@ -26,7 +26,8 @@ def test_caminho_do_video_ate_a_fila(monkeypatch):
     assert "manda o vídeo" in zap.tratar(numero, "2").lower()
     assert "legenda" in zap.receber_video(numero, "midia-1").lower()
     assert "série" in zap.tratar(numero, "2").lower()
-    recado = zap.tratar(numero, "cinema")
+    assert "nome" in zap.tratar(numero, "cinema").lower()
+    recado = zap.tratar(numero, "pronto")
     assert "guardado" in recado.lower()
     assert memoria[0]["serie"] == "cinema"
     assert memoria[0]["roteiro"] == "pronto"
@@ -52,7 +53,8 @@ def test_comercial_esta_na_lista_e_aceita_com_acento(monkeypatch):
     assert "comercial" in zap.lista_de_series()
     numero = "5511666666666"
     zap.guardar_passo(numero, "serie", {"arquivo": "videos/a.mp4", "roteiro": "pronto"})
-    assert "guardado" in zap.tratar(numero, "comercial").lower()
+    assert "nome" in zap.tratar(numero, "comercial").lower()
+    assert "guardado" in zap.tratar(numero, "pronto").lower()
     assert memoria[0]["serie"] == "comercial"
 
 
@@ -62,7 +64,8 @@ def test_serie_com_acento_e_aceita(monkeypatch):
     monkeypatch.setattr(zap, "_gravar", lambda itens: memoria.extend(itens))
     numero = "5511555555555"
     zap.guardar_passo(numero, "serie", {"arquivo": "videos/b.mp4", "roteiro": "pronto"})
-    assert "guardado" in zap.tratar(numero, "réplica").lower()
+    assert "nome" in zap.tratar(numero, "réplica").lower()
+    assert "guardado" in zap.tratar(numero, "pronto").lower()
     assert memoria[0]["serie"] == "replica"
 
 
@@ -73,7 +76,8 @@ def test_recado_diz_o_horario_em_que_vai_ao_ar(monkeypatch):
     monkeypatch.setattr(zap, "proximo_do_serie", lambda serie: "2026-12-17T12:00:00")
     numero = "5511444444444"
     zap.guardar_passo(numero, "serie", {"arquivo": "videos/c.mp4", "roteiro": "pronto", "tamanho": 1024})
-    recado = zap.tratar(numero, "cinema")
+    zap.tratar(numero, "cinema")
+    recado = zap.tratar(numero, "pronto")
     assert "Vai ao ar em 17/12 às 12:00" in recado
     assert memoria[0]["publica_em"] == "2026-12-17T12:00:00"
 
@@ -85,7 +89,8 @@ def test_sem_grade_avisa_proximo_livre(monkeypatch):
     monkeypatch.setattr(zap, "proximo_do_serie", lambda serie: "")
     numero = "5511333333333"
     zap.guardar_passo(numero, "serie", {"arquivo": "videos/d.mp4", "roteiro": "pronto"})
-    assert "próximo horário livre" in zap.tratar(numero, "cinema")
+    zap.tratar(numero, "cinema")
+    assert "próximo horário livre" in zap.tratar(numero, "pronto")
 
 
 def test_video_seguinte_da_serie_nao_pergunta_a_serie(monkeypatch):
@@ -197,6 +202,52 @@ def test_fotos_de_ia_custam_mais(monkeypatch):
     assert banco.custo("ia") > banco.custo("camera")
 
 
+def test_depois_da_serie_ele_pede_o_nome(monkeypatch):
+    memoria: list[dict] = []
+    monkeypatch.setattr(zap, "entradas", lambda: memoria)
+    monkeypatch.setattr(zap, "_gravar", lambda itens: memoria.extend(itens))
+    monkeypatch.setattr(zap, "proximo_do_serie", lambda serie: "")
+    monkeypatch.setattr(zap.entrada, "temporada_aberta", lambda serie: 3)
+    numero = "5511555555555"
+    zap.guardar_passo(numero, "serie", {"arquivo": "videos/z.mp4", "tamanho": 1024, "roteiro": "pronto"})
+    recado = zap.tratar(numero, "comercial")
+    assert "Como você quer chamar esta série?" in recado
+    assert zap.passo_de(numero)[0] == "nome_serie"
+    final = zap.tratar(numero, "A volta")
+    assert memoria[0]["nome"] == "A volta"
+    assert "comercial #3 · A volta" in final
+
+
+def test_nome_da_serie_pode_ficar_vazio(monkeypatch):
+    memoria: list[dict] = []
+    monkeypatch.setattr(zap, "entradas", lambda: memoria)
+    monkeypatch.setattr(zap, "_gravar", lambda itens: memoria.extend(itens))
+    monkeypatch.setattr(zap, "proximo_do_serie", lambda serie: "")
+    monkeypatch.setattr(zap.entrada, "temporada_aberta", lambda serie: 1)
+    numero = "5511444444444"
+    zap.guardar_passo(numero, "nome_serie", {"arquivo": "videos/w.mp4", "tamanho": 1024, "roteiro": "audio", "serie": "cinema"})
+    final = zap.tratar(numero, "pronto")
+    assert memoria[0]["nome"] == ""
+    assert "cinema #1" in final
+
+
 def test_fila_vazia_avisa(monkeypatch):
     monkeypatch.setattr(zap, "entradas", lambda: [])
     assert "vazia" in zap.resumo_fila().lower()
+
+
+def test_promessa_antiga_nao_se_repete_no_mesmo_horario(monkeypatch):
+    """Dois vídeos seguidos não podem prometer o mesmo dia e hora."""
+    import posts
+
+    prometidos = ["2026-12-17T07:00:00-03:00"]
+    monkeypatch.setattr(zap.entrada, "todas", lambda: [{"id": "e1", "situacao": "cortado", "publica_em": prometidos[0]}])
+    visto = {}
+
+    def falso_livre(depois_de=None, reservados=None):
+        visto["reservados"] = set(reservados or set())
+        return "2026-12-17T12:00:00-03:00"
+
+    monkeypatch.setattr(posts, "proximo_horario_livre", falso_livre)
+    assert zap.proximo_do_serie("cinema") == "2026-12-17T12:00:00-03:00"
+    assert "2026-12-17T07:00:00-03:00" in visto["reservados"]

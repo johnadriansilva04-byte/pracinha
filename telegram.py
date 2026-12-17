@@ -5,12 +5,32 @@ O Telegram é a ponte mais simples para mandar arquivo: o bot baixa vídeo de at
 """
 
 import os
+import threading
+from pathlib import Path
 
 import httpx
 
+import posts
 import zap
 
 API = "https://api.telegram.org"
+VISTOS_OBJETO = "telegram_vistos.json"
+VISTOS_ARQUIVO = Path("telegram_vistos.json")
+_TRAVA = threading.Lock()
+
+
+def primeira_vez(update_id) -> bool:
+    """O Telegram repete o update quando a resposta demora: atende uma vez só."""
+    chave = str(update_id or "").strip()
+    if not chave:
+        return True
+    with _TRAVA:
+        vistos = posts._ler_de(VISTOS_OBJETO, VISTOS_ARQUIVO)
+        if any(str(v.get("id")) == chave for v in vistos):
+            return False
+        vistos.append({"id": chave, "quando": zap._agora()})
+        posts._gravar_em(VISTOS_OBJETO, VISTOS_ARQUIVO, vistos[-400:])
+        return True
 
 
 def token() -> str:

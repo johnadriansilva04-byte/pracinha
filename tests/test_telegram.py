@@ -33,8 +33,10 @@ def test_video_do_dono_entra_na_fila(monkeypatch):
     assert "legenda" in recado.lower()
 
     assert "série" in telegram.tratar_mensagem({"chat": {"id": 42}, "text": "2"}).lower()
-    fim = telegram.tratar_mensagem({"chat": {"id": 42}, "text": "guerra"})
+    assert "nome" in telegram.tratar_mensagem({"chat": {"id": 42}, "text": "guerra"}).lower()
+    fim = telegram.tratar_mensagem({"chat": {"id": 42}, "text": "A volta"})
     assert "guardado" in fim.lower()
+    assert memoria[0]["nome"] == "A volta"
     assert memoria[0]["serie"] == "guerra"
     assert memoria[0]["roteiro"] == "pronto"
     assert memoria[0]["legenda"] == "da guerra"
@@ -59,3 +61,26 @@ def test_chat_de_fora_nao_comanda(monkeypatch):
 def test_sem_token_nao_responde(monkeypatch):
     monkeypatch.delenv("TELEGRAM_TOKEN", raising=False)
     assert telegram.enviar("42", "oi") is False
+
+
+def test_update_repetido_do_telegram_nao_responde_duas_vezes(monkeypatch):
+    guardados: list[dict] = []
+    monkeypatch.setattr(telegram.posts, "_ler_de", lambda objeto, arquivo: list(guardados))
+    monkeypatch.setattr(
+        telegram.posts, "_gravar_em", lambda objeto, arquivo, itens: guardados.__setitem__(slice(None), itens)
+    )
+    assert telegram.primeira_vez(987654) is True
+    assert telegram.primeira_vez(987654) is False
+    assert telegram.primeira_vez(987655) is True
+    assert len(guardados) == 2
+
+
+def test_lista_de_vistos_nao_cresce_sem_fim(monkeypatch):
+    guardados: list[dict] = []
+    monkeypatch.setattr(telegram.posts, "_ler_de", lambda objeto, arquivo: list(guardados))
+    monkeypatch.setattr(
+        telegram.posts, "_gravar_em", lambda objeto, arquivo, itens: guardados.__setitem__(slice(None), itens)
+    )
+    for i in range(450):
+        telegram.primeira_vez(i)
+    assert len(guardados) <= 400

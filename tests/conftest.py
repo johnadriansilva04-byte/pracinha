@@ -87,7 +87,12 @@ def arquivo_de_estado_temporario(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def webhook_assinado(monkeypatch):
+def webhook_assinado(monkeypatch, tmp_path):
+    """No teste o webhook atende na hora; em produção ele responde antes de trabalhar."""
+    import app as app_module
+
+    monkeypatch.setattr(app_module, "EM_SEGUNDO_PLANO", False)
+    monkeypatch.setattr(app_module, "_VISTOS_ARQUIVO", tmp_path / "webhook_vistos.json")
     """Todo POST de teste em /webhook vai assinado, como a Meta faz de verdade."""
     from starlette.testclient import TestClient
 

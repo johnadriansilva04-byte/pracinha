@@ -148,10 +148,10 @@ def _ocupados() -> set[str]:
     return ativos | saidos
 
 
-def proximo_horario_livre(depois_de: datetime | None = None) -> str | None:
-    """Próximo slot configurado que ainda não tem post na fila."""
+def proximo_horario_livre(depois_de: datetime | None = None, reservados: set[str] | None = None) -> str | None:
+    """Próximo slot configurado que ainda não tem post na fila nem promessa antiga."""
     base = depois_de or _agora()
-    ocupados = _ocupados()
+    ocupados = _ocupados() | {str(r) for r in (reservados or set())}
     for passo in range(0, 60):
         dia = (base + timedelta(days=passo)).replace(hour=0, minute=0, second=0, microsecond=0)
         for slot in _slots_do_dia(dia):
@@ -305,6 +305,13 @@ def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> 
     if repetido:
         estado = "já foi publicado" if repetido[0].get("status") == "publicado" else "já está na fila"
         raise ValueError(f"essa imagem {estado}")
+    if quando:
+        # dois episódios não podem cair no mesmo minuto: o segundo anda pro próximo slot
+        while quando in _ocupados():
+            seguinte = proximo_horario_livre(depois_de=_instante(quando, _agora().tzinfo))
+            if seguinte is None or seguinte == quando:
+                break
+            quando = seguinte
     if not quando:
         quando = proximo_horario_livre()
         if quando is None:

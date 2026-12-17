@@ -288,7 +288,7 @@ def aviso_da_serie(item: dict) -> str:
     )
 
 
-def _avisar(texto: str, serie: str = "") -> None:
+def _avisar(texto: str, serie: str = "", entrada_id: str = "") -> None:
     """O dono recebe a conta no canal que ele usa."""
     import telegram
     import zap
@@ -296,7 +296,7 @@ def _avisar(texto: str, serie: str = "") -> None:
     dono = (os.environ.get("TELEGRAM_DONO") or "").strip()
     if dono and telegram.token():
         telegram.enviar(dono, texto)
-        zap.guardar_passo(dono, "fechar_serie", {"serie": serie})
+        zap.guardar_passo(dono, "fechar_serie", {"serie": serie, "entrada_id": entrada_id})
         return
     zap.enviar(dono, texto)
 
