@@ -29,6 +29,7 @@ import pesquisador
 import cortes
 import nuvem
 import inspecao
+import maquinas
 import posts
 import rodizio
 import series
@@ -236,6 +237,10 @@ async def _formular(noticia: dict, serie: str = "questao", hora: str = "") -> di
     fio = arco.contexto(hora, serie)
     if fio:
         pedido = f"{pedido}\n\n{fio}"
+    if serie == "maquinas":
+        lembranca = maquinas.contexto()
+        if lembranca:
+            pedido = f"{pedido}\n\n{lembranca}"
     conversa = [
         {"role": "system", "content": series.dados(serie)["instrucao"] + "\n\n" + voz.VOZ},
         {"role": "user", "content": pedido},
@@ -561,6 +566,19 @@ async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "")
         except Exception as exc:
             raise RuntimeError(f"nem o motor nem o vídeo daqui entregaram: {exc}") from exc
     _marcar_usado(noticia["link"])
+    if serie == "maquinas":
+        try:
+            maquinas.anotar(
+                time.strftime("%Y-%m-%d"),
+                series.episodio_do_dia(serie),
+                noticia["titulo"],
+                noticia["link"],
+                noticia["fonte"],
+                texto.get("dica") or texto.get("fato") or texto["pergunta"],
+                texto["pergunta"],
+            )
+        except Exception as exc:
+            print(f"[maquinas] memória não gravou: {exc}", flush=True)
     legenda = texto["legenda"] or texto["pergunta"]
     cta = series.dados(serie)["cta"]
     if cta and cta not in legenda:
