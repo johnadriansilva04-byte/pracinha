@@ -354,12 +354,17 @@ def tratar(numero: str, texto: str) -> str:
         if limpo.startswith("2"):
             encerrada = entrada.fechar(str(dados.get("entrada_id") or ""))
             limpar_passo(numero)
+            tema = str((encerrada or {}).get("serie") or dados.get("serie") or "")
+            calendario = calendario_da_serie(tema)
             if not encerrada:
                 return "Série encerrada com o que já foi cortado. Eu aviso quando for ao ar."
-            return (
-                f"Série {encerrada.get('serie')} #{encerrada.get('temporada') or 1} fechada. "
+            fecho = (
+                f"Série {tema} #{encerrada.get('temporada') or 1} fechada. "
                 "O próximo vídeo começa uma série nova, mesmo no mesmo tema."
             )
+            if calendario:
+                return f"{fecho}\n\nO que já está marcado para {tema}:\n{calendario}"
+            return fecho
         return "1 mandar mais um vídeo ou 2 encerrar a série?"
 
     if passo == "legenda":
@@ -544,21 +549,48 @@ def proximo_do_serie(serie: str) -> str:
     try:
         import posts
 
-        prometidos = set()
+        prometidos, dias = set(), set()
         try:
             for item in entrada.todas():
                 if item.get("situacao") == "publicado":
                     continue
                 quando = posts._instante(str(item.get("publica_em") or ""), posts._agora().tzinfo)
-                if quando:
-                    prometidos.add(quando.isoformat(timespec="seconds"))
+                if not quando:
+                    continue
+                iso = quando.isoformat(timespec="seconds")
+                prometidos.add(iso)
+                if posts._sem_espaco(str(item.get("serie") or "")) == posts._sem_espaco(serie):
+                    dias.add(iso[:10])
         except Exception as exc:
             print(f"[zap] promessas antigas fora da conta: {exc}", flush=True)
-        quando = posts.proximo_horario_livre(reservados=prometidos)
+        quando = posts.proximo_horario_livre(reservados=prometidos, serie=serie, dias_tomados=dias)
     except Exception as exc:
         print(f"[zap] não consegui ver a grade: {exc}", flush=True)
         return ""
     return quando or ""
+
+
+def calendario_da_serie(serie: str) -> str:
+    """As datas da série, na ordem em que vão ao ar: um episódio por dia."""
+    try:
+        import posts
+
+        alvo = posts._sem_espaco(serie)
+        itens = [
+            item
+            for item in posts.fila()
+            if posts._sem_espaco(str(item.get("serie") or "")) == alvo
+        ]
+        itens.sort(key=lambda item: item.get("quando") or "")
+        linhas = []
+        for numero, item in enumerate(itens, 1):
+            quando = posts._instante(str(item.get("quando") or ""), posts._agora().tzinfo)
+            if quando:
+                linhas.append(f"{numero} · {quando.strftime('%d/%m')} às {quando.strftime('%H:%M')}")
+        return "\n".join(linhas)
+    except Exception as exc:
+        print(f"[zap] não consegui montar o calendário: {exc}", flush=True)
+        return ""
 
 
 def _fechar_registro(numero: str, dados: dict, serie: str) -> str:
@@ -568,10 +600,11 @@ def _fechar_registro(numero: str, dados: dict, serie: str) -> str:
     if not registro:
         return "Perdi o vídeo no caminho. Manda de novo, por favor."
     quando = _horario_do_dia(registro.get("publica_em") or "")
+    guardar_passo(numero, "fechar_serie", {"serie": serie, "entrada_id": registro["id"]})
     return (
         f"Guardado na série {serie}, roteiro {registro['roteiro']}.\n"
         f"{'Vai ao ar em ' + quando if quando else 'Entra no próximo horário livre da grade.'}\n"
-        "Eu te aviso quando estiver cortado."
+        "Manda o próximo vídeo ou escreve 2 pra eu fechar a série."
     )
 
 

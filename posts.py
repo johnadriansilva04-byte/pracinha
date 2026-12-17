@@ -148,12 +148,35 @@ def _ocupados() -> set[str]:
     return ativos | saidos
 
 
-def proximo_horario_livre(depois_de: datetime | None = None, reservados: set[str] | None = None) -> str | None:
-    """Próximo slot configurado que ainda não tem post na fila nem promessa antiga."""
+def _dias_da_serie(serie: str) -> set[str]:
+    """Um episódio por dia: o dia que já tem post desta série fica fechado para ela."""
+    alvo = _sem_espaco(serie)
+    if not alvo:
+        return set()
+    dias = set()
+    for item in _ler() + _ler_publicados():
+        if _sem_espaco(str(item.get("serie") or "")) != alvo:
+            continue
+        quando = str(item.get("quando") or "")
+        if len(quando) >= 10:
+            dias.add(quando[:10])
+    return dias
+
+
+def proximo_horario_livre(
+    depois_de: datetime | None = None,
+    reservados: set[str] | None = None,
+    serie: str = "",
+    dias_tomados: set[str] | None = None,
+) -> str | None:
+    """Próximo slot livre do dia, respeitando um episódio por dia da mesma série."""
     base = depois_de or _agora()
     ocupados = _ocupados() | {str(r) for r in (reservados or set())}
+    dias_tomados = _dias_da_serie(serie) | {str(d) for d in (dias_tomados or set())}
     for passo in range(0, 60):
         dia = (base + timedelta(days=passo)).replace(hour=0, minute=0, second=0, microsecond=0)
+        if dia.date().isoformat() in dias_tomados:
+            continue
         for slot in _slots_do_dia(dia):
             if slot <= base:
                 continue
@@ -306,9 +329,11 @@ def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> 
         estado = "já foi publicado" if repetido[0].get("status") == "publicado" else "já está na fila"
         raise ValueError(f"essa imagem {estado}")
     if quando:
-        # dois episódios não podem cair no mesmo minuto: o segundo anda pro próximo slot
-        while quando in _ocupados():
-            seguinte = proximo_horario_livre(depois_de=_instante(quando, _agora().tzinfo))
+        # o segundo episódio da série não divide o dia com o primeiro: anda pro próximo
+        while quando in _ocupados() or quando[:10] in _dias_da_serie(serie):
+            seguinte = proximo_horario_livre(
+                depois_de=_instante(quando, _agora().tzinfo), serie=serie
+            )
             if seguinte is None or seguinte == quando:
                 break
             quando = seguinte

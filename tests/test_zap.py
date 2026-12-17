@@ -103,7 +103,9 @@ def test_video_seguinte_da_serie_nao_pergunta_a_serie(monkeypatch):
     recado = zap.tratar(numero, "2")
     assert "guardado na série guerra" in recado.lower()
     assert memoria[0]["serie"] == "guerra"
-    assert zap.passo_de(numero) is None
+    # o bot não para: já pergunta se vem o próximo episódio ou se fecha a série
+    assert "próximo vídeo" in recado.lower()
+    assert zap.passo_de(numero)[0] == "fechar_serie"
 
 
 def test_fechar_serie_aceita_mandar_mais_um(monkeypatch):
@@ -244,10 +246,38 @@ def test_promessa_antiga_nao_se_repete_no_mesmo_horario(monkeypatch):
     monkeypatch.setattr(zap.entrada, "todas", lambda: [{"id": "e1", "situacao": "cortado", "publica_em": prometidos[0]}])
     visto = {}
 
-    def falso_livre(depois_de=None, reservados=None):
+    def falso_livre(depois_de=None, reservados=None, serie="", dias_tomados=None):
         visto["reservados"] = set(reservados or set())
         return "2026-12-17T12:00:00-03:00"
 
     monkeypatch.setattr(posts, "proximo_horario_livre", falso_livre)
     assert zap.proximo_do_serie("cinema") == "2026-12-17T12:00:00-03:00"
     assert "2026-12-17T07:00:00-03:00" in visto["reservados"]
+
+
+def test_fechar_serie_mostra_as_datas(monkeypatch):
+    numero = "5511999999999"
+    monkeypatch.setattr(zap.entrada, "fechar", lambda entrada_id: {"serie": "cinema", "temporada": 1})
+    monkeypatch.setattr(
+        zap, "calendario_da_serie", lambda serie: "1 · 18/12 às 02:00\n2 · 19/12 às 02:00"
+    )
+    zap.guardar_passo(numero, "fechar_serie", {"serie": "cinema", "entrada_id": "e1"})
+    recado = zap.tratar(numero, "2")
+    assert "18/12 às 02:00" in recado
+    assert "19/12 às 02:00" in recado
+
+
+def test_calendario_lista_um_episodio_por_dia(monkeypatch):
+    import posts
+
+    monkeypatch.setattr(
+        posts,
+        "fila",
+        lambda: [
+            {"id": "a", "serie": "cinema", "quando": "2026-12-18T02:00:00-03:00"},
+            {"id": "b", "serie": "cinema", "quando": "2026-12-19T02:00:00-03:00"},
+            {"id": "c", "serie": "guerra", "quando": "2026-12-18T18:00:00-03:00"},
+        ],
+    )
+    linhas = zap.calendario_da_serie("cinema").splitlines()
+    assert linhas == ["1 · 18/12 às 02:00", "2 · 19/12 às 02:00"]

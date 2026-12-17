@@ -598,3 +598,30 @@ def test_toda_legenda_do_caso_convida_a_auditar(fila, monkeypatch):
 def test_aviso_de_ausencia_nao_leva_o_convite(fila, monkeypatch):
     legenda = posts._com_rodape("Estou sumido.", "ausencia")
     assert "zenodo" not in legenda
+
+
+def test_serie_nao_ganha_dois_episodios_no_mesmo_dia(monkeypatch):
+    """Episódio 2 vai para o dia seguinte, mesmo com outros horários livres no dia."""
+    import posts
+
+    agora = posts._agora()
+    dia = (agora + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    primeiro = dia.replace(hour=9).isoformat(timespec="seconds")
+    monkeypatch.setattr(posts, "_ler", lambda: [{"id": "a", "serie": "guerra", "quando": primeiro, "status": "fila"}])
+    monkeypatch.setattr(posts, "_ler_publicados", lambda: [])
+    escolhido = posts.proximo_horario_livre(serie="guerra")
+    assert escolhido is not None
+    assert escolhido[:10] != primeiro[:10]
+    assert escolhido[:10] == (dia + timedelta(days=1)).date().isoformat()
+
+
+def test_outra_serie_ainda_pode_usar_o_mesmo_dia(monkeypatch):
+    import posts
+
+    dia = (posts._agora() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    primeiro = dia.replace(hour=9).isoformat(timespec="seconds")
+    monkeypatch.setattr(posts, "_ler", lambda: [{"id": "a", "serie": "guerra", "quando": primeiro, "status": "fila"}])
+    monkeypatch.setattr(posts, "_ler_publicados", lambda: [])
+    escolhido = posts.proximo_horario_livre(serie="cinema")
+    assert escolhido[:10] == primeiro[:10]
+    assert escolhido != primeiro
