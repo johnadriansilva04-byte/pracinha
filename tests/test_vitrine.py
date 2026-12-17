@@ -103,7 +103,8 @@ def test_direct_manda_botao_e_nao_link_solto(monkeypatch):
     texto = vitrine.resposta()
     assert "http" not in texto
     assert "botão" in texto
-    assert "gerente da loja de afiliados" in texto
+    assert "garimpeiro" in texto
+    assert "Link de afiliado" in texto
     assert vitrine.botoes() == [("Ver a vitrine", "https://collshp.com/pracinhafeb?view=storefront")]
 
 

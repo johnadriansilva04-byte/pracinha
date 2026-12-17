@@ -245,19 +245,64 @@ async def send_messenger(page_id: str, psid: str, text: str) -> httpx.Response |
     return resposta
 
 
+def _conta_do_canal(platform: str) -> str:
+    if platform == "messenger":
+        return os.environ.get("PAGE_ID", "") or "me"
+    return os.environ.get("IG_ID", "") or "me"
+
+
+async def send_rapido(
+    platform: str, sender: str, text: str, opcoes: list[tuple[str, str]]
+) -> httpx.Response | None:
+    """Resposta rápida numerada: no direct, o toque responde a pergunta."""
+    validos = [(titulo[:20], destino) for titulo, destino in opcoes[:13] if destino]
+    if not validos:
+        return await (send_messenger if platform == "messenger" else send_dm)(
+            _conta_do_canal(platform), sender, text
+        )
+    corpo = {
+        "recipient": {"id": sender},
+        "message": {
+            "text": text,
+            "quick_replies": [
+                {"content_type": "text", "title": titulo, "payload": destino}
+                for titulo, destino in validos
+            ],
+        },
+    }
+    await conversas.anotar(platform, sender, "saida", text)
+    if _dry_run():
+        print(f"[DRY_RUN] rapido -> {sender}: {text} {validos}", flush=True)
+        return None
+    resposta = await _http.post(
+        f"{GRAPH_URL}/{_conta_do_canal(platform)}/messages",
+        headers={"Authorization": f"Bearer {_page_token() if platform == 'messenger' else _access_token()}"},
+        json=corpo,
+    )
+    if resposta.is_success:
+        return resposta
+    print(f"[{platform}] resposta rápida recusada {resposta.status_code}: {resposta.text[:200]}", flush=True)
+    lista = "\n".join(f"{i + 1} · {titulo}" for i, (titulo, _) in enumerate(validos))
+    return await (send_messenger if platform == "messenger" else send_dm)(
+        _conta_do_canal(platform), sender, f"{text}\n\n{lista}"
+    )
+
+
 async def send_botao(
     platform: str, sender: str, text: str, botoes: list[tuple[str, str]], postback: bool = False
 ) -> httpx.Response | None:
     """Manda texto com até três botões. Se o canal recusar, cai para texto puro."""
+    if postback:
+        # botão de postback não existe no Instagram: ali a pergunta vai em resposta rápida
+        return await send_rapido(platform, sender, text, botoes)
     tipo = "postback" if postback else "web_url"
     validos = [(titulo[:20], destino) for titulo, destino in botoes[:3] if destino][:3]
     if not validos:
-        return await (send_messenger if platform == "messenger" else send_dm)("", sender, text)
-    conta, token = (
-        (os.environ.get("PAGE_ID", ""), _page_token())
-        if platform == "messenger"
-        else (os.environ.get("IG_ID", "me"), _access_token())
-    )
+        return await (send_messenger if platform == "messenger" else send_dm)(
+            _conta_do_canal(platform), sender, text
+        )
+    conta = _conta_do_canal(platform)
+    token = _page_token() if platform == "messenger" else _access_token()
     corpo = {
         "recipient": {"id": sender},
         "message": {
@@ -282,8 +327,10 @@ async def send_botao(
     if resposta.is_success:
         return resposta
     print(f"[{platform}] botao recusado {resposta.status_code}: {resposta.text[:200]}", flush=True)
-    link = validos[0][1]
-    return await (send_messenger if platform == "messenger" else send_dm)(conta, sender, f"{text} {link}")
+    # sem botão, o link precisa aparecer: é a única forma de a pessoa chegar lá
+    return await (send_messenger if platform == "messenger" else send_dm)(
+        conta, sender, f"{text} {validos[0][1]}"
+    )
 
 
 ZAP_PEDIDO = "Se preferir que o Dr. John te chame depois, me manda teu WhatsApp com DDD."
@@ -413,11 +460,8 @@ def _capa_url() -> str:
 
 
 async def send_imagem(platform: str, sender: str, url: str) -> httpx.Response | None:
-    conta, token = (
-        (os.environ.get("PAGE_ID", ""), _page_token())
-        if platform == "messenger"
-        else (os.environ.get("IG_ID", "me"), _access_token())
-    )
+    conta = _conta_do_canal(platform)
+    token = _page_token() if platform == "messenger" else _access_token()
     if _dry_run():
         print(f"[DRY_RUN] imagem -> {sender}: {url}", flush=True)
         return None
@@ -430,11 +474,8 @@ async def send_imagem(platform: str, sender: str, url: str) -> httpx.Response | 
 
 async def enviar_arquivo(platform: str, sender: str, url: str) -> bool:
     """Manda o PDF como anexo; se a Meta recusar, o chamador manda o link."""
-    conta, token = (
-        (os.environ.get("PAGE_ID", ""), _page_token())
-        if platform == "messenger"
-        else (os.environ.get("IG_ID", "me"), _access_token())
-    )
+    conta = _conta_do_canal(platform)
+    token = _page_token() if platform == "messenger" else _access_token()
     if _dry_run():
         print(f"[DRY_RUN] arquivo -> {sender}: {url}", flush=True)
         return False
@@ -1209,13 +1250,13 @@ def _primeira_mensagem(fluxo: str, sender: str) -> tuple[str, list[tuple[str, st
         texto, botoes, postback = _primeira_da_serie(fluxo.split(":", 1)[1])
         inscricao.guardar_passo(sender, "nome")
         return f"{texto}\n\n{inscricao.pedir_nome()}", botoes, postback
-    if fluxo == "metodo":
-        link = (os.environ.get("OFFER_KIT_LINK") or "").strip()
-        botoes = [("Ver o manual", link)] if link else []
-        return vendas.bloco_oferta(), botoes, False
     return (
-        "É um estudo de caso sobre eugenia burocrática e a dor de peticionar: como as instituições tratam quem pede. Os artigos estão aqui.",
-        [("Ler os artigos", palavras.ZENODO)],
+        "Eugenia burocrática é quando a instituição mata a pessoa devagar, com prazo, "
+        "carimbo e silêncio.\n\n"
+        "Aqui eu abro o processo inteiro: o que foi pedido, o que foi negado, quem assinou. "
+        "Documento por documento, sem adjetivo.\n\n"
+        "O acervo está aberto. Lê quem quiser.",
+        [("Abrir o acervo", palavras.ZENODO)],
         False,
     )
 
@@ -1231,7 +1272,9 @@ async def _entregar_explicacao(platform: str, sender: str, pergunta: dict, respo
     if link:
         await send_botao(platform, sender, texto, [("Curso grátis", link)])
     else:
-        await (send_messenger if platform == "messenger" else send_dm)("", sender, texto)
+        await (send_messenger if platform == "messenger" else send_dm)(
+            _conta_do_canal(platform), sender, texto
+        )
 
 
 MENU = {"MENU_METODO": "metodo", "MENU_SEGURANCA": "seguranca"}
@@ -1259,7 +1302,9 @@ async def _handle_postback(event: dict, platform: str) -> None:
     if payload == "MENU_FALAR":
         await avisar_lead(platform, sender, "apertou \"Falar com o Dr. John\" no menu")
         await (send_messenger if platform == "messenger" else send_dm)(
-            "", sender, "Anotado. O Dr. John responde por aqui mesmo, companheiro."
+            _conta_do_canal(platform),
+            sender,
+            "Anotado. O Dr. John lê tudo o que chega aqui e responde nesta mesma conversa.",
         )
         return
     if not payload.startswith("pesq:"):

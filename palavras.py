@@ -2,7 +2,7 @@
 
 import unicodedata
 
-ZENODO = "https://zenodo.org/records/24577717"
+ZENODO = "https://doi.org/10.5281/zenodo.24755871"
 
 GATILHOS = (
     ("brio", ("brio", "brioooo", "brioo")),

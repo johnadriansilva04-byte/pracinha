@@ -12,19 +12,23 @@ SAUDACOES = {
 FILLER = {"dr", "doutor", "john", "pracinha", "companheiro", "meu", "amigo", "e"}
 
 CUMPRIMENTOS = (
-    "Opa, tudo bem? Como posso ajudar?",
-    "Opa! Como posso ajudar?",
-    "Oi, tudo certo? Como posso ajudar?",
-    "Opa, tudo em ordem. Como posso ajudar?",
+    "Opa, chegou na hora certa. Como posso ajudar?",
+    "Opa. Manda a pergunta que eu respondo com documento. Como posso ajudar?",
+    "Oi. Aqui a conversa é curta e a resposta é conferida. Como posso ajudar?",
+    "Opa. Pode falar sem enrolação. Como posso ajudar?",
 )
 
 IDENTIDADE = (
-    "Aqui é o Pracinha, batedor do Dr. John A. Ele tá na pesquisa e eu seguro o direct. Como posso ajudar?",
-    "Sou o Pracinha, assistente do Dr. John A. Como posso ajudar?",
+    "Pracinha, batedor do Dr. John A. Ele está na pesquisa e eu seguro a frente do direct: "
+    "documento, fonte e resposta reta. O que você quer saber?",
+    "Sou o Pracinha, o batedor. O Dr. John investiga; eu converso, confiro e não invento. "
+    "Qual é a sua pergunta?",
 )
 BOT = (
-    "Sou sim, o Pracinha: atendimento automático do Dr. John. Ele responde o que for de pesquisa.",
-    "Sou um assistente do Dr. John, sim. Como posso ajudar?",
+    "Sou sim, e não escondo: sou o Pracinha, atendimento automático do Dr. John. "
+    "O que é de pesquisa, ele responde; o que é conversa, eu seguro. Manda.",
+    "Sou um assistente, sim. Automático, mas não burro: o Dr. John revisa o que é de pesquisa. "
+    "O que você precisa?",
 )
 
 PEDIDOS_DE_IDENTIDADE = (
