@@ -2724,6 +2724,9 @@ async def telegram_webhook(request: Request) -> dict:
     # o robô mandar a mesma resposta em rajada (67 vezes numa noite)
     if not await asyncio.to_thread(telegram.primeira_vez, dados.get("update_id")):
         return {"ok": True, "repetido": True}
+    if dados.get("callback_query"):
+        asyncio.create_task(asyncio.to_thread(telegram.responder_callback, dados["callback_query"]))
+        return {"ok": True}
     mensagem = dados.get("message") or dados.get("edited_message") or {}
     asyncio.create_task(_atender_telegram(mensagem))
     return {"ok": True}
@@ -2737,7 +2740,8 @@ async def _atender_telegram(mensagem: dict) -> None:
         recado = await asyncio.to_thread(telegram.tratar_mensagem, mensagem)
         if recado:
             chat = str((mensagem.get("chat") or {}).get("id") or "")
-            await asyncio.to_thread(telegram.enviar, chat, recado)
+            botoes = await asyncio.to_thread(telegram.botoes_do_chat, chat)
+            await asyncio.to_thread(telegram.enviar, chat, recado, botoes)
     except Exception as exc:
         print(f"[telegram] falhou: {exc}", flush=True)
 

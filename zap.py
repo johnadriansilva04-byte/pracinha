@@ -593,3 +593,45 @@ def registrar(numero: str, dados: dict, serie: str) -> dict | None:
 def ultimo_recado(numero: str, texto: str) -> str:
     """Atalho para o aviso de publicação ir no mesmo canal."""
     return texto
+
+
+def botoes_do_passo(passo: str, dados: dict | None = None) -> list[list[dict]]:
+    """Cada pergunta vem com botões: ninguém precisa digitar número no escuro."""
+    dados = dados or {}
+    if passo == "menu":
+        return [
+            [{"text": "🎬 1 · mandar vídeo ou foto", "callback_data": "1"},
+             {"text": "📋 2 · ver a fila", "callback_data": "2"}],
+            [{"text": "📅 3 · o que sai hoje", "callback_data": "3"},
+             {"text": "⏸ 4 · pausar", "callback_data": "4"}],
+        ]
+    if passo == "tipo":
+        return [
+            [{"text": "🎥 1 · vídeo", "callback_data": "1"},
+             {"text": "📷 2 · foto", "callback_data": "2"}],
+        ]
+    if passo == "quando":
+        return [
+            [{"text": "⚡ 1 · agora", "callback_data": "1"},
+             {"text": "🗓 2 · na grade", "callback_data": "2"}],
+        ]
+    if passo == "legenda":
+        return [
+            [{"text": "✍️ 1 · escrevo eu", "callback_data": "1"}],
+            [{"text": "🤖 2 · IA escreve", "callback_data": "2"}],
+            [{"text": "🔊 3 · áudio do vídeo", "callback_data": "3"}],
+        ]
+    if passo == "serie":
+        linhas = [
+            [{"text": f"{i + 1} · {NOMES.get(s, s)}", "callback_data": NOMES.get(s, s)}]
+            for i, s in enumerate(SERIES)
+        ]
+        return linhas
+    if passo == "nome_serie":
+        return [[{"text": "⏭ pronto, sem nome", "callback_data": "pronto"}]]
+    if passo == "fechar_serie":
+        return [
+            [{"text": "➕ 1 · mandar mais um", "callback_data": "1"},
+             {"text": "✅ 2 · encerrar a série", "callback_data": "2"}],
+        ]
+    return []

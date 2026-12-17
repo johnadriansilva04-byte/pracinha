@@ -19,6 +19,27 @@ VISTOS_ARQUIVO = Path("telegram_vistos.json")
 _TRAVA = threading.Lock()
 
 
+def responder_callback(callback: dict) -> None:
+    """Botão apertado: a escolha entra no fluxo como se tivesse sido digitada."""
+    if not token():
+        return
+    try:
+        httpx.post(
+            f"{API}/bot{token()}/answerCallbackQuery",
+            json={"callback_query_id": callback.get("id") or ""},
+            timeout=15,
+        )
+    except Exception:
+        pass
+    chat = str(((callback.get("message") or {}).get("chat") or {}).get("id") or "")
+    escolha = str(callback.get("data") or "")
+    if not (chat and escolha):
+        return
+    recado = tratar_mensagem({"chat": {"id": chat}, "text": escolha})
+    if recado:
+        enviar(chat, recado, botoes_do_chat(chat))
+
+
 def primeira_vez(update_id) -> bool:
     """O Telegram repete o update quando a resposta demora: atende uma vez só."""
     chave = str(update_id or "").strip()
@@ -48,14 +69,25 @@ def autorizado(chat_id: str) -> bool:
     return str(chat_id).strip() == dono
 
 
-def enviar(chat_id: str, texto: str) -> bool:
+def botoes_do_chat(chat_id: str) -> list[list[dict]]:
+    guardado = zap.passo_de(str(chat_id))
+    if not guardado:
+        return []
+    passo, dados = guardado[0], guardado[1]
+    return zap.botoes_do_passo(passo, dados)
+
+
+def enviar(chat_id: str, texto: str, botoes: list[list[dict]] | None = None) -> bool:
     if not token():
         print("[telegram] sem TELEGRAM_TOKEN: não consegui responder", flush=True)
         return False
+    corpo = {"chat_id": chat_id, "text": texto[:4000], "disable_web_page_preview": True}
+    if botoes:
+        corpo["reply_markup"] = {"inline_keyboard": botoes}
     try:
         resposta = httpx.post(
             f"{API}/bot{token()}/sendMessage",
-            json={"chat_id": chat_id, "text": texto[:4000], "disable_web_page_preview": True},
+            json=corpo,
             timeout=20,
         )
     except Exception as exc:

@@ -84,3 +84,34 @@ def test_lista_de_vistos_nao_cresce_sem_fim(monkeypatch):
     for i in range(450):
         telegram.primeira_vez(i)
     assert len(guardados) <= 400
+
+
+def test_menu_vem_com_botoes(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_DONO", "42")
+    enviados: list[dict] = []
+
+    def falso_envio(url, **kwargs):
+        enviados.append(kwargs.get("json") or {})
+
+        class R:
+            status_code = 200
+            text = "{}"
+
+        return R()
+
+    monkeypatch.setattr(telegram.httpx, "post", falso_envio)
+    monkeypatch.setattr(telegram, "token", lambda: "tok")
+    zap.guardar_passo("42", "menu", {})
+    telegram.enviar("42", "menu", telegram.botoes_do_chat("42"))
+    teclado = enviados[0]["reply_markup"]["inline_keyboard"]
+    assert teclado[0][0]["callback_data"] == "1"
+    assert any("fila" in b["text"] for linha in teclado for b in linha)
+
+
+def test_botao_apertado_entra_no_fluxo(monkeypatch):
+    monkeypatch.setattr(telegram, "token", lambda: "tok")
+    monkeypatch.setattr(telegram, "tratar_mensagem", lambda m: "vídeo ou foto?")
+    respondidos: list[str] = []
+    monkeypatch.setattr(telegram, "enviar", lambda chat, texto, botoes=None: respondidos.append(texto) or True)
+    telegram.responder_callback({"id": "cb1", "data": "1", "message": {"chat": {"id": 42}}})
+    assert respondidos == ["vídeo ou foto?"]
