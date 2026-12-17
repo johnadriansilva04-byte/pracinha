@@ -96,6 +96,21 @@ def _anotar(serie: str) -> None:
         pass
 
 
+def _aberta(serie: str) -> bool:
+    """A Voz das Máquinas não acaba: fecha a temporada e abre outra, mesmo programa."""
+    import series
+    import temporada
+
+    if not series.dados(serie).get("eterna"):
+        return not temporada.acabou(serie)
+    if temporada.acabou(serie):
+        try:
+            temporada.definir_total(serie, 0)
+        except Exception:
+            return False
+    return True
+
+
 def _candidatas() -> list[str]:
     """A série com o estoque mais curto (em fração da temporada) vai primeiro."""
     fila = [
@@ -118,6 +133,8 @@ async def puxar() -> dict:
         return {"ok": True, "produzidos": 0, "motivo": "folga da esteira"}
     for serie in _candidatas():
         if len(prontos(serie)) >= alvo(serie):
+            continue
+        if not _aberta(serie):
             continue
         pronto = await questao.do_dia(serie=serie)
         if not pronto:

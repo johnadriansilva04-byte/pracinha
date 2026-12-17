@@ -101,3 +101,15 @@ def test_serie_mais_vazia_vai_primeiro(ambiente, monkeypatch):
             fila.append(_item(serie=nome))
 
     assert estoque.proxima_serie() == "maquinas"
+
+
+def test_maquinas_nunca_fecha(ambiente, monkeypatch):
+    import temporada
+
+    monkeypatch.setattr(temporada, "acabou", lambda serie: True)
+    abertas = []
+    monkeypatch.setattr(temporada, "definir_total", lambda serie, quantos: abertas.append((serie, quantos)))
+
+    assert estoque._aberta("maquinas") is True
+    assert abertas == [("maquinas", 0)]
+    assert estoque._aberta("cinema") is False

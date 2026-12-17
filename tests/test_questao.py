@@ -417,3 +417,51 @@ def test_sem_video_nao_publica_card_no_lugar(monkeypatch):
         assert "vídeo" in str(exc)
     else:
         raise AssertionError("publicou card no lugar do vídeo")
+
+
+def test_revisao_melhora_o_roteiro(monkeypatch):
+    import asyncio
+
+    import questao
+
+    async def falso_pedir(modelo, nome, conversa):
+        return {"pergunta": "Você confiaria?", "legenda": "melhor", "historia": ["a", "b"]}
+
+    monkeypatch.setenv("ROTEIRO_REVISAO", "1")
+    monkeypatch.setattr(questao, "_pedir", falso_pedir)
+
+    dados = asyncio.run(questao._revisar(None, "m", [{"role": "system", "content": ""}, {"role": "user", "content": ""}], {"pergunta": "antiga", "legenda": "velha"}))
+    assert dados["legenda"] == "melhor"
+
+
+def test_revisao_ruim_devolve_o_original(monkeypatch):
+    import asyncio
+
+    import questao
+
+    async def falso_pedir(modelo, nome, conversa):
+        return {"qualquer": "coisa"}
+
+    monkeypatch.setattr(questao, "_pedir", falso_pedir)
+    original = {"pergunta": "antiga", "legenda": "velha"}
+    dados = asyncio.run(questao._revisar(None, "m", [{"role": "system", "content": ""}, {"role": "user", "content": ""}], dict(original)))
+    assert dados == original
+
+
+def test_revisao_desligada_nao_chama_o_modelo(monkeypatch):
+    import asyncio
+
+    import questao
+
+    chamadas = []
+
+    async def falso_pedir(*a, **k):
+        chamadas.append(1)
+        return {}
+
+    monkeypatch.setenv("ROTEIRO_REVISAO", "0")
+    monkeypatch.setattr(questao, "_pedir", falso_pedir)
+    original = {"pergunta": "antiga", "legenda": "velha"}
+    dados = asyncio.run(questao._revisar(None, "m", [], dict(original)))
+    assert dados == original
+    assert chamadas == []

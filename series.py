@@ -252,6 +252,7 @@ SERIES = {
         ),
     },
     "maquinas": {
+        "eterna": True,
         "palavra": "MAQUINAS",
         "oferta": (
             "Se você quer o método que eu uso para conferir o que a máquina responde, "

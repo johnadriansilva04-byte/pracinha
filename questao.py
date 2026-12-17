@@ -215,6 +215,26 @@ def _corrigir(conversa: list[dict], dados: dict, recado: str) -> list[dict]:
     ]
 
 
+async def _revisar(modelo, nome: str, conversa: list[dict], dados: dict) -> dict:
+    """Segunda passada: o editor cobra gancho, tese, virada e fecho antes de publicar."""
+    if os.environ.get("ROTEIRO_REVISAO", "1") != "1":
+        return dados
+    recado = (
+        "Você é o editor de mesa. Leia o roteiro abaixo e devolva o JSON inteiro melhorado, "
+        "com as mesmas chaves e os mesmos fatos: gancho nos primeiros três segundos, uma tese "
+        "clara, uma virada e fecho com pergunta olhando para a frente. Corte o que não trabalha. "
+        "Não invente número, data ou nome.\n\n" + json.dumps(dados, ensure_ascii=False)
+    )
+    try:
+        revisado = await _pedir(modelo, nome, _corrigir(conversa, dados, recado))
+    except Exception as exc:
+        print(f"[roteiro] revisão não saiu: {exc}", flush=True)
+        return dados
+    if not revisado.get("pergunta") or not (revisado.get("legenda") or revisado.get("historia")):
+        return dados
+    return revisado
+
+
 async def _formular(noticia: dict, serie: str = "questao", hora: str = "") -> dict:
     cliente = brain._client()
     if cliente is None:
@@ -267,6 +287,9 @@ async def _formular(noticia: dict, serie: str = "questao", hora: str = "") -> di
             "A história não tem um único número, data ou nome. Conte o caso com o fato concreto: "
             "quantos, quando, onde, quem assinou. Devolva o JSON inteiro."
         )))
+        historia = _historia(dados.get("historia")) or historia
+    if serie == "maquinas":
+        dados = await _revisar(modelo, nome, conversa, dados)
         historia = _historia(dados.get("historia")) or historia
     pergunta = _limpar(dados.get("pergunta", ""))
     legenda = (dados.get("legenda") or "").strip()
