@@ -105,8 +105,10 @@ def test_abertura_do_video_tem_saudacao_identificacao_e_assunto():
     cenas = video.roteiro(
         {"gancho": "O celular vai te delatar.", "pergunta": "P?", "fato": "F.", "dica": "D."}, 1, serie="cinema"
     )
-    assert cenas[0][0] == "Boa madrugada"
-    assert cenas[0][1] == "Aqui é o Pracinha. O celular vai te delatar."
+    import series
+
+    assert cenas[0][0] == series.saudacao(series.dados("cinema")["horario"])
+    assert cenas[0][1] == f"{series.entrada('cinema')} O celular vai te delatar."
 
 
 def test_grade_mostra_todos_os_horarios():

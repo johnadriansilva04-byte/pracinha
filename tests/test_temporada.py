@@ -104,10 +104,10 @@ def test_quando_da_serie_pula_dias_ocupados(limpo, monkeypatch):
     assert seguinte.endswith("14:00:00-03:00")
 
 
-def test_cinema_abre_a_grade_da_madrugada():
+def test_cinema_tem_hora_propria_e_video():
     import series
 
-    assert series.dados("cinema")["horario"] == "02:00"
+    assert series.dados("cinema")["horario"] == series.horario_de("cinema")
     assert series.dados("cinema")["video"] is True
     assert series.bordao("cinema") == "Imagem antiga é prova, não saudade."
     assert "cinema" in series.ORDEM

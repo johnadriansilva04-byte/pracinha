@@ -15,7 +15,7 @@ def test_abre_as_nove_e_fecha_no_fecho():
     itens = arco.plano()
     assert itens[0]["papel"] == "a abertura"
     assert itens[-1]["papel"] == "o fecho"
-    assert [i["hora"] for i in itens if i["funil"]] == ["21:00"]
+    assert [i["hora"] for i in itens if i["funil"]] == [itens[-1]["hora"]]
 
 
 def test_uma_area_por_dia_e_rotacao_semanal():

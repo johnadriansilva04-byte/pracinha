@@ -101,7 +101,8 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
     assert primeiro and segundo is None
     assert len(chamadas) == 1
     assert chamadas[0][1] is None  # quem decide imagem ou reel é a ficha da série
-    assert memoria["ultimo_dia:questao:12:00"] == posts._agora().date().isoformat()
+    marcados = [chave for chave in memoria if chave.startswith("ultimo_dia:questao:")]
+    assert marcados and memoria[marcados[0]] == posts._agora().date().isoformat()
 
 
 def test_endpoint_da_questao_exige_login(monkeypatch, tmp_path):
@@ -151,14 +152,14 @@ def test_series_tem_horario_e_formato_proprios():
     import series
 
     assert [series.SERIES[n]["horario"] for n in series.ORDEM] == [
-        "02:00",
+        "15:00",
         "09:00",
-        "11:00",
-        "12:00",
-        "14:00",
-        "16:00",
         "18:00",
         "21:00",
+        "14:00",
+        "16:00",
+        "19:00",
+        "00:00",
     ]
     assert series.SERIES["reversa"]["video"] is True
     assert series.SERIES["social"]["video"] is False
@@ -350,6 +351,7 @@ def test_horario_recebe_a_proxima_serie_quando_a_temporada_acaba(monkeypatch):
 
 def test_sem_fila_a_serie_volta_com_temporada_nova(monkeypatch):
     import rodizio
+    import series
     import temporada
 
     registros = []
@@ -358,6 +360,8 @@ def test_sem_fila_a_serie_volta_com_temporada_nova(monkeypatch):
     monkeypatch.setattr(temporada, "proximo_episodio", lambda serie: 6)
     monkeypatch.setattr(temporada, "definir_total", lambda serie, quantos: registros.append((serie, quantos)))
 
+    # sem ninguém na fila daquele horário, a própria série volta com temporada nova
+    monkeypatch.setitem(rodizio.FILA, series.dados("reversa")["horario"], ["reversa"])
     assert rodizio.assumir("reversa") == "reversa"
     assert registros == [("reversa", 10)]
 

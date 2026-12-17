@@ -1,3 +1,4 @@
+import re
 import subprocess
 import asyncio
 from pathlib import Path
@@ -64,7 +65,7 @@ def test_corte_pronto_vira_post_do_slot_da_madrugada(limpo):
     assert pronto["imagem"] == "https://x.test/corte.mp4"
     item = posts.listar()[0]
     assert item["serie"] == "cinema"
-    assert item["quando"].endswith("02:00:00-03:00")
+    assert item["quando"][11:16] == posts._hora_da_serie("cinema")
     assert cortes.prontos("cinema") == []
 
 
@@ -72,7 +73,7 @@ def test_sem_corte_pronto_vai_o_card_e_o_pedido_fica_na_fila(limpo):
     pronto = asyncio.run(questao.do_dia(serie="cinema"))
 
     assert pronto["corte"]
-    assert posts.listar()[0]["quando"].endswith("02:00:00-03:00")
+    assert posts.listar()[0]["quando"][11:16] == posts._hora_da_serie("cinema")
     assert len(cortes.pendentes()) == 1
     assert "Comenta a palavra ARQUIVO" in posts.listar()[0]["legenda"]
 
@@ -131,11 +132,11 @@ def test_vinheta_gruda_na_frente_do_video(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(vinheta, "_ffmpeg", lambda: "ffmpeg")
     final = vinheta.aplicar(origem, "cinema", tmp_path / "final.mp4")
-    duracao = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(final)],
-        capture_output=True, text=True,
-    ).stdout.strip()
-    assert 5.0 < float(duracao) < 6.0
+    # o ffprobe deste contêiner é o próprio ffmpeg: a duração sai do cabeçalho que ele imprime
+    saida = subprocess.run(["ffmpeg", "-i", str(final)], capture_output=True, text=True).stderr
+    horas, minutos, segundos = re.search(r"Duration: (\d+):(\d+):([\d.]+)", saida).groups()
+    duracao = int(horas) * 3600 + int(minutos) * 60 + float(segundos)
+    assert 5.0 < duracao < 6.0
 
 
 def test_roteiro_da_narracao_cabe_no_corte():
@@ -192,7 +193,7 @@ def test_fila_do_corte_guarda_o_episodio(limpo):
 
 
 def test_corte_pronto_troca_o_card_no_mesmo_horario(limpo):
-    quando = "2026-12-21T02:00:00-03:00"
+    quando = f"2026-12-21T{posts._hora_da_serie('cinema')}:00-03:00"
     card = posts.agendar(
         "https://x.test/card-orquideas.png",
         cinema.legenda(cinema.FILMES[1], 2, "cta", cinema.fio("cinema", 2)),

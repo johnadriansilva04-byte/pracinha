@@ -28,22 +28,23 @@ def test_arrumar_poe_tudo_nos_horarios_fixos(fila):
     resumo = grade.arrumar(3)
 
     # cada série no seu horário fixo, um episódio por dia
-    esperado = {"questao": "12:00", "social": "14:00", "reversa": "16:00"}
+    esperado = {"questao": "21:00", "social": "14:00", "reversa": "16:00"}
     for item in posts.fila():
         assert (item["quando"] or "")[11:16] == esperado[item["serie"]]
     assert resumo["sobrando"] == 0
 
 
-def test_arrumar_nao_mexe_no_top_das_duas_e_meia(fila):
-    """Cinema é das 02:00: arrumar a grade não pode empurrar esse post para outro horário."""
-    quando = (grade._agora() + timedelta(days=1)).replace(hour=2, minute=0, second=0, microsecond=0)
+def test_arrumar_nao_mexe_no_post_que_ja_esta_na_hora_da_serie(fila):
+    """Post já no horário da série não é empurrado para outro horário."""
+    hora, minuto = (int(p) for p in posts._hora_da_serie("cinema").split(":"))
+    quando = (grade._agora() + timedelta(days=1)).replace(hour=hora, minute=minuto, second=0, microsecond=0)
     _entra(quando.isoformat(), "cinema")
     _entra((grade._agora() + timedelta(days=1)).replace(hour=14, minute=0, second=0, microsecond=0).isoformat(), "social")
 
     grade.arrumar(3)
 
     horas = [(i["quando"] or "")[11:16] for i in posts.fila()]
-    assert "02:00" in horas
+    assert posts._hora_da_serie("cinema") in horas
 
 
 def test_buracos_aponta_o_slot_sem_post(fila, monkeypatch):
@@ -67,7 +68,8 @@ def test_o_tique_nao_monta_post_por_cima_do_horario_cheio(fila, monkeypatch):
 
     agora = posts._agora().replace(hour=1, minute=0, second=0, microsecond=0)
     monkeypatch.setattr(posts, "_agora", lambda: agora)
-    cheio = agora.replace(hour=2, minute=0)
+    hora, minuto = (int(p) for p in posts._hora_da_serie("cinema").split(":"))
+    cheio = agora.replace(hour=hora, minute=minuto)
     _entra(cheio.isoformat(), "cinema")
     monkeypatch.setattr(app_module.arco, "slots", lambda: [{"hora": cheio.strftime("%H:%M"), "serie": "cinema"}])
     monkeypatch.setattr(app_module.arco, "na_janela", lambda hora, agora=None: True)

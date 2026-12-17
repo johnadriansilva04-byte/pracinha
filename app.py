@@ -395,7 +395,7 @@ def _resumo_da_falha(item: dict, erros: list[str]) -> str:
         [
             f"Quando: {_quando_bonito(item.get('quando'))}",
             f"Onde: {onde}",
-            f"O que era: {tipo} — {(item.get('legenda') or '').strip()[:70]}",
+            f"O que era: {tipo} — {' '.join((item.get('legenda') or '').split())[:70]}",
             f"Motivo: {motivo}",
         ]
     )
@@ -737,7 +737,9 @@ def _limpar_publicados(minutos: int = 15) -> int:
 
 
 def _limpo_legenda(texto: str) -> str:
-    return " ".join((texto or "").split())[:60]
+    """Só o corpo do texto: o rodapé muda de peça para peça e não identifica o post."""
+    corpo = (texto or "").split("\n\n")[0]
+    return " ".join(corpo.split())[:60]
 
 
 async def _ja_publicado(canal: str, item: dict, token: str) -> bool:

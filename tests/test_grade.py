@@ -65,9 +65,9 @@ def test_toda_legenda_leva_tres_etiquetas():
 
 def test_toda_legenda_puxa_o_leitor_para_o_estudo_de_caso():
     comum = posts._com_rodape("corpo", "questao")
-    assert "qual foi o documento que faltou" in comum
+    assert "doi.org/10.5281/zenodo.24755871" in comum
     do_estudo = posts._com_rodape("corpo", "eugenia")
-    assert "por que o documento só aparece quando alguém cobra" in do_estudo
+    assert "doi.org/10.5281/zenodo.24755871" in do_estudo
 
 
 def test_fecho_do_dia_liga_o_que_passou_ao_caso(monkeypatch):
