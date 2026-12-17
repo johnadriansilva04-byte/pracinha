@@ -520,9 +520,17 @@ _TOKEN_PAGINA = ""
 PAGINA_PADRAO = "534749136388131"
 
 
+def _conta_do_instagram() -> str:
+    """IG_ID vazio vira "/media" na URL e o Meta responde "objeto 'media' não existe"."""
+    conta = (os.environ.get("IG_ID") or "").strip()
+    if not conta:
+        raise RuntimeError("IG_ID vazio: falta a conta do Instagram no ambiente")
+    return conta
+
+
 async def _publicar_post(item: dict) -> str:
     """Publica um post no feed pelo Graph API. Devolve o id da mídia ou levanta erro."""
-    conta = os.environ.get("IG_ID", "me")
+    conta = _conta_do_instagram()
     token = _access_token()
     cabecalhos = {"Authorization": f"Bearer {token}"}
     if _eh_video(item["imagem"]):
