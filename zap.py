@@ -28,12 +28,17 @@ PASTA_FOTOS_ENTRADA = "fotos/entrada"
 GRAPH = "https://graph.facebook.com/v21.0"
 
 MENU = (
-    "Pracinha na linha. O que você quer?\n"
+    "Pracinha na linha.\n"
+    "\n"
+    "O que você quer?\n"
+    "\n"
     "1 publicar vídeo\n"
     "2 ver a fila\n"
     "3 status do robô\n"
     "4 pausar ou religar o robô\n"
-    "5 o que saiu hoje"
+    "5 o que saiu hoje\n"
+    "\n"
+    "Responde com o número."
 )
 
 SERIES = (
@@ -51,6 +56,17 @@ SERIES = (
 NOMES = {"replica": "réplica", "questao": "questão", "comercial": "comercial"}
 
 
+def _serie_escolhida(texto: str) -> str:
+    """A lista vai numerada, então o número também vale como resposta."""
+    pedaco = (texto or "").strip().split()
+    if pedaco and pedaco[0].isdigit():
+        indice = int(pedaco[0])
+        if 1 <= indice <= len(SERIES):
+            return SERIES[indice - 1]
+    procurado = _sem_acento(texto)
+    return next((s for s in SERIES if _sem_acento(NOMES.get(s, s)) in procurado), "")
+
+
 def _sem_acento(texto: str) -> str:
     import unicodedata
 
@@ -59,7 +75,8 @@ def _sem_acento(texto: str) -> str:
 
 
 def lista_de_series() -> str:
-    return ", ".join(NOMES.get(serie, serie) for serie in SERIES)
+    """Uma série por linha: no celular a lista comprida vira coluna, não textão."""
+    return "\n".join(f"{i} · {NOMES.get(serie, serie)}" for i, serie in enumerate(SERIES, start=1))
 
 _PASSOS: dict[str, tuple[str, dict, float]] = {}
 _TRAVA = threading.Lock()
@@ -237,12 +254,13 @@ def resumo_fila() -> str:
     fila = na_fila()
     if not fila:
         return "A fila de corte está vazia."
-    linhas = [f"{len(fila)} vídeo(s) na fila:"]
+    linhas = [f"{len(fila)} vídeo(s) na fila:", ""]
     for item in fila[-5:]:
         linhas.append(
-            f"- {item.get('serie', '?')} · {item.get('roteiro', '?')} · "
-            f"{int(item.get('tamanho') or 0) // 1024} KB"
+            f"· {item.get('serie', '?')} — {item.get('roteiro', '?')} "
+            f"({int(item.get('tamanho') or 0) // 1024} KB)"
         )
+    linhas += ["", "Escreve menu para voltar."]
     return "\n".join(linhas)
 
 
@@ -251,7 +269,9 @@ def alternar_pausa() -> str:
     import painel
 
     pausado = painel.alternar_pausa()
-    return "Robô pausado: ele para de responder o público até você religar." if pausado else "Robô de volta ao ar."
+    if pausado:
+        return "Robô pausado.\n\nEle para de responder o público até você religar.\nEscreve 4 de novo para voltar."
+    return "Robô de volta ao ar.\n\nO público volta a ser atendido agora."
 
 
 def do_dia() -> str:
@@ -266,7 +286,7 @@ def do_dia() -> str:
     saida = [p for p in publicados if str(p.get("quando") or "")[:10] == hoje]
     if not saida:
         return "Nada saiu hoje ainda."
-    return "Hoje saiu:\n" + "\n".join(
+    return "Hoje saiu:\n\n" + "\n".join(
         f"- {item.get('serie') or item.get('tipo') or '?'} às {str(item.get('quando') or '')[11:16]}"
         for item in saida[-8:]
     )
@@ -291,7 +311,7 @@ def tratar(numero: str, texto: str) -> str:
     if passo == "menu":
         if limpo.startswith("1"):
             guardar_passo(numero, "tipo")
-            return "Vídeo ou foto?\n1 vídeo\n2 foto (pode mandar um grupo)"
+            return "Vídeo ou foto?\n\n1 vídeo\n2 foto (pode mandar um grupo)"
         if limpo.startswith("2"):
             guardar_passo(numero, "menu")
             return resumo_fila()
@@ -309,7 +329,7 @@ def tratar(numero: str, texto: str) -> str:
     if passo == "tipo":
         if limpo.startswith("1"):
             guardar_passo(numero, "quando")
-            return "Publicar agora ou entrar na fila?\n1 agora\n2 entrar na fila"
+            return "Publicar agora ou entrar na fila?\n\n1 agora\n2 entrar na fila"
         if limpo.startswith("2"):
             guardar_passo(numero, "fotos", {"quando": "fila", "fotos": []})
             return "Manda as fotos. Eu junto todas e depois você escolhe a série. Escreve pronto quando acabar."
@@ -321,14 +341,13 @@ def tratar(numero: str, texto: str) -> str:
             if not fotos:
                 return "Ainda não chegou nenhuma foto. Manda as fotos ou escreve menu pra sair."
             guardar_passo(numero, "serie_foto", dados)
-            return f"{len(fotos)} foto(s) guardada(s). Qual série? " + lista_de_series()
+            return f"{len(fotos)} foto(s) guardada(s).\n\nQual série?\n" + lista_de_series()
         return "Manda as fotos e escreve pronto quando acabar."
 
     if passo == "serie_foto":
-        procurado = _sem_acento(limpo)
-        serie = next((s for s in SERIES if _sem_acento(NOMES.get(s, s)) in procurado), "")
+        serie = _serie_escolhida(limpo)
         if not serie:
-            return "Não achei essa série. " + lista_de_series()
+            return "Não achei essa série.\n\n" + lista_de_series()
         guardar_passo(numero, "origem_foto", {**dados, "serie": serie})
         return "Essas fotos são de câmera ou geradas por IA?\n1 câmera\n2 IA"
 
@@ -359,12 +378,13 @@ def tratar(numero: str, texto: str) -> str:
 
     if passo == "video" and limpo.startswith(("http://", "https://")):
         guardar_passo(numero, "legenda", {**dados, "link": limpo})
-        return "Link anotado. Legenda: 1 escrever o roteiro ou 2 pegar um roteiro pronto?"
+        return "Link anotado.\n\nLegenda: 1 escrever o roteiro, 2 pegar um roteiro pronto."
 
     if passo == "video":
         return (
-            "Ainda esperando o vídeo. Manda o arquivo (até 19 MB) ou o link do Drive/YouTube.\n"
-            "Se quiser sair do fluxo, manda menu."
+            "Ainda esperando o vídeo.\n\n"
+            "Manda o arquivo (até 19 MB) ou o link do Drive/YouTube.\n"
+            "Para sair do fluxo, escreve menu."
         )
 
     if passo == "usuario":
@@ -390,7 +410,7 @@ def tratar(numero: str, texto: str) -> str:
             if calendario:
                 return f"{fecho}\n\nO que já está marcado para {tema}:\n{calendario}"
             return fecho
-        return "1 mandar mais um vídeo ou 2 encerrar a série?"
+        return "E agora?\n\n1 mandar mais um vídeo\n2 encerrar a série"
 
     if passo == "legenda":
         fixa = str(dados.get("serie_fixa") or "")
@@ -399,24 +419,28 @@ def tratar(numero: str, texto: str) -> str:
             if fixa:
                 return _fechar_registro(numero, {**dados, "roteiro": escolha}, fixa)
             guardar_passo(numero, "serie", {**dados, "roteiro": escolha})
-            return "Sem narração, fica o som do vídeo. Qual série? " + lista_de_series()
+            return "Sem narração, fica o som do vídeo.\n\nQual série?\n" + lista_de_series()
         if limpo.startswith("1") and fixa:
             return _fechar_registro(numero, {**dados, "roteiro": "escrever"}, fixa)
         if limpo.startswith("2") and fixa:
             return _fechar_registro(numero, {**dados, "roteiro": "pronto"}, fixa)
         if limpo.startswith("1"):
             guardar_passo(numero, "serie", {**dados, "roteiro": "escrever"})
-            return "Qual série? " + lista_de_series()
+            return "Qual série?\n\n" + lista_de_series()
         if limpo.startswith("2"):
             guardar_passo(numero, "serie", {**dados, "roteiro": "pronto"})
-            return "Qual série? " + lista_de_series()
-        return "1 escrever o roteiro, 2 pegar um roteiro pronto ou 3 usar o áudio do vídeo?"
+            return "Qual série?\n\n" + lista_de_series()
+        return (
+            "Como fica a legenda?\n\n"
+            "1 escrever o roteiro\n"
+            "2 pegar um roteiro pronto\n"
+            "3 usar o áudio do vídeo"
+        )
 
     if passo == "serie":
-        procurado = _sem_acento(limpo)
-        serie = next((s for s in SERIES if _sem_acento(NOMES.get(s, s)) in procurado), "")
+        serie = _serie_escolhida(limpo)
         if not serie:
-            return "Não achei essa série. " + lista_de_series()
+            return "Não achei essa série.\n\n" + lista_de_series()
         guardar_passo(numero, "nome_serie", {**dados, "serie": serie})
         return (
             f"Série {serie}. Como você quer chamar esta série?\n"
@@ -450,7 +474,7 @@ def _repetir(passo: str) -> str:
     if passo == "tipo":
         if limpo.startswith("1"):
             guardar_passo(numero, "quando")
-            return "Publicar agora ou entrar na fila?\n1 agora\n2 entrar na fila"
+            return "Publicar agora ou entrar na fila?\n\n1 agora\n2 entrar na fila"
         if limpo.startswith("2"):
             guardar_passo(numero, "fotos", {"quando": "fila", "fotos": []})
             return "Manda as fotos. Eu junto todas e depois você escolhe a série. Escreve pronto quando acabar."
@@ -462,14 +486,14 @@ def _repetir(passo: str) -> str:
             if not fotos:
                 return "Ainda não chegou nenhuma foto. Manda as fotos ou escreve menu pra sair."
             guardar_passo(numero, "serie_foto", dados)
-            return f"{len(fotos)} foto(s) guardada(s). Qual série? " + lista_de_series()
+            return f"{len(fotos)} foto(s) guardada(s).\n\nQual série?\n" + lista_de_series()
         return "Manda as fotos e escreve pronto quando acabar."
 
     if passo == "serie_foto":
         procurado = _sem_acento(limpo)
         serie = next((s for s in SERIES if _sem_acento(NOMES.get(s, s)) in procurado), "")
         if not serie:
-            return "Não achei essa série. " + lista_de_series()
+            return "Não achei essa série.\n\n" + lista_de_series()
         guardar_passo(numero, "origem_foto", {**dados, "serie": serie})
         return "Essas fotos são de câmera ou geradas por IA?\n1 câmera\n2 IA"
 
@@ -494,9 +518,14 @@ def _repetir(passo: str) -> str:
     if passo == "video":
         return "Manda o vídeo (até 19 MB) ou o link. Se quiser sair, manda menu."
     if passo == "legenda":
-        return "1 escrever o roteiro, 2 pegar um roteiro pronto ou 3 usar o áudio do vídeo?"
+        return (
+            "Como fica a legenda?\n\n"
+            "1 escrever o roteiro\n"
+            "2 pegar um roteiro pronto\n"
+            "3 usar o áudio do vídeo"
+        )
     if passo == "serie":
-        return "Qual série? " + lista_de_series()
+        return "Qual série?\n\n" + lista_de_series()
     if passo == "nome_serie":
         return "Como você quer chamar esta série? Escreve o nome ou manda pronto."
     if passo == "usuario":
@@ -505,13 +534,13 @@ def _repetir(passo: str) -> str:
              {"text": "🛒 ver o acervo", "callback_data": "/acervo"}],
         ]
     if passo == "fechar_serie":
-        return "1 mandar mais um vídeo ou 2 encerrar a série?"
+        return "E agora?\n\n1 mandar mais um vídeo\n2 encerrar a série"
     if passo == "tipo":
         return "1 vídeo ou 2 foto?"
     if passo == "fotos":
         return "Manda as fotos e escreve pronto quando acabar."
     if passo == "serie_foto":
-        return "Qual série? " + lista_de_series()
+        return "Qual série?\n\n" + lista_de_series()
     if passo == "origem_foto":
         return "1 câmera ou 2 IA?"
     return MENU
