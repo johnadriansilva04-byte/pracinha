@@ -160,6 +160,16 @@ def _legenda(serie: str, episodio: int, roteiro: str) -> str:
     )
 
 
+def _midia_do_corte(corte: dict) -> str:
+    """O cofre é privado: a grade recebe um link assinado, não o caminho cru."""
+    arquivo = str(corte.get("arquivo") or "")
+    if arquivo:
+        assinado = posts.link_temporario(arquivo)
+        if assinado:
+            return assinado
+    return str(corte.get("link") or "")
+
+
 def publicar(item_id: str) -> dict:
     """Transforma cada bloco cortado num post da grade, no horário prometido."""
     itens = todas()
@@ -175,7 +185,7 @@ def publicar(item_id: str) -> dict:
     for indice, corte in enumerate(cortes, start=1):
         try:
             post = posts.agendar(
-                corte.get("link") or corte.get("arquivo") or "",
+                _midia_do_corte(corte),
                 _legenda(serie, indice, str(item.get("roteiro") or "")),
                 quando=quando,
                 serie=serie,
@@ -217,18 +227,30 @@ def banco() -> list[dict]:
     return posts._ler_de(BANCO, Path(BANCO))
 
 
-def prontos(serie: str) -> int:
+def temporada_aberta(serie: str) -> int:
+    """A série em andamento: cada atendimento novo começa uma, mesmo no mesmo tema."""
+    itens = [i for i in todas() if str(i.get("serie") or "") == str(serie or "")]
+    abertas = [int(i.get("temporada") or 1) for i in itens if not i.get("fechada")]
+    if abertas:
+        return max(abertas)
+    return max((int(i.get("temporada") or 1) for i in itens), default=0) + 1
+
+
+def prontos(serie: str, temporada: int | None = None) -> int:
     """Quantos episódios a série já tem prontos, contando os blocos cortados."""
+    alvo = temporada if temporada is not None else temporada_aberta(serie)
     total = 0
     for item in todas():
         if str(item.get("serie") or "") != str(serie or ""):
+            continue
+        if int(item.get("temporada") or 1) != int(alvo):
             continue
         total += len(item.get("cortes") or [])
     return total
 
 
-def falta(serie: str) -> int:
-    return max(0, EPISODIOS - prontos(serie))
+def falta(serie: str, temporada: int | None = None) -> int:
+    return max(0, EPISODIOS - prontos(serie, temporada))
 
 
 def fechar(item_id: str) -> dict | None:
@@ -237,23 +259,32 @@ def fechar(item_id: str) -> dict | None:
     item = next((i for i in itens if i.get("id") == item_id), None)
     if not item:
         return None
-    item = {**item, "fechada": True}
-    _gravar([item if i.get("id") == item_id else i for i in itens])
-    return item
+    serie = str(item.get("serie") or "")
+    temporada = int(item.get("temporada") or 1)
+    def da_mesma_serie(outro: dict) -> bool:
+        return (
+            str(outro.get("serie") or "") == serie
+            and int(outro.get("temporada") or 1) == temporada
+        )
+
+    _gravar([{**i, "fechada": True} if da_mesma_serie(i) else i for i in itens])
+    return {**item, "fechada": True}
 
 
 def aviso_da_serie(item: dict) -> str:
     """A pergunta que fecha a conta: encerra com o que tem ou manda mais vídeo?"""
     serie = str(item.get("serie") or "?")
+    temporada = int(item.get("temporada") or 1)
     blocos = len(item.get("cortes") or [])
-    faltam = falta(serie)
+    faltam = falta(serie, temporada)
+    etiqueta = f"{serie} #{temporada}"
     if faltam <= 0:
-        return f"Série {serie} fechou os {EPISODIOS} episódios. Vai ao ar em {item.get('publica_em') or 'breve'}."
+        return f"Série {etiqueta} fechou os {EPISODIOS} episódios. Vai ao ar em {item.get('publica_em') or 'breve'}."
     return (
         f"Cortei {blocos} bloco(s) deste vídeo. Faltam {faltam} pra fechar "
-        f"os {EPISODIOS} da série {serie}.\n"
+        f"os {EPISODIOS} da série {etiqueta}.\n"
         "1 mandar mais um vídeo\n"
-        f"2 encerrar a série com {prontos(serie)}"
+        f"2 encerrar a série com {prontos(serie, temporada)}"
     )
 
 

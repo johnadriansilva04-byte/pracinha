@@ -552,6 +552,7 @@ def registrar(numero: str, dados: dict, serie: str) -> dict | None:
         "arquivo": dados.get("arquivo") or "",
         "link": dados.get("link") or "",
         "tamanho": int(dados.get("tamanho") or 0),
+        "temporada": __import__("entrada").temporada_aberta(serie),
         "situacao": "na fila",
         "publica_em": proximo_do_serie(serie),
         "criado_em": _agora(),

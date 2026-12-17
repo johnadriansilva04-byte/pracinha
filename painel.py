@@ -532,8 +532,10 @@ PAGINA = """<!doctype html>
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text)}
-body{font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text)}
+body{font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+#tela{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 /* A cara é do painel: fica enorme e apagada atrás de tudo, como marca do lugar. */
 body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.06;
   background-repeat:no-repeat;background-position:center calc(100% + 6%);background-size:min(78vw,78vh) auto;
@@ -724,6 +726,15 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 16px 34p
   color:#ff6b77;font:700 20px/1.2 ui-sans-serif,system-ui;letter-spacing:-.01em}
 .botao-grande.calmo{border-color:#2f6b4d;background:#0c1613;color:#35d07f}
 .botao-grande small{display:block;font:400 12px/1.4 ui-sans-serif;color:#8ba19b;margin-top:8px}
+.item .detalhe{display:none}
+.item.aberto .detalhe{display:block}
+.item{cursor:pointer}
+.item .previa{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folha{position:fixed;inset:0;z-index:60;display:grid;align-items:end;justify-items:center;
+  background:rgba(3,7,5,.7);backdrop-filter:blur(6px)}
+.folha .caixa{width:min(760px,100%);max-height:78vh;overflow:auto;background:var(--surface);
+  border:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px 18px 26px}
+.folha .fechar{float:right;background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -818,7 +829,7 @@ const ATALHOS = [
 ];
 
 function cartaoDeAtalho(a) {
-  return '<a class="atalho' + (a[3] ? ' alerta' : '') + '" data-aba="' + a[0] + '" href="#' + a[0] + '" target="_blank" rel="noopener"' +
+  return '<a class="atalho' + (a[3] ? ' alerta' : '') + '" data-aba="' + a[0] + '" href="#' + a[0] + '"' +
     ' title="' + a[1] + ': ' + a[2] + '">' +
     '<span class="seta">\u2197</span>' +
     '<span class="topo"><span class="ico">' + ico(a[0]) + '</span><b>' + a[1] + '</b></span>' +
@@ -1799,7 +1810,7 @@ async function telaSimples() {
     (solto ? 'RECOLHER OS CACHORROS' : 'SOLTAR OS CACHORROS') +
     '<small>' + (solto ? 'volta ao normal e encerra a ausência' : 'avisa que você sumiu, publica e pede ajuda') + '</small></button>' +
     '<p id="simples-status" style="margin:10px 0 0;font-size:12px;color:var(--muted)"></p>' +
-    '<p style="margin:8px 0 0"><a href="/painel/zap" target="_blank" rel="noopener" ' +
+    '<p style="margin:8px 0 0"><a href="/painel/zap" ' +
     'style="font-size:12px;color:var(--muted)">testar o aviso no zap</a></p>' +
     '</div>';
 
@@ -1950,6 +1961,16 @@ document.querySelectorAll('nav button').forEach(function (b) {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
 document.querySelectorAll('nav button').forEach(function (b) {
   b.onclick = function () { location.hash = b.dataset.aba; };
+});
+document.addEventListener('click', function (ev) {
+  const atalho = ev.target.closest('[data-aba]');
+  if (atalho && atalho.tagName === 'A') {
+    ev.preventDefault();
+    location.hash = atalho.dataset.aba;
+    return;
+  }
+  const item = ev.target.closest('.item');
+  if (item && !ev.target.closest('a,button,input,textarea,select')) item.classList.toggle('aberto');
 });
 document.getElementById('pausar').onclick = async function () {
   const r = await pedir('/painel/pausar', { method: 'POST' });

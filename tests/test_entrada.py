@@ -134,3 +134,24 @@ def test_publicar_sem_corte_reclama(monkeypatch):
         assert "cortado" in str(exc)
     else:
         raise AssertionError("devia reclamar")
+
+
+def test_atendimento_novo_abre_serie_nova_no_mesmo_tema(monkeypatch):
+    memoria: list[dict] = [
+        {"id": "e1", "serie": "comercial", "temporada": 1, "cortes": [{"link": "a.mp4"}, {"link": "b.mp4"}]}
+    ]
+    monkeypatch.setattr(entrada, "todas", lambda: [dict(i) for i in memoria])
+    monkeypatch.setattr(entrada, "_gravar", lambda itens: memoria.__setitem__(slice(None), itens))
+
+    assert entrada.temporada_aberta("comercial") == 1
+    assert entrada.prontos("comercial") == 2
+
+    entrada.fechar("e1")
+
+    assert entrada.prontos("comercial") == 0, "série fechada não conta para a próxima"
+    assert entrada.temporada_aberta("comercial") == 2
+
+    memoria.append({"id": "e2", "serie": "comercial", "temporada": 2, "cortes": [{"link": "c.mp4"}]})
+    assert entrada.prontos("comercial") == 1
+    assert entrada.prontos("comercial", 1) == 2
+    assert "comercial #2" in entrada.aviso_da_serie(memoria[1])

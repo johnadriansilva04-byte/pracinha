@@ -474,3 +474,30 @@ def apagar_bytes(objeto: str) -> bool:
     except Exception as exc:
         print(f"[cofre] falha ao apagar: {exc}", flush=True)
         return False
+
+
+def link_temporario(objeto: str, horas: int = 3) -> str:
+    """Link assinado para o cofre privado: o Instagram busca na hora de publicar."""
+    caminho = str(objeto or "").strip()
+    if not caminho:
+        return ""
+    if caminho.startswith("http"):
+        return caminho
+    url, chave = _cofre()
+    if not url:
+        return ""
+    try:
+        resposta = httpx.post(
+            f"{url}/storage/v1/object/sign/{COFRE}/{caminho.lstrip('/')}",
+            headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
+            json={"expiresIn": int(horas * 3600)},
+            timeout=60,
+        )
+        if resposta.status_code >= 300:
+            print(f"[cofre] sem link assinado ({resposta.status_code}): {resposta.text[:120]}", flush=True)
+            return ""
+        assinado = (resposta.json() or {}).get("signedURL") or ""
+        return f"{url}/storage/v1{assinado}" if assinado.startswith("/") else assinado
+    except Exception as exc:
+        print(f"[cofre] falha no link assinado: {exc}", flush=True)
+        return ""
