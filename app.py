@@ -59,6 +59,7 @@ import palavras
 import posts
 import publicacao
 import questao
+import estoque
 import series
 import grade
 import pesquisa
@@ -1886,6 +1887,10 @@ async def _tique() -> None:
         await asyncio.to_thread(questao.trocar_cards_por_cortes)
     except Exception as exc:
         print(f"[cinema] card não virou vídeo: {exc}", flush=True)
+    try:
+        asyncio.create_task(estoque.puxar())
+    except Exception as exc:
+        print(f"[esteira] produção não saiu: {exc}", flush=True)
     asyncio.create_task(presenca.checar())
     asyncio.create_task(_acordar_cortes())
     if emergencia.deve_publicar():
@@ -2194,6 +2199,19 @@ async def _subir_imagem(arquivo: UploadFile) -> str:
     if subida.status_code >= 300:
         raise HTTPException(status_code=502, detail=f"upload recusado {subida.status_code}: {subida.text[:150]}")
     return f"{url}/storage/v1/object/public/posts/{nome}"
+
+
+@app.get("/painel/estoque")
+async def painel_estoque(request: Request) -> dict:
+    """Quanto vídeo pronto tem no estoque, por série e no total."""
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    return {
+        "ok": True,
+        "geral": estoque.nivel(),
+        "series": {nome: estoque.nivel(nome) for nome in series.ORDEM},
+        "producao_do_dia": estoque.producao_do_dia(),
+    }
 
 
 @app.get("/painel/comentarios")

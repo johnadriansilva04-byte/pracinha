@@ -704,3 +704,14 @@ def test_painel_mostra_o_caderno_de_comentarios(client, monkeypatch):
     assert resposta.status_code == 200
     assert resposta.json()["resumo"] == {"pedido": 1}
     assert resposta.json()["comentarios"][0]["autor"] == "maria"
+
+
+def test_painel_mostra_o_estoque(client, monkeypatch):
+    import estoque
+
+    monkeypatch.setattr(estoque, "nivel", lambda serie="": {"serie": serie, "prontos": 3, "alvo": 23, "faltam": 20, "estado": "baixo"})
+
+    resposta = client.get("/painel/estoque?chave=tok")
+    assert resposta.status_code == 200
+    assert resposta.json()["geral"]["prontos"] == 3
+    assert resposta.json()["series"]["cinema"]["estado"] == "baixo"
