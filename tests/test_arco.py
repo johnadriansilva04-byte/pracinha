@@ -30,7 +30,8 @@ def test_contexto_retoma_o_fio_do_slot_anterior():
     texto = arco.contexto("15:00")
     assert "peça 3 de 5" in texto
     assert "continua a peça das 12:00" in texto
-    assert "história" in texto or "filosofia" in texto or "matemática" in texto
+    # a área roda com o dia da semana: cobra a de hoje, não três nomes fixos
+    assert arco.area_do_dia()[0] in texto
 
 
 def test_abertura_nao_retoma_nada():

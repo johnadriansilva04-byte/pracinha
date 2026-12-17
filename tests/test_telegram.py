@@ -15,10 +15,47 @@ def _memoria(monkeypatch):
 
 
 def test_oi_abre_o_menu(monkeypatch):
+    """No Telegram a opção mora no botão: o texto não repete a lista numerada."""
     monkeypatch.setenv("TELEGRAM_DONO", "42")
     zap.limpar_passo("42")
     recado = telegram.tratar_mensagem({"chat": {"id": 42}, "text": "oi"})
-    assert "1 publicar vídeo" in recado
+    assert "O que você quer" in recado
+    assert "1 publicar vídeo" not in recado
+    assert "1 " not in recado.split("O que você quer")[1]
+    botoes = telegram.botoes_do_chat("42")
+    assert [b["callback_data"] for linha in botoes for b in linha] == ["1", "2", "3", "4"]
+
+
+def test_webhook_precisa_aceitar_botao(monkeypatch):
+    """Sem callback_query em allowed_updates o Telegram não entrega o botão apertado."""
+    monkeypatch.setattr(telegram, "token", lambda: "tok")
+    enviados: list[dict] = []
+
+    def falso_post(url, **kwargs):
+        enviados.append(kwargs.get("json") or {})
+
+        class R:
+            def json(self):
+                return {"ok": True}
+
+        return R()
+
+    monkeypatch.setattr(telegram.httpx, "post", falso_post)
+    telegram.configurar("https://exemplo.test")
+    assert "callback_query" in enviados[0]["allowed_updates"]
+    assert enviados[0]["url"] == "https://exemplo.test/telegram"
+
+
+def test_botao_do_menu_leva_a_proxima_pergunta(monkeypatch):
+    """Aperta o botão e o fluxo anda: nada de repetir o mesmo menu."""
+    monkeypatch.setenv("TELEGRAM_DONO", "42")
+    zap.limpar_passo("42")
+    telegram.tratar_mensagem({"chat": {"id": 42}, "text": "oi"})
+    recado = telegram.tratar_mensagem({"chat": {"id": 42}, "text": "1"})
+    assert "Vídeo ou foto" in recado
+    assert "1 vídeo" not in recado
+    botoes = telegram.botoes_do_chat("42")
+    assert [b["callback_data"] for linha in botoes for b in linha] == ["1", "2"]
 
 
 def test_video_do_dono_entra_na_fila(monkeypatch):
@@ -140,7 +177,7 @@ def test_a_chave_do_painel_abre_o_comando(monkeypatch):
     monkeypatch.setattr(
         telegram.posts, "_gravar_em", lambda objeto, arquivo, itens: guardados.__setitem__(slice(None), itens)
     )
-    monkeypatch.setattr(telegram.zap, "tratar", lambda chat, texto: "menu do dono")
+    monkeypatch.setattr(telegram.zap, "tratar", lambda chat, texto, **kw: "menu do dono")
     recado = telegram.tratar_mensagem({"chat": {"id": 777}, "text": "chave-do-painel"})
     assert "administrador" in recado.lower()
     assert "menu do dono" in recado

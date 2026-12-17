@@ -115,9 +115,10 @@ def _conversa_de_usuario(chat_id: str, texto: str) -> str:
 
 
 def botoes_do_chat(chat_id: str) -> list[list[dict]]:
+    """Fluxo acabado volta para o menu: nenhuma mensagem termina sem saída."""
     guardado = zap.passo_de(str(chat_id))
     if not guardado:
-        return []
+        return zap.botoes_do_passo("menu")
     passo, dados = guardado[0], guardado[1]
     return zap.botoes_do_passo(passo, dados)
 
@@ -212,7 +213,9 @@ def tratar_mensagem(mensagem: dict) -> str | None:
             )
         if virar_admin(chat, texto):
             zap.limpar_passo(chat)
-            return "Você entrou como administrador.\n\n" + str(zap.tratar(chat, "oi") or "")
+            return "Você entrou como administrador.\n\n" + str(
+                zap.tratar(chat, "oi", com_botoes=True) or ""
+            )
         return _conversa_de_usuario(chat, texto)
     video = mensagem.get("video") or {}
     documento = mensagem.get("document") or {}
@@ -232,7 +235,7 @@ def tratar_mensagem(mensagem: dict) -> str | None:
 
     texto = str(mensagem.get("text") or "").strip()
     if texto:
-        return zap.tratar(chat, texto)
+        return zap.tratar(chat, texto, com_botoes=True)
     return "Manda texto ou vídeo."
 
 
@@ -240,7 +243,11 @@ def configurar(url_base: str) -> dict:
     """Aponta o webhook do bot para este serviço."""
     if not token():
         return {"ok": False, "erro": "sem TELEGRAM_TOKEN"}
-    corpo = {"url": f"{url_base.rstrip('/')}/telegram", "allowed_updates": ["message"]}
+    corpo = {
+        "url": f"{url_base.rstrip('/')}/telegram",
+        # sem callback_query aqui o Telegram nem entrega o botão apertado
+        "allowed_updates": ["message", "edited_message", "callback_query"],
+    }
     if segredo():
         corpo["secret_token"] = segredo()
     try:

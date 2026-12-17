@@ -27,6 +27,12 @@ PASTA_FOTOS_ENTRADA = "fotos/entrada"
 
 GRAPH = "https://graph.facebook.com/v21.0"
 
+MENU_BOTOES = (
+    "Pracinha na linha.\n"
+    "\n"
+    "O que você quer? Toca num botão abaixo."
+)
+
 MENU = (
     "Pracinha na linha.\n"
     "\n"
@@ -292,12 +298,29 @@ def do_dia() -> str:
     )
 
 
-def tratar(numero: str, texto: str) -> str:
-    """Responde o menu e conduz até o vídeo entrar na fila."""
+def _pergunta(titulo: str, opcoes: tuple[str, ...], com_botoes: bool) -> str:
+    """Com botão na tela a pergunta vai limpa: número escrito em cima só confunde."""
+    if com_botoes:
+        return titulo
+    linhas = "\n".join(f"{i} {opcao}" for i, opcao in enumerate(opcoes, start=1))
+    return f"{titulo}\n\n{linhas}"
+
+
+def _com_series(pergunta: str, com_botoes: bool) -> str:
+    """A lista de séries vem dos botões; no texto só quando não há botão."""
+    return pergunta if com_botoes else f"{pergunta}\n\n{lista_de_series()}"
+
+
+def tratar(numero: str, texto: str, com_botoes: bool = False) -> str:
+    """Responde o menu e conduz até o vídeo entrar na fila.
+
+    `com_botoes` é o Telegram: a pergunta vai sem os números, porque as opções
+    estão nos botões. No WhatsApp e no Direct, sem botão, a lista escrita fica.
+    """
     limpo = " ".join((texto or "").lower().split())
     if limpo in {"oi", "olá", "ola", "menu", "bom dia", "boa tarde", "boa noite", "start"}:
         guardar_passo(numero, "menu")
-        return MENU
+        return MENU_BOTOES if com_botoes else MENU
 
     guardado = passo_de(numero)
     if not guardado and limpo[:1] in {"1", "2", "3", "4", "5"}:
@@ -305,35 +328,40 @@ def tratar(numero: str, texto: str) -> str:
         guardar_passo(numero, "menu")
         guardado = ("menu", {})
     if not guardado:
-        return "Não entendi. Escolhe pelo botão abaixo ou manda oi para abrir o menu."
+        return "Não entendi. Toca num botão abaixo ou manda oi para abrir o menu."
     passo, dados = guardado
 
     if passo == "menu":
         if limpo.startswith("1"):
             guardar_passo(numero, "tipo")
-            return "Vídeo ou foto?\n\n1 vídeo\n2 foto (pode mandar um grupo)"
+            return _pergunta("Vídeo ou foto?", ("vídeo", "foto (pode mandar um grupo)"), com_botoes)
         if limpo.startswith("2"):
             guardar_passo(numero, "menu")
             return resumo_fila()
         if limpo.startswith("3"):
             guardar_passo(numero, "menu")
-            return f"Robô de pé. {resumo_fila()}"
+            return f"Robô de pé.\n\n{resumo_fila()}"
         if limpo.startswith("4"):
             guardar_passo(numero, "menu")
             return alternar_pausa()
         if limpo.startswith("5"):
             guardar_passo(numero, "menu")
             return do_dia()
-        return "Escolhe pelo número ou toca no botão."
+        return "Toca num botão abaixo para escolher."
 
     if passo == "tipo":
         if limpo.startswith("1"):
             guardar_passo(numero, "quando")
-            return "Publicar agora ou entrar na fila?\n\n1 agora\n2 entrar na fila"
+            return _pergunta(
+                "Publicar agora ou entrar na fila?", ("agora", "entrar na fila"), com_botoes
+            )
         if limpo.startswith("2"):
             guardar_passo(numero, "fotos", {"quando": "fila", "fotos": []})
-            return "Manda as fotos. Eu junto todas e depois você escolhe a série. Escreve pronto quando acabar."
-        return "1 vídeo ou 2 foto?"
+            return (
+                "Manda as fotos. Eu junto todas e depois você escolhe a série. "
+                "Escreve pronto quando acabar."
+            )
+        return _pergunta("Vídeo ou foto?", ("vídeo", "foto (pode mandar um grupo)"), com_botoes)
 
     if passo == "fotos":
         if limpo in {"pronto", "acabei", "fim", "ok", "isso"}:
@@ -341,15 +369,17 @@ def tratar(numero: str, texto: str) -> str:
             if not fotos:
                 return "Ainda não chegou nenhuma foto. Manda as fotos ou escreve menu pra sair."
             guardar_passo(numero, "serie_foto", dados)
-            return f"{len(fotos)} foto(s) guardada(s).\n\nQual série?\n" + lista_de_series()
+            return _com_series(f"{len(fotos)} foto(s) guardada(s).\n\nQual série?", com_botoes)
         return "Manda as fotos e escreve pronto quando acabar."
 
     if passo == "serie_foto":
         serie = _serie_escolhida(limpo)
         if not serie:
-            return "Não achei essa série.\n\n" + lista_de_series()
+            return _com_series("Não achei essa série.", com_botoes)
         guardar_passo(numero, "origem_foto", {**dados, "serie": serie})
-        return "Essas fotos são de câmera ou geradas por IA?\n1 câmera\n2 IA"
+        return _pergunta(
+            "Essas fotos são de câmera ou geradas por IA?", ("câmera", "IA"), com_botoes
+        )
 
     if passo == "origem_foto":
         import fotos as banco
@@ -363,8 +393,17 @@ def tratar(numero: str, texto: str) -> str:
             return "Não consegui guardar as fotos. Tenta de novo."
         gasto = sum(int(i.get("custo") or 0) for i in salvos)
         return (
-            f"{len(salvos)} foto(s) na pasta da série {serie}, origem {banco.TIPOS.get(origem, origem)}.\n"
+            f"{len(salvos)} foto(s) na pasta da série {serie}, "
+            f"origem {banco.TIPOS.get(origem, origem)}.\n"
             f"Custo {gasto}. {banco.resumo()}"
+        )
+
+    if passo == "quando" and limpo.startswith(("http://", "https://")):
+        guardar_passo(numero, "legenda", {"quando": "fila", "link": limpo})
+        return "Link anotado.\n\n" + _pergunta(
+            "Como fica a legenda?",
+            ("escrever o roteiro", "pegar um roteiro pronto", "usar o áudio do vídeo"),
+            com_botoes,
         )
 
     if passo == "quando":
@@ -374,11 +413,17 @@ def tratar(numero: str, texto: str) -> str:
         if limpo.startswith("2"):
             guardar_passo(numero, "video", {"quando": "fila"})
             return "Manda o vídeo. Ele entra na fila e eu te aviso quando sair."
-        return "1 agora ou 2 entrar na fila?"
+        return _pergunta(
+            "Publicar agora ou entrar na fila?", ("agora", "entrar na fila"), com_botoes
+        )
 
     if passo == "video" and limpo.startswith(("http://", "https://")):
         guardar_passo(numero, "legenda", {**dados, "link": limpo})
-        return "Link anotado.\n\nLegenda: 1 escrever o roteiro, 2 pegar um roteiro pronto."
+        return "Link anotado.\n\n" + _pergunta(
+            "Como fica a legenda?",
+            ("escrever o roteiro", "pegar um roteiro pronto", "usar o áudio do vídeo"),
+            com_botoes,
+        )
 
     if passo == "video":
         return (
@@ -392,6 +437,7 @@ def tratar(numero: str, texto: str) -> str:
             [{"text": "🔑 entrar como administrador", "callback_data": "/admin"},
              {"text": "🛒 ver o acervo", "callback_data": "/acervo"}],
         ]
+
     if passo == "fechar_serie":
         if limpo.startswith("1"):
             guardar_passo(numero, "video", {"quando": "fila", "serie_fixa": dados.get("serie")})
@@ -410,7 +456,9 @@ def tratar(numero: str, texto: str) -> str:
             if calendario:
                 return f"{fecho}\n\nO que já está marcado para {tema}:\n{calendario}"
             return fecho
-        return "E agora?\n\n1 mandar mais um vídeo\n2 encerrar a série"
+        return _pergunta(
+            "E agora?", ("mandar mais um vídeo", "encerrar a série"), com_botoes
+        )
 
     if passo == "legenda":
         fixa = str(dados.get("serie_fixa") or "")
@@ -419,32 +467,31 @@ def tratar(numero: str, texto: str) -> str:
             if fixa:
                 return _fechar_registro(numero, {**dados, "roteiro": escolha}, fixa)
             guardar_passo(numero, "serie", {**dados, "roteiro": escolha})
-            return "Sem narração, fica o som do vídeo.\n\nQual série?\n" + lista_de_series()
+            return _com_series("Sem narração, fica o som do vídeo.\n\nQual série?", com_botoes)
         if limpo.startswith("1") and fixa:
             return _fechar_registro(numero, {**dados, "roteiro": "escrever"}, fixa)
         if limpo.startswith("2") and fixa:
             return _fechar_registro(numero, {**dados, "roteiro": "pronto"}, fixa)
         if limpo.startswith("1"):
             guardar_passo(numero, "serie", {**dados, "roteiro": "escrever"})
-            return "Qual série?\n\n" + lista_de_series()
+            return _com_series("Qual série?", com_botoes)
         if limpo.startswith("2"):
             guardar_passo(numero, "serie", {**dados, "roteiro": "pronto"})
-            return "Qual série?\n\n" + lista_de_series()
-        return (
-            "Como fica a legenda?\n\n"
-            "1 escrever o roteiro\n"
-            "2 pegar um roteiro pronto\n"
-            "3 usar o áudio do vídeo"
+            return _com_series("Qual série?", com_botoes)
+        return _pergunta(
+            "Como fica a legenda?",
+            ("escrever o roteiro", "pegar um roteiro pronto", "usar o áudio do vídeo"),
+            com_botoes,
         )
 
     if passo == "serie":
         serie = _serie_escolhida(limpo)
         if not serie:
-            return "Não achei essa série.\n\n" + lista_de_series()
+            return _com_series("Não achei essa série.", com_botoes)
         guardar_passo(numero, "nome_serie", {**dados, "serie": serie})
         return (
             f"Série {serie}. Como você quer chamar esta série?\n"
-            "Escreve o nome (ex: A volta) ou manda pronto pra ficar sem nome."
+            "Escreve o nome (ex: A volta) ou toca em pronto para ficar sem nome."
         )
 
     if passo == "nome_serie":
@@ -466,84 +513,38 @@ def tratar(numero: str, texto: str) -> str:
             "Eu te aviso quando estiver cortado."
         )
 
-    return _repetir(passo)
+    return _repetir(numero, passo, dados, limpo, com_botoes)
 
 
-def _repetir(passo: str) -> str:
+def _repetir(numero: str, passo: str, dados: dict, limpo: str, com_botoes: bool) -> str:
     """Texto solto no meio do fluxo: repete a pergunta, não derruba o dono no menu."""
     if passo == "tipo":
-        if limpo.startswith("1"):
-            guardar_passo(numero, "quando")
-            return "Publicar agora ou entrar na fila?\n\n1 agora\n2 entrar na fila"
-        if limpo.startswith("2"):
-            guardar_passo(numero, "fotos", {"quando": "fila", "fotos": []})
-            return "Manda as fotos. Eu junto todas e depois você escolhe a série. Escreve pronto quando acabar."
-        return "1 vídeo ou 2 foto?"
-
+        return _pergunta("Vídeo ou foto?", ("vídeo", "foto (pode mandar um grupo)"), com_botoes)
     if passo == "fotos":
-        if limpo in {"pronto", "acabei", "fim", "ok", "isso"}:
-            fotos = dados.get("fotos") or []
-            if not fotos:
-                return "Ainda não chegou nenhuma foto. Manda as fotos ou escreve menu pra sair."
-            guardar_passo(numero, "serie_foto", dados)
-            return f"{len(fotos)} foto(s) guardada(s).\n\nQual série?\n" + lista_de_series()
         return "Manda as fotos e escreve pronto quando acabar."
-
     if passo == "serie_foto":
-        procurado = _sem_acento(limpo)
-        serie = next((s for s in SERIES if _sem_acento(NOMES.get(s, s)) in procurado), "")
-        if not serie:
-            return "Não achei essa série.\n\n" + lista_de_series()
-        guardar_passo(numero, "origem_foto", {**dados, "serie": serie})
-        return "Essas fotos são de câmera ou geradas por IA?\n1 câmera\n2 IA"
-
+        return _com_series("Qual série?", com_botoes)
     if passo == "origem_foto":
-        import fotos as banco
-
-        origem = "ia" if limpo.startswith("2") else "camera"
-        serie = str(dados.get("serie") or "")
-        temporarias = dados.get("fotos") or []
-        limpar_passo(numero)
-        salvos = banco.guardar(serie, temporarias, origem)
-        if not salvos:
-            return "Não consegui guardar as fotos. Tenta de novo."
-        gasto = sum(int(i.get("custo") or 0) for i in salvos)
-        return (
-            f"{len(salvos)} foto(s) na pasta da série {serie}, origem {banco.TIPOS.get(origem, origem)}.\n"
-            f"Custo {gasto}. {banco.resumo()}"
-        )
-
+        return _pergunta("Essas fotos são de câmera ou geradas por IA?", ("câmera", "IA"), com_botoes)
     if passo == "quando":
-        return "1 agora ou 2 entrar na fila?"
+        return _pergunta(
+            "Publicar agora ou entrar na fila?", ("agora", "entrar na fila"), com_botoes
+        )
     if passo == "video":
         return "Manda o vídeo (até 19 MB) ou o link. Se quiser sair, manda menu."
     if passo == "legenda":
-        return (
-            "Como fica a legenda?\n\n"
-            "1 escrever o roteiro\n"
-            "2 pegar um roteiro pronto\n"
-            "3 usar o áudio do vídeo"
+        return _pergunta(
+            "Como fica a legenda?",
+            ("escrever o roteiro", "pegar um roteiro pronto", "usar o áudio do vídeo"),
+            com_botoes,
         )
     if passo == "serie":
-        return "Qual série?\n\n" + lista_de_series()
+        return _com_series("Qual série?", com_botoes)
     if passo == "nome_serie":
-        return "Como você quer chamar esta série? Escreve o nome ou manda pronto."
-    if passo == "usuario":
-        return [
-            [{"text": "🔑 entrar como administrador", "callback_data": "/admin"},
-             {"text": "🛒 ver o acervo", "callback_data": "/acervo"}],
-        ]
+        return "Como você quer chamar esta série? Escreve o nome ou toca em pronto."
     if passo == "fechar_serie":
-        return "E agora?\n\n1 mandar mais um vídeo\n2 encerrar a série"
-    if passo == "tipo":
-        return "1 vídeo ou 2 foto?"
-    if passo == "fotos":
-        return "Manda as fotos e escreve pronto quando acabar."
-    if passo == "serie_foto":
-        return "Qual série?\n\n" + lista_de_series()
-    if passo == "origem_foto":
-        return "1 câmera ou 2 IA?"
-    return MENU
+        return _pergunta("E agora?", ("mandar mais um vídeo", "encerrar a série"), com_botoes)
+    return MENU_BOTOES if com_botoes else MENU
 
 
 def receber_foto(numero: str, media_id: str, baixar=None) -> str:
@@ -693,37 +694,37 @@ def ultimo_recado(numero: str, texto: str) -> str:
 
 
 def botoes_do_passo(passo: str, dados: dict | None = None) -> list[list[dict]]:
-    """Cada pergunta vem com botões: ninguém precisa digitar número no escuro."""
+    """Cada pergunta vem com botões: o texto não repete opção, o botão já diz tudo."""
     dados = dados or {}
     if passo == "menu":
+        import painel
+
         return [
-            [{"text": "🎬 1 · mandar vídeo ou foto", "callback_data": "1"},
-             {"text": "📋 2 · ver a fila", "callback_data": "2"}],
-            [{"text": "📅 3 · o que sai hoje", "callback_data": "3"},
-             {"text": "⏸ 4 · pausar", "callback_data": "4"}],
+            [{"text": "🎬 mandar vídeo ou foto", "callback_data": "1"},
+             {"text": "📋 ver a fila", "callback_data": "2"}],
+            [{"text": "📅 o que sai hoje", "callback_data": "3"},
+             {"text": "▶ religar" if painel.pausado() else "⏸ pausar", "callback_data": "4"}],
         ]
     if passo == "tipo":
         return [
-            [{"text": "🎥 1 · vídeo", "callback_data": "1"},
-             {"text": "📷 2 · foto", "callback_data": "2"}],
+            [{"text": "🎥 vídeo", "callback_data": "1"},
+             {"text": "📷 foto", "callback_data": "2"}],
         ]
     if passo == "quando":
         return [
-            [{"text": "⚡ 1 · agora", "callback_data": "1"},
-             {"text": "🗓 2 · na grade", "callback_data": "2"}],
+            [{"text": "⚡ agora", "callback_data": "1"},
+             {"text": "🗓 na grade", "callback_data": "2"}],
         ]
     if passo == "legenda":
         return [
-            [{"text": "✍️ 1 · escrevo eu", "callback_data": "1"}],
-            [{"text": "🤖 2 · IA escreve", "callback_data": "2"}],
-            [{"text": "🔊 3 · áudio do vídeo", "callback_data": "3"}],
+            [{"text": "✍️ escrevo eu", "callback_data": "1"}],
+            [{"text": "🤖 IA escreve", "callback_data": "2"}],
+            [{"text": "🔊 áudio do vídeo", "callback_data": "3"}],
         ]
     if passo == "serie":
-        linhas = [
-            [{"text": f"{i + 1} · {NOMES.get(s, s)}", "callback_data": NOMES.get(s, s)}]
-            for i, s in enumerate(SERIES)
-        ]
-        return linhas
+        nomes = [NOMES.get(serie, serie) for serie in SERIES]
+        return [[{"text": nome, "callback_data": nome} for nome in nomes[i:i + 2]]
+                for i in range(0, len(nomes), 2)]
     if passo == "nome_serie":
         return [[{"text": "⏭ pronto, sem nome", "callback_data": "pronto"}]]
     if passo == "usuario":
@@ -733,7 +734,7 @@ def botoes_do_passo(passo: str, dados: dict | None = None) -> list[list[dict]]:
         ]
     if passo == "fechar_serie":
         return [
-            [{"text": "➕ 1 · mandar mais um", "callback_data": "1"},
-             {"text": "✅ 2 · encerrar a série", "callback_data": "2"}],
+            [{"text": "➕ mandar mais um vídeo", "callback_data": "1"},
+             {"text": "✅ encerrar a série", "callback_data": "2"}],
         ]
     return []

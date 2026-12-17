@@ -128,11 +128,25 @@ async def lifespan(_: FastAPI):
     if (os.environ.get("TICK_LOCAL") or "0").strip() == "1":
         relogio = asyncio.create_task(_relogio_de_casa())
     await configurar_menu()
+    # o botão só chega aqui se o webhook aceitar callback_query: reafirma a cada boot
+    await asyncio.to_thread(_apontar_telegram)
     yield
     tarefa.cancel()
     if relogio:
         relogio.cancel()
     await _http.aclose()
+
+
+def _apontar_telegram() -> None:
+    """Reaponta o webhook do Telegram: sem `callback_query` o botão não responde."""
+    try:
+        import telegram
+
+        base = (os.environ.get("PUBLIC_URL") or "").strip().rstrip("/")
+        if telegram.token() and base.startswith("https://"):
+            print(f"[telegram] webhook: {telegram.configurar(base)}", flush=True)
+    except Exception as exc:
+        print(f"[telegram] webhook não configurado: {exc}", flush=True)
 
 
 def _documentacao_aberta() -> bool:
