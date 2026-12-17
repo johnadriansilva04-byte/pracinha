@@ -283,8 +283,9 @@ def publicar_agora() -> dict | None:
     import questao
 
     texto = texto_emergencia()
-    png = questao._card("Aviso do sistema", "EMERGÊNCIA", 5)
-    url = questao._subir(png)
+    url = questao.montar_aqui(
+        {"pergunta": "Aviso do sistema", "fato": texto, "dica": texto}, "emergencia", 5, 1
+    )
     post = posts.agendar(url, texto, serie="emergencia")
     marcar_aviso()
     return {"post": post, "imagem": url, "texto": texto}

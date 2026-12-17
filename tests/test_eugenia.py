@@ -57,7 +57,8 @@ def test_quando_o_doutor_retorna_a_grade_volta(monkeypatch):
     series_na_grade = [s["serie"] for s in grade]
     assert "eugenia" in series_na_grade and "comercial" in series_na_grade
     de_tema = [n for n in series_na_grade if n not in ("eugenia", "comercial")]
-    assert len(de_tema) == 4 and len(set(de_tema)) == 4
+    # quatro vagas da votação mais a Voz das Máquinas, fixa às 21h
+    assert len(de_tema) == 5 and len(set(de_tema)) == 5
 
 
 def test_episodio_cita_documento_e_data(acervo):

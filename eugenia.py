@@ -823,13 +823,17 @@ def publicar_slot(hora: str = HORARIO) -> dict | None:
             video_do_slot(peca, arquivo)
             url = questao._subir(arquivo.read_bytes(), "mp4", "video/mp4")
     except Exception as exc:
-        print(f"[eugenia] vídeo não saiu, vai o card: {exc}", flush=True)
+        print(f"[eugenia] o vídeo do estudo não saiu: {exc}", flush=True)
     if not url:
         try:
-            png = questao._card(peca["titulo"], KICKER, (peca["temporada"] + peca["episodio"]) % 5)
-            url = questao._subir(png)
+            url = questao.montar_aqui(
+                {"pergunta": peca["titulo"], "fato": peca.get("resumo") or peca["titulo"], "dica": peca.get("licao") or ""},
+                "eugenia",
+                (peca["temporada"] + peca["episodio"]) % 5,
+                peca["episodio"],
+            )
         except Exception as exc:
-            print(f"[eugenia] card não saiu: {exc}", flush=True)
+            print(f"[eugenia] o reel do estudo não saiu: {exc}", flush=True)
             url = ""
     if not url:
         _anotar_pendencia(peca, "card não subiu")

@@ -5,10 +5,10 @@ from datetime import date
 import arco
 
 
-def test_seis_horarios_por_dia():
+def test_sete_horarios_por_dia():
     itens = arco.plano()
-    assert len(itens) == 6
-    assert [i["hora"] for i in itens] == ["07:00", "12:00", "15:00", "18:00", "00:00", "02:00"]
+    assert len(itens) == 7
+    assert [i["hora"] for i in itens] == ["07:00", "12:00", "15:00", "18:00", "21:00", "00:00", "02:00"]
 
 
 def test_abre_as_sete_e_fecha_no_fecho():
@@ -28,7 +28,7 @@ def test_uma_area_por_dia_e_rotacao_semanal():
 
 def test_contexto_retoma_o_fio_do_slot_anterior():
     texto = arco.contexto("15:00")
-    assert "peça 3 de 6" in texto
+    assert "peça 3 de 7" in texto
     assert "continua a peça das 12:00" in texto
     # a área roda com o dia da semana: cobra a de hoje, não três nomes fixos
     assert arco.area_do_dia()[0] in texto
@@ -47,9 +47,9 @@ def test_confere_nao_acha_problema():
     assert arco.confere() == []
 
 
-def test_slots_dao_seis_publicacoes_com_serie_por_horario():
+def test_slots_dao_sete_publicacoes_com_serie_por_horario():
     itens = arco.slots()
-    assert len(itens) == 6
+    assert len(itens) == 7
     assert len({i["hora"] for i in itens}) == len(itens)
     assert all(i["serie"] for i in itens)
 

@@ -160,9 +160,10 @@ def test_series_tem_horario_e_formato_proprios():
         "",
         "02:00",
         "00:00",
+        "21:00",
     ]
     assert series.SERIES["reversa"]["video"] is True
-    assert series.SERIES["social"]["video"] is False
+    assert series.SERIES["social"]["video"] is True
     assert series.SERIES["social"]["kicker"] == "ENGENHARIA SOCIAL"
     assert series.SERIES["reversa"]["kicker"] == "ENGENHARIA REVERSA"
 
@@ -211,6 +212,7 @@ def test_painel_entrega_todas_as_series(client):
         "reversa",
         "replica",
         "eugenia",
+        "maquinas",
     ]
     assert dados["series"][0]["kicker"] == "CINEMA DE ARQUIVO"
     assert dados["series"][1]["kicker"] == "O BRASIL QUE PODIA SER"
@@ -281,7 +283,7 @@ def test_legenda_do_post_chama_a_palavra_da_serie(monkeypatch, fila_limpa):
 
     monkeypatch.setattr(questao, "_escolher_noticia", lambda: {"fonte": "X", "titulo": "t", "link": "https://x.test/n", "resumo": "r"})
     monkeypatch.setattr(questao, "_formular", falso_formular)
-    monkeypatch.setattr(questao, "_subir", lambda png: "https://x.test/c.png")
+    monkeypatch.setattr(questao, "_subir", lambda *a, **k: "https://x.test/reel.mp4")
     monkeypatch.setattr(questao, "_marcar_usado", lambda link: None)
 
     pronto = asyncio.run(questao.gerar(serie="social"))
@@ -395,6 +397,12 @@ def test_sem_video_nao_publica_card_no_lugar(monkeypatch):
         raise RuntimeError("motor fora")
 
     monkeypatch.setattr(questao, "_video_no_motor", sem_video)
+
+    async def sem_reel(*a, **k):
+        raise RuntimeError("sem vídeo aqui também")
+
+    monkeypatch.setattr(questao, "_video", sem_reel)
+    monkeypatch.setattr(questao, "montar_aqui", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("sem vídeo")))
     monkeypatch.setattr(
         questao, "_escolher_noticia", lambda: {"titulo": "Fato do acervo", "link": "http://x", "fonte": "INCE", "resumo": ""}
     )

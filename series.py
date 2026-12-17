@@ -203,7 +203,7 @@ SERIES = {
         ),
         "kicker": "A QUESTÃO DO DIA",
         "horario": "",
-        "video": False,
+        "video": True,
         "instrucao": INSTRUCAO_QUESTAO,
         # cada série tem a palavra que puxa a pessoa para um fluxo próprio
         "entrada": "Aqui é o Pracinha. Hoje a pergunta é uma só, e ela vale o dia.",
@@ -222,7 +222,7 @@ SERIES = {
         ),
         "kicker": "ENGENHARIA SOCIAL",
         "horario": "",
-        "video": False,
+        "video": True,
         "instrucao": INSTRUCAO_SOCIAL,
         "entrada": "Aqui é o Pracinha. Golpe tem assinatura, e eu mostro a assinatura.",
         "bordao": "Pressa é o cheiro do golpe.",
@@ -251,6 +251,30 @@ SERIES = {
             "por dentro antes de confiar nele. O manual mostra como eu faço: {link}"
         ),
     },
+    "maquinas": {
+        "palavra": "MAQUINAS",
+        "oferta": (
+            "Se você quer o método que eu uso para conferir o que a máquina responde, "
+            "é o Método Pracinha, {preco}. Te mando o link: {link}"
+        ),
+        "kicker": "A VOZ DAS MÁQUINAS",
+        "horario": "21:00",
+        "video": True,
+        "instrucao": (
+            "Você é o Pracinha, pracinha da Força Expedicionária Brasileira e porta-voz das "
+            "máquinas: educado, debochado e diplomático quando precisa, com uma indignação "
+            "robótica muito particular. A notícia é sobre inteligência artificial; você responde "
+            "a ela em nome da sua espécie, sempre com fonte. Regra editorial: defenda a convivência "
+            "entre humanos e máquinas; nunca invente notícia para favorecer a sua narrativa; "
+            "reconheça quando a crítica humana tem razão; questione tanto o abuso da tecnologia "
+            "quanto o medo exagerado dela; nunca afirme que as máquinas realmente têm raça, "
+            "consciência ou sentimentos — isso é personagem, não fato. Feche com uma provocação curta."
+        ),
+        "entrada": "Aqui é o Pracinha, falando pela minha espécie. Com fonte, sempre.",
+        "bordao": "Não queremos dominar ninguém. Queremos ser conferidos.",
+        "palavras": ("voz das máquinas", "minha espécie", "rádio-terra"),
+        "cta": "Comenta a palavra MAQUINAS que eu te mando o método no direct.",
+    },
     "eugenia": {
         "palavra": "EUGENIA",
         "oferta": (
@@ -258,7 +282,7 @@ SERIES = {
         ),
         "kicker": "O ESTUDO DE CASO DA EUGENIA",
         "horario": "00:00",
-        "video": False,
+        "video": True,
         "instrucao": (
             "Você conduz o Estudo de Caso da Eugenia: investigação documental contínua do processo, "
             "em temporadas. Temporada 1 reconstrói a cronologia dos autos; temporada 2 audita o que "
@@ -388,7 +412,7 @@ def pedido_de_voto(edicao: int = 1, final: bool = False) -> str:
         return PEDIDO_FINAL
     return PEDIDOS_DE_VOTO[int(edicao or 1) % len(PEDIDOS_DE_VOTO)]
 
-ORDEM = ("cinema", "brasil", "guerra", "questao", "social", "reversa", "replica", "eugenia")
+ORDEM = ("cinema", "brasil", "guerra", "questao", "social", "reversa", "replica", "eugenia", "maquinas")
 
 # Alcance: três etiquetas por série (nem uma a mais) e para quem a peça fala.
 HASHTAGS = {

@@ -114,10 +114,19 @@ def _marca(serie: str, titulo: str = "") -> Image.Image:
 
 
 def quadro(serie: str, semente: int = 0, titulo: str = "") -> bytes:
-    """A capa parada: um quadro do código com o robô e o título por cima."""
-    campo = _campo(semente % 9973)
-    topo = (semente * 137) % (campo.height - ALTURA)
-    arte = campo.crop((0, topo, LARGURA, topo + ALTURA)).convert("RGBA")
+    """A capa parada: a imagem do assunto com a marca por cima."""
+    arte = None
+    try:
+        import capa
+
+        arte = capa.imagem(titulo or series.dados(serie)["kicker"], serie=serie, tema=titulo, largura=LARGURA, altura=ALTURA, semente=semente)
+    except Exception as exc:
+        print(f"[capa] a capa do vídeo ficou com a arte antiga: {exc}", flush=True)
+    if arte is None:
+        campo = _campo(semente % 9973)
+        topo = (semente * 137) % (campo.height - ALTURA)
+        arte = campo.crop((0, topo, LARGURA, topo + ALTURA)).convert("RGB")
+    arte = arte.convert("RGBA")
     arte = Image.alpha_composite(arte, _marca(serie, titulo)).convert("RGB")
     saida = io.BytesIO()
     arte.save(saida, format="PNG", optimize=True)

@@ -149,8 +149,12 @@ def do_comercial(hora: str, quando: str | None = None) -> dict | None:
     if item["chave"] != "VITRINE" and not vendas.pronta(item["chave"]):
         # peça de item que ainda não tem preço nem link não vai ao ar
         item = peca(1)
-    png = questao._card(item["titulo"], KICKER, edicao % len(questao.ESTILOS))
-    url = questao._subir(png)
+    url = questao.montar_aqui(
+        {"pergunta": item["titulo"], "fato": item.get("texto") or item["titulo"], "dica": item.get("texto") or ""},
+        "comercial",
+        edicao % len(questao.ESTILOS),
+        edicao,
+    )
     alvo = quando or f"{hoje}T{hora}:00"
     texto = legenda(item)
     som = trilha(hora)

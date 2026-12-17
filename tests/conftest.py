@@ -14,6 +14,8 @@ SERVICOS_REAIS = (
     "LLM_MODEL",
     "CF_API_TOKEN",
     "CF_ACCOUNT_ID",
+    "CAPA_URL",
+    "CAPA_KEY",
     "MODEL_API_KEY",
     "OPENAI_API_KEY",
     "IG_ACCESS_TOKEN",
@@ -27,6 +29,42 @@ def sem_servicos_reais(monkeypatch):
     """Nenhum teste pode falar com Supabase, Mercado Pago ou modelo de verdade."""
     for nome in SERVICOS_REAIS:
         monkeypatch.delenv(nome, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def reel_falso(monkeypatch):
+    """Sem motor, o reel sai daqui: nos testes ele é só um endereço."""
+    import questao
+
+    monkeypatch.setattr(questao, "montar_aqui", lambda *a, **k: "https://x.test/reel.mp4")
+
+
+@pytest.fixture(autouse=True)
+def video_sem_render(monkeypatch):
+    """Montar reel de verdade usa ffmpeg e voz: nos testes isso não roda."""
+    import video
+
+    def falso(pronto, destino, *a, **k):
+        from pathlib import Path
+
+        Path(destino).write_bytes(b"mp4")
+        return Path(destino)
+
+    def falso_piloto(serie, destino, *a, **k):
+        from pathlib import Path
+
+        Path(destino).write_bytes(b"mp4")
+        return Path(destino)
+
+    monkeypatch.setattr(video, "montar", falso)
+    monkeypatch.setattr(video, "montar_piloto", falso_piloto)
+    monkeypatch.setattr(video, "montar_replica", falso_piloto)
+
+
+@pytest.fixture(autouse=True)
+def capa_sem_rede(monkeypatch):
+    """Capa de IA é rede: nos testes ela fica desligada e vale a arte de texto."""
+    monkeypatch.setenv("CAPA_IA", "0")
 
 
 @pytest.fixture(autouse=True)

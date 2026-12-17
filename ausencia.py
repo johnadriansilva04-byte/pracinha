@@ -159,8 +159,12 @@ def publicar_slot() -> dict | None:
     for item in posts.listar()[-6:]:
         if item.get("serie") == "ausencia" and item.get("legenda") == peca["legenda"]:
             return None  # a mesma peça já entrou na fila: não publica duas vezes
-    png = questao._card(peca["titulo"], "PESQUISA DO AUTOR", peca["angulo"] + 1)
-    url = questao._subir(png)
+    url = questao.montar_aqui(
+        {"pergunta": peca["titulo"], "fato": peca["legenda"], "dica": peca["legenda"]},
+        "ausencia",
+        peca["angulo"] + 1,
+        1,
+    )
     posts.agendar(url, peca["legenda"], serie="ausencia")
     arquivar("publicacao", peca["legenda"], canal="instagram", autor="sistema",
              meta={"angulo": peca["angulo"]})

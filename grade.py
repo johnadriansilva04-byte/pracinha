@@ -21,8 +21,9 @@ import cofre
 
 COFRE, OBJETO = "docs", "grade.json"
 
-HORARIOS = ("07:00", "12:00", "15:00", "18:00", "00:00", "02:00")
+HORARIOS = ("07:00", "12:00", "15:00", "18:00", "21:00", "00:00", "02:00")
 COMERCIAL = "12:00"
+MAQUINAS = "21:00"
 ESTUDO = "00:00"
 ROTATIVOS = ("07:00", "15:00", "18:00", "02:00")
 ROTATIVAS = len(ROTATIVOS)
@@ -178,6 +179,7 @@ def do_dia(dia: date | None = None) -> list[dict]:
     mapa = atribuir()
     ocupantes = {hora: mapa.get(hora, "") for hora in ROTATIVOS}
     ocupantes[COMERCIAL] = "comercial"
+    ocupantes[MAQUINAS] = "maquinas"
     ocupantes[ESTUDO] = _estudo()
     itens = []
     for hora in HORARIOS:

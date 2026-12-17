@@ -496,8 +496,12 @@ def publicar_aviso() -> dict | None:
     if _texto_do_estado(dados) != AUSENTE:
         return None
     texto = texto_publico(dados)
-    png = questao._card("O doutor não respondeu à conferência", "COMUNICADO", 3)
-    url = questao._subir(png)
+    url = questao.montar_aqui(
+        {"pergunta": "O doutor não respondeu à conferência", "fato": texto, "dica": texto},
+        "comunicado",
+        3,
+        1,
+    )
     post = posts.agendar(url, texto, serie="comunicado")
     dados["aviso_publico"] = {"texto": texto, "publicado": True, "quando": _iso()}
     _anotar(dados, "aviso_publico", "comunicado entrou na fila de posts")

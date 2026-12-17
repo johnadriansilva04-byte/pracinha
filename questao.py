@@ -1,5 +1,7 @@
 """A Questão do Dia: pega a notícia, formula a pergunta e desenha o card."""
 
+import asyncio
+import concurrent.futures
 import io
 import json
 import os
@@ -19,6 +21,7 @@ from PIL import Image, ImageDraw, ImageFont
 import arco
 import brain
 import voz
+import capa
 import cinema
 import desafios
 import orientacoes
@@ -338,9 +341,27 @@ def _cabecalho(kicker: str, edicao: int) -> str:
 
 
 def _card(
-    pergunta: str, kicker: str = KICKER, estilo: int = 0, edicao: int | None = None, rodape: str = RODAPE
+    pergunta: str,
+    kicker: str = KICKER,
+    estilo: int = 0,
+    edicao: int | None = None,
+    rodape: str = RODAPE,
+    serie: str = "",
+    tema: str = "",
 ) -> bytes:
     titulo = _cabecalho(kicker, _edicao() if edicao is None else edicao)
+    arte = capa.fazer(
+        pergunta,
+        serie=serie,
+        tema=tema,
+        kicker=titulo,
+        rodape=rodape,
+        largura=LARGURA,
+        altura=ALTURA,
+        semente=estilo,
+    )
+    if arte:
+        return arte
     nome = ESTILOS[estilo % len(ESTILOS)]
     if nome == "papel":
         return _card_papel(pergunta, titulo, rodape)
@@ -483,6 +504,41 @@ def _subir(png: bytes, extensao: str = "png", tipo: str = "image/png") -> str:
     return f"{url}/storage/v1/object/public/posts/{nome}"
 
 
+def _montar_e_subir(texto: dict, serie: str, estilo: int, edicao: int, final: bool) -> str:
+    import tempfile
+
+    import video
+
+    with tempfile.TemporaryDirectory() as pasta:
+        destino = Path(pasta) / "reel.mp4"
+        video.montar(
+            texto,
+            destino,
+            voz=True,
+            estilo=estilo,
+            edicao=edicao,
+            kicker=series.dados(serie)["kicker"] if serie else KICKER,
+            bordao=series.bordao(serie) if serie else RODAPE,
+            vinheta_serie=serie,
+            final=final,
+        )
+        return _subir(destino.read_bytes(), "mp4", "video/mp4")
+
+
+def montar_aqui(texto: dict, serie: str = "", estilo: int = 0, edicao: int = 1, final: bool = False) -> str:
+    """O reel montado aqui mesmo: fotos da série, voz e a capa do assunto.
+
+    `video.montar` chama `asyncio.run` por dentro, então nunca pode rodar na
+    linha do laço: num pedido assíncrono a montagem vai para uma linha própria.
+    """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return _montar_e_subir(texto, serie, estilo, edicao, final)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as linha:
+        return linha.submit(_montar_e_subir, texto, serie, estilo, edicao, final).result()
+
+
 async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "") -> dict:
     """Monta um card da série sem agendar: devolve imagem (ou vídeo), pergunta e legenda."""
     noticia = _escolher_noticia()
@@ -499,11 +555,11 @@ async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "")
         except Exception as exc:
             print(f"[video] o motor não gravou o reel: {exc}", flush=True)
     if not url:
-        if com_video:
-            # card no lugar do vídeo é post de texto disfarçado: melhor não publicar
-            raise RuntimeError("o motor não entregou o vídeo; nada foi publicado")
-        png = _card(texto["pergunta"], kicker=kicker, estilo=estilo, edicao=edicao)
-        url = _subir(png)
+        # card é proibido: o reel é montado aqui mesmo, com o mesmo texto
+        try:
+            url = await _video(texto, estilo, edicao, kicker, series.bordao(serie), serie)
+        except Exception as exc:
+            raise RuntimeError(f"nem o motor nem o vídeo daqui entregaram: {exc}") from exc
     _marcar_usado(noticia["link"])
     legenda = texto["legenda"] or texto["pergunta"]
     cta = series.dados(serie)["cta"]
@@ -738,6 +794,8 @@ async def do_piloto(serie: str) -> dict | None:
             estilo=len(posts.publicados()) % len(ESTILOS),
             edicao=0,
             rodape=series.bordao(serie),
+            serie=serie,
+            tema=piloto["titulo"],
         )
         url = _subir(png)
     item = posts.agendar(url, legenda, alvo, serie=serie)
@@ -887,21 +945,25 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
     pedido = cortes.enfileirar(f"{serie}:{filme['id']}", serie, 45, filme["titulo"], episodio=episodio)
     await _pedir_corte(pedido)
     pergunta = cinema.pergunta(filme)
-    png = _card(
-        pergunta,
-        kicker=series.dados(serie)["kicker"],
-        estilo=_estilo_do_dia(serie),
-        edicao=episodio,
-        rodape=series.bordao(serie),
+    dossie = cinema.dossie(filme, serie)
+    legenda = cinema.legenda(
+        filme, episodio, series.dados(serie)["cta"], cinema.fio(serie, episodio), series.pedido_de_voto(episodio)
     )
-    item = posts.agendar(
-        _subir(png),
-        cinema.legenda(
-            filme, episodio, series.dados(serie)["cta"], cinema.fio(serie, episodio), series.pedido_de_voto(episodio)
-        ),
-        alvo,
-        serie=serie,
+    # enquanto o motor corta o filme, o reel sai daqui: nada de card no feed
+    url = await _video(
+        {
+            "pergunta": pergunta,
+            "fato": next((f.get("fato") for f in (dossie.get("fatos") or []) if f.get("fato")), ""),
+            "dica": dossie.get("tese") or "",
+            "legenda": legenda,
+        },
+        _estilo_do_dia(serie),
+        episodio,
+        series.dados(serie)["kicker"],
+        series.bordao(serie),
+        serie,
     )
+    item = posts.agendar(url, legenda, alvo, serie=serie)
     cinema.marcar_episodio(episodio, serie)
     _anotar_dia(slot, hoje, serie)
     return {"pergunta": pergunta, "imagem": item["imagem"], "serie": serie, "post": item, "corte": pedido["id"]}
@@ -958,7 +1020,14 @@ async def gerar_temporada(
                 texto, estilo, ep["ep"], kicker, series.bordao(serie), serie, _fim_de_temporada(serie, int(ep["ep"]))
             )
         else:
-            png = _card(ep["pergunta"], kicker=kicker, estilo=estilo, edicao=ep["ep"], rodape=series.bordao(serie))
+            png = _card(
+                ep["pergunta"],
+                kicker=kicker,
+                estilo=estilo,
+                edicao=ep["ep"],
+                rodape=series.bordao(serie),
+                serie=serie,
+            )
             url = _subir(png)
         item = posts.agendar(url, texto["legenda"], quando_da_serie(serie, indice, hora=slot), serie=serie)
         temporada.contar_episodio(serie, ep["ep"])
