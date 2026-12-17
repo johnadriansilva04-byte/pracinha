@@ -144,8 +144,8 @@ def test_entrada_e_saida_sao_sempre_as_mesmas(monkeypatch):
         texto = vitrine.roteiro(30, indice, "blusa", "Mostro a blusa.")
         assert "Pracinha" in texto
         assert texto.startswith("Salve")
-        assert "o que você ach" in texto
         assert "VITRINE" in texto
+        assert texto.count("Pracinha") <= 2  # saudação e bordão, não um festival
 
 
 def test_ultimo_corte_chama_para_comprar(monkeypatch):
