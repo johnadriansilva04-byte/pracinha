@@ -46,14 +46,14 @@ def quadro(serie: str) -> bytes:
     desenho.rectangle([28, 28, LARGURA - 28, ALTURA - 28], outline=BORDAO, width=2)
 
     # "comercial" não é série de conteúdo: o cartão dela é o intervalo
-    titulo = ("INTERVALO COMERCIAL" if dados.get("nome") == "comercial" else dados["kicker"]).upper()
+    titulo = ("INTERVALO COMERCIAL" if serie == "comercial" else dados["kicker"]).upper()
     fonte = questao._fonte_do_titulo(desenho, titulo, LARGURA - 140, 96)
     while desenho.textlength(titulo, font=fonte) > LARGURA - 140 and fonte.size > 40:
         fonte = questao._fonte("DejaVuSans-Bold.ttf", fonte.size - 4)
     largura = desenho.textlength(titulo, font=fonte)
     desenho.text(((LARGURA - largura) / 2, ALTURA / 2 - fonte.size * 1.1), titulo, font=fonte, fill=TITULO)
 
-    bordao = dados["bordao"]
+    bordao = "Clica e vê os melhores preços do mercado." if serie == "comercial" else dados["bordao"]
     fonte_bordao = questao._fonte("DejaVuSans.ttf", 30)
     largura = desenho.textlength(bordao, font=fonte_bordao)
     desenho.text(((LARGURA - largura) / 2, ALTURA / 2 + 40), bordao, font=fonte_bordao, fill=BORDAO)

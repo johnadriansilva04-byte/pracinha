@@ -86,25 +86,14 @@ def tem_som(arquivo: Path) -> bool:
 
 
 def misturar(video: Path, voz: Path, destino: Path) -> Path:
-    """Voz por cima. Se o vídeo tem som próprio, ele fica baixo e some por baixo da fala."""
-    if tem_som(video):
-        filtro = (
-            f"[0:a]volume={VOLUME_ORIGINAL}[baixo];"
-            "[1:a]volume=1.0,apad[fala];"
-            "[baixo][fala]amix=inputs=2:duration=first:dropout_transition=2[a]"
-        )
-        _rodar(
-            [
-                "-i", str(video), "-i", str(voz),
-                "-filter_complex", filtro, "-map", "0:v", "-map", "[a]",
-                "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", str(destino),
-            ]
-        )
-        return destino
+    """Voz no lugar do som do vídeo: duas falas no mesmo canal viram ruído."""
+    # narração manda: o som do vídeo original sai de cena, senão viram duas falas
+    # brigando no mesmo canal. Silêncio até o fim para o áudio não morrer antes da imagem.
     _rodar(
         [
             "-i", str(video), "-i", str(voz),
-            "-af", "apad", "-map", "0:v", "-map", "1:a",
+            "-filter_complex", "[1:a]apad[voz]",
+            "-map", "0:v", "-map", "[voz]",
             "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", str(destino),
         ]
     )

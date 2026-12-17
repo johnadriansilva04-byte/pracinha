@@ -105,7 +105,10 @@ def cortar_arquivo(bruto: Path, pasta: Path, cortes: int, duracao: float) -> lis
 
 def _narrar_bloco(bloco: Path, texto: str, serie: str) -> Path:
     """Bloco enviado pelo doutor não vai cru: entra a voz do Pracinha e a vinheta."""
-    if serie == "comercial" and texto in ("", "pronto", "audio"):
+    if texto == "audio":
+        # o doutor pediu o som do próprio vídeo: nada de voz por cima
+        texto = ""
+    elif serie == "comercial" and texto in ("", "pronto"):
         texto = vitrine.roteiro(30, 0, "", "", venda=True)
     if texto:
         voz = bloco.with_name(bloco.stem + "-voz.mp3")

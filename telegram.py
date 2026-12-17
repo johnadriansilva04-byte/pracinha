@@ -129,12 +129,28 @@ def botoes_para(chat_id: str) -> list[list[dict]]:
     return botoes_do_chat(chat_id)
 
 
+def _limpar_botoes_antigos(chat_id: str) -> None:
+    """Botão velho fica preso na mensagem anterior e a conversa vira parede de botões."""
+    anterior = zap.recado_de(chat_id)
+    if not anterior:
+        return
+    try:
+        httpx.post(
+            f"{API}/bot{token()}/editMessageReplyMarkup",
+            json={"chat_id": chat_id, "message_id": anterior, "reply_markup": {"inline_keyboard": []}},
+            timeout=15,
+        )
+    except Exception:
+        pass
+
+
 def enviar(chat_id: str, texto: str, botoes: list[list[dict]] | None = None) -> bool:
     if not token():
         print("[telegram] sem TELEGRAM_TOKEN: não consegui responder", flush=True)
         return False
     corpo = {"chat_id": chat_id, "text": texto[:4000], "disable_web_page_preview": True}
     if botoes:
+        _limpar_botoes_antigos(chat_id)
         corpo["reply_markup"] = {"inline_keyboard": botoes}
     try:
         resposta = httpx.post(
@@ -148,6 +164,11 @@ def enviar(chat_id: str, texto: str, botoes: list[list[dict]] | None = None) -> 
     if resposta.status_code >= 300:
         print(f"[telegram] resposta recusada: {resposta.status_code} {resposta.text[:200]}", flush=True)
         return False
+    if botoes:
+        try:
+            zap.guardar_recado(chat_id, int((resposta.json().get("result") or {}).get("message_id") or 0))
+        except Exception:
+            pass
     return True
 
 

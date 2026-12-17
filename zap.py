@@ -145,6 +145,31 @@ def baixar_video(media_id: str) -> bytes | None:
         return None
 
 
+RECADOS = "zap-recados.json"
+
+
+def recado_de(numero: str) -> int:
+    """Id da última mensagem com botões: a próxima apaga os botões dela."""
+    try:
+        for item in posts._ler_de(RECADOS, Path(RECADOS)):
+            if str(item.get("numero")) == str(numero):
+                return int(item.get("mensagem") or 0)
+    except Exception:
+        return 0
+    return 0
+
+
+def guardar_recado(numero: str, mensagem: int) -> None:
+    if not mensagem:
+        return
+    try:
+        itens = [i for i in posts._ler_de(RECADOS, Path(RECADOS)) if str(i.get("numero")) != str(numero)]
+        itens.append({"numero": str(numero), "mensagem": int(mensagem)})
+        posts._gravar_em(RECADOS, Path(RECADOS), itens)
+    except Exception as exc:
+        print(f"[zap] não guardei o recado: {exc}", flush=True)
+
+
 def _ler_estado() -> dict[str, dict]:
     """O passo fica no cofre: o Render reinicia e a conversa não pode se perder."""
     try:
@@ -260,7 +285,7 @@ def tratar(numero: str, texto: str) -> str:
         guardar_passo(numero, "menu")
         guardado = ("menu", {})
     if not guardado:
-        return f"Não entendi. {MENU}"
+        return "Não entendi. Escolhe pelo botão abaixo ou manda oi para abrir o menu."
     passo, dados = guardado
 
     if passo == "menu":
@@ -269,17 +294,17 @@ def tratar(numero: str, texto: str) -> str:
             return "Vídeo ou foto?\n1 vídeo\n2 foto (pode mandar um grupo)"
         if limpo.startswith("2"):
             guardar_passo(numero, "menu")
-            return f"{resumo_fila()}\n\n{MENU}"
+            return resumo_fila()
         if limpo.startswith("3"):
             guardar_passo(numero, "menu")
-            return f"Robô de pé. {resumo_fila()}\n\n{MENU}"
+            return f"Robô de pé. {resumo_fila()}"
         if limpo.startswith("4"):
             guardar_passo(numero, "menu")
-            return f"{alternar_pausa()}\n\n{MENU}"
+            return alternar_pausa()
         if limpo.startswith("5"):
             guardar_passo(numero, "menu")
-            return f"{do_dia()}\n\n{MENU}"
-        return f"Escolhe pelo número.\n{MENU}"
+            return do_dia()
+        return "Escolhe pelo número ou toca no botão."
 
     if passo == "tipo":
         if limpo.startswith("1"):

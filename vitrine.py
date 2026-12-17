@@ -59,6 +59,17 @@ VENDAS = (
     "Quer levar? Comenta {palavra} e o link da {loja} vai no seu direct.",
 )
 
+# com o link na mão, pedir a palavra é pedir duas vezes a mesma coisa
+SAIDAS_COM_LINK = (
+    "O link da vitrine está aqui embaixo.",
+    "A vitrine está no link aqui embaixo.",
+)
+
+VENDAS_COM_LINK = (
+    "O link da {loja} está aqui embaixo: toca e cai direto na vitrine.",
+    "Toca no link da {loja} aqui embaixo e cai direto na vitrine.",
+)
+
 
 def _limpa(item: dict, indice: int) -> dict:
     return {
@@ -135,10 +146,15 @@ def entrada(indice: int = 0) -> str:
     return modelo.format(gancho=GANCHOS[indice % len(GANCHOS)])
 
 
-def saida(indice: int = 0, categoria: str = "", venda: bool = False) -> str:
+def saida(indice: int = 0, categoria: str = "", venda: bool = False, com_link: bool | None = None) -> str:
     """O fecho: pede o comentário e a palavra. No fim do dia, chama para comprar."""
     item = escolher(categoria)
-    modelo = (VENDAS if venda else SAIDAS)[indice % 2]
+    if com_link is None:
+        com_link = bool(item["link"])
+    if com_link:
+        modelo = (VENDAS_COM_LINK if venda else SAIDAS_COM_LINK)[indice % 2]
+    else:
+        modelo = (VENDAS if venda else SAIDAS)[indice % 2]
     return modelo.format(palavra=item["palavra"], loja=item["loja"])
 
 

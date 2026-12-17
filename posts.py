@@ -285,7 +285,8 @@ def por_id(post_id: str) -> dict | None:
 
 def _com_rodape(legenda: str, serie: str) -> str:
     """Legenda curta: o texto, o pedido da palavra, o convite e as etiquetas. Só isso."""
-    if serie in ("ausencia", "emergencia"):
+    # peça da vitrine já fecha com a palavra, o link e o aviso de afiliado
+    if serie in ("ausencia", "emergencia", "comercial"):
         return legenda
     try:
         import series as series_module
