@@ -10,6 +10,7 @@ cada publicação. O arquivo local fica só como reserva quando o Supabase falha
 import json
 import os
 import threading
+import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -312,10 +313,11 @@ def _com_rodape(legenda: str, serie: str) -> str:
         import series as series_module
 
         # o convite traz o endereço do acervo: é o que permite conferir a peça
-        pedido = series_module.pedido_de_palavra(serie) or series_module.chamada_do_dia(
-            serie, _agora().date().isoformat()
-        )
-        blocos = [_convite(serie), pedido, " ".join(series_module.hashtags(serie))]
+        pedido = series_module.pedido_de_palavra(serie) or ""
+        if not pedido or _sem_espaco(pedido) in _sem_espaco(legenda):
+            # o pedido já veio no corpo do reel: a chamada do dia entra no lugar, sem repetir
+            pedido = series_module.chamada_do_dia(serie, _agora().date().isoformat())
+        blocos = [_convite(serie, legenda), pedido, " ".join(series_module.hashtags(serie))]
     except Exception:
         blocos = []
     for bloco in blocos:
@@ -324,9 +326,23 @@ def _com_rodape(legenda: str, serie: str) -> str:
     return legenda
 
 
-def _convite(serie: str) -> str:
-    """O convite para conferir o acervo, que é o que separa o Pracinha de um post qualquer."""
-    if serie not in ("questao", "cinema", "brasil", "guerra", "eugenia"):
+MARCAS_DO_CASO = (
+    "eugenia", "eugenica", "anpp", "precatoria", "jfpr", "mpf", "dossie",
+    "auditoria", "9000673", "9000424", "processo inteiro",
+)
+
+
+def _sem_acento(texto: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", texto or "") if unicodedata.category(c) != "Mn").lower()
+
+
+def _convite(serie: str, legenda: str = "") -> str:
+    """O convite para conferir o acervo, só quando a peça é do caso.
+
+    O link do dossiê no fim de todo post virava promessa vazia: quem assistia a um
+    filme sobre orquídea era mandado a um processo que não tinha nada a ver.
+    """
+    if serie != "eugenia" and not any(marca in _sem_acento(legenda) for marca in MARCAS_DO_CASO):
         return ""
     try:
         import eugenia

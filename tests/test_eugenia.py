@@ -252,8 +252,15 @@ def test_aviso_de_emergencia_so_mostra_contato_quando_o_alarme_liga():
 def test_post_de_serie_de_tema_leva_o_acervo_publico():
     import posts
 
-    legenda = posts._com_rodape("corpo do post", "brasil")
+    legenda = posts._com_rodape("O processo do caso da eugenia burocrática segue aberto.", "brasil")
     assert "doi.org/10.5281/zenodo.24755871" in legenda
+
+
+def test_post_que_nao_e_do_caso_nao_leva_o_acervo():
+    import posts
+
+    legenda = posts._com_rodape("A Biblioteca Nacional licenciou 3 milhões de documentos.", "brasil")
+    assert "zenodo" not in legenda.lower()
 
 
 def test_prazo_conta_de_fevereiro_e_nao_de_agosto():
