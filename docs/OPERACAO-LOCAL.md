@@ -72,3 +72,7 @@ de instância (502 revezando bot/motor). Consertos já na main: chave casada, re
 assíncrono, tique respondendo na hora, encode leve, desligamento gracioso.
 Plano: rodar no PC do dono. Oracle Always Free (tenancy varianttech) é plano B,
 travado no autenticador MFA perdido.
+
+## Domínio do dono
+`pracinha.online` é do dono. Painel acessível de fora via Cloudflare Tunnel
+(gratuito, sem abrir porta) apontando o domínio pro PC local, bot na porta 8000.
