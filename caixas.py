@@ -8,7 +8,7 @@ vídeo de fora) ou fabrica o episódio do jeito normal.
 """
 
 import entrada
-import grade
+import posts
 import series
 
 DONO = "caixa-do-dono"
@@ -23,8 +23,9 @@ def pasta(caixa: str, serie: str) -> str:
 def pastas() -> list[dict]:
     """Todas as pastas da caixa do dono, uma por série, com o horário de cada uma."""
     nomes = list(series.ORDEM) + ["comercial"]
+    # a hora vem da grade; sem grade fechada, a hora fixa da própria série
     return [
-        {"serie": nome, "hora": grade.hora_da_serie(nome), "pasta": pasta(DONO, nome)}
+        {"serie": nome, "hora": posts._hora_da_serie(nome), "pasta": pasta(DONO, nome)}
         for nome in nomes
     ]
 
