@@ -1786,8 +1786,10 @@ async def tique_posts(request: Request) -> dict:
         raise HTTPException(status_code=503, detail="configure POSTS_SEGREDO para o tique funcionar")
     if not hmac.compare_digest(chave, esperada):
         raise HTTPException(status_code=403, detail="chave invalida")
-    await _tique()
-    return {"ok": True, "pendentes": len(posts.pendentes())}
+    # o cron de fora desiste em 30s e o cancelamento matava o tique no meio:
+    # responde na hora e roda até o fim em segundo plano
+    asyncio.create_task(_tique_seguro())
+    return {"ok": True, "rodando": True, "pendentes": len(posts.pendentes())}
 
 
 @app.get("/tique/entrada")
@@ -1807,11 +1809,8 @@ async def tique_entrada(request: Request) -> dict:
         raise HTTPException(status_code=503, detail="configure POSTS_SEGREDO para o tique funcionar")
     if not hmac.compare_digest(chave, esperada):
         raise HTTPException(status_code=403, detail="chave invalida")
-    import entrada as fila_do_dono
-
-    resultado = await asyncio.to_thread(fila_do_dono.trabalhar)
-    publicado = await asyncio.to_thread(fila_do_dono.publicar_pendentes)
-    return {**resultado, "grade": publicado}
+    asyncio.create_task(_entrada_seguro())
+    return {"ok": True, "rodando": True}
 
 
 def _hora_de_montar(hora: str, agora=None) -> bool:
@@ -1856,6 +1855,40 @@ def _puxar_esteira() -> None:
             except Exception as exc:
                 print(f"[esteira] {nome}: episódio não entrou na fila: {exc}", flush=True)
         print(f"[esteira] {nome}: lote {lote.get('id')} no ar com {len(lote.get('cortes') or [])} episódios", flush=True)
+
+
+_TIQUE_RODANDO = False
+_ENTRADA_RODANDO = False
+
+
+async def _tique_seguro() -> None:
+    """Um tique por vez, e sem morrer se o cron desligar a conexão."""
+    global _TIQUE_RODANDO
+    if _TIQUE_RODANDO:
+        return
+    _TIQUE_RODANDO = True
+    try:
+        await _tique()
+    except Exception as exc:
+        print(f"[tique] não terminou: {type(exc).__name__} {exc}", flush=True)
+    finally:
+        _TIQUE_RODANDO = False
+
+
+async def _entrada_seguro() -> None:
+    global _ENTRADA_RODANDO
+    if _ENTRADA_RODANDO:
+        return
+    _ENTRADA_RODANDO = True
+    try:
+        import entrada as fila_do_dono
+
+        await asyncio.to_thread(fila_do_dono.trabalhar)
+        await asyncio.to_thread(fila_do_dono.publicar_pendentes)
+    except Exception as exc:
+        print(f"[entrada] não terminou: {type(exc).__name__} {exc}", flush=True)
+    finally:
+        _ENTRADA_RODANDO = False
 
 
 async def _tique() -> None:
