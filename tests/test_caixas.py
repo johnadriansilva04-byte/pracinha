@@ -66,3 +66,26 @@ def test_pasta_vazia_libera_a_producao(monkeypatch):
     monkeypatch.setattr(entrada, "todas", lambda: [])
     assert entrada.usar_na_vaga("cinema", "2026-12-19T15:00:00-03:00") is None
     assert caixas.tem_do_dono("cinema") is False
+
+
+def test_plano_conta_e_aponta_a_vaga_vazia(monkeypatch):
+    import estoque
+
+    monkeypatch.setattr(estoque, "prontos", lambda serie="": [{}] * 5)
+    monkeypatch.setattr(estoque, "_repondo", lambda total: True)
+    monkeypatch.setattr(
+        estoque,
+        "faltantes",
+        lambda: [{"quando": "2026-12-19T15:00:00-03:00", "hora": "15:00", "serie": "cinema"}],
+    )
+    plano = estoque.plano()
+    assert plano["prontos"] == 5
+    assert plano["precisa_trabalhar"] is True
+    assert plano["hora"] == "15:00"
+    assert plano["serie"] == "cinema"
+
+    monkeypatch.setattr(estoque, "prontos", lambda serie="": [{}] * 25)
+    monkeypatch.setattr(estoque, "_repondo", lambda total: False)
+    plano = estoque.plano()
+    assert plano["precisa_trabalhar"] is False
+    assert plano["vaga"] is None

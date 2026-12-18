@@ -23,7 +23,7 @@ import video
 OBJETO = "entradas.json"
 ARQUIVO = Path("entradas.json")
 PASTA = "cortes"
-PASTA_FOTOS = "fotos"
+PASTA_FOTOS = "caixa-do-dono"
 BANCO = "fotos.json"
 FOTOS = int(os.environ.get("ENTRADA_FOTOS", "6"))
 CORTES = int(os.environ.get("ENTRADA_CORTES", "10"))
@@ -319,10 +319,10 @@ def extrair_fotos(bruto: Path, serie: str, item_id: str, quantas: int = 0) -> li
     )
     fotos = []
     for arquivo in sorted(pasta.glob("*.jpg")):
-        objeto = f"{PASTA_FOTOS}/{item_id}_{arquivo.stem}_{uuid.uuid4().hex[:6]}.jpg"
+        objeto = f"{PASTA_FOTOS}/{serie or 'geral'}/fotos/{item_id}_{arquivo.stem}_{uuid.uuid4().hex[:6]}.jpg"
         if not posts.subir_bytes(objeto, arquivo.read_bytes(), "image/jpeg"):
             continue
-        fotos.append({"arquivo": objeto, "link": _publico(objeto), "serie": serie})
+        fotos.append({"arquivo": objeto, "link": _publico(objeto), "serie": serie, "caixa": "caixa-do-dono"})
     if fotos:
         banco = posts._ler_de(BANCO, Path(BANCO))
         banco.extend(fotos)

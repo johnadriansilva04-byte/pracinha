@@ -24,7 +24,7 @@ def test_foto_do_autor_entra_no_banco_da_serie(banco):
 
     assert item["serie"] == "maquinas"
     assert item["tipo"] == "foto"
-    assert item["arquivo"].startswith("fotos/maquinas/")
+    assert item["arquivo"].startswith("caixa-do-dono/maquinas/fotos/")
     assert fotos.por_serie("maquinas") == [item]
     assert fotos.por_serie("maquinas", "video") == []
 

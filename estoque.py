@@ -258,19 +258,47 @@ async def _produzir(slot: dict) -> dict | None:
     return await questao.do_dia(serie=serie, hora=hora, quando=quando)
 
 
+def contagem() -> dict:
+    """A primeira coisa que o cron vê: quantos vídeos prontos tem na fila."""
+    total = len(prontos())
+    return {"prontos": total, "teto": TETO, "repor_em": REPOR_EM, "baixo": _repondo(total)}
+
+
+def plano() -> dict:
+    """Conta, decide se precisa trabalhar e aponta a vaga vazia que manda.
+
+    Sem estoque baixo, não trabalha. Com estoque baixo, a primeira vaga
+    vazia das próximas 25 diz o horário e a série que precisam de episódio.
+    """
+    conta = contagem()
+    vagas = faltantes() if conta["baixo"] else []
+    vaga = vagas[0] if vagas else None
+    return {
+        **conta,
+        "precisa_trabalhar": bool(vaga),
+        "vagas_vazias": len(vagas),
+        "vaga": vaga,
+        "serie": vaga["serie"] if vaga else "",
+        "hora": vaga["hora"] if vaga else "",
+        "quando": vaga["quando"] if vaga else "",
+    }
+
+
 async def puxar() -> dict:
-    """Produz no máximo um episódio por chamada, se a esteira estiver repondo."""
+    """Só produz se estiver baixo: primeiro conta, depois decide."""
     import questao
 
-    if not esfriou():
-        return {"ok": True, "produzidos": 0, "motivo": "folga da esteira"}
-    total = len(prontos())
-    if not _repondo(total):
+    conta = plano()
+    total = conta["prontos"]
+    if not conta["baixo"]:
         return {
             "ok": True,
             "produzidos": 0,
             "motivo": f"estoque com {total}/{TETO}: reposição só ao cair para {REPOR_EM}",
+            "contagem": conta,
         }
+    if not esfriou():
+        return {"ok": True, "produzidos": 0, "motivo": "folga da esteira", "contagem": conta}
     vagas = faltantes()
     if not vagas:
         return {"ok": True, "produzidos": 0, "motivo": "nenhuma vaga vazia nas próximas publicações"}
