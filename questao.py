@@ -611,7 +611,7 @@ def montar_aqui(texto: dict, serie: str = "", estilo: int = 0, edicao: int = 1, 
     `video.montar` chama `asyncio.run` por dentro, então nunca pode rodar na
     linha do laço: num pedido assíncrono a montagem vai para uma linha própria.
     """
-    if (os.environ.get("CORTES_URL") or "").strip():
+    if _tem_motor():
         return _reel_do_motor(texto, serie, estilo, edicao, final)
     try:
         asyncio.get_running_loop()
@@ -661,7 +661,7 @@ async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = ""
             url = await _video_no_motor(texto, estilo, edicao, kicker, series.bordao(serie), serie)
         except Exception as exc:
             print(f"[video] o motor não gravou o reel: {exc}", flush=True)
-    if not url and (os.environ.get("CORTES_URL") or "").strip():
+    if not url and _tem_motor():
         # com motor configurado, renderizar aqui estoura os 512 MB e mata o bot:
         # a vaga fica para a próxima volta, que é barata
         raise RuntimeError("o motor não entregou o reel agora; tento na próxima volta")
@@ -706,7 +706,7 @@ def _video_so_no_worker() -> bool:
 
 async def _com_trilha(url: str) -> str:
     """Reel do motor volta sem música: a trilha entra aqui, com a curva da casa."""
-    if (os.environ.get("CORTES_URL") or "").strip():
+    if _tem_motor():
         # o motor já devolve o reel com a trilha; aqui não se mexe em vídeo
         return url
     import asyncio
@@ -768,15 +768,50 @@ async def _video_no_motor(
         "final": final,
         "piloto": piloto,
     }
+    erro = ""
+    video_pronto = ""
     async with MOTOR:
         async with httpx.AsyncClient(timeout=600) as http:
-            resposta = await http.post(f"{endereco}/reel", json=pedido)
-    if resposta.status_code >= 300:
-        raise RuntimeError(f"motor recusou: {resposta.status_code} {resposta.text[:120]}")
-    dados = resposta.json()
-    if not dados.get("ok") or not dados.get("video"):
-        raise RuntimeError(dados.get("erro") or "motor não devolveu vídeo")
-    return await _com_trilha(dados["video"])
+            for endereco in _motores():
+                try:
+                    resposta = await http.post(f"{endereco}/reel", json=pedido)
+                except Exception as exc:
+                    erro = f"{endereco}: {exc}"
+                    continue
+                if resposta.status_code >= 300:
+                    erro = f"{endereco}: {resposta.status_code} {resposta.text[:80]}"
+                    continue
+                dados = resposta.json()
+                if dados.get("ok") and dados.get("video"):
+                    video_pronto = dados["video"]
+                    break
+                erro = dados.get("erro") or "motor não devolveu vídeo"
+    if not video_pronto:
+        raise RuntimeError(f"motor não entregou o reel ({erro})")
+    return await _com_trilha(video_pronto)
+
+
+MOTOR_PADRAO = "https://pracinha-cortes.onrender.com"
+
+
+def _tem_motor() -> bool:
+    """Com chave ou endereço de motor, quem grava é o motor: o bot não tem memória para isso."""
+    return bool((os.environ.get("CORTES_URL") or "").strip() or (os.environ.get("CORTES_CHAVE") or "").strip())
+
+
+def _motores() -> list[str]:
+    """O endereço configurado e, atrás dele, o motor do Render.
+
+    O motor do Modal já saiu do ar sem avisar ("workspace is disabled") e o bot ficou
+    pedindo reel a um endereço morto; a segunda opção mantém a fila andando.
+    """
+    vistos: set[str] = set()
+    saida: list[str] = []
+    for endereco in ((os.environ.get("CORTES_URL") or "").strip().rstrip("/"), MOTOR_PADRAO):
+        if endereco and endereco not in vistos:
+            vistos.add(endereco)
+            saida.append(endereco)
+    return saida
 
 
 def _reel_do_motor(texto: dict, serie: str, estilo: int, edicao: int, final: bool) -> str:
@@ -797,13 +832,21 @@ def _reel_do_motor(texto: dict, serie: str, estilo: int, edicao: int, final: boo
         "serie": serie,
         "final": final,
     }
-    resposta = httpx.post(f"{endereco}/reel", json=pedido, timeout=900)
-    if resposta.status_code >= 300:
-        raise RuntimeError(f"motor recusou: {resposta.status_code} {resposta.text[:120]}")
-    dados = resposta.json()
-    if not dados.get("ok") or not dados.get("video"):
-        raise RuntimeError(dados.get("erro") or "motor não devolveu vídeo")
-    return dados["video"]
+    erro = ""
+    for endereco in _motores():
+        try:
+            resposta = httpx.post(f"{endereco}/reel", json=pedido, timeout=900)
+        except Exception as exc:
+            erro = f"{endereco}: {exc}"
+            continue
+        if resposta.status_code >= 300:
+            erro = f"{endereco}: {resposta.status_code} {resposta.text[:80]}"
+            continue
+        dados = resposta.json()
+        if dados.get("ok") and dados.get("video"):
+            return dados["video"]
+        erro = dados.get("erro") or "motor não devolveu vídeo"
+    raise RuntimeError(f"motor não entregou o reel ({erro})")
 
 
 async def _replica_no_motor(dados: dict, estilo: int) -> str:
@@ -815,15 +858,23 @@ async def _replica_no_motor(dados: dict, estilo: int) -> str:
     if not (endereco and chave):
         raise RuntimeError("sem CORTES_URL/CORTES_CHAVE")
     pedido = {"chave": chave, "replica": True, "dados": dados, "estilo": estilo, "serie": "replica"}
+    erro = ""
     async with MOTOR:
         async with httpx.AsyncClient(timeout=900) as http:
-            resposta = await http.post(f"{endereco}/reel", json=pedido)
-    if resposta.status_code >= 300:
-        raise RuntimeError(f"motor recusou: {resposta.status_code} {resposta.text[:120]}")
-    corpo = resposta.json()
-    if not corpo.get("ok") or not corpo.get("video"):
-        raise RuntimeError(corpo.get("erro") or "motor não devolveu vídeo")
-    return corpo["video"]
+            for endereco in _motores():
+                try:
+                    resposta = await http.post(f"{endereco}/reel", json=pedido)
+                except Exception as exc:
+                    erro = f"{endereco}: {exc}"
+                    continue
+                if resposta.status_code >= 300:
+                    erro = f"{endereco}: {resposta.status_code} {resposta.text[:80]}"
+                    continue
+                corpo = resposta.json()
+                if corpo.get("ok") and corpo.get("video"):
+                    return corpo["video"]
+                erro = corpo.get("erro") or "motor não devolveu vídeo"
+    raise RuntimeError(f"motor não entregou a réplica ({erro})")
 
 
 async def _video(
@@ -1050,16 +1101,19 @@ async def do_dia(
 
 async def _pedir_corte(pedido: dict) -> None:
     """Chama o serviço de corte, que vive em outro Render e tem memória para renderizar."""
-    endereco = (os.environ.get("CORTES_URL") or "").strip().rstrip("/")
     chave = (os.environ.get("CORTES_CHAVE") or os.environ.get("PAINEL_SENHA") or "").strip()
-    if not (endereco and chave):
+    if not chave:
         return
-    try:
-        # o corte do filme leva minutos (frio o motor leva mais): 10 s só dava timeout
-        async with httpx.AsyncClient(timeout=900) as http:
-            await http.post(f"{endereco}/cortar", json={"id": pedido["id"], "chave": chave})
-    except Exception as exc:
-        print(f"[cinema] serviço de corte não respondeu: {exc}", flush=True)
+    # o corte do filme leva minutos (frio o motor leva mais): 10 s só dava timeout
+    for endereco in _motores():
+        try:
+            async with httpx.AsyncClient(timeout=900) as http:
+                resposta = await http.post(f"{endereco}/cortar", json={"id": pedido["id"], "chave": chave})
+            if resposta.status_code < 300:
+                return
+            print(f"[cinema] {endereco} não cortou: {resposta.status_code}", flush=True)
+        except Exception as exc:
+            print(f"[cinema] {endereco} não respondeu: {exc}", flush=True)
 
 
 def trocar_cards_por_cortes() -> dict | None:
