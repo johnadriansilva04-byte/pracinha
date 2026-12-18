@@ -50,7 +50,7 @@ def test_comercial_esta_na_lista_e_aceita_com_acento(monkeypatch):
     memoria: list[dict] = []
     monkeypatch.setattr(zap, "entradas", lambda: memoria)
     monkeypatch.setattr(zap, "_gravar", lambda itens: memoria.extend(itens))
-    assert "comercial" in zap.lista_de_series()
+    assert "Intervalo Comercial" in zap.lista_de_series()
     numero = "5511666666666"
     zap.guardar_passo(numero, "serie", {"arquivo": "videos/a.mp4", "roteiro": "pronto"})
     assert "nome" in zap.tratar(numero, "comercial").lower()
@@ -101,7 +101,7 @@ def test_video_seguinte_da_serie_nao_pergunta_a_serie(monkeypatch):
     numero = "5511222222222"
     zap.guardar_passo(numero, "legenda", {"arquivo": "videos/e.mp4", "serie_fixa": "guerra"})
     recado = zap.tratar(numero, "2")
-    assert "guardado na série guerra" in recado.lower()
+    assert "caixa-do-dono/guerra/" in recado.lower()
     assert memoria[0]["serie"] == "guerra"
     # o bot não para: já pergunta se vem o próximo episódio ou se fecha a série
     assert "próximo vídeo" in recado.lower()
@@ -185,7 +185,7 @@ def test_lote_de_fotos_vai_para_a_pasta_da_serie(monkeypatch):
     assert "Qual série?" in zap.tratar(numero, "pronto")
     assert "câmera ou geradas por IA" in zap.tratar(numero, "cinema")
     final = zap.tratar(numero, "1")
-    assert "na pasta da série cinema" in final
+    assert "caixa-do-dono/cinema/fotos" in final
     assert guardados == {"serie": "cinema", "quantas": 2, "origem": "camera"}
 
 
@@ -308,7 +308,8 @@ def test_fluxo_da_foto_termina_em_post_na_fila(monkeypatch):
     assert "qual série" in zap.tratar(numero, "pronto").lower()
     assert "câmera" in zap.tratar(numero, "cinema").lower()
     pergunta = zap.tratar(numero, "1")
-    assert "legenda" in pergunta.lower()
+    assert "capa" in pergunta.lower()
+    assert "legenda" in zap.tratar(numero, "2").lower()
     assert "escreve a legenda" in zap.tratar(numero, "1").lower()
     assert "agora" in zap.tratar(numero, "A polícia da eugenia em 1932.").lower()
     recado = zap.tratar(numero, "2")
@@ -351,6 +352,7 @@ def test_foto_com_roteiro_pronto_usa_o_banco_da_serie(monkeypatch):
     zap.tratar(numero, "pronto")
     zap.tratar(numero, "guerra")
     zap.tratar(numero, "1")
+    zap.tratar(numero, "2")
     resposta = zap.tratar(numero, "2")
     assert "legenda do roteiro" in resposta.lower()
     assert usado == ["r1"]
@@ -459,3 +461,36 @@ def test_qualquer_palavra_abre_o_menu():
         assert "O que você quer" in recado
         assert zap.passo_de(numero)[0] == "menu"
         zap.limpar_passo(numero)
+
+
+def test_botoes_poucos_e_todas_as_series(monkeypatch):
+    import zap
+
+    menu = zap.botoes_do_passo("menu")
+    assert sum(len(linha) for linha in menu) <= 4
+    grupos = zap.botoes_do_passo("serie", {})
+    assert sum(len(linha) for linha in grupos) <= 4
+    todas = set()
+    for nome, _, _ in zap.GRUPOS:
+        botoes = zap.botoes_do_passo("serie", {"grupo": nome})
+        todas.update(
+            botao["callback_data"].split(":", 1)[1]
+            for linha in botoes
+            for botao in linha
+            if botao["callback_data"].startswith("serie:")
+        )
+    assert todas == set(zap.SERIES)
+    assert "maquinas" in todas
+    assert zap._serie_escolhida("serie:maquinas") == "maquinas"
+
+
+def test_fluxo_da_serie_em_dois_toques(monkeypatch):
+    import zap
+
+    passos = {}
+    monkeypatch.setattr(zap, "guardar_passo", lambda n, p, d=None: passos.update({n: (p, d or {})}))
+    monkeypatch.setattr(zap, "passo_de", lambda n: passos.get(n))
+    passos["dono"] = ("serie", {"arquivo": "caixa-do-dono/entrada/x.mp4", "roteiro": "pronto"})
+    resposta = zap.tratar("dono", "grupo:noite", com_botoes=True)
+    assert resposta == "Qual série?"
+    assert passos["dono"][1]["grupo"] == "noite"
