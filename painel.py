@@ -594,25 +594,7 @@ def operacao() -> dict:
     if float(espaco.get("uso_mb") or 0) >= 900:
         alertas.append({"nivel": "aviso", "texto": "Cofre do Supabase quase cheio"})
     fila = sorted(posts.fila(), key=lambda i: str(i.get("quando") or ""))
-    # o dono precisa enxergar a criação acontecendo, não adivinhar
-    try:
-        import time as _time
-
-        import questao
-
-        estado = dict(questao.ESTADO)
-        estado["segundos"] = int(_time.time() - float(estado.get("desde") or _time.time()))
-    except Exception:
-        estado = {"etapa": "desconhecida", "serie": "", "erro": ""}
-    try:
-        import cerebro
-
-        diario = cerebro._diario()[-5:]
-    except Exception:
-        diario = []
     return {
-        "producao": estado,
-        "diario": diario,
         "plano": plano,
         "proximas": proximas,
         "caixas": pastas,
@@ -620,6 +602,7 @@ def operacao() -> dict:
         "proximo_post": fila[0] if fila else None,
         "espaco": espaco,
         "pausado": pausado(),
+        "pauta": __import__("pauta").ler(),
     }
 
 
