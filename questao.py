@@ -574,8 +574,19 @@ def montar_aqui(texto: dict, serie: str = "", estilo: int = 0, edicao: int = 1, 
         return linha.submit(_montar_e_subir, texto, serie, estilo, edicao, final).result()
 
 
+_UM_POR_VEZ = asyncio.Lock()
+
+
 async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "") -> dict:
-    """Monta um card da série sem agendar: devolve imagem (ou vídeo), pergunta e legenda."""
+    """Monta um card da série sem agendar: devolve imagem (ou vídeo), pergunta e legenda.
+
+    Um episódio por vez: dois ffmpeg ao mesmo tempo estouram a memória da instância.
+    """
+    async with _UM_POR_VEZ:
+        return await _gerar(com_video=com_video, serie=serie, hora=hora)
+
+
+async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = "") -> dict:
     noticia = _escolher_noticia()
     if noticia is None:
         raise RuntimeError("nenhuma notícia nova nos feeds")
