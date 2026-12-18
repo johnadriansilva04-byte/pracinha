@@ -16,3 +16,8 @@ no sistema, sem entregar pauta ao dono e sem pedir aprovação.
 ## Para o agente local
 Nada a instalar além do compose local. Se `roteiros.json` aparecer
 atualizado, é a pauta da semana já incorporada — não apagar.
+
+## Correção do dono (18/12/2026)
+A pauta NÃO vai direto no código: fica dentro do painel, num card simples.
+O assistente usa o painel para comandar, igual uma pessoa normal.
+Painel simplista, sem coisarada: operação, pauta da semana, alertas.
