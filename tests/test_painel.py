@@ -52,7 +52,8 @@ def test_personagem_oficial_e_cards_do_celular():
     from pathlib import Path
 
     html = painel.pagina()
-    assert 'id="pracinha-3d"' in html
+    assert 'id="pracinha-vivo"' in html
+    assert 'pointer-events:none' in html
     assert html.count('class="card-info"') == 2
     marca = Path(__file__).parent.parent / "marca"
     assert (marca / "pracinha.svg").exists()

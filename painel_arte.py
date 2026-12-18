@@ -389,6 +389,9 @@ body::after{display:block;opacity:.16}
   .atalho{padding:11px}.atalho small{display:none}
   .chips{display:none}
 }
+
+#pracinha-vivo{position:fixed;inset:0;width:100%;height:100%;z-index:65;pointer-events:none}
+header,main{position:relative;z-index:1}
 </style>
 </head>
 <body>
@@ -404,6 +407,7 @@ body::after{display:block;opacity:.16}
   </div>
   <div class="chips" id="chips"></div>
 </header>
+<canvas id="pracinha-vivo" aria-hidden="true"></canvas>
 <main id="inicio">__DECK__</main>
 <section id="tela" aria-hidden="true">
   <div class="tela-topo">
@@ -1699,10 +1703,9 @@ async function pintarOperacao() {
       '<p class="hero-texto">' + estado + '</p>' +
       '<div class="hero-barra"><i class="' + (p.baixo ? 'baixo' : '') + '" style="width:' + pct + '%"></i></div>' +
       (alertas ? '<div class="alertas">' + alertas + '</div>' : '') +
-      '</div><canvas id="pracinha-3d" width="380" height="380" aria-label="Pracinha"></canvas></div>' +
+      '</div></div>' +
       '<details class="card-info"><summary>próximas vagas da grade</summary><div class="conteudo"><div class="hero-grade">' + vagas + '</div></div></details>' +
       '<details class="card-info"><summary>sua caixa, pasta por série</summary><div class="conteudo"><div class="caixas">' + caixas + '</div></div></details>';
-    desenharPracinha3D(document.getElementById('pracinha-3d'), o.pausado ? '#ffcc66' : '#2bff9e');
     if (window.matchMedia('(min-width: 701px)').matches) {
       alvo.querySelectorAll('.card-info').forEach(function (c) { c.open = true; });
     }
@@ -1711,6 +1714,80 @@ async function pintarOperacao() {
   }
 }
 
+function pracinhaVivo(canvas) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const glifos = '01<>{}[]=+*#$%&@ABCDEFXYZ';
+  let W, H, colunas = [];
+  const cara = { x: .78, y: .24, tx: .78, ty: .24, prox: 0 };
+  function medir() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.min(56, Math.max(14, Math.floor(W / 26)));
+    colunas = Array.from({length: n}, (_, i) => ({
+      x: (i + .5) * W / n, y: Math.random() * -H,
+      v: 55 + Math.random() * 130,
+      letras: Array.from({length: 16}, () => glifos[Math.floor(Math.random() * glifos.length)])
+    }));
+  }
+  function onda(cx, cy, largura, amp, freq, t, cor, grossura) {
+    ctx.strokeStyle = cor; ctx.lineWidth = grossura; ctx.lineCap = 'round';
+    ctx.shadowColor = cor; ctx.shadowBlur = 14; ctx.beginPath();
+    for (let i = 0; i <= 36; i++) {
+      const x = cx - largura / 2 + largura * i / 36;
+      const y = cy + Math.sin(i / 36 * Math.PI * 2 * freq + t / 240) * amp;
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.stroke(); ctx.shadowBlur = 0;
+  }
+  function quadro(t) {
+    ctx.clearRect(0, 0, W, H);
+    // chuva de código verde, apagada pra não atrapalhar a navegação
+    ctx.font = '15px ui-monospace,Menlo,Consolas,monospace';
+    colunas.forEach(c => {
+      c.y += c.v / 60;
+      if (c.y - c.letras.length * 17 > H) c.y = Math.random() * -160;
+      if (Math.random() < .03) c.letras[Math.floor(Math.random() * c.letras.length)] =
+        glifos[Math.floor(Math.random() * glifos.length)];
+      c.letras.forEach((g, k) => {
+        const y = c.y - k * 17;
+        if (y < -20 || y > H + 20) return;
+        const q = k / c.letras.length;
+        ctx.fillStyle = k === 0 ? 'rgba(220,255,235,.34)' : 'rgba(43,255,158,' + ((1 - q) * .20).toFixed(3) + ')';
+        ctx.fillText(g, c.x, y);
+      });
+    });
+    // ele se locomove: escolhe um canto e desliza até lá, devagar
+    if (t > cara.prox) {
+      cara.tx = .16 + Math.random() * .68;
+      cara.ty = .14 + Math.random() * .62;
+      cara.prox = t + 5200 + Math.random() * 4200;
+    }
+    cara.x += (cara.tx - cara.x) * .008;
+    cara.y += (cara.ty - cara.y) * .008;
+    const cx = cara.x * W, cy = cara.y * H + Math.sin(t / 700) * 5;
+    const s = Math.min(150, Math.max(86, W * .16));
+    const piscar = (t % 4300) > 4140 ? .1 : 1;
+    // só olho e boca, em frequência
+    onda(cx - s * .34, cy, s * .52, s * .10 * piscar, 1, t, '#2bff9e', Math.max(4, s * .055));
+    onda(cx + s * .34, cy, s * .52, s * .10 * piscar, 1, t + 180, '#2bff9e', Math.max(4, s * .055));
+    // pupilas passeando
+    const px = Math.sin(t / 1500) * s * .10, py = Math.cos(t / 2100) * s * .045;
+    ctx.fillStyle = 'rgba(234,255,243,.92)';
+    [-.34, .34].forEach(ex => {
+      ctx.beginPath(); ctx.arc(cx + ex * s + px, cy + py, Math.max(2.5, s * .032), 0, 7); ctx.fill();
+    });
+    onda(cx, cy + s * .42, s * .72, s * .07, 2, t, '#22d3ee', Math.max(3.5, s * .042));
+    requestAnimationFrame(quadro);
+  }
+  window.addEventListener('resize', medir);
+  medir();
+  requestAnimationFrame(quadro);
+}
+
+pracinhaVivo(document.getElementById('pracinha-vivo'));
 selos();
 pintarCara();
 pintarOperacao();

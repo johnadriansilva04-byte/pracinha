@@ -1,42 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Pracinha">
-  <title>Pracinha — personagem oficial</title>
+  <title>Pracinha — personagem oficial: só olho e boca sobre código verde</title>
   <defs>
-    <linearGradient id="casco" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#16302a"/><stop offset=".55" stop-color="#08131a"/><stop offset="1" stop-color="#03070a"/>
-    </linearGradient>
-    <linearGradient id="visor" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0d2b22"/><stop offset="1" stop-color="#02090c"/>
-    </linearGradient>
-    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#2bff9e"/><stop offset="1" stop-color="#22d3ee"/>
-    </linearGradient>
     <filter id="brilho" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      <feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
-  <!-- antena clandestina -->
-  <path d="M256 92 L256 42" stroke="#22d3ee" stroke-width="10" stroke-linecap="round"/>
-  <circle cx="256" cy="34" r="15" fill="#ff2d95" filter="url(#brilho)"/>
-  <!-- capacete de pracinha, corte cyberpunk -->
-  <path d="M92 176 Q104 78 256 72 Q408 78 420 176 L438 196 L74 196 Z" fill="url(#casco)" stroke="#2bff9e" stroke-width="7"/>
-  <path d="M74 196 L438 196 L420 224 L92 224 Z" fill="#0b1d18" stroke="#22d3ee" stroke-width="5"/>
-  <path d="M150 112 Q256 82 362 112" fill="none" stroke="#2bff9e" stroke-width="8" stroke-linecap="round" opacity=".8"/>
-  <!-- cabeça-monitor -->
-  <rect x="104" y="218" width="304" height="218" rx="42" fill="url(#visor)" stroke="url(#neon)" stroke-width="8"/>
-  <rect x="126" y="240" width="260" height="174" rx="30" fill="#03100d" stroke="#123b31" stroke-width="3"/>
-  <!-- olhos em onda: assinatura do personagem -->
-  <g fill="none" stroke="#2bff9e" stroke-width="15" stroke-linecap="round" filter="url(#brilho)">
-    <path d="M150 318 q18 -26 36 0 t36 0"/>
-    <path d="M290 318 q18 -26 36 0 t36 0"/>
+  <rect width="512" height="512" fill="#03070a"/>
+  <g font-family="monospace" font-size="26" fill="#2bff9e" opacity=".28">
+    <text x="36" y="70">0</text><text x="36" y="112">1</text><text x="36" y="154">{</text><text x="36" y="196">}</text>
+    <text x="448" y="96">1</text><text x="448" y="138">0</text><text x="448" y="180">&gt;</text><text x="448" y="222">=</text>
+    <text x="92" y="430">;</text><text x="398" y="452">0</text><text x="238" y="66">1</text>
   </g>
-  <circle cx="186" cy="318" r="7" fill="#eafff3"/>
-  <circle cx="326" cy="318" r="7" fill="#eafff3"/>
-  <!-- boca-onda de áudio -->
-  <path d="M196 378 q15 -18 30 0 t30 0 t30 0 t30 0" fill="none" stroke="#22d3ee" stroke-width="10" stroke-linecap="round" filter="url(#brilho)"/>
-  <!-- cicatriz de código / glitch -->
-  <path d="M382 252 l-24 34 h18 l-28 42" fill="none" stroke="#ff2d95" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- pescoço e ombros -->
-  <path d="M226 436 h60 l10 28 h-80 Z" fill="#0b1d18" stroke="#2bff9e" stroke-width="5"/>
-  <path d="M150 492 Q256 448 362 492 L362 512 L150 512 Z" fill="url(#casco)" stroke="#22d3ee" stroke-width="6"/>
-  <circle cx="256" cy="486" r="10" fill="#2bff9e" filter="url(#brilho)"/>
+  <!-- só olho e boca, em frequência: a assinatura do Pracinha -->
+  <g fill="none" stroke="#2bff9e" stroke-width="24" stroke-linecap="round" filter="url(#brilho)">
+    <path d="M92 218 q34 -52 68 0 t68 0"/>
+    <path d="M284 218 q34 -52 68 0 t68 0"/>
+  </g>
+  <circle cx="160" cy="218" r="11" fill="#eafff3"/>
+  <circle cx="352" cy="218" r="11" fill="#eafff3"/>
+  <path d="M150 348 q26 -34 53 0 t53 0 t53 0 t53 0" fill="none" stroke="#22d3ee" stroke-width="18" stroke-linecap="round" filter="url(#brilho)"/>
 </svg>

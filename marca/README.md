@@ -8,21 +8,21 @@ as cores. Varia só o estado (calmo, atento, tenso, fervendo) e a pose.
 
 - `pracinha.svg` — vetor mestre. É a fonte da verdade do desenho; qualquer
   tamanho sai dele sem perder qualidade.
-- `pracinha-3d.html` — o mesmo personagem em 3D, desenhado por código
-  (canvas, sem biblioteca externa). Serve de referência de volume e pode ser
-  embutido em qualquer página.
+- `pracinha-3d.html` — o personagem vivo, desenhado por código
+  (canvas, sem biblioteca externa): olho e boca em frequência, pupila
+  passeando, chuva de código verde e ele se locomovendo pela página.
+  Pode ser embutido em qualquer página; não captura clique nem toque.
 - `MANIFESTO.sha256` — impressão digital dos arquivos, para provar qual é a
   versão oficial e quando ela existia.
 
 ## Assinatura visual (o que não muda)
 
-1. Cabeça-monitor retangular de cantos arredondados, visor escuro.
-2. Capacete de pracinha por cima, com aba reta e antena fina; a ponta da
-   antena é magenta.
-3. Dois olhos em onda verde-neon, com pupila branca pequena.
-4. Boca em onda de áudio ciano.
-5. Cicatriz-glitch magenta no canto direito do visor.
-6. Paleta: fundo quase preto `#03070a`, verde `#2bff9e`, ciano `#22d3ee`,
+1. Só olho e boca — sem cabeça, sem corpo. Ele flutua sobre o fundo.
+2. Dois olhos em onda verde-neon (frequência), com pupila branca que passeia.
+3. Boca em onda de áudio ciano, frequência dobrada.
+4. Fundo de chuva de código verde caindo, apagada para não atrapalhar a
+   navegação; o personagem se locomove devagar pela página, de canto em canto.
+5. Paleta: fundo quase preto `#03070a`, verde `#2bff9e`, ciano `#22d3ee`,
    magenta `#ff2d95`, amarelo de alerta `#ffcc66`.
 
 ## Estados
