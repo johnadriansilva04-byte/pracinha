@@ -40,8 +40,13 @@ def reel_falso(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def video_sem_render(monkeypatch):
-    """Montar reel de verdade usa ffmpeg e voz: nos testes isso não roda."""
+def video_sem_render(monkeypatch, request):
+    """Montar reel de verdade usa ffmpeg e voz: nos testes isso não roda.
+
+    Quem precisa do render de verdade pede a marca `render_real`.
+    """
+    if request.node.get_closest_marker("render_real"):
+        return
     import video
 
     def falso(pronto, destino, *a, **k):

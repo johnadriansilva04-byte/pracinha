@@ -78,10 +78,20 @@ def test_sem_corte_pronto_vai_o_card_e_o_pedido_fica_na_fila(limpo):
     assert "Comenta a palavra ARQUIVO" in posts.listar()[0]["legenda"]
 
 
-def test_cinema_nao_repete_no_mesmo_dia(limpo):
+def test_cinema_preenche_dias_diferentes_sem_repetir(limpo, monkeypatch):
+    """A esteira enche a grade: cada chamada pega o próximo dia livre da série."""
+    contador = {"n": 0}
+
+    def subir(dados, *a):
+        contador["n"] += 1
+        return f"https://x.test/card-{contador['n']}.png"
+
+    monkeypatch.setattr(questao, "_subir", subir)
     asyncio.run(questao.do_dia(serie="cinema"))
-    assert asyncio.run(questao.do_dia(serie="cinema")) is None
-    assert len(posts.listar()) == 1
+    asyncio.run(questao.do_dia(serie="cinema"))
+    fila = posts.listar()
+    assert len(fila) == 2
+    assert len({str(item.get("quando"))[:10] for item in fila}) == 2
 
 
 def test_corte_em_vertical(monkeypatch, tmp_path):

@@ -32,6 +32,7 @@ def test_cena_e_vertical_do_reels():
     assert video.ALTURA > video.LARGURA
 
 
+@pytest.mark.render_real
 def test_nao_grava_com_memoria_curta(monkeypatch, tmp_path):
     monkeypatch.setattr(video, "_memoria_livre_mb", lambda: 100)
     with pytest.raises(RuntimeError, match="memória curta"):
@@ -71,6 +72,7 @@ def test_frase_longa_nao_termina_em_palavra_cortada():
     assert "empurraria o." not in curta
 
 
+@pytest.mark.render_real
 def test_monta_mp4_sem_voz(reel_curto, tmp_path):
     destino = tmp_path / "reel.mp4"
     video.montar(ROTEIRO, destino, voz=False)
@@ -79,6 +81,7 @@ def test_monta_mp4_sem_voz(reel_curto, tmp_path):
     assert video._duracao(destino) >= 4
 
 
+@pytest.mark.render_real
 def test_monta_mp4_com_voz(reel_curto, tmp_path, monkeypatch):
     import imageio_ffmpeg
 
