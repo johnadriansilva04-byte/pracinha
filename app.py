@@ -1790,7 +1790,7 @@ async def tique_posts(request: Request) -> dict:
     # o cron de fora desiste em 30s e o cancelamento matava o tique no meio:
     # responde na hora e roda até o fim em segundo plano
     asyncio.create_task(_tique_seguro())
-    return {"ok": True, "rodando": True, "pendentes": len(posts.pendentes())}
+    return {"ok": True, "rodando": True}
 
 
 @app.get("/tique/entrada")
