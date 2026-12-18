@@ -50,3 +50,17 @@ def test_fluxo_da_serie_manda_botao_do_manual_quando_ha_link(monkeypatch):
 def test_resposta_publica_do_comentario_cobre_serie_e_fluxo_antigo():
     assert app._publico_do_fluxo("serie:cinema") == palavras.PUBLICO_DE_SERIE["cinema"]
     assert app._publico_do_fluxo("metodo") == palavras.PUBLICO["metodo"]
+
+
+def test_cta_em_outra_redacao_nao_duplica_na_legenda():
+    legenda = posts._com_rodape(
+        "Ataques cibernéticos custam caro.\n\n"
+        "Comenta a palavra MAQUINAS que eu te mando o método no direct.",
+        "maquinas",
+    )
+    assert legenda.lower().count("comenta a palavra") == 1
+
+
+def test_frase_repetida_sai_da_legenda():
+    legenda = posts._com_rodape("O fato é este. O fato é este.", "cinema")
+    assert legenda.count("O fato é este.") == 1

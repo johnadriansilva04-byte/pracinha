@@ -653,7 +653,7 @@ async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = ""
             print(f"[maquinas] memória não gravou: {exc}", flush=True)
     legenda = texto["legenda"] or texto["pergunta"]
     cta = series.dados(serie)["cta"]
-    if cta and cta not in legenda:
+    if cta and "comenta a palavra" not in legenda.lower():
         legenda = f"{legenda.rstrip()}\n\n{cta}"
     return {
         "imagem": url,
