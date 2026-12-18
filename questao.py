@@ -897,16 +897,8 @@ async def do_piloto(serie: str, quando: str | None = None, hora: str | None = No
         except Exception as exc:
             print(f"[video] o motor não gravou o piloto: {exc}", flush=True)
     if not url:
-        png = _card(
-            piloto["titulo"],
-            kicker=series.dados(serie)["kicker"],
-            estilo=len(posts.publicados()) % len(ESTILOS),
-            edicao=0,
-            rodape=series.bordao(serie),
-            serie=serie,
-            tema=piloto["titulo"],
-        )
-        url = _subir(png)
+        # padrão: toda série é vídeo; sem motor, a vaga espera a próxima volta
+        raise RuntimeError("o motor não entregou o piloto em vídeo; tento na próxima volta")
     item = posts.agendar(url, legenda, alvo, serie=serie)
     _anotar_dia(slot, str(alvo)[:10], serie)
     return {"serie": serie, "imagem": url, "legenda": legenda, "post": item}
