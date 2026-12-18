@@ -44,13 +44,22 @@ em vídeo, sem card de imagem.
 - Workflow `despertar` do GitHub fica desligado; quem acorda é cron-job.org (ou relógio
   interno de 300s quando rodando local).
 
-## Rodando local (PC do dono)
-1. Clonar os dois repos lado a lado.
-2. Variáveis: mesmas do Render (Supabase, Meta, Telegram, modelo, `CORTES_CHAVE` igual
-   nos dois, `CORTES_URL` apontando pro motor local, ex. http://localhost:8001).
-3. Subir motor e bot (Docker ou uvicorn). Bot na 8000, motor na 8001.
-4. Sem cron externo: relógio interno do bot dispara a grade. Painel em localhost:8000/painel.
-5. Publicação é saída: não precisa abrir porta pra internet.
+## Rodando local (PC do dono) — UM GIT SÓ
+O agente local pega SÓ este repo (`pracinha`). O motor chega junto pelo script:
+1. Clonar só o `pracinha`.
+2. Atualizar/subir tudo com UM comando, dentro da pasta `pracinha`:
+   - Windows (PowerShell): `.\atualizar.ps1`
+   - Linux/macOS: `./atualizar.sh`
+   O script dá pull no bot, clona ou dá pull no `pracinha-cortes` ao lado,
+   sobe bot + motor com `docker compose -f docker-compose.local.yml up -d --build`
+   e confere a saúde dos dois. Atualização futura = rodar o mesmo comando.
+3. Variáveis: `.env` neste repo e em `../pracinha-cortes/.env` (mesmas do Render:
+   Supabase, Meta, Telegram, modelo; `CORTES_CHAVE` IGUAL nos dois).
+   No compose, `CORTES_URL=http://motor:8000` já vem pronto.
+4. Bot na 8000 (painel em localhost:8000/painel), motor na 8001.
+5. Sem cron externo: relógio interno do bot dispara a grade.
+6. Publicação é saída: não precisa abrir porta pra internet.
+Arquitetura continua separada: bot nunca corta/renderiza; motor é serviço próprio.
 
 ## Cérebro e Voz das Máquinas
 - `cerebro.py`: identidade, idade (nascimento 17/12/2026), diário de bordo em

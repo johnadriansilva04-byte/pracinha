@@ -1,6 +1,7 @@
 # Pracinha no computador do dono: bot + motor, sem mensalidade.
-# Uso: clonar pracinha e pracinha-cortes lado a lado, copiar .env.example para .env
-# nos dois (CORTES_CHAVE igual nos dois), depois: docker compose -f docker-compose.local.yml up -d
+# UM GIT SO: clone so este repo e rode .\atualizar.ps1 (Windows) ou ./atualizar.sh.
+# O script busca/atualiza o motor (pracinha-cortes) ao lado e sobe os dois.
+# .env nos dois, CORTES_CHAVE igual nos dois.
 services:
   motor:
     build: ../pracinha-cortes
