@@ -935,6 +935,12 @@ async def gerar_e_agendar(
     alvo = quando or quando_da_serie(serie, hora=slot)
     pronto = await gerar(com_video=com_video, serie=serie, hora=slot)
     item = posts.agendar(pronto["imagem"], pronto["legenda"], alvo, serie=serie)
+    try:
+        import cerebro
+
+        cerebro.anotar("fez", f"Entrei na grade: série {serie}, horário {slot}.")
+    except Exception:
+        pass
     dados = _memoria()
     dados[f"ultimo_dia:{serie}:{slot}"] = str(alvo or posts._agora())[:10]
     _guardar_memoria(dados)
