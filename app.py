@@ -2215,7 +2215,7 @@ async def painel_estoque(request: Request) -> dict:
 
 
 @app.get("/painel/atrasado")
-async def painel_atrasado(request: Request, serie: str = "maquinas", hora: str = "") -> dict:
+async def painel_atrasado(request: Request, serie: str = "maquinas", hora: str = "", esperar: int = 0) -> dict:
     """Fecha um slot que ficou vazio: monta o episódio agora e põe na fila para já.
 
     `hora` vazia publica em um minuto; com hora futura (21:30) agenda naquele horário.
@@ -2239,15 +2239,20 @@ async def painel_atrasado(request: Request, serie: str = "maquinas", hora: str =
     slot = hora or str(series.dados(serie).get("horario") or "")
     carimbo = quando.isoformat(timespec="seconds")
 
-    async def _montar() -> None:
-        try:
-            pronto = await questao.do_dia(serie=serie, quando=carimbo, hora=slot)
-        except Exception as exc:
-            print(f"[atrasado] {serie} não saiu: {exc}", flush=True)
-            return
+    async def _montar() -> dict | None:
+        pronto = await questao.do_dia(serie=serie, quando=carimbo, hora=slot)
         if pronto:
             print(f"[atrasado] {serie} entrou na fila para {carimbo}", flush=True)
+        return pronto
 
+    if esperar:
+        try:
+            pronto = await asyncio.wait_for(_montar(), timeout=min(int(esperar), 300))
+        except Exception as exc:
+            print(f"[atrasado] {serie} não saiu: {exc}", flush=True)
+            return {"ok": False, "serie": serie, "quando": carimbo, "erro": f"{type(exc).__name__}: {exc}"}
+        return {"ok": True, "serie": serie, "quando": carimbo, "gerado": bool(pronto),
+                "video": str((pronto or {}).get("imagem") or "")}
     asyncio.create_task(_montar())
     return {"ok": True, "serie": serie, "hora": slot, "quando": carimbo}
 
