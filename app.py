@@ -1973,11 +1973,14 @@ async def _acordar_cortes() -> None:
     chave = (os.environ.get("CORTES_CHAVE") or os.environ.get("PAINEL_SENHA") or "").strip()
     if not (endereco and chave):
         return
+    # o motor é uma instância só: com um reel na mão, o corte espera a próxima volta
+    if questao.MOTOR.locked() or questao.ESTADO.get("etapa") == "video":
+        return
     try:
-        # instância free do motor hiberna: acorda primeiro, depois manda trabalhar
-        async with httpx.AsyncClient(timeout=240) as http:
-            await http.get(endereco)
-            await http.post(f"{endereco}/trabalhar", json={"chave": chave})
+        async with questao.MOTOR:
+            async with httpx.AsyncClient(timeout=240) as http:
+                await http.get(endereco)
+                await http.post(f"{endereco}/trabalhar", json={"chave": chave})
     except Exception as exc:
         print(f"[cortes] o motor não atendeu: {type(exc).__name__} {exc}", flush=True)
 

@@ -620,6 +620,8 @@ def montar_aqui(texto: dict, serie: str = "", estilo: int = 0, edicao: int = 1, 
 
 
 _UM_POR_VEZ = asyncio.Lock()
+# O motor é uma instância só: dois trabalhos pesados ao mesmo tempo derrubam ele
+MOTOR = asyncio.Lock()
 
 # O que a forja está fazendo agora: o painel lê isto para dizer onde travou.
 ESTADO: dict = {"etapa": "parada", "serie": "", "desde": 0.0, "erro": ""}
@@ -754,8 +756,9 @@ async def _video_no_motor(
         "final": final,
         "piloto": piloto,
     }
-    async with httpx.AsyncClient(timeout=600) as http:
-        resposta = await http.post(f"{endereco}/reel", json=pedido)
+    async with MOTOR:
+        async with httpx.AsyncClient(timeout=600) as http:
+            resposta = await http.post(f"{endereco}/reel", json=pedido)
     if resposta.status_code >= 300:
         raise RuntimeError(f"motor recusou: {resposta.status_code} {resposta.text[:120]}")
     dados = resposta.json()
