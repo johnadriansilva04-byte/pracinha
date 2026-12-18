@@ -62,6 +62,17 @@ def _client() -> tuple[AsyncOpenAI, str] | None:
     )
 
 
+def reserva() -> tuple[AsyncOpenAI, str] | None:
+    """Segundo provedor: entra quando o principal bate no limite de cota."""
+    key = os.environ.get("MODEL_API_KEY") or os.environ.get("OPENAI_API_KEY")
+    if not key:
+        return None
+    return (
+        AsyncOpenAI(base_url=os.environ.get("LLM_BASE_URL", "https://api.meta.ai/v1"), api_key=key),
+        os.environ.get("LLM_MODEL_RESERVA") or os.environ.get("LLM_MODEL") or "muse-spark-1.3",
+    )
+
+
 # Quando o modelo falha, o atendimento não pode ficar mudo: a pessoa recebe um
 # caminho claro e pode repetir o pedido.
 FALLBACKS = {

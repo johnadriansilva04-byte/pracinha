@@ -143,6 +143,8 @@ async def puxar() -> dict:
 
     if not esfriou():
         return {"ok": True, "produzidos": 0, "motivo": "folga da esteira"}
+    if getattr(questao, "em_espera", None) and questao.em_espera():
+        return {"ok": True, "produzidos": 0, "motivo": "cota do modelo estourada"}
     forja = getattr(questao, "_UM_POR_VEZ", None)
     if forja is not None and forja.locked():
         return {"ok": True, "produzidos": 0, "motivo": "já tem episódio na forja"}
