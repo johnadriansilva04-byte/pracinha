@@ -9,6 +9,7 @@ cada publicação. O arquivo local fica só como reserva quando o Supabase falha
 
 import json
 import os
+import re
 import threading
 import unicodedata
 import uuid
@@ -304,6 +305,34 @@ def por_id(post_id: str) -> dict | None:
     return None
 
 
+
+def _sem_repeticao(legenda: str) -> str:
+    """Um CTA só e nenhuma frase dita duas vezes na legenda do post.
+
+    O CTA da série ("...método no direct") e o pedido da palavra
+    ("...resto no direct") são redações diferentes do mesmo pedido:
+    comparar texto exato deixava os dois passarem e o post repetia.
+    """
+    vistos: set[str] = set()
+    cta_visto = False
+    blocos = []
+    for bloco in re.split(r"\n\s*\n", legenda or ""):
+        frases = []
+        for frase in re.split(r"(?<=[.!?])\s+", bloco.strip()):
+            if not frase:
+                continue
+            chave = re.sub(r"\W+", "", _sem_acento(frase))
+            eh_cta = "comenta a palavra" in _sem_acento(frase)
+            if chave in vistos or (eh_cta and cta_visto):
+                continue
+            vistos.add(chave)
+            cta_visto = cta_visto or eh_cta
+            frases.append(frase)
+        if frases:
+            blocos.append(" ".join(frases))
+    return "\n\n".join(blocos)
+
+
 def _com_rodape(legenda: str, serie: str) -> str:
     """Legenda curta: o texto, o convite ao acervo, o pedido da palavra e as etiquetas."""
     # peça da vitrine já fecha com a palavra, o link e o aviso de afiliado
@@ -314,16 +343,16 @@ def _com_rodape(legenda: str, serie: str) -> str:
 
         # o convite traz o endereço do acervo: é o que permite conferir a peça
         pedido = series_module.pedido_de_palavra(serie) or ""
-        if not pedido or _sem_espaco(pedido) in _sem_espaco(legenda):
-            # o pedido já veio no corpo do reel: a chamada do dia entra no lugar, sem repetir
-            pedido = series_module.chamada_do_dia(serie, _agora().date().isoformat())
+        if "comenta a palavra" in _sem_acento(legenda):
+            # o CTA já veio no corpo (em qualquer redação): um pedido só, sem empilhar outro
+            pedido = ""
         blocos = [_convite(serie, legenda), pedido, " ".join(series_module.hashtags(serie))]
     except Exception:
         blocos = []
     for bloco in blocos:
         if bloco and bloco.lower() not in (legenda or "").lower():
             legenda = f"{legenda.rstrip()}\n\n{bloco}"
-    return legenda
+    return _sem_repeticao(legenda)
 
 
 MARCAS_DO_CASO = (
