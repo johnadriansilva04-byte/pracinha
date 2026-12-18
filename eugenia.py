@@ -815,15 +815,16 @@ def publicar_slot(hora: str = HORARIO) -> dict | None:
         return None  # este horário já saiu hoje: o relógio bate a cada cinco minutos
     peca = post_do_slot(hora)
     url = ""
-    try:
-        import tempfile
+    if not (os.environ.get("CORTES_URL") or "").strip():
+        try:
+            import tempfile
 
-        with tempfile.TemporaryDirectory() as pasta:
-            arquivo = Path(pasta) / "eugenia.mp4"
-            video_do_slot(peca, arquivo)
-            url = questao._subir(arquivo.read_bytes(), "mp4", "video/mp4")
-    except Exception as exc:
-        print(f"[eugenia] o vídeo do estudo não saiu: {exc}", flush=True)
+            with tempfile.TemporaryDirectory() as pasta:
+                arquivo = Path(pasta) / "eugenia.mp4"
+                video_do_slot(peca, arquivo)
+                url = questao._subir(arquivo.read_bytes(), "mp4", "video/mp4")
+        except Exception as exc:
+            print(f"[eugenia] o vídeo do estudo não saiu: {exc}", flush=True)
     if not url:
         try:
             url = questao.montar_aqui(

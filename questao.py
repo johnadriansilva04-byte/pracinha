@@ -806,6 +806,26 @@ def _reel_do_motor(texto: dict, serie: str, estilo: int, edicao: int, final: boo
     return dados["video"]
 
 
+async def _replica_no_motor(dados: dict, estilo: int) -> str:
+    """A réplica é gravada no motor, com o mesmo desenho de cena do episódio."""
+    import httpx
+
+    endereco = (os.environ.get("CORTES_URL") or "").strip().rstrip("/")
+    chave = (os.environ.get("CORTES_CHAVE") or os.environ.get("PAINEL_SENHA") or "").strip()
+    if not (endereco and chave):
+        raise RuntimeError("sem CORTES_URL/CORTES_CHAVE")
+    pedido = {"chave": chave, "replica": True, "dados": dados, "estilo": estilo, "serie": "replica"}
+    async with MOTOR:
+        async with httpx.AsyncClient(timeout=900) as http:
+            resposta = await http.post(f"{endereco}/reel", json=pedido)
+    if resposta.status_code >= 300:
+        raise RuntimeError(f"motor recusou: {resposta.status_code} {resposta.text[:120]}")
+    corpo = resposta.json()
+    if not corpo.get("ok") or not corpo.get("video"):
+        raise RuntimeError(corpo.get("erro") or "motor não devolveu vídeo")
+    return corpo["video"]
+
+
 async def _video(
     texto: dict,
     estilo: int = 0,
@@ -847,6 +867,10 @@ async def _video_piloto(serie: str, estilo: int = 0) -> str:
     from pathlib import Path
 
     import video
+
+    if (os.environ.get("CORTES_URL") or "").strip():
+        kicker = (series.dados(serie) or {}).get("kicker") or KICKER
+        return await _video_no_motor({}, estilo, 1, kicker, "", serie, piloto=True)
 
     with tempfile.TemporaryDirectory() as pasta:
         arquivo = Path(pasta) / "piloto.mp4"
@@ -919,10 +943,13 @@ async def do_replica(quando: str | None = None) -> dict | None:
     material = await _material(desafio["texto"][:120])
     dados = await _formular_replica(desafio, material)
     estilo = len(posts.publicados()) % len(ESTILOS)
-    with tempfile.TemporaryDirectory() as pasta:
-        arquivo = Path(pasta) / "replica.mp4"
-        await asyncio.to_thread(video.montar_replica, dados, arquivo, True, estilo, 1)
-        url = _subir(arquivo.read_bytes(), "mp4", "video/mp4")
+    if (os.environ.get("CORTES_URL") or "").strip():
+        url = await _replica_no_motor(dados, estilo)
+    else:
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = Path(pasta) / "replica.mp4"
+            await asyncio.to_thread(video.montar_replica, dados, arquivo, True, estilo, 1)
+            url = _subir(arquivo.read_bytes(), "mp4", "video/mp4")
     legenda = dados.get("legenda") or "\n".join(
         [f"@{desafio['autor']} me contestou.", dados.get("pergunta") or "", series.dados("replica")["cta"]]
     )

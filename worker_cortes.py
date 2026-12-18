@@ -166,6 +166,11 @@ def _montar_reel(texto: dict, pedido: dict) -> str:
 
     with tempfile.TemporaryDirectory() as pasta:
         arquivo = Path(pasta) / "reel.mp4"
+        if pedido.get("replica"):
+            video.montar_replica(
+                pedido.get("dados") or {}, arquivo, bool(pedido.get("voz", True)), int(pedido.get("estilo") or 0), 1
+            )
+            return questao._subir(arquivo.read_bytes(), "mp4", "video/mp4")
         if pedido.get("piloto"):
             video.montar_piloto(
                 str(pedido.get("serie") or ""), arquivo, bool(pedido.get("voz", True)), int(pedido.get("estilo") or 0)
