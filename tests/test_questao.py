@@ -407,10 +407,6 @@ def test_sem_video_nao_publica_card_no_lugar(monkeypatch):
 
     monkeypatch.setattr(questao, "_video_no_motor", sem_video)
 
-    async def sem_reel(*a, **k):
-        raise RuntimeError("sem vídeo aqui também")
-
-    monkeypatch.setattr(questao, "_video", sem_reel)
     monkeypatch.setattr(questao, "montar_aqui", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("sem vídeo")))
     monkeypatch.setattr(
         questao, "_escolher_noticia", lambda: {"titulo": "Fato do acervo", "link": "http://x", "fonte": "INCE", "resumo": ""}

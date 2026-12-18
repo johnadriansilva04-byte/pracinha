@@ -584,41 +584,11 @@ def _subir(png: bytes, extensao: str = "png", tipo: str = "image/png") -> str:
     return f"{url}/storage/v1/object/public/posts/{nome}"
 
 
-def _montar_e_subir(texto: dict, serie: str, estilo: int, edicao: int, final: bool) -> str:
-    import tempfile
-
-    import video
-
-    with tempfile.TemporaryDirectory() as pasta:
-        destino = Path(pasta) / "reel.mp4"
-        video.montar(
-            texto,
-            destino,
-            voz=True,
-            estilo=estilo,
-            edicao=edicao,
-            kicker=series.dados(serie)["kicker"] if serie else KICKER,
-            bordao=series.bordao(serie) if serie else RODAPE,
-            vinheta_serie=serie,
-            final=final,
-        )
-        return _subir(destino.read_bytes(), "mp4", "video/mp4")
-
-
 def montar_aqui(texto: dict, serie: str = "", estilo: int = 0, edicao: int = 1, final: bool = False) -> str:
-    """O reel: com motor configurado, quem monta é o motor — aqui não roda ffmpeg.
-
-    `video.montar` chama `asyncio.run` por dentro, então nunca pode rodar na
-    linha do laço: num pedido assíncrono a montagem vai para uma linha própria.
-    """
-    if _tem_motor():
-        return _reel_do_motor(texto, serie, estilo, edicao, final)
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return _montar_e_subir(texto, serie, estilo, edicao, final)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as linha:
-        return linha.submit(_montar_e_subir, texto, serie, estilo, edicao, final).result()
+    """Quem monta vídeo é o motor. O Pracinha pede e recebe o endereço."""
+    if not _tem_motor():
+        raise RuntimeError("sem CORTES_URL: o Pracinha não monta vídeo, quem monta é o motor")
+    return _reel_do_motor(texto, serie, estilo, edicao, final)
 
 
 _UM_POR_VEZ = asyncio.Lock()
@@ -661,16 +631,11 @@ async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = ""
             url = await _video_no_motor(texto, estilo, edicao, kicker, series.bordao(serie), serie)
         except Exception as exc:
             print(f"[video] o motor não gravou o reel: {exc}", flush=True)
-    if not url and _tem_motor():
-        # com motor configurado, renderizar aqui estoura os 512 MB e mata o bot:
-        # a vaga fica para a próxima volta, que é barata
-        raise RuntimeError("o motor não entregou o reel agora; tento na próxima volta")
+    if not url and com_video:
+        # o bot não renderiza: a vaga fica para a próxima volta do motor
+        raise RuntimeError("o motor não entregou o vídeo agora; tento na próxima volta")
     if not url:
-        # card é proibido: o reel é montado aqui mesmo, com o mesmo texto
-        try:
-            url = await _video(texto, estilo, edicao, kicker, series.bordao(serie), serie)
-        except Exception as exc:
-            raise RuntimeError(f"nem o motor nem o vídeo daqui entregaram: {exc}") from exc
+        url = _subir(_card(texto["pergunta"], kicker=kicker, estilo=estilo, serie=serie))
     _marcar_usado(noticia["link"])
     if serie == "maquinas":
         try:
@@ -702,39 +667,6 @@ async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = ""
 def _video_so_no_worker() -> bool:
     """O Render pequeno não aguenta renderizar: quem monta vídeo é o serviço de cortes."""
     return (os.environ.get("VIDEO_NO_APP") or "").strip() == "1"
-
-
-async def _com_trilha(url: str) -> str:
-    """Reel do motor volta sem música: a trilha entra aqui, com a curva da casa."""
-    if _tem_motor():
-        # o motor já devolve o reel com a trilha; aqui não se mexe em vídeo
-        return url
-    import asyncio
-    import tempfile
-    from pathlib import Path
-
-    import httpx
-    import musica
-    import vinheta
-
-    with tempfile.TemporaryDirectory() as pasta:
-        bruto = Path(pasta) / "reel.mp4"
-        async with httpx.AsyncClient(timeout=300) as http:
-            resposta = await http.get(url)
-        if resposta.status_code >= 300 or not resposta.content:
-            return url
-        bruto.write_bytes(resposta.content)
-        final = Path(pasta) / "reel-musica.mp4"
-        try:
-            feito = await asyncio.to_thread(
-                musica.trilha, bruto, final, abertura=vinheta.DURACAO
-            )
-        except Exception as exc:
-            print(f"[video] trilha não entrou: {exc}", flush=True)
-            return url
-        if not feito:
-            return url
-        return _subir(final.read_bytes(), "mp4", "video/mp4")
 
 
 async def _video_no_motor(
@@ -788,7 +720,7 @@ async def _video_no_motor(
                 erro = dados.get("erro") or "motor não devolveu vídeo"
     if not video_pronto:
         raise RuntimeError(f"motor não entregou o reel ({erro})")
-    return await _com_trilha(video_pronto)
+    return video_pronto
 
 
 MOTOR_PADRAO = "https://pracinha-cortes.onrender.com"
@@ -877,58 +809,6 @@ async def _replica_no_motor(dados: dict, estilo: int) -> str:
     raise RuntimeError(f"motor não entregou a réplica ({erro})")
 
 
-async def _video(
-    texto: dict,
-    estilo: int = 0,
-    edicao: int = 1,
-    kicker: str = KICKER,
-    bordao: str = "",
-    serie: str = "",
-    final: bool = False,
-) -> str:
-    import asyncio
-    import tempfile
-    from pathlib import Path
-
-    import video
-
-    import musica
-    import vinheta
-
-    with tempfile.TemporaryDirectory() as pasta:
-        arquivo = Path(pasta) / "reel.mp4"
-        await asyncio.to_thread(
-            video.montar, texto, arquivo, True, estilo, edicao, kicker, bordao, serie, final
-        )
-        final = Path(pasta) / "reel-musica.mp4"
-        try:
-            feito = await asyncio.to_thread(
-                musica.trilha, arquivo, final, abertura=vinheta.DURACAO
-            )
-        except Exception as exc:
-            print(f"[video] trilha não entrou: {exc}", flush=True)
-            feito = None
-        pronto = final if feito else arquivo
-        return _subir(pronto.read_bytes(), "mp4", "video/mp4")
-
-
-async def _video_piloto(serie: str, estilo: int = 0) -> str:
-    import asyncio
-    import tempfile
-    from pathlib import Path
-
-    import video
-
-    if (os.environ.get("CORTES_URL") or "").strip():
-        kicker = (series.dados(serie) or {}).get("kicker") or KICKER
-        return await _video_no_motor({}, estilo, 1, kicker, "", serie, piloto=True)
-
-    with tempfile.TemporaryDirectory() as pasta:
-        arquivo = Path(pasta) / "piloto.mp4"
-        await asyncio.to_thread(video.montar_piloto, serie, arquivo, True, estilo)
-        return _subir(arquivo.read_bytes(), "mp4", "video/mp4")
-
-
 INSTRUCAO_REPLICA = """Você grava a Réplica do Pracinha: o episódio em que ele responde a quem o
 contestou nos comentários.
 
@@ -986,21 +866,13 @@ async def do_replica(quando: str | None = None) -> dict | None:
     import tempfile
     from pathlib import Path
 
-    import video
-
     desafio = desafios.proximo()
     if desafio is None:
         return None
     material = await _material(desafio["texto"][:120])
     dados = await _formular_replica(desafio, material)
     estilo = len(posts.publicados()) % len(ESTILOS)
-    if (os.environ.get("CORTES_URL") or "").strip():
-        url = await _replica_no_motor(dados, estilo)
-    else:
-        with tempfile.TemporaryDirectory() as pasta:
-            arquivo = Path(pasta) / "replica.mp4"
-            await asyncio.to_thread(video.montar_replica, dados, arquivo, True, estilo, 1)
-            url = _subir(arquivo.read_bytes(), "mp4", "video/mp4")
+    url = await _replica_no_motor(dados, estilo)
     legenda = dados.get("legenda") or "\n".join(
         [f"@{desafio['autor']} me contestou.", dados.get("pergunta") or "", series.dados("replica")["cta"]]
     )
@@ -1201,7 +1073,7 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
         filme, episodio, series.dados(serie)["cta"], cinema.fio(serie, episodio), series.pedido_de_voto(episodio)
     )
     # enquanto o motor corta o filme, o reel sai daqui: nada de card no feed
-    url = await _video(
+    url = await _video_no_motor(
         {
             "pergunta": pergunta,
             "fato": next((f.get("fato") for f in (dossie.get("fatos") or []) if f.get("fato")), ""),
@@ -1271,7 +1143,7 @@ async def gerar_temporada(
         }
         estilo = (len(posts.publicados()) + indice) % len(ESTILOS)
         if com_video:
-            url = await _video(
+            url = await _video_no_motor(
                 texto, estilo, ep["ep"], kicker, series.bordao(serie), serie, _fim_de_temporada(serie, int(ep["ep"]))
             )
         else:

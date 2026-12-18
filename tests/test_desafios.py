@@ -9,7 +9,6 @@ import desafios
 import palavras
 import questao
 import series
-import video
 from test_automacao import client  # noqa: F401  (fixture compartilhada)
 
 
@@ -80,11 +79,10 @@ def test_replica_cita_o_nome_e_vai_atras_da_fonte(monkeypatch, tmp_path):
         return ""
 
     monkeypatch.setattr(questao, "_material", sem_material)
-    def grava_falso(dados, destino, *a, **k):
-        destino.write_bytes(b"mp4")
+    async def replica_do_motor(dados, estilo):
+        return "https://video.test/replica.mp4"
 
-    monkeypatch.setattr(video, "montar_replica", grava_falso)
-    monkeypatch.setattr(questao, "_subir", lambda *a, **k: "https://video.test/replica.mp4")
+    monkeypatch.setattr(questao, "_replica_no_motor", replica_do_motor)
     monkeypatch.setattr(questao.posts, "publicados", lambda: [])
     monkeypatch.setattr(questao.posts, "agendar", lambda url, legenda, **k: {"url": url, "legenda": legenda, "quando": k.get("quando")})
     monkeypatch.setattr(questao.posts, "proximo_horario_livre", lambda: "2026-12-16T20:00:00")
@@ -99,16 +97,6 @@ def test_replica_cita_o_nome_e_vai_atras_da_fonte(monkeypatch, tmp_path):
 
 def test_replica_sem_desafio_nao_gera_nada():
     assert asyncio.run(questao.do_replica()) is None
-
-
-def test_abertura_do_video_tem_saudacao_identificacao_e_assunto():
-    cenas = video.roteiro(
-        {"gancho": "O celular vai te delatar.", "pergunta": "P?", "fato": "F.", "dica": "D."}, 1, serie="cinema"
-    )
-    import series
-
-    assert cenas[0][0] == series.saudacao(series.dados("cinema")["horario"])
-    assert cenas[0][1] == f"{series.entrada('cinema')} O celular vai te delatar."
 
 
 def test_grade_mostra_todos_os_horarios():

@@ -25,41 +25,42 @@ def test_dono_com_agora_sai_primeiro(monkeypatch):
     assert [i["id"] for i in entrada.na_fila()] == ["b", "c", "a"]
 
 
-def test_cortar_guarda_blocos_e_marca_cortado(monkeypatch, tmp_path):
-    memoria = _fila(monkeypatch, [{"id": "x", "situacao": "na fila", "arquivo": "videos/x.mp4", "serie": "cinema"}])
-    monkeypatch.setattr(entrada, "_baixar_bruto", lambda item, destino: destino)
-    monkeypatch.setattr(entrada, "_duracao", lambda caminho: 95.0)
-
-    def cortar_arquivo(bruto, pasta, cortes, duracao):
-        pasta.mkdir(parents=True, exist_ok=True)
-        saida = []
-        for indice in range(3):
-            alvo = pasta / f"{indice + 1:02d}.mp4"
-            alvo.write_bytes(b"v" * 100)
-            saida.append(alvo)
-        return saida
-
-    monkeypatch.setattr(entrada, "cortar_arquivo", cortar_arquivo)
-    monkeypatch.setattr(entrada.posts, "subir_bytes", lambda objeto, dados, tipo: objeto)
+def test_cortar_pede_ao_motor_e_nao_corta_aqui(monkeypatch):
+    memoria = _fila(monkeypatch, [{"id": "x", "situacao": "na fila", "arquivo": "caixa-do-dono/cinema/x.mp4", "serie": "cinema"}])
+    pedidos = []
+    monkeypatch.setattr(entrada.cortes, "enfileirar_dono", lambda item: pedidos.append(item) or {"id": "p1"})
 
     item = entrada.cortar("x")
-    assert item["situacao"] == "cortado"
-    assert len(item["cortes"]) == 3
-    assert item["cortes"][0]["arquivo"].startswith("cortes/x_01_")
+    assert item["situacao"] == "aguardando motor"
+    assert pedidos[0]["serie"] == "cinema"
+    assert memoria[0]["pedido_corte"] == "p1"
+
+
+def test_sincronizar_recolhe_blocos_do_motor(monkeypatch):
+    memoria = _fila(monkeypatch, [{"id": "x", "situacao": "aguardando motor", "serie": "cinema"}])
+    monkeypatch.setattr(
+        entrada.cortes, "prontos",
+        lambda serie="": [{"tipo": "dono", "entrada_id": "x", "blocos": [{"arquivo": "a.mp4", "link": "https://x.test/a.mp4"}]}],
+    )
+    monkeypatch.setattr(entrada, "limpar", lambda item_id: True)
+    monkeypatch.setattr(entrada, "_avisar", lambda *a, **k: None)
+
+    assert entrada.sincronizar() == 1
     assert memoria[0]["situacao"] == "cortado"
+    assert memoria[0]["cortes"][0]["link"].endswith("a.mp4")
 
 
 def test_erro_marca_a_entrada(monkeypatch):
     memoria = _fila(monkeypatch, [{"id": "y", "situacao": "na fila", "arquivo": "videos/y.mp4"}])
 
-    def explodir(item, destino):
-        raise RuntimeError("cofre fora do ar")
+    def explodir(item):
+        raise RuntimeError("motor fora do ar")
 
-    monkeypatch.setattr(entrada, "_baixar_bruto", explodir)
+    monkeypatch.setattr(entrada.cortes, "enfileirar_dono", explodir)
+    monkeypatch.setattr(entrada, "sincronizar", lambda: 0)
     resultado = entrada.trabalhar()
     assert resultado["ok"] is False
-    assert memoria[0]["situacao"] == "erro"
-    assert "cofre fora do ar" in memoria[0]["erro"]
+    assert "motor fora do ar" in resultado["erro"]
 
 
 def test_fila_vazia_nao_faz_nada(monkeypatch):

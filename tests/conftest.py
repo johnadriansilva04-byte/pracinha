@@ -33,37 +33,19 @@ def sem_servicos_reais(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def reel_falso(monkeypatch):
-    """Sem motor, o reel sai daqui: nos testes ele é só um endereço."""
+    """O reel vem do motor: nos testes ele é só um endereço."""
     import questao
 
     monkeypatch.setattr(questao, "montar_aqui", lambda *a, **k: "https://x.test/reel.mp4")
 
+    contador = {"n": 0}
 
-@pytest.fixture(autouse=True)
-def video_sem_render(monkeypatch, request):
-    """Montar reel de verdade usa ffmpeg e voz: nos testes isso não roda.
+    async def reel_do_motor(*a, **k):
+        contador["n"] += 1
+        return f"https://x.test/reel-{contador['n']}.mp4"
 
-    Quem precisa do render de verdade pede a marca `render_real`.
-    """
-    if request.node.get_closest_marker("render_real"):
-        return
-    import video
-
-    def falso(pronto, destino, *a, **k):
-        from pathlib import Path
-
-        Path(destino).write_bytes(b"mp4")
-        return Path(destino)
-
-    def falso_piloto(serie, destino, *a, **k):
-        from pathlib import Path
-
-        Path(destino).write_bytes(b"mp4")
-        return Path(destino)
-
-    monkeypatch.setattr(video, "montar", falso)
-    monkeypatch.setattr(video, "montar_piloto", falso_piloto)
-    monkeypatch.setattr(video, "montar_replica", falso_piloto)
+    monkeypatch.setattr(questao, "_video_no_motor", reel_do_motor)
+    monkeypatch.setattr(questao, "_replica_no_motor", reel_do_motor)
 
 
 @pytest.fixture(autouse=True)
