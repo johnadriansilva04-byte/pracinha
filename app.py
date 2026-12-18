@@ -1901,12 +1901,23 @@ async def _tique() -> None:
         await asyncio.to_thread(grade.arrumar)
     except Exception as exc:
         print(f"[grade] a fila não endireitou: {exc}", flush=True)
-    try:
-        _puxar_esteira()
-    except Exception as exc:
-        print(f"[esteira] travou: {exc}", flush=True)
+    conta = estoque.plano()
+    print(
+        f"[tique] {conta['prontos']}/{conta['teto']} vídeos prontos"
+        + (
+            f" — baixo: vaga vazia das {conta['hora']} é da série {conta['serie']}"
+            if conta["precisa_trabalhar"]
+            else " — sem produzir"
+        ),
+        flush=True,
+    )
+    if conta["baixo"]:
+        try:
+            _puxar_esteira()
+        except Exception as exc:
+            print(f"[esteira] travou: {exc}", flush=True)
     agora = posts._agora()
-    for slot in arco.slots():
+    for slot in arco.slots() if conta["baixo"] else []:
         if _slot_ja_tem(slot["hora"]):
             continue
         if not _hora_de_montar(slot["hora"], agora):
@@ -1915,17 +1926,19 @@ async def _tique() -> None:
             asyncio.create_task(_comercial(slot["hora"]))
         else:
             asyncio.create_task(_questao_do_dia(slot["serie"], slot["hora"]))
-    await _encher_buracos()
+    if conta["baixo"]:
+        await _encher_buracos()
     try:
         await asyncio.to_thread(questao.trocar_cards_por_cortes)
     except Exception as exc:
         print(f"[cinema] card não virou vídeo: {exc}", flush=True)
-    try:
-        asyncio.create_task(estoque.puxar())
-    except Exception as exc:
-        print(f"[esteira] produção não saiu: {exc}", flush=True)
+    if conta["baixo"]:
+        try:
+            asyncio.create_task(estoque.puxar())
+        except Exception as exc:
+            print(f"[esteira] produção não saiu: {exc}", flush=True)
+        asyncio.create_task(_acordar_cortes())
     asyncio.create_task(presenca.checar())
-    asyncio.create_task(_acordar_cortes())
     if emergencia.deve_publicar():
         asyncio.create_task(asyncio.to_thread(emergencia.publicar_agora))
         asyncio.create_task(_pedido_de_ajuda())

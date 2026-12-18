@@ -31,7 +31,7 @@ def custo(origem: str) -> int:
 
 
 def pasta(serie: str) -> str:
-    return f"fotos/{serie or 'sem-serie'}"
+    return f"caixa-do-dono/{serie or 'sem-serie'}/fotos"
 
 
 def publico(objeto: str) -> str:
@@ -54,6 +54,7 @@ def guardar(serie: str, temporarios: list[str], origem: str = "camera") -> list[
                 "arquivo": destino,
                 "link": publico(destino),
                 "serie": serie,
+                "caixa": "caixa-do-dono",
                 "origem": origem,
                 "custo": custo(origem),
             }
@@ -83,6 +84,7 @@ def salvar(serie: str, nome: str, dados: bytes, content_type: str = "") -> dict 
         "arquivo": destino,
         "link": publico(destino),
         "serie": serie,
+        "caixa": "caixa-do-dono",
         "tipo": tipo,
         "origem": "autor",
         "custo": custo("camera"),

@@ -23,7 +23,7 @@ import posts
 OBJETO = "entradas.json"
 ARQUIVO = Path("entradas.json")
 PASTA_VIDEOS = "videos"
-PASTA_FOTOS_ENTRADA = "fotos/entrada"
+PASTA_FOTOS_ENTRADA = "caixa-do-dono/entrada/fotos"
 
 GRAPH = "https://graph.facebook.com/v21.0"
 
