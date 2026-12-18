@@ -879,10 +879,11 @@ async def gerar_e_agendar(
     if com_video is None:
         com_video = series.dados(serie)["video"]
     slot = hora or series.dados(serie)["horario"]
+    alvo = quando or quando_da_serie(serie, hora=slot)
     pronto = await gerar(com_video=com_video, serie=serie, hora=slot)
-    item = posts.agendar(pronto["imagem"], pronto["legenda"], quando or quando_da_serie(serie, hora=slot), serie=serie)
+    item = posts.agendar(pronto["imagem"], pronto["legenda"], alvo, serie=serie)
     dados = _memoria()
-    dados[f"ultimo_dia:{serie}:{slot}"] = posts._agora().date().isoformat()
+    dados[f"ultimo_dia:{serie}:{slot}"] = str(alvo or posts._agora())[:10]
     _guardar_memoria(dados)
     return {**pronto, "post": item}
 
@@ -899,12 +900,15 @@ async def do_dia(
         # o horário não fica vazio: a próxima da fila assume com o piloto dela
         nova = rodizio.assumir(serie)
         return await do_piloto(nova) if nova else None
-    if _memoria().get(f"ultimo_dia:{serie}:{slot}") == hoje:
+    alvo = quando or quando_da_serie(serie, hora=slot)
+    # a marca é o dia de publicação, não o dia em que a esteira rodou: senão o
+    # episódio de hoje bloqueia o de amanhã e o estoque nunca enche
+    if _memoria().get(f"ultimo_dia:{serie}:{slot}") == (str(alvo)[:10] if alvo else hoje):
         return None
     if temporada.guardados(serie):
         # temporada planejada: o dia continua a história do episódio anterior
         return (await gerar_temporada(serie, 1, com_video=com_video, hora=slot))[0]
-    return await gerar_e_agendar(quando, com_video=com_video, serie=serie, hora=slot)
+    return await gerar_e_agendar(alvo, com_video=com_video, serie=serie, hora=slot)
 
 
 async def _pedir_corte(pedido: dict) -> None:

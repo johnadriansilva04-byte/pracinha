@@ -92,7 +92,8 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
 
     async def falso_agendar(quando=None, com_video=False, serie="questao", hora=None):
         chamadas.append((quando, com_video))
-        memoria[f"ultimo_dia:{serie}:{hora or ''}"] = posts._agora().date().isoformat()
+        alvo = quando or questao.quando_da_serie(serie, hora=hora)
+        memoria[f"ultimo_dia:{serie}:{hora or ''}"] = str(alvo)[:10]
         return {"pergunta": "vale?", "post": {"id": "x"}}
 
     monkeypatch.setattr(questao, "gerar_e_agendar", falso_agendar)
@@ -102,7 +103,7 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
     assert len(chamadas) == 1
     assert chamadas[0][1] is None  # quem decide imagem ou reel é a ficha da série
     marcados = [chave for chave in memoria if chave.startswith("ultimo_dia:questao:")]
-    assert marcados and memoria[marcados[0]] == posts._agora().date().isoformat()
+    assert marcados and memoria[marcados[0]] == str(chamadas[0][0])[:10]
 
 
 def test_endpoint_da_questao_exige_login(monkeypatch, tmp_path):

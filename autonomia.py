@@ -5,8 +5,11 @@ pesquisa, escreve e publica sem pedir licença.
 """
 
 import time
+from datetime import datetime, timedelta, timezone
 
 import cofre
+
+FUSO = timezone(timedelta(hours=-3))
 
 COFRE, OBJETO = "docs", "autonomia.json"
 
@@ -47,7 +50,8 @@ def _gravar(dados: dict) -> None:
 
 
 def _hoje() -> str:
-    return time.strftime("%Y-%m-%d")
+    # o dia é o de Brasília: em UTC o contador zerava às 21h e liberava cota extra
+    return datetime.now(FUSO).date().isoformat()
 
 
 def consumo() -> dict:
