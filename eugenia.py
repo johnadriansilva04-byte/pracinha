@@ -757,29 +757,6 @@ def pronto_do_reel(peca: dict) -> dict:
     }
 
 
-def video_do_slot(peca: dict, destino: Path) -> Path:
-    """O estudo de caso em vídeo: cartão, cenas de arquivo, voz e trilha."""
-    import musica
-    import series
-    import video
-    import vinheta
-
-    video.montar(
-        pronto_do_reel(peca),
-        destino,
-        True,
-        0,
-        int(peca.get("episodio") or 1),
-        KICKER,
-        series.bordao(SERIE),
-        SERIE,
-    )
-    com_musica = destino.with_name(destino.stem + "-musica.mp4")
-    if musica.trilha(destino, com_musica, abertura=vinheta.DURACAO):
-        return com_musica
-    return destino
-
-
 def post_do_slot(hora: str = HORARIO, publico: list[dict] | None = None) -> dict:
     """A peça do horário, pronta para a fila."""
     ep = proximo_episodio()
@@ -820,16 +797,6 @@ def publicar_slot(hora: str = HORARIO, quando: str | None = None) -> dict | None
         return None  # este horário já saiu hoje: o relógio bate a cada cinco minutos
     peca = post_do_slot(hora)
     url = ""
-    if not (os.environ.get("CORTES_URL") or "").strip():
-        try:
-            import tempfile
-
-            with tempfile.TemporaryDirectory() as pasta:
-                arquivo = Path(pasta) / "eugenia.mp4"
-                video_do_slot(peca, arquivo)
-                url = questao._subir(arquivo.read_bytes(), "mp4", "video/mp4")
-        except Exception as exc:
-            print(f"[eugenia] o vídeo do estudo não saiu: {exc}", flush=True)
     if not url:
         try:
             url = questao.montar_aqui(

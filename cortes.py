@@ -131,3 +131,36 @@ def marcar_publicado(corte_id: str) -> None:
         if item.get("id") == corte_id:
             item["publicado_em"] = posts._agora().isoformat(timespec="seconds")
     _gravar(itens)
+
+
+def enfileirar_dono(item: dict) -> dict:
+    """Vídeo da caixa do dono: quem corta e edita é o motor, nunca o bot."""
+    fonte = f"dono:{item['id']}"
+    for pedido in _ler():
+        if pedido.get("fonte") == fonte and pedido.get("status") in {"pedido", "cortando", "pronto"}:
+            return pedido
+    pedido = {
+        "id": uuid.uuid4().hex[:12],
+        "tipo": "dono",
+        "caixa": "caixa-do-dono",
+        "pasta": f"caixa-do-dono/{item.get('serie') or ''}",
+        "fonte": fonte,
+        "entrada_id": item["id"],
+        "serie": item.get("serie") or "",
+        "arquivo": item.get("arquivo") or "",
+        "link": item.get("link") or "",
+        "roteiro": item.get("roteiro") or "",
+        "status": "pedido",
+        "pedido_em": posts._agora().isoformat(timespec="seconds"),
+    }
+    itens = _ler(); itens.append(pedido); _gravar(itens)
+    return pedido
+
+
+def concluir_dono(corte_id: str, blocos: list[dict]) -> None:
+    itens = _ler()
+    for item in itens:
+        if item.get("id") == corte_id:
+            item.update(status="pronto", blocos=blocos,
+                        pronto_em=posts._agora().isoformat(timespec="seconds"))
+    _gravar(itens)

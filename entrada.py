@@ -7,18 +7,13 @@ para o cofre não encher.
 
 import os
 import re
-import subprocess
 from datetime import datetime, timedelta
-import tempfile
 import uuid
 from pathlib import Path
 
-import musica
-import narracao
+import cortes
 import posts
-import vinheta
 import vitrine
-import video
 
 OBJETO = "entradas.json"
 ARQUIVO = Path("entradas.json")
@@ -60,109 +55,36 @@ def _publico(objeto: str) -> str:
     return f"{url}/storage/v1/object/public/{COFRE}/{objeto}" if url else objeto
 
 
-def _baixar_bruto(item: dict, destino: Path) -> Path:
-    link = str(item.get("link") or "")
-    if link:
-        import baixar
-
-        return baixar.de_url(link, destino)
-    dados = posts.baixar_bytes(str(item.get("arquivo") or ""))
-    if not dados:
-        raise RuntimeError("não consegui trazer o bruto do cofre")
-    destino.write_bytes(dados)
-    return destino
-
-
-def _duracao(caminho: Path) -> float:
-    return video._duracao(caminho)
-
-
-def cortar_arquivo(bruto: Path, pasta: Path, cortes: int, duracao: float) -> list[Path]:
-    """Corta sem recodificar: rápido e sem perder qualidade."""
-    total = _duracao(bruto)
-    quantos = max(1, min(cortes, int(total // duracao) or 1))
-    pasta.mkdir(parents=True, exist_ok=True)
-    saida = []
-    for indice in range(quantos):
-        inicio = indice * duracao
-        alvo = pasta / f"{indice + 1:02d}.mp4"
-        video._rodar(
-            [
-                "-ss",
-                f"{inicio:.2f}",
-                "-i",
-                str(bruto),
-                "-t",
-                f"{duracao:.2f}",
-                "-c",
-                "copy",
-                "-avoid_negative_ts",
-                "make_zero",
-                str(alvo),
-            ]
-        )
-        if alvo.exists() and alvo.stat().st_size:
-            saida.append(alvo)
-    return saida
-
-
-def _narrar_bloco(bloco: Path, texto: str, serie: str) -> Path:
-    """Bloco enviado pelo doutor não vai cru: entra a voz do Pracinha e a vinheta."""
-    if texto == "audio":
-        # o doutor pediu o som do próprio vídeo: nada de voz por cima
-        texto = ""
-    elif serie == "comercial" and texto in ("", "pronto"):
-        segundos = int(narracao.duracao(bloco) or 30)
-        texto = vitrine.roteiro(segundos, 0, "", "", venda=True)
-    falou = 0.0
-    if texto:
-        voz = bloco.with_name(bloco.stem + "-voz.mp3")
-        if narracao.falar_sincrono(texto, voz):
-            falado = bloco.with_name(bloco.stem + "-falado.mp4")
-            bloco = narracao.misturar(bloco, voz, falado)
-            falou = narracao.duracao(voz)
-    try:
-        final = bloco.with_name(bloco.stem + "-vinheta.mp4")
-        final = vinheta.aplicar(bloco, serie, final)
-    except Exception as exc:
-        print(f"[entrada] vinheta não entrou: {exc}", flush=True)
-        final = bloco
-    if falou:
-        # música só quando o Pracinha fala: com o som do vídeo do doutor, ela brigaria
-        com_musica = final.with_name(final.stem + "-musica.mp4")
-        trilha = musica.trilha(final, com_musica, abertura=vinheta.DURACAO, fala=falou)
-        if trilha:
-            return trilha
-    return final
-
-
 def cortar(item_id: str) -> dict:
-    """Pega o bruto, corta em blocos e guarda cada bloco no cofre."""
+    """Pede o corte ao motor. O Pracinha não corta vídeo: só enfileira e espera."""
     itens = todas()
     item = next((i for i in itens if i.get("id") == item_id), None)
     if not item:
         raise RuntimeError("entrada não encontrada")
-    with tempfile.TemporaryDirectory() as pasta:
-        raiz = Path(pasta)
-        bruto = _baixar_bruto(item, raiz / "bruto.mp4")
-        blocos = cortar_arquivo(bruto, raiz / "cortes", CORTES, DURACAO)
-        fala = str(item.get("roteiro") or "").strip()
-        blocos = [_narrar_bloco(b, fala, str(item.get("serie") or "")) for b in blocos]
-        if not blocos:
-            raise RuntimeError("o corte não produziu nenhum bloco")
-        try:
-            extrair_fotos(bruto, str(item.get("serie") or ""), item_id)
-        except Exception as exc:
-            print(f"[entrada] banco de fotos falhou: {exc}", flush=True)
-        cortes = []
-        for bloco in blocos:
-            objeto = f"{PASTA}/{item_id}_{bloco.stem}_{uuid.uuid4().hex[:6]}.mp4"
-            if not posts.subir_bytes(objeto, bloco.read_bytes(), "video/mp4"):
-                continue
-            cortes.append({"arquivo": objeto, "link": _publico(objeto)})
-    item = {**item, "situacao": "cortado", "cortes": cortes, "cortado_em": posts._agora().isoformat(timespec="seconds")}
+    pedido = cortes.enfileirar_dono(item)
+    item = {**item, "situacao": "aguardando motor", "pedido_corte": pedido["id"]}
     _gravar([item if i.get("id") == item_id else i for i in itens])
     return item
+
+
+def sincronizar() -> int:
+    """Traz do motor os blocos prontos da caixa do dono."""
+    prontos = {str(p.get("entrada_id") or ""): p for p in cortes.prontos() if p.get("tipo") == "dono"}
+    if not prontos:
+        return 0
+    itens = todas(); mudou = 0
+    for item in itens:
+        pedido = prontos.get(str(item.get("id") or ""))
+        if not pedido or item.get("situacao") == "cortado":
+            continue
+        item.update(situacao="cortado", cortes=pedido.get("blocos") or [],
+                    cortado_em=posts._agora().isoformat(timespec="seconds"))
+        mudou += 1
+        limpar(str(item["id"]))
+        _avisar(aviso_da_serie(item), str(item.get("serie") or ""))
+    if mudou:
+        _gravar(itens)
+    return mudou
 
 
 def limpar(item_id: str) -> bool:
@@ -309,27 +231,6 @@ def usar_na_vaga(serie: str, quando: str) -> dict | None:
     return {"pergunta": item.get("nome") or serie, "imagem": post.get("imagem"), "serie": serie, "post": post}
 
 
-def extrair_fotos(bruto: Path, serie: str, item_id: str, quantas: int = 0) -> list[dict]:
-    """Fotos do próprio vídeo: banco barato no lugar de imagem baixada de fora."""
-    quantas = quantas or FOTOS
-    pasta = bruto.parent / "fotos"
-    pasta.mkdir(parents=True, exist_ok=True)
-    video._rodar(
-        ["-i", str(bruto), "-vf", "fps=1/8", "-frames:v", str(quantas), str(pasta / "%02d.jpg")]
-    )
-    fotos = []
-    for arquivo in sorted(pasta.glob("*.jpg")):
-        objeto = f"{PASTA_FOTOS}/{serie or 'geral'}/fotos/{item_id}_{arquivo.stem}_{uuid.uuid4().hex[:6]}.jpg"
-        if not posts.subir_bytes(objeto, arquivo.read_bytes(), "image/jpeg"):
-            continue
-        fotos.append({"arquivo": objeto, "link": _publico(objeto), "serie": serie, "caixa": "caixa-do-dono"})
-    if fotos:
-        banco = posts._ler_de(BANCO, Path(BANCO))
-        banco.extend(fotos)
-        posts._gravar_em(BANCO, Path(BANCO), banco)
-    return fotos
-
-
 def banco() -> list[dict]:
     return posts._ler_de(BANCO, Path(BANCO))
 
@@ -472,23 +373,14 @@ def _reabrir_erros(limite: int = 3, espera: int = 30) -> int:
 
 
 def trabalhar() -> dict:
-    """Uma passada: corta o próximo da fila e apaga o bruto."""
+    """Uma passada: recolhe o que o motor cortou e pede o próximo corte."""
     _reabrir_erros()
+    recolhidos = sincronizar()
     item = proxima()
     if not item:
-        return {"ok": True, "recado": "fila vazia"}
+        return {"ok": True, "recado": "fila vazia", "recolhidos": recolhidos}
     try:
-        cortado = cortar(str(item["id"]))
+        pedido = cortar(str(item["id"]))
     except Exception as exc:
-        itens = todas()
-        item = {
-            **item,
-            "situacao": "erro",
-            "erro": str(exc)[:300],
-            "erro_em": datetime.now().isoformat(timespec="seconds"),
-        }
-        _gravar([item if i.get("id") == item["id"] else i for i in itens])
         return {"ok": False, "erro": str(exc)[:300]}
-    limpar(str(item["id"]))
-    _avisar(aviso_da_serie(cortado), str(cortado.get("serie") or ""))
-    return {"ok": True, "id": item["id"], "cortes": len(cortado.get("cortes") or [])}
+    return {"ok": True, "id": item["id"], "pedido": pedido.get("pedido_corte"), "recolhidos": recolhidos}

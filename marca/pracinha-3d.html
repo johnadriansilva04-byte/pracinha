@@ -62,8 +62,14 @@ function pracinhaVivo(canvas) {
         const y = c.y - k * 17;
         if (y < -20 || y > H + 20) return;
         const q = k / c.letras.length;
-        ctx.fillStyle = k === 0 ? 'rgba(220,255,235,.34)' : 'rgba(43,255,158,' + ((1 - q) * .20).toFixed(3) + ')';
-        ctx.fillText(g, c.x, y);
+        // ele comanda a chuva: perto dele abre carreiro, o código desvia e apaga
+        const dx = c.x - cara.x * W, dy = y - cara.y * H;
+        const dist = Math.hypot(dx, dy), raio = Math.min(190, Math.max(110, W * .17));
+        const desvio = dist < raio ? (1 - dist / raio) : 0;
+        const x = c.x + (dist ? dx / dist : 0) * desvio * 46;
+        const alfa = (k === 0 ? .34 : (1 - q) * .20) * (1 - desvio * .85);
+        ctx.fillStyle = k === 0 ? 'rgba(220,255,235,' + alfa.toFixed(3) + ')' : 'rgba(43,255,158,' + alfa.toFixed(3) + ')';
+        ctx.fillText(g, x, y);
       });
     });
     // ele se locomove: escolhe um canto e desliza até lá, devagar
@@ -77,15 +83,34 @@ function pracinhaVivo(canvas) {
     cara.y += (cara.ty - cara.y) * .008;
     const cx = cara.x * W, cy = cara.y * H + Math.sin(t / 700) * 5;
     const s = Math.min(150, Math.max(86, W * .16));
-    const piscar = (t % 4300) > 4140 ? .1 : 1;
-    // só olho e boca, em frequência
-    onda(cx - s * .34, cy, s * .52, s * .10 * piscar, 1, t, '#2bff9e', Math.max(4, s * .055));
-    onda(cx + s * .34, cy, s * .52, s * .10 * piscar, 1, t + 180, '#2bff9e', Math.max(4, s * .055));
-    // pupilas passeando
-    const px = Math.sin(t / 1500) * s * .10, py = Math.cos(t / 2100) * s * .045;
-    ctx.fillStyle = 'rgba(234,255,243,.92)';
-    [-.34, .34].forEach(ex => {
-      ctx.beginPath(); ctx.arc(cx + ex * s + px, cy + py, Math.max(2.5, s * .032), 0, 7); ctx.fill();
+    const piscar = (t % 4300) > 4140 ? .15 : 1;
+    // olhos lâmina azuis, inclinados pra dentro, como na referência
+    const raiva = .5 + .5 * Math.sin(t / 3400); // a inclinação respira
+    const olharX = Math.sin(t / 1500) * s * .05;
+    [-1, 1].forEach(lado => {
+      const ex = cx + lado * s * .42 + olharX;
+      const larg = s * .52, alt = s * .17 * piscar;
+      const sobe = s * (.10 + .10 * raiva); // ponta de fora mais alta
+      ctx.beginPath();
+      ctx.moveTo(ex - lado * larg, cy + alt * .35);            // ponta de dentro, baixa
+      ctx.lineTo(ex - lado * larg * .25, cy - alt);            // topo interno
+      ctx.lineTo(ex + lado * larg, cy - sobe);                 // ponta de fora, alta
+      ctx.lineTo(ex + lado * larg * .45, cy + alt * .75);      // base externa
+      ctx.lineTo(ex - lado * larg * .35, cy + alt);            // base interna
+      ctx.closePath();
+      const g = ctx.createLinearGradient(ex - larg, cy, ex + larg, cy);
+      g.addColorStop(0, '#0a2a8f'); g.addColorStop(.55, '#1e7bff'); g.addColorStop(1, '#7be7ff');
+      ctx.fillStyle = g;
+      ctx.shadowColor = '#1e7bff'; ctx.shadowBlur = 26; ctx.fill();
+      ctx.strokeStyle = 'rgba(140,230,255,.9)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.shadowBlur = 0;
+      // núcleo claro do olho
+      ctx.beginPath();
+      ctx.moveTo(ex - lado * larg * .55, cy + alt * .15);
+      ctx.lineTo(ex + lado * larg * .55, cy - sobe * .55);
+      ctx.lineTo(ex + lado * larg * .2, cy + alt * .45);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(210,245,255,.85)'; ctx.fill();
     });
     // andando, ele vaza código pelo caminho: é o poder dele vazando
     const velocidade = Math.hypot(cara.tx - cara.x, cara.ty - cara.y);
@@ -102,7 +127,23 @@ function pracinhaVivo(canvas) {
       ctx.fillText(p.glifo, p.x, p.y);
     }
     ctx.globalAlpha = 1; ctx.shadowBlur = 0;
-    onda(cx, cy + s * .42, s * .72, s * .07, 2, t, '#ffcc66', Math.max(3.5, s * .042));
+    // sorriso largo em crescente azul, segmentado como na referência
+    const bw = s * .78, by = cy + s * .34, curva = s * .34;
+    ctx.beginPath();
+    ctx.moveTo(cx - bw, by);
+    ctx.quadraticCurveTo(cx, by + curva * 2, cx + bw, by);
+    ctx.quadraticCurveTo(cx, by + curva * 1.15, cx - bw, by);
+    ctx.closePath();
+    const gm = ctx.createLinearGradient(cx - bw, by, cx + bw, by);
+    gm.addColorStop(0, '#0a2a8f'); gm.addColorStop(.5, '#1e7bff'); gm.addColorStop(1, '#7be7ff');
+    ctx.fillStyle = gm; ctx.shadowColor = '#1e7bff'; ctx.shadowBlur = 24; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(3,7,10,.65)'; ctx.lineWidth = 2;
+    for (let i = 1; i < 7; i++) {
+      const x = cx - bw + bw * 2 * i / 7;
+      const y = by + curva * (1 - Math.pow((x - cx) / bw, 2)) * 1.55;
+      ctx.beginPath(); ctx.moveTo(x, y - s * .07); ctx.lineTo(x, y + s * .07); ctx.stroke();
+    }
     // referência FEB: Cruzeiro do Sul miúdo sobre ele, como no distintivo
     ctx.fillStyle = 'rgba(255,204,102,.85)';
     [[0,-.78],[0,-.52],[-.16,-.64],[.16,-.64],[.07,-.60]].forEach(function (e) {
@@ -119,6 +160,12 @@ function pracinhaVivo(canvas) {
     requestAnimationFrame(quadro);
   }
   window.addEventListener('resize', medir);
+  window.addEventListener('pointerdown', function (ev) {
+    jogarCodigo(ev.clientX, ev.clientY, 42);
+    cara.tx = Math.min(.9, Math.max(.1, ev.clientX / W));
+    cara.ty = Math.min(.85, Math.max(.12, ev.clientY / H));
+    cara.prox = performance.now() + 4200;
+  });
   medir();
   requestAnimationFrame(quadro);
 }
