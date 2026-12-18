@@ -700,6 +700,7 @@ async def _video_no_motor(
         "serie": serie,
         "final": final,
         "piloto": piloto,
+        "assincrono": True,
     }
     erro = ""
     video_pronto = ""
@@ -715,6 +716,13 @@ async def _video_no_motor(
                     erro = f"{endereco}: {resposta.status_code} {resposta.text[:80]}"
                     continue
                 dados = resposta.json()
+                if dados.get("trabalho"):
+                    try:
+                        video_pronto = await _esperar_reel(http, endereco, dados["trabalho"])
+                    except Exception as exc:
+                        erro = str(exc)
+                        continue
+                    break
                 if dados.get("ok") and dados.get("video"):
                     video_pronto = dados["video"]
                     break
@@ -722,6 +730,23 @@ async def _video_no_motor(
     if not video_pronto:
         raise RuntimeError(f"motor não entregou o reel ({erro})")
     return video_pronto
+
+
+
+async def _esperar_reel(http, endereco: str, trabalho: str) -> str:
+    """Pergunta de 15 em 15s se o vídeo nasceu: conexão curta nunca é cortada."""
+    for _ in range(80):  # até 20 minutos
+        await asyncio.sleep(15)
+        try:
+            resposta = await http.get(f"{endereco}/reel/{trabalho}", timeout=30)
+            dados = resposta.json()
+        except Exception:
+            continue
+        if dados.get("pronto"):
+            if dados.get("ok") and dados.get("video"):
+                return dados["video"]
+            raise RuntimeError(dados.get("erro") or "motor não devolveu vídeo")
+    raise RuntimeError("motor não entregou o reel em 20 minutos")
 
 
 MOTOR_PADRAO = "https://pracinha-cortes.onrender.com"
@@ -764,6 +789,7 @@ def _reel_do_motor(texto: dict, serie: str, estilo: int, edicao: int, final: boo
         "bordao": series.bordao(serie) if serie else "",
         "serie": serie,
         "final": final,
+        "assincrono": True,
     }
     erro = ""
     for endereco in _motores():
@@ -776,6 +802,21 @@ def _reel_do_motor(texto: dict, serie: str, estilo: int, edicao: int, final: boo
             erro = f"{endereco}: {resposta.status_code} {resposta.text[:80]}"
             continue
         dados = resposta.json()
+        if dados.get("trabalho"):
+            import time as _time
+
+            for _ in range(80):
+                _time.sleep(15)
+                try:
+                    estado = httpx.get(f"{endereco}/reel/{dados['trabalho']}", timeout=30).json()
+                except Exception:
+                    continue
+                if estado.get("pronto"):
+                    if estado.get("ok") and estado.get("video"):
+                        return estado["video"]
+                    erro = estado.get("erro") or "motor não devolveu vídeo"
+                    break
+            continue
         if dados.get("ok") and dados.get("video"):
             return dados["video"]
         erro = dados.get("erro") or "motor não devolveu vídeo"
