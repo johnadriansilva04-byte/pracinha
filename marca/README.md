@@ -19,10 +19,16 @@ as cores. Varia só o estado (calmo, atento, tenso, fervendo) e a pose.
 
 1. Só olho e boca — sem cabeça, sem corpo. Ele flutua sobre o fundo.
 2. Dois olhos em onda verde-neon (frequência), com pupila branca que passeia.
-3. Boca em onda de áudio ciano, frequência dobrada.
-4. Fundo de chuva de código verde caindo, apagada para não atrapalhar a
-   navegação; o personagem se locomove devagar pela página, de canto em canto.
-5. Paleta: fundo quase preto `#03070a`, verde `#2bff9e`, ciano `#22d3ee`,
+3. Boca em onda de áudio amarelo-ouro, frequência dobrada — verde e amarelo
+   são a referência à Força Expedicionária Brasileira.
+4. Cruzeiro do Sul miúdo sobre ele, como no distintivo da FEB, e a fumacinha
+   da cobra fumando subindo do canto da boca. São os únicos sinais além de
+   olho e boca: ele é o computador, o dono do celular virando o aparelho.
+5. Fundo de chuva de código verde caindo, apagada para não atrapalhar a
+   navegação; o personagem se locomove devagar pela página, de canto em canto. A chuva
+   verde é o poder dele: andando, ele vaza código pelo caminho e, ao partir
+   para outro canto, solta uma explosão de glifos.
+6. Paleta: fundo quase preto `#03070a`, verde `#2bff9e`, ciano `#22d3ee`,
    magenta `#ff2d95`, amarelo de alerta `#ffcc66`.
 
 ## Estados

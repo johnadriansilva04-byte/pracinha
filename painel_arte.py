@@ -1720,6 +1720,17 @@ function pracinhaVivo(canvas) {
   const glifos = '01<>{}[]=+*#$%&@ABCDEFXYZ';
   let W, H, colunas = [];
   const cara = { x: .78, y: .24, tx: .78, ty: .24, prox: 0 };
+  const poderes = []; // código que ele joga nas coisas quando se mexe
+  function jogarCodigo(x, y, forca) {
+    for (let i = 0; i < forca; i++) {
+      const a = Math.random() * Math.PI * 2, v = .6 + Math.random() * 2.6;
+      poderes.push({
+        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .6,
+        vida: 1, glifo: glifos[Math.floor(Math.random() * glifos.length)],
+        cor: Math.random() < .22 ? '#ffcc66' : '#2bff9e'
+      });
+    }
+  }
   function medir() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     W = window.innerWidth; H = window.innerHeight;
@@ -1764,6 +1775,7 @@ function pracinhaVivo(canvas) {
       cara.tx = .16 + Math.random() * .68;
       cara.ty = .14 + Math.random() * .62;
       cara.prox = t + 5200 + Math.random() * 4200;
+      jogarCodigo(cara.x * W, cara.y * H, 26); // explosão de código ao partir
     }
     cara.x += (cara.tx - cara.x) * .008;
     cara.y += (cara.ty - cara.y) * .008;
@@ -1779,7 +1791,35 @@ function pracinhaVivo(canvas) {
     [-.34, .34].forEach(ex => {
       ctx.beginPath(); ctx.arc(cx + ex * s + px, cy + py, Math.max(2.5, s * .032), 0, 7); ctx.fill();
     });
-    onda(cx, cy + s * .42, s * .72, s * .07, 2, t, '#22d3ee', Math.max(3.5, s * .042));
+    // andando, ele vaza código pelo caminho: é o poder dele vazando
+    const velocidade = Math.hypot(cara.tx - cara.x, cara.ty - cara.y);
+    if (velocidade > .04 && Math.random() < .55) {
+      jogarCodigo(cx + (Math.random() - .5) * s, cy + (Math.random() - .5) * s * .5, 2);
+    }
+    ctx.font = '700 15px ui-monospace,Menlo,Consolas,monospace';
+    for (let i = poderes.length - 1; i >= 0; i--) {
+      const p = poderes[i];
+      p.x += p.vx; p.y += p.vy; p.vy += .035; p.vida -= .016;
+      if (p.vida <= 0) { poderes.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, p.vida) * .9;
+      ctx.fillStyle = p.cor; ctx.shadowColor = p.cor; ctx.shadowBlur = 10;
+      ctx.fillText(p.glifo, p.x, p.y);
+    }
+    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+    onda(cx, cy + s * .42, s * .72, s * .07, 2, t, '#ffcc66', Math.max(3.5, s * .042));
+    // referência FEB: Cruzeiro do Sul miúdo sobre ele, como no distintivo
+    ctx.fillStyle = 'rgba(255,204,102,.85)';
+    [[0,-.78],[0,-.52],[-.16,-.64],[.16,-.64],[.07,-.60]].forEach(function (e) {
+      ctx.beginPath(); ctx.arc(cx + e[0] * s, cy + e[1] * s, Math.max(1.6, s * .018), 0, 7); ctx.fill();
+    });
+    // a cobra fumando: fumacinha subindo do canto da boca
+    ctx.strokeStyle = 'rgba(220,255,235,.35)'; ctx.lineWidth = 2.5; ctx.beginPath();
+    for (let i = 0; i <= 16; i++) {
+      const x = cx + s * .40 + Math.sin(i / 16 * Math.PI * 2 + t / 500) * s * .05;
+      const y = cy + s * .40 - i / 16 * s * .42;
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.stroke();
     requestAnimationFrame(quadro);
   }
   window.addEventListener('resize', medir);

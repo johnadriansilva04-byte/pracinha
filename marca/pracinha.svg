@@ -18,5 +18,11 @@
   </g>
   <circle cx="160" cy="218" r="11" fill="#eafff3"/>
   <circle cx="352" cy="218" r="11" fill="#eafff3"/>
-  <path d="M150 348 q26 -34 53 0 t53 0 t53 0 t53 0" fill="none" stroke="#22d3ee" stroke-width="18" stroke-linecap="round" filter="url(#brilho)"/>
+  <path d="M150 348 q26 -34 53 0 t53 0 t53 0 t53 0" fill="none" stroke="#ffcc66" stroke-width="18" stroke-linecap="round" filter="url(#brilho)"/>
+  <!-- referência FEB: Cruzeiro do Sul e a fumacinha da cobra fumando -->
+  <g fill="#ffcc66">
+    <circle cx="256" cy="92" r="7"/><circle cx="256" cy="142" r="7"/>
+    <circle cx="222" cy="118" r="6"/><circle cx="290" cy="118" r="6"/><circle cx="272" cy="126" r="5"/>
+  </g>
+  <path d="M368 340 q22 -30 0 -58 q-20 -26 2 -52" fill="none" stroke="#dcffeb" stroke-width="7" stroke-linecap="round" opacity=".4"/>
 </svg>
