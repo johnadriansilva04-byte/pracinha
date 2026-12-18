@@ -1944,7 +1944,7 @@ async def _acordar_cortes() -> None:
         async with httpx.AsyncClient(timeout=150) as http:
             await http.post(f"{endereco}/trabalhar", json={"chave": chave})
     except Exception as exc:
-        print(f"[cortes] o motor não atendeu: {exc}", flush=True)
+        print(f"[cortes] o motor não atendeu: {type(exc).__name__} {exc}", flush=True)
 
 
 async def _relogio_de_casa(intervalo: int = 300) -> None:
