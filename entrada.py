@@ -25,6 +25,8 @@ CORTES = int(os.environ.get("ENTRADA_CORTES", "10"))
 EPISODIOS = int(os.environ.get("SERIE_EPISODIOS", "10"))
 DURACAO = float(os.environ.get("ENTRADA_DURACAO", "30"))
 COFRE = os.environ.get("POSTS_BUCKET", "docs")
+# 25 da esteira + 10 só do dono: o dele empurra os outros pra trás
+LIMITE_DONO = int(os.environ.get("CAIXA_DONO_LIMITE", "10"))
 
 
 def todas() -> list[dict]:
@@ -39,6 +41,17 @@ def _peso(item: dict) -> tuple:
     agora = 0 if item.get("quando") == "agora" else 1
     dono = 0 if item.get("numero") else 1
     return (agora, dono, str(item.get("criado_em") or ""))
+
+
+def do_dono_ativos() -> list[dict]:
+    """Vídeos do dono ainda na caixa: esperando corte ou prontos pra vaga."""
+    return [i for i in todas()
+            if (i.get("caixa") == "caixa-do-dono" or i.get("numero"))
+            and i.get("situacao") in {"na fila", "aguardando motor", "cortado"}]
+
+
+def caixa_cheia() -> bool:
+    return len(do_dono_ativos()) >= LIMITE_DONO
 
 
 def na_fila() -> list[dict]:

@@ -59,6 +59,7 @@ import palavras
 import posts
 import publicacao
 import questao
+import cortes
 import estoque
 import series
 import grade
@@ -1937,6 +1938,8 @@ async def _tique() -> None:
             asyncio.create_task(estoque.puxar())
         except Exception as exc:
             print(f"[esteira] produção não saiu: {exc}", flush=True)
+    # vídeo do dono esperando corte acorda o motor mesmo com estoque cheio
+    if conta["baixo"] or cortes.pendentes():
         asyncio.create_task(_acordar_cortes())
     asyncio.create_task(presenca.checar())
     if emergencia.deve_publicar():
