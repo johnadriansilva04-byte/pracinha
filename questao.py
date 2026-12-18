@@ -1055,7 +1055,8 @@ async def _pedir_corte(pedido: dict) -> None:
     if not (endereco and chave):
         return
     try:
-        async with httpx.AsyncClient(timeout=10) as http:
+        # o corte do filme leva minutos (frio o motor leva mais): 10 s só dava timeout
+        async with httpx.AsyncClient(timeout=900) as http:
             await http.post(f"{endereco}/cortar", json={"id": pedido["id"], "chave": chave})
     except Exception as exc:
         print(f"[cinema] serviço de corte não respondeu: {exc}", flush=True)
@@ -1132,7 +1133,8 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
         return {"pergunta": pronto.get("rotulo", ""), "imagem": pronto["imagem"], "serie": serie, "post": item}
 
     pedido = cortes.enfileirar(f"{serie}:{filme['id']}", serie, 45, filme["titulo"], episodio=episodio)
-    await _pedir_corte(pedido)
+    # o corte segue no motor enquanto o episódio é gravado: não segura a fila
+    asyncio.create_task(_pedir_corte(pedido))
     pergunta = cinema.pergunta(filme)
     dossie = cinema.dossie(filme, serie)
     legenda = cinema.legenda(
