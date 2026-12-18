@@ -606,11 +606,13 @@ def _montar_e_subir(texto: dict, serie: str, estilo: int, edicao: int, final: bo
 
 
 def montar_aqui(texto: dict, serie: str = "", estilo: int = 0, edicao: int = 1, final: bool = False) -> str:
-    """O reel montado aqui mesmo: fotos da série, voz e a capa do assunto.
+    """O reel: com motor configurado, quem monta é o motor — aqui não roda ffmpeg.
 
     `video.montar` chama `asyncio.run` por dentro, então nunca pode rodar na
     linha do laço: num pedido assíncrono a montagem vai para uma linha própria.
     """
+    if (os.environ.get("CORTES_URL") or "").strip():
+        return _reel_do_motor(texto, serie, estilo, edicao, final)
     try:
         asyncio.get_running_loop()
     except RuntimeError:
@@ -704,6 +706,9 @@ def _video_so_no_worker() -> bool:
 
 async def _com_trilha(url: str) -> str:
     """Reel do motor volta sem música: a trilha entra aqui, com a curva da casa."""
+    if (os.environ.get("CORTES_URL") or "").strip():
+        # o motor já devolve o reel com a trilha; aqui não se mexe em vídeo
+        return url
     import asyncio
     import tempfile
     from pathlib import Path
@@ -745,6 +750,9 @@ async def _video_no_motor(
     """Quem grava é o serviço de cortes; aqui só se pede e se recebe o endereço."""
     import httpx
 
+    if not (os.environ.get("CORTES_URL") or "").strip():
+        raise RuntimeError("sem CORTES_URL: o bot não monta vídeo")
+
     endereco = (os.environ.get("CORTES_URL") or "").strip().rstrip("/")
     chave = (os.environ.get("CORTES_CHAVE") or os.environ.get("PAINEL_SENHA") or "").strip()
     if not (endereco and chave):
@@ -769,6 +777,33 @@ async def _video_no_motor(
     if not dados.get("ok") or not dados.get("video"):
         raise RuntimeError(dados.get("erro") or "motor não devolveu vídeo")
     return await _com_trilha(dados["video"])
+
+
+def _reel_do_motor(texto: dict, serie: str, estilo: int, edicao: int, final: bool) -> str:
+    """Pedido síncrono ao motor: o bot só espera o endereço, não grava nada."""
+    import httpx
+
+    endereco = (os.environ.get("CORTES_URL") or "").strip().rstrip("/")
+    chave = (os.environ.get("CORTES_CHAVE") or os.environ.get("PAINEL_SENHA") or "").strip()
+    if not (endereco and chave):
+        raise RuntimeError("sem CORTES_URL/CORTES_CHAVE")
+    pedido = {
+        "chave": chave,
+        "texto": texto,
+        "estilo": estilo,
+        "edicao": edicao,
+        "kicker": (series.dados(serie) or {}).get("kicker") or KICKER if serie else KICKER,
+        "bordao": series.bordao(serie) if serie else "",
+        "serie": serie,
+        "final": final,
+    }
+    resposta = httpx.post(f"{endereco}/reel", json=pedido, timeout=900)
+    if resposta.status_code >= 300:
+        raise RuntimeError(f"motor recusou: {resposta.status_code} {resposta.text[:120]}")
+    dados = resposta.json()
+    if not dados.get("ok") or not dados.get("video"):
+        raise RuntimeError(dados.get("erro") or "motor não devolveu vídeo")
+    return dados["video"]
 
 
 async def _video(
