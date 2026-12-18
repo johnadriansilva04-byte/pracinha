@@ -44,14 +44,22 @@ CF_BASE = "https://api.cloudflare.com/client/v4/accounts/{}/ai/v1"
 CF_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
 
+def _contas_cf() -> list[tuple[AsyncOpenAI, str]]:
+    """Contas do Workers AI na ordem de uso: `_1` primeiro, a sem sufixo depois."""
+    modelo = os.environ.get("LLM_MODEL") or CF_DEFAULT_MODEL
+    contas = []
+    for nome_token, nome_conta in (("CF_API_TOKEN_1", "CF_ACCOUNT_ID_1"), ("CF_API_TOKEN", "CF_ACCOUNT_ID")):
+        token = (os.environ.get(nome_token) or "").strip()
+        conta = (os.environ.get(nome_conta) or "").strip()
+        if token and conta:
+            contas.append((AsyncOpenAI(base_url=CF_BASE.format(conta), api_key=token), modelo))
+    return contas
+
+
 def _client() -> tuple[AsyncOpenAI, str] | None:
-    cf_token = os.environ.get("CF_API_TOKEN")
-    cf_account = os.environ.get("CF_ACCOUNT_ID")
-    if cf_token and cf_account:
-        return (
-            AsyncOpenAI(base_url=CF_BASE.format(cf_account), api_key=cf_token),
-            os.environ.get("LLM_MODEL", CF_DEFAULT_MODEL),
-        )
+    contas = _contas_cf()
+    if contas:
+        return contas[0]
 
     key = os.environ.get("MODEL_API_KEY") or os.environ.get("OPENAI_API_KEY")
     if not key:
@@ -63,21 +71,17 @@ def _client() -> tuple[AsyncOpenAI, str] | None:
 
 
 def reserva() -> tuple[AsyncOpenAI, str] | None:
-    """Segunda conta do Workers AI (ou outro provedor) para quando a principal estoura."""
-    token = (os.environ.get("CF_API_TOKEN_RESERVA") or "").strip()
-    conta = (os.environ.get("CF_ACCOUNT_ID_RESERVA") or "").strip()
-    if token and conta:
-        return (
-            AsyncOpenAI(base_url=CF_BASE.format(conta), api_key=token),
-            os.environ.get("LLM_MODEL_RESERVA") or os.environ.get("LLM_MODEL") or CF_DEFAULT_MODEL,
-        )
+    """Entra quando a conta principal bate no limite: a segunda conta, ou outro provedor."""
+    contas = _contas_cf()
+    if len(contas) > 1:
+        return contas[1]
 
     key = os.environ.get("MODEL_API_KEY") or os.environ.get("OPENAI_API_KEY")
     if not key:
         return None
     return (
         AsyncOpenAI(base_url=os.environ.get("LLM_BASE_URL", "https://api.meta.ai/v1"), api_key=key),
-        os.environ.get("LLM_MODEL_RESERVA") or os.environ.get("LLM_MODEL") or "muse-spark-1.3",
+        os.environ.get("LLM_MODEL_RESERVA") or "muse-spark-1.3",
     )
 
 
