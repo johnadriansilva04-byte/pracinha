@@ -2214,6 +2214,44 @@ async def painel_estoque(request: Request) -> dict:
     }
 
 
+@app.get("/painel/atrasado")
+async def painel_atrasado(request: Request, serie: str = "maquinas", hora: str = "") -> dict:
+    """Fecha um slot que ficou vazio: monta o episódio agora e põe na fila para já.
+
+    `hora` vazia publica em um minuto; com hora futura (21:30) agenda naquele horário.
+    """
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    import posts
+    import questao
+    import series
+
+    agora = posts._agora()
+    quando = agora + timedelta(minutes=1)
+    if hora:
+        try:
+            h, m = (int(parte) for parte in hora.split(":"))
+            marcado = agora.replace(hour=h, minute=m, second=0, microsecond=0)
+            if marcado > agora:
+                quando = marcado
+        except ValueError:
+            pass
+    slot = hora or str(series.dados(serie).get("horario") or "")
+    carimbo = quando.isoformat(timespec="seconds")
+
+    async def _montar() -> None:
+        try:
+            pronto = await questao.do_dia(serie=serie, quando=carimbo, hora=slot)
+        except Exception as exc:
+            print(f"[atrasado] {serie} não saiu: {exc}", flush=True)
+            return
+        if pronto:
+            print(f"[atrasado] {serie} entrou na fila para {carimbo}", flush=True)
+
+    asyncio.create_task(_montar())
+    return {"ok": True, "serie": serie, "hora": slot, "quando": carimbo}
+
+
 @app.get("/painel/comentarios")
 async def painel_comentarios(request: Request) -> dict:
     """O caderno de comentários: o que o público disse, separado por tipo."""
