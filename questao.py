@@ -303,6 +303,7 @@ async def _formular(noticia: dict, serie: str = "questao", hora: str = "") -> di
     if fio:
         pedido = f"{pedido}\n\n{fio}"
     if serie == "maquinas":
+        pedido = f"{pedido}\n\n{maquinas.criador()}"
         lembranca = maquinas.contexto()
         if lembranca:
             pedido = f"{pedido}\n\n{lembranca}"
