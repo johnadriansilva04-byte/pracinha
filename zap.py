@@ -757,6 +757,8 @@ def tratar(numero: str, texto: str, com_botoes: bool = False) -> str:
         nome = "" if limpo in {"pronto", "nao", "não", "-", "sem nome"} else (texto or "").strip()[:60]
         registro = registrar(numero, {**dados, "nome": nome}, serie)
         limpar_passo(numero)
+        if registro and registro.get("cheio"):
+            return "Já está cheio, chefe: 10 vídeos seus na caixa. Espera sair algum que eu aceito o próximo."
         if not registro:
             return "Perdi o vídeo no caminho. Manda de novo, por favor."
         quando = _horario_do_dia(registro.get("publica_em") or "")
@@ -986,6 +988,8 @@ def _fechar_registro(numero: str, dados: dict, serie: str) -> str:
     """Vídeo que continua uma série já escolhida: não pergunta a série de novo."""
     registro = registrar(numero, dados, serie)
     limpar_passo(numero)
+    if registro and registro.get("cheio"):
+        return "Já está cheio, chefe: 10 vídeos seus na caixa. Espera sair algum que eu aceito o próximo."
     if not registro:
         return "Perdi o vídeo no caminho. Manda de novo, por favor."
     quando = _horario_do_dia(registro.get("publica_em") or "")
@@ -1000,6 +1004,8 @@ def _fechar_registro(numero: str, dados: dict, serie: str) -> str:
 def registrar(numero: str, dados: dict, serie: str) -> dict | None:
     if not dados.get("arquivo") and not dados.get("link"):
         return None
+    if entrada.caixa_cheia():
+        return {"cheio": True}
     itens = entradas()
     registro_id = uuid.uuid4().hex[:12]
     arquivo = str(dados.get("arquivo") or "")

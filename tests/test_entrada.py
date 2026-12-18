@@ -274,3 +274,11 @@ def test_episodio_conta_o_post_arquivado(monkeypatch):
     monkeypatch.setattr(entrada.posts, "_ler_publicados", lambda: [])
     assert entrada._ultimo_episodio("replica") == 1
     assert entrada._ultimo_episodio("cinema") == 0
+
+
+def test_caixa_do_dono_cheia_recusa_o_decimo_primeiro(monkeypatch):
+    import entrada, zap
+    itens = [{"id": str(i), "caixa": "caixa-do-dono", "situacao": "cortado"} for i in range(10)]
+    monkeypatch.setattr(entrada, "todas", lambda: itens)
+    assert entrada.caixa_cheia() is True
+    assert zap.registrar("5548999999999", {"link": "https://x.test/v.mp4"}, "cinema") == {"cheio": True}
