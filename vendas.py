@@ -25,6 +25,14 @@ CATALOGO = (
         "checkout": True,
     },
     {
+        "chave": "OFFER_CODIGO",
+        "nome": "Código-fonte do Pracinha (pacote completo, instala no seu nome)",
+        "palavras": ("codigo", "codigo fonte", "repositorio", "instalar", "baixar o pracinha"),
+        "preco_env": "OFFER_CODIGO_PRECO",
+        "link_env": ("OFFER_CODIGO_LINK",),
+        "checkout": True,
+    },
+    {
         "chave": "OFFER_AUDITORIA",
         "nome": "Auditoria documental (organização da trajetória em A/B¹/B₂/D)",
         "palavras": ("auditoria", "auditar", "analise do caso", "meu caso", "meu processo"),
