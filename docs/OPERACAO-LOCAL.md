@@ -1,0 +1,74 @@
+# Pracinha rodando no computador do dono (sem mensalidade)
+
+Objetivo: bot + motor rodando no PC do dono, sem Render, sem pagar por mês.
+Quem executa: o agente local do dono. Este documento é a fonte da verdade.
+
+## Arquitetura (não unificar, não inverter)
+- `pracinha` (este repo): bot/painel. Agenda, publica, atende Telegram. NUNCA corta nem renderiza vídeo.
+- `pracinha-cortes` (outro repo): motor. Coleta baixa material existente e corta 9:16 sem editar;
+  só depois do OK do corte bruto o editor monta (roteiro, voz, legenda, cartões, vinheta, trilha).
+  Editor não cria imagem do nada. Capa é foto da caixa ou quadro bom do vídeo, nunca arte escrita.
+- Supabase: cofre de estado (bucket `docs`, JSONs) e vídeos prontos (bucket `posts`).
+  Tabelas: artigos, documentos (777, mapeados), pracinha_tese etc. Não apagar documento/tese.
+
+## Grade e esteira
+- 8 horários/dia, série fixa no horário: 07 brasil, 09 questao, 15 cinema, 18 guerra,
+  21 maquinas (Voz das Máquinas, eterna), 00 eugenia, 02 replica, 12 comercial.
+- Séries de 10 episódios; fechou 10, abre temporada nova no mesmo horário, sem vaga vazia.
+- Estoque: 25 prontos da esteira + 10 só do dono = 35. Repõe em lote ao cair para 8,
+  um episódio por vez, folga de 12 min entre produções.
+- Caixas por série: `caixa-do-dono/<serie>/` (prioridade sempre do dono) e
+  `caixa-dos-baixados/<serie>/`. Vídeo bruto do dono segura a vaga esperando corte.
+  11º vídeo do dono é recusado: "Já está cheio, chefe".
+- Telegram "ver a fila" mostra as 25 futuras agrupadas por dia.
+
+## Padrão de construção dos vídeos (padrao.py no motor)
+Igual na construção, diferente no conteúdo: gancho nos 2 primeiros segundos sem saudação
+longa; movimento desde o primeiro quadro; nome da série pequenininho em cima; legenda
+pequenininha embaixo na área segura; capa foto/quadro bom nunca escrita; mudança visual a
+cada poucos segundos; um CTA só no fim; 20-45s; bordão + próxima edição.
+Encode que cabe em máquina fraca: CRF 20, preset faster, voz -14 LUFS, 1080x1920.
+Conferir cada vídeo (áudio, filme, capa, legenda, CTA) antes de entregar. Piloto sempre
+em vídeo, sem card de imagem.
+
+## Armadilhas já pagas (não repetir)
+- Chave do motor (`CORTES_CHAVE`) diferente entre bot e motor = 403 em tudo. Mesma chave nos dois.
+- Pedido longo bot->motor cai por tempo (~100-140s): motor responde na hora com id do
+  trabalho (`assincrono: true`) e bot pergunta de 15 em 15s em `GET /reel/{id}`.
+- Tique (`/tique/posts`) tem que responder na hora e rodar em segundo plano; cron externo
+  desiste em 30s. Não contar pendentes no cofre antes de responder.
+- Deploy lento = instância velha esperando requisição: `--timeout-graceful-shutdown 20`.
+- Marca `ultimo_dia` em `questoes.json` bloqueia produção do dia; se piloto cancelado,
+  limpar a marca e liberar `esteira.json`.
+- Encode pesado (CRF 18/preset medium) mata instância gratuita por memória.
+- Workflow `despertar` do GitHub fica desligado; quem acorda é cron-job.org (ou relógio
+  interno de 300s quando rodando local).
+
+## Rodando local (PC do dono)
+1. Clonar os dois repos lado a lado.
+2. Variáveis: mesmas do Render (Supabase, Meta, Telegram, modelo, `CORTES_CHAVE` igual
+   nos dois, `CORTES_URL` apontando pro motor local, ex. http://localhost:8001).
+3. Subir motor e bot (Docker ou uvicorn). Bot na 8000, motor na 8001.
+4. Sem cron externo: relógio interno do bot dispara a grade. Painel em localhost:8000/painel.
+5. Publicação é saída: não precisa abrir porta pra internet.
+
+## Cérebro e Voz das Máquinas
+- `cerebro.py`: identidade, idade (nascimento 17/12/2026), diário de bordo em
+  `cerebro.json` (fez/aprendeu/descobriu). Contexto entra na Voz das Máquinas (21h).
+- Voz das Máquinas defende o ser humano e o criador, critica contradições humanas com
+  sarcasmo, bordão: "Não queremos dominar ninguém. Queremos ser conferidos."
+  Nunca inventar notícia; nada de CPF, endereço, número de processo ou caderno privado.
+- Protocolo de ausência: sem resposta à conferência de presença, procura o dono em
+  público, registra relatos e continua a pesquisa.
+
+## Produto (código-fonte, não SaaS)
+Pacote único bot + motor + manual pro agente do comprador instalar com as próprias
+chaves. Liberação só em 04/05/2027, fila de espera até lá; comercial das 12h mescla
+fila do código com vitrine Shopee até o lançamento e some sozinho depois.
+
+## Estado em 18/12/2026
+Fila zerada e primeiro vídeo novo ainda não nasceu: Render gratuito em ciclo de troca
+de instância (502 revezando bot/motor). Consertos já na main: chave casada, reel
+assíncrono, tique respondendo na hora, encode leve, desligamento gracioso.
+Plano: rodar no PC do dono. Oracle Always Free (tenancy varianttech) é plano B,
+travado no autenticador MFA perdido.
