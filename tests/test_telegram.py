@@ -23,7 +23,8 @@ def test_oi_abre_o_menu(monkeypatch):
     assert "1 mandar vídeo ou foto" not in recado
     assert "1 " not in recado.split("O que você quer")[1]
     botoes = telegram.botoes_do_chat("42")
-    assert [b["callback_data"] for linha in botoes for b in linha] == ["1", "2", "3", "4"]
+    # quatro botões no menu; pausar mora dentro do status, para não encher a tela
+    assert [b["callback_data"] for linha in botoes for b in linha] == ["1", "2", "5", "4"]
 
 
 def test_webhook_precisa_aceitar_botao(monkeypatch):
@@ -55,7 +56,7 @@ def test_botao_do_menu_leva_a_proxima_pergunta(monkeypatch):
     assert "Vídeo ou foto" in recado
     assert "1 vídeo" not in recado
     botoes = telegram.botoes_do_chat("42")
-    assert [b["callback_data"] for linha in botoes for b in linha] == ["1", "2"]
+    assert [b["callback_data"] for linha in botoes for b in linha] == ["1", "2", "menu"]
 
 
 def test_video_do_dono_entra_na_fila(monkeypatch):

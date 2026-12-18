@@ -214,9 +214,11 @@ def test_entrega_manda_anexo_e_oferece_auditoria(client, monkeypatch):
 
 
 def test_painel_sem_iframe_e_com_abas(client):
+    """A tela abre na operação, com atalhos; o módulo do laboratório continua na lista."""
     html = client.get("/painel?chave=tok").text
     assert "<iframe" not in html
-    assert "data-aba=\"laboratorio\"" in html
+    assert '"laboratorio"' in html
+    assert 'data-aba="posts"' in html
     assert "pracinha-lab.vercel.app" in html
 
 
