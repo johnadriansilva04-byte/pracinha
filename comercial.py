@@ -139,7 +139,7 @@ def legenda(item: dict) -> str:
     return "\n".join(linhas)
 
 
-def do_comercial(hora: str, quando: str | None = None) -> dict | None:
+async def do_comercial(hora: str, quando: str | None = None) -> dict | None:
     """Monta a peça do horário e põe na fila. Uma por slot por dia."""
     hoje = posts._agora().date().isoformat()
     if questao._memoria().get(f"comercial:{hora}") == hoje:
@@ -149,12 +149,22 @@ def do_comercial(hora: str, quando: str | None = None) -> dict | None:
     if item["chave"] != "VITRINE" and not vendas.pronta(item["chave"]):
         # peça de item que ainda não tem preço nem link não vai ao ar
         item = peca(1)
-    url = questao.montar_aqui(
-        {"pergunta": item["titulo"], "fato": item.get("texto") or item["titulo"], "dica": item.get("texto") or ""},
-        "comercial",
-        edicao % len(questao.ESTILOS),
-        edicao,
-    )
+    texto_do_reel = {
+        "pergunta": item["titulo"],
+        "fato": item.get("texto") or item["titulo"],
+        "dica": item.get("texto") or "",
+    }
+    estilo = edicao % len(questao.ESTILOS)
+    url = ""
+    try:
+        url = await questao._video_no_motor(texto_do_reel, estilo, edicao, KICKER, "", "comercial")
+    except Exception as exc:
+        print(f"[comercial] o motor não gravou a peça: {exc}", flush=True)
+    if not url:
+        if (os.environ.get("CORTES_URL") or "").strip():
+            # peça não sai em card: com motor configurado, espera a próxima volta
+            raise RuntimeError("o motor não entregou a peça agora; tento na próxima volta")
+        url = questao.montar_aqui(texto_do_reel, "comercial", estilo, edicao)
     alvo = quando or f"{hoje}T{hora}:00"
     texto = legenda(item)
     som = trilha(hora)

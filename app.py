@@ -2057,7 +2057,7 @@ async def _comercial(hora: str) -> None:
         if ausencia.ativa():
             print(f"[comercial] {hora} suspenso: ausência ativa", flush=True)
             return
-        pronto = await asyncio.to_thread(comercial.do_comercial, hora)
+        pronto = await comercial.do_comercial(hora)
         if pronto:
             print(f"[comercial] {hora} na fila: {pronto['peca']}", flush=True)
     except Exception as exc:

@@ -659,6 +659,10 @@ async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = ""
             url = await _video_no_motor(texto, estilo, edicao, kicker, series.bordao(serie), serie)
         except Exception as exc:
             print(f"[video] o motor não gravou o reel: {exc}", flush=True)
+    if not url and (os.environ.get("CORTES_URL") or "").strip():
+        # com motor configurado, renderizar aqui estoura os 512 MB e mata o bot:
+        # a vaga fica para a próxima volta, que é barata
+        raise RuntimeError("o motor não entregou o reel agora; tento na próxima volta")
     if not url:
         # card é proibido: o reel é montado aqui mesmo, com o mesmo texto
         try:
