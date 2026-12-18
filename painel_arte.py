@@ -320,6 +320,51 @@ footer{display:none}
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
 .so-pc{display:inline}
+
+/* --- tela inicial de operação: calma, legível, sem parede de cartões --- */
+body{overflow:auto}
+body::after{display:none}
+main#inicio{overflow:visible;padding:16px 14px 40px}
+.inicio{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.hero{border:1px solid rgba(43,255,158,.22);border-radius:20px;padding:20px;
+  background:linear-gradient(150deg,rgba(43,255,158,.10),rgba(34,211,238,.05) 55%,rgba(6,13,20,.9))}
+.hero-topo{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.hero-num{font:800 56px/1 ui-sans-serif;letter-spacing:-.04em;color:var(--text)}
+.hero-num small{font-size:22px;color:var(--muted);font-weight:600}
+.hero-rotulo{font:700 11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+.hero-texto{color:var(--muted);font-size:14px;max-width:520px;margin:6px 0 0}
+.hero-texto b{color:var(--text)}
+.hero-barra{height:10px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:16px 0 4px}
+.hero-barra i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+.hero-barra i.baixo{background:linear-gradient(90deg,var(--warn),var(--danger))}
+.hero-grade{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));margin-top:16px}
+.vaga{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:rgba(3,7,10,.55)}
+.vaga .hora{font:800 18px/1 ui-sans-serif}
+.vaga .serie{font:700 10px/1.3 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent-2);margin-top:4px}
+.vaga .estado{font-size:11px;color:var(--muted);margin-top:6px;display:block}
+.vaga.pronta{border-color:rgba(43,255,158,.45)}
+.vaga.pronta .estado{color:var(--accent)}
+.vaga.vazia{border-style:dashed;border-color:rgba(255,204,102,.5)}
+.vaga.vazia .estado{color:var(--warn)}
+.alertas{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.alerta{padding:10px 12px;border-radius:12px;font-size:13px;border:1px solid rgba(255,204,102,.45);
+  color:var(--warn);background:rgba(255,204,102,.07)}
+.alerta.erro{border-color:rgba(255,77,109,.55);color:#ff8fa3;background:rgba(255,77,109,.08)}
+.caixas{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.caixa{border:1px solid var(--line);border-radius:14px;padding:11px 12px;background:rgba(8,17,26,.8)}
+.caixa b{display:block;font-size:13px}
+.caixa small{color:var(--muted);font-size:11.5px}
+.caixa .conta{font:700 12px/1.4 var(--mono);color:var(--accent);margin-top:6px;display:block}
+.atalhos{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.atalho{display:flex;flex-direction:column;gap:3px;padding:14px;border-radius:16px;color:var(--text);
+  border:1px solid var(--line);background:linear-gradient(160deg,rgba(11,23,32,.92),rgba(6,13,20,.92))}
+.atalho:hover{border-color:rgba(43,255,158,.5)}
+.atalho .ico{color:var(--tom,var(--accent))}
+.atalho .ico svg{width:20px;height:20px}
+.atalho b{font-size:14px}
+.atalho small{color:var(--muted);font-size:11.5px}
+.secao-titulo{font:700 11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:6px 2px 0}
+@media (max-width:700px){.hero{padding:16px}.hero-num{font-size:44px}}
 </style>
 </head>
 <body>
@@ -1519,10 +1564,51 @@ document.addEventListener('keydown', function (ev) {
   if (ev.key === 'Escape' && location.hash) location.hash = '';
 });
 window.addEventListener('hashchange', desenhar);
-setInterval(function () { pintarCara(); selos(); }, 60000);
+setInterval(function () { pintarCara(); selos(); pintarOperacao(); }, 60000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
+
+async function pintarOperacao() {
+  const alvo = document.getElementById('operacao');
+  if (!alvo) return;
+  try {
+    const o = await dados('operacao');
+    const p = o.plano || {};
+    const pct = Math.min(100, Math.round(100 * (p.prontos || 0) / (p.teto || 25)));
+    const estado = o.pausado
+      ? 'O robô está <b>pausado</b>. Nada publica até religar.'
+      : p.precisa_trabalhar
+        ? 'Estoque baixo: a próxima vaga vazia é <b>' + esc(p.hora) + ' · ' + esc(p.serie) + '</b>. É ela que a esteira produz agora, olhando primeiro a sua caixa.'
+        : 'Grade coberta. O cron só conta os vídeos e publica o que venceu — sem produzir à toa.';
+    const vagas = (o.proximas || []).map(function (v) {
+      return '<div class="vaga ' + (v.pronto ? 'pronta' : 'vazia') + '">' +
+        '<span class="hora">' + esc(v.hora) + '</span>' +
+        '<span class="serie">' + esc(v.serie) + '</span>' +
+        '<span class="estado">' + (v.pronto ? '● pronto' : '○ vaga vazia') + '</span></div>';
+    }).join('');
+    const alertas = (o.alertas || []).map(function (a) {
+      return '<div class="alerta ' + esc(a.nivel) + '">' + esc(a.texto) + '</div>';
+    }).join('');
+    const caixas = (o.caixas || []).map(function (c) {
+      return '<div class="caixa"><b>' + esc(c.serie) + (c.hora ? ' · ' + esc(c.hora) : '') + '</b>' +
+        '<small>caixa-do-dono/' + esc(c.serie) + '/</small>' +
+        '<span class="conta">' + c.videos + ' vídeo(s) · ' + c.fotos + ' foto(s) de capa</span></div>';
+    }).join('');
+    alvo.innerHTML =
+      '<div class="hero-topo"><div><span class="hero-rotulo">publicações prontas</span>' +
+      '<div class="hero-num">' + (p.prontos || 0) + '<small>/' + (p.teto || 25) + '</small></div></div>' +
+      '<p class="hero-texto">' + estado + '</p></div>' +
+      '<div class="hero-barra"><i class="' + (p.baixo ? 'baixo' : '') + '" style="width:' + pct + '%"></i></div>' +
+      (alertas ? '<div class="alertas">' + alertas + '</div>' : '') +
+      '<p class="secao-titulo">próximas vagas da grade</p><div class="hero-grade">' + vagas + '</div>' +
+      '<p class="secao-titulo">sua caixa, pasta por série</p><div class="caixas">' + caixas + '</div>';
+  } catch (e) {
+    alvo.innerHTML = '<p class="aviso">Não consegui ler a operação agora. Toca em ⟳ ou abre Posts.</p>';
+  }
+}
+
 selos();
 pintarCara();
+pintarOperacao();
 desenhar();
 </script>
 __FUNDO__

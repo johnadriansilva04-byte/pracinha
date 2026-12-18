@@ -2772,6 +2772,8 @@ async def painel_dados(request: Request) -> dict:
     if not _autorizado(request):
         raise HTTPException(status_code=403, detail="chave invalida")
     tipo = request.query_params.get("tipo") or "resumo"
+    if tipo == "operacao":
+        return await asyncio.to_thread(painel.operacao)
     if tipo == "conversas":
         return {"conversas": await painel.conversas()}
     if tipo == "conversa":
