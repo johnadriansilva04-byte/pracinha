@@ -46,3 +46,15 @@ def test_operacao_conta_fila_vagas_e_caixas(monkeypatch):
     cinema = next(c for c in dados["caixas"] if c["serie"] == "cinema")
     assert cinema["videos"] == 1 and cinema["fotos"] == 2
     assert any(a["nivel"] == "erro" for a in dados["alertas"])
+
+
+def test_personagem_oficial_e_cards_do_celular():
+    from pathlib import Path
+
+    html = painel.pagina()
+    assert 'id="pracinha-3d"' in html
+    assert html.count('class="card-info"') == 2
+    marca = Path(__file__).parent.parent / "marca"
+    assert (marca / "pracinha.svg").exists()
+    assert (marca / "pracinha-3d.html").exists()
+    assert (marca / "MANIFESTO.sha256").exists()

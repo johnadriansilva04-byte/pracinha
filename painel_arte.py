@@ -365,6 +365,30 @@ main#inicio{overflow:visible;padding:16px 14px 40px}
 .atalho small{color:var(--muted);font-size:11.5px}
 .secao-titulo{font:700 11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:6px 2px 0}
 @media (max-width:700px){.hero{padding:16px}.hero-num{font-size:44px}}
+
+/* --- cyberpunk clandestino + celular enxuto --- */
+body::after{display:block;opacity:.16}
+.hero{position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(43,255,158,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(43,255,158,.06) 1px,transparent 1px);
+  background-size:34px 34px;mask-image:radial-gradient(circle at 85% 20%,#000,transparent 75%)}
+.hero-layout{display:flex;gap:18px;align-items:center;position:relative}
+.hero-info{flex:1;min-width:0}
+#pracinha-3d{width:190px;height:190px;flex:0 0 auto;filter:drop-shadow(0 0 22px rgba(43,255,158,.35))}
+.card-info{border:1px solid var(--line);border-radius:16px;background:rgba(3,7,10,.5);margin-top:12px;overflow:hidden}
+.card-info summary{cursor:pointer;list-style:none;padding:13px 14px;font:700 11px/1 var(--mono);
+  letter-spacing:.16em;text-transform:uppercase;color:var(--accent-2);display:flex;justify-content:space-between}
+.card-info summary::-webkit-details-marker{display:none}
+.card-info summary::after{content:"+";color:var(--accent);font-size:15px}
+.card-info[open] summary::after{content:"−"}
+.card-info .conteudo{padding:0 14px 14px}
+@media (max-width:700px){
+  #pracinha-3d{width:118px;height:118px}
+  .hero-layout{gap:10px}
+  .atalhos{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .atalho{padding:11px}.atalho small{display:none}
+  .chips{display:none}
+}
 </style>
 </head>
 <body>
@@ -1567,6 +1591,81 @@ window.addEventListener('hashchange', desenhar);
 setInterval(function () { pintarCara(); selos(); pintarOperacao(); }, 60000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
 
+function desenharPracinha3D(canvas, cor) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height, cx = W / 2, cy = H / 2 + 8;
+  const escala = Math.min(W, H) / 3.1;
+  // cabeça-monitor como caixa 3D: vértices fixos = proporções oficiais
+  const v = [[-1,-.82,-.55],[1,-.82,-.55],[1,.82,-.55],[-1,.82,-.55],
+             [-1,-.82,.55],[1,-.82,.55],[1,.82,.55],[-1,.82,.55]];
+  const faces = [
+    {p:[4,5,6,7], c:'#071711'}, {p:[1,0,3,2], c:'#040b0e'},
+    {p:[0,4,7,3], c:'#0a2019'}, {p:[5,1,2,6], c:'#0d2a20'},
+    {p:[7,6,2,3], c:'#123528'}, {p:[0,1,5,4], c:'#050d10'}
+  ];
+  function projetar(p, ay, ax) {
+    let [x,y,z] = p;
+    let c = Math.cos(ay), s = Math.sin(ay);
+    [x,z] = [x*c - z*s, x*s + z*c];
+    c = Math.cos(ax); s = Math.sin(ax);
+    [y,z] = [y*c - z*s, y*s + z*c];
+    const f = 3.4 / (3.4 + z);
+    return [cx + x*escala*f, cy + y*escala*f, z, f];
+  }
+  function linha(a,b,corL,largura){ctx.strokeStyle=corL;ctx.lineWidth=largura;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
+  function quadro(t) {
+    const ay = Math.sin(t/1600) * .42, ax = Math.sin(t/2300) * .13 - .05;
+    const pts = v.map(p => projetar(p, ay, ax));
+    ctx.clearRect(0,0,W,H);
+    // halo clandestino
+    const g = ctx.createRadialGradient(cx,cy,10,cx,cy,escala*1.7);
+    g.addColorStop(0,'rgba(43,255,158,.20)'); g.addColorStop(1,'rgba(43,255,158,0)');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    // antena
+    const base = projetar([0,-.82,0], ay, ax), topo = projetar([0,-1.45,0], ay, ax);
+    linha(base, topo, '#22d3ee', 3);
+    ctx.fillStyle = '#ff2d95'; ctx.shadowColor = '#ff2d95'; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.arc(topo[0], topo[1], 6, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    // faces ordenadas por profundidade
+    faces.map(f => ({f, z: f.p.reduce((s,i)=>s+pts[i][2],0)/4}))
+      .sort((a,b)=>b.z-a.z).forEach(({f}) => {
+        ctx.beginPath();
+        f.p.forEach((i,k)=> k ? ctx.lineTo(pts[i][0],pts[i][1]) : ctx.moveTo(pts[i][0],pts[i][1]));
+        ctx.closePath(); ctx.fillStyle = f.c; ctx.fill();
+        ctx.strokeStyle = cor; ctx.lineWidth = 2; ctx.stroke();
+      });
+    // capacete: aba sobre a frente
+    const aba = [[-1.14,-.82,.62],[1.14,-.82,.62],[1.14,-.62,.62],[-1.14,-.62,.62]]
+      .map(p=>projetar(p,ay,ax));
+    ctx.beginPath(); aba.forEach((p,k)=> k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath();
+    ctx.fillStyle = '#0b1d18'; ctx.fill(); ctx.strokeStyle = '#22d3ee'; ctx.stroke();
+    // olhos em onda + boca, colados no visor (z da frente)
+    const piscar = (t % 4200) > 4050 ? .12 : 1;
+    ctx.strokeStyle = cor; ctx.lineCap = 'round'; ctx.shadowColor = cor; ctx.shadowBlur = 12;
+    [-.42,.42].forEach(ex => {
+      ctx.lineWidth = 5; ctx.beginPath();
+      for (let i=0;i<=20;i++){
+        const x = ex - .26 + .52*i/20;
+        const y = -.08 + Math.sin(i/20*Math.PI*2 + t/280) * .09 * piscar;
+        const p = projetar([x,y,.58], ay, ax);
+        i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1]);
+      }
+      ctx.stroke();
+    });
+    ctx.strokeStyle = '#22d3ee'; ctx.shadowColor = '#22d3ee'; ctx.lineWidth = 4; ctx.beginPath();
+    for (let i=0;i<=28;i++){
+      const x = -.38 + .76*i/28;
+      const y = .42 + Math.sin(i/28*Math.PI*4 + t/190) * .055;
+      const p = projetar([x,y,.58], ay, ax);
+      i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1]);
+    }
+    ctx.stroke(); ctx.shadowBlur = 0;
+    requestAnimationFrame(quadro);
+  }
+  requestAnimationFrame(quadro);
+}
+
 async function pintarOperacao() {
   const alvo = document.getElementById('operacao');
   if (!alvo) return;
@@ -1594,13 +1693,19 @@ async function pintarOperacao() {
         '<span class="conta">' + c.videos + ' vídeo(s) · ' + c.fotos + ' foto(s) de capa</span></div>';
     }).join('');
     alvo.innerHTML =
-      '<div class="hero-topo"><div><span class="hero-rotulo">publicações prontas</span>' +
-      '<div class="hero-num">' + (p.prontos || 0) + '<small>/' + (p.teto || 25) + '</small></div></div>' +
-      '<p class="hero-texto">' + estado + '</p></div>' +
+      '<div class="hero-layout"><div class="hero-info">' +
+      '<span class="hero-rotulo">publicações prontas</span>' +
+      '<div class="hero-num">' + (p.prontos || 0) + '<small>/' + (p.teto || 25) + '</small></div>' +
+      '<p class="hero-texto">' + estado + '</p>' +
       '<div class="hero-barra"><i class="' + (p.baixo ? 'baixo' : '') + '" style="width:' + pct + '%"></i></div>' +
       (alertas ? '<div class="alertas">' + alertas + '</div>' : '') +
-      '<p class="secao-titulo">próximas vagas da grade</p><div class="hero-grade">' + vagas + '</div>' +
-      '<p class="secao-titulo">sua caixa, pasta por série</p><div class="caixas">' + caixas + '</div>';
+      '</div><canvas id="pracinha-3d" width="380" height="380" aria-label="Pracinha"></canvas></div>' +
+      '<details class="card-info"><summary>próximas vagas da grade</summary><div class="conteudo"><div class="hero-grade">' + vagas + '</div></div></details>' +
+      '<details class="card-info"><summary>sua caixa, pasta por série</summary><div class="conteudo"><div class="caixas">' + caixas + '</div></div></details>';
+    desenharPracinha3D(document.getElementById('pracinha-3d'), o.pausado ? '#ffcc66' : '#2bff9e');
+    if (window.matchMedia('(min-width: 701px)').matches) {
+      alvo.querySelectorAll('.card-info').forEach(function (c) { c.open = true; });
+    }
   } catch (e) {
     alvo.innerHTML = '<p class="aviso">Não consegui ler a operação agora. Toca em ⟳ ou abre Posts.</p>';
   }
