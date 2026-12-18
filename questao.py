@@ -621,14 +621,25 @@ def montar_aqui(texto: dict, serie: str = "", estilo: int = 0, edicao: int = 1, 
 
 _UM_POR_VEZ = asyncio.Lock()
 
+# O que a forja está fazendo agora: o painel lê isto para dizer onde travou.
+ESTADO: dict = {"etapa": "parada", "serie": "", "desde": 0.0, "erro": ""}
+
 
 async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "") -> dict:
     """Monta um card da série sem agendar: devolve imagem (ou vídeo), pergunta e legenda.
 
     Um episódio por vez: dois ffmpeg ao mesmo tempo estouram a memória da instância.
     """
+    ESTADO.update(etapa="esperando a vez", serie=serie, desde=time.time(), erro="")
     async with _UM_POR_VEZ:
-        return await _gerar(com_video=com_video, serie=serie, hora=hora)
+        ESTADO.update(etapa="roteiro", desde=time.time())
+        try:
+            pronto = await _gerar(com_video=com_video, serie=serie, hora=hora)
+        except Exception as exc:
+            ESTADO.update(etapa="erro", erro=f"{type(exc).__name__}: {exc}")
+            raise
+        ESTADO.update(etapa="pronto", desde=time.time())
+        return pronto
 
 
 async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = "") -> dict:
@@ -641,6 +652,7 @@ async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = ""
     kicker = series.dados(serie)["kicker"]
     url = ""
     if com_video:
+        ESTADO["etapa"] = "video"
         try:
             url = await _video_no_motor(texto, estilo, edicao, kicker, series.bordao(serie), serie)
         except Exception as exc:

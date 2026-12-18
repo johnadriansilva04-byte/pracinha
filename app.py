@@ -2257,6 +2257,20 @@ async def painel_atrasado(request: Request, serie: str = "maquinas", hora: str =
     return {"ok": True, "serie": serie, "hora": slot, "quando": carimbo}
 
 
+@app.get("/painel/forja")
+async def painel_forja(request: Request) -> dict:
+    """Em que etapa a forja está (e onde doeu). Serve para diagnosticar sem log."""
+    if not _autorizado(request):
+        raise HTTPException(status_code=403, detail="chave invalida")
+    import time
+
+    import questao
+
+    estado = dict(questao.ESTADO)
+    estado["ha_segundos"] = round(time.time() - float(estado.get("desde") or 0), 1)
+    return {"ok": True, **estado}
+
+
 @app.get("/painel/comentarios")
 async def painel_comentarios(request: Request) -> dict:
     """O caderno de comentários: o que o público disse, separado por tipo."""
