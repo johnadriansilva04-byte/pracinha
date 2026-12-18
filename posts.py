@@ -412,8 +412,10 @@ def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> 
             # o rodapé muda de série para série; o corpo do texto é que não pode repetir
             if not _sem_espaco(item.get("legenda") or "").startswith(corpo):
                 continue
-            quando = _instante(item.get("quando") or item.get("publicado_em") or "", _agora().tzinfo)
-            if quando and quando >= recente:
+            instante_repetido = _instante(
+                item.get("quando") or item.get("publicado_em") or "", _agora().tzinfo
+            )
+            if instante_repetido and instante_repetido >= recente:
                 repetido = [item]
                 break
     if repetido:
