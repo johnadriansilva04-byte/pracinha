@@ -99,8 +99,28 @@ def peca(edicao: int = 0) -> dict:
     return PECAS[int(edicao or 0) % len(PECAS)]
 
 
+def peca_do_codigo() -> dict:
+    """Um comercial, um foco só: a fila do código. Depois de maio, some sozinho."""
+    return {
+        "titulo": "Um bot seu, de graça, com um prompt",
+        "linhas": (
+            "Já imaginou um bot totalmente seu, que você mesmo sobe e aprende a manipular "
+            "com um prompt simples, usando um agente de IA?",
+            "Aqui está todo o material: você mostra para o agente, ele instala na sua "
+            "máquina, e você tem um bot que responde, comenta e publica — sem mensalidade.",
+            "O pacote inteiro libera em 04/05. Chama na DM e entra na fila para receber primeiro.",
+        ),
+        "chave": "OFFER_CODIGO",
+        "padrao": ("Código-fonte do Pracinha", ""),
+    }
+
+
 def peca_do_dia(edicao: int = 0) -> dict:
-    """No mês do presente, o intervalo vende o presente; fora dele, rodízio normal."""
+    """Até 4 de maio o intervalo foca na fila do código; depois volta ao rodízio."""
+    import lancamento
+
+    if not lancamento.liberado():
+        return peca_do_codigo()
     if campanha.ativa():
         return campanha.do_dia()
     return peca(edicao)
