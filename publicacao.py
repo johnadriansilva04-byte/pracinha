@@ -102,12 +102,10 @@ async def publicar_post(item: dict, http, conta: str, token: str) -> str:
         audio = audios.config_do_post(item.get("serie") or "")
         if audio:
             completo["audio_config"] = json.dumps(audio)
-        try:
-            completo["cover_url"] = item.get("capa") or capas.url(
-                item.get("serie") or "", capas.variante_do_post(item)
-            )
-        except Exception as exc:
-            print(f"[capas] este post sai sem capa: {exc}", flush=True)
+        # capa só foto/quadro legítimo do motor ou da caixa; sem ela, omite
+        # o cover e a rede pega quadro do próprio vídeo. Arte gerada, nunca.
+        if capas.legitima(item.get("capa")):
+            completo["cover_url"] = item["capa"]
         # a Meta recusa o container inteiro quando capa ou áudio não servem;
         # o reels simples entra no lugar, e o arquivo não fica parado na fila
         variantes = [completo, simples] if completo != simples else [simples]
