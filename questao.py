@@ -211,36 +211,42 @@ def _limite(exc: Exception) -> bool:
     return "429" in texto or "ratelimit" in texto or "rate limit" in texto
 
 
+_ATE_RESERVA = 0.0
+
+
+async def _chamar(modelo, nome: str, conversa: list[dict]) -> dict:
+    resposta = await modelo.chat.completions.create(
+        model=nome, temperature=0.7, max_tokens=1100, messages=conversa
+    )
+    return _ler_json(resposta.choices[0].message.content or "")
+
+
 async def _pedir(modelo, nome: str, conversa: list[dict]) -> dict:
-    global _ESPERA_ATE
+    global _ESPERA_ATE, _ATE_RESERVA
+
+    outro = brain.reserva()
+    if outro and time.time() < _ATE_RESERVA:
+        return await _chamar(outro[0], outro[1], conversa)
 
     espera = 15
     for tentativa in range(3):
         try:
-            resposta = await modelo.chat.completions.create(
-                model=nome, temperature=0.7, max_tokens=1100, messages=conversa
-            )
+            return await _chamar(modelo, nome, conversa)
         except Exception as exc:
             if not _limite(exc):
                 raise
             if tentativa == 2:
-                _ESPERA_ATE = time.time() + 600
-                outro = brain.reserva()
                 if outro:
-                    print("[roteiro] cota estourada: tento o provedor de reserva", flush=True)
-                    reserva_modelo, reserva_nome = outro
-                    resposta = await reserva_modelo.chat.completions.create(
-                        model=reserva_nome, temperature=0.7, max_tokens=1100, messages=conversa
-                    )
-                    return _ler_json(resposta.choices[0].message.content or "")
+                    print("[roteiro] cota estourada: entro com a conta de reserva", flush=True)
+                    _ATE_RESERVA = time.time() + 600
+                    return await _chamar(outro[0], outro[1], conversa)
+                _ESPERA_ATE = time.time() + 600
                 raise RuntimeError(
                     "cota do modelo estourada (429): volto em dez minutos"
                 ) from exc
             print(f"[roteiro] limite do modelo: espero {espera}s e tento de novo", flush=True)
             await asyncio.sleep(espera)
             espera *= 2
-            continue
-        return _ler_json(resposta.choices[0].message.content or "")
     raise RuntimeError("o modelo não devolveu pergunta")
 
 

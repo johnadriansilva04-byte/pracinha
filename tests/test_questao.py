@@ -1,4 +1,5 @@
 import asyncio
+import time
 import io
 
 import httpx
@@ -466,3 +467,31 @@ def test_revisao_desligada_nao_chama_o_modelo(monkeypatch):
     dados = asyncio.run(questao._revisar(None, "m", [], dict(original)))
     assert dados == original
     assert chamadas == []
+
+
+def test_cota_estourada_cai_para_a_conta_de_reserva(monkeypatch):
+    class Conta:
+        def __init__(self, conteudo=None, erro=None):
+            self.conteudo = conteudo
+            self.erro = erro
+            self.chat = self
+            self.completions = self
+
+        async def create(self, **kwargs):
+            if self.erro:
+                raise self.erro
+            escolha = type("Escolha", (), {"message": type("Msg", (), {"content": self.conteudo})})
+            return type("Resposta", (), {"choices": [escolha]})
+
+    monkeypatch.setattr(questao, "_ESPERA_ATE", 0.0)
+    monkeypatch.setattr(questao, "_ATE_RESERVA", 0.0)
+    dormir = asyncio.sleep
+    monkeypatch.setattr(questao.asyncio, "sleep", lambda *_: dormir(0))
+    reserva = Conta(conteudo='{"pergunta": "da reserva?"}')
+    monkeypatch.setattr(questao.brain, "reserva", lambda: (reserva, "modelo-de-reserva"))
+    principal = Conta(erro=Exception("RateLimitError: Error code: 429"))
+
+    dados = asyncio.run(questao._pedir(principal, "modelo-principal", [{"role": "user", "content": "oi"}]))
+
+    assert dados == {"pergunta": "da reserva?"}
+    assert questao._ATE_RESERVA > time.time()

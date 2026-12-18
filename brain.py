@@ -63,7 +63,15 @@ def _client() -> tuple[AsyncOpenAI, str] | None:
 
 
 def reserva() -> tuple[AsyncOpenAI, str] | None:
-    """Segundo provedor: entra quando o principal bate no limite de cota."""
+    """Segunda conta do Workers AI (ou outro provedor) para quando a principal estoura."""
+    token = (os.environ.get("CF_API_TOKEN_RESERVA") or "").strip()
+    conta = (os.environ.get("CF_ACCOUNT_ID_RESERVA") or "").strip()
+    if token and conta:
+        return (
+            AsyncOpenAI(base_url=CF_BASE.format(conta), api_key=token),
+            os.environ.get("LLM_MODEL_RESERVA") or os.environ.get("LLM_MODEL") or CF_DEFAULT_MODEL,
+        )
+
     key = os.environ.get("MODEL_API_KEY") or os.environ.get("OPENAI_API_KEY")
     if not key:
         return None
