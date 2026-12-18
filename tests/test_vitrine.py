@@ -35,15 +35,6 @@ def test_roteiro_de_15s_entrega_a_palavra_do_mesmo_jeito(monkeypatch):
     assert "Pracinha" in texto
 
 
-def test_capa_e_png_de_retrato():
-    dados = vitrine.capa("BLUSA")
-    assert dados.startswith(b"\x89PNG")
-    from PIL import Image
-    import io
-
-    assert Image.open(io.BytesIO(dados)).size == (720, 1280)
-
-
 def test_legenda_nao_carrega_link_e_nao_cita_preco(monkeypatch):
     monkeypatch.setenv("VITRINE_LINK", "https://s.shopee.com.br/exemplo")
     texto = vitrine.legenda("blusa")

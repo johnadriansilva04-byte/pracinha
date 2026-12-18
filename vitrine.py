@@ -271,37 +271,6 @@ def botoes(nome: str = "") -> list[tuple[str, str]]:
     return [("Ver a vitrine", item["link"])] if item["link"] else []
 
 
-def capa(titulo: str = "", categoria: str = "") -> bytes:
-    """A capa do corte: fundo escuro, a palavra da vitrine em destaque."""
-    imagem = Image.new("RGB", (LARGURA, ALTURA), FUNDO)
-    desenho = ImageDraw.Draw(imagem)
-
-    meio = ALTURA / 2
-    for linha in range(ALTURA):
-        longe = abs(linha - meio) / meio
-        tom = int(12 + 18 * (1 - longe) ** 2)
-        desenho.line([(0, linha), (LARGURA, linha)], fill=(tom, tom + 2, tom + 5))
-    desenho.rectangle([28, 28, LARGURA - 28, ALTURA - 28], outline=DESTAQUE, width=2)
-
-    alto = titulo or "SALVE!"
-    fonte = questao._fonte_do_titulo(desenho, alto, LARGURA - 140, 96)
-    largura = desenho.textlength(alto, font=fonte)
-    desenho.text(((LARGURA - largura) / 2, meio - fonte.size * 1.2), alto, font=fonte, fill=TITULO)
-
-    quem = "eu sou o Pracinha"
-    fonte_quem = questao._fonte("DejaVuSans.ttf", 44)
-    largura = desenho.textlength(quem, font=fonte_quem)
-    desenho.text(((LARGURA - largura) / 2, meio - 24), quem, font=fonte_quem, fill=TITULO)
-    convite = f"{categoria.upper()} · comenta {palavra(categoria)}" if categoria else f"comenta {palavra(categoria)}"
-    fonte_convite = questao._fonte("DejaVuSans.ttf", 38)
-    largura = desenho.textlength(convite, font=fonte_convite)
-    desenho.text(((LARGURA - largura) / 2, meio + 40), convite, font=fonte_convite, fill=DESTAQUE)
-
-    saida = io.BytesIO()
-    imagem.save(saida, format="PNG", optimize=True)
-    return saida.getvalue()
-
-
 def plano(duracao: float, tamanhos: tuple[int, ...] = (30, 15)) -> list[dict]:
     """Reparte o vídeo em cortes que não se repetem, alternando 30 s e 15 s."""
     plano, inicio, volta = [], 0.0, 0

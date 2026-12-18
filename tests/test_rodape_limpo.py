@@ -5,7 +5,6 @@ import io
 import pytest
 from PIL import Image
 
-import capas
 import posts
 import questao
 import series
@@ -32,10 +31,10 @@ def test_nenhuma_legenda_carrega_nome_completo_ou_endereco_de_deploy(limpo):
             assert palavra.lower() not in legenda.lower(), f"{serie}: {palavra}"
 
 
-def test_a_capa_e_o_top_assinam_pracinha():
-    for desenho in (capas._desenhar("eugenia", 0), top._desenhar("eugenia", 0)):
-        assert isinstance(desenho, Image.Image)
-        assert desenho.size == (1080, 1920)
+def test_o_top_assina_pracinha():
+    desenho = top._desenhar("eugenia", 0)
+    assert isinstance(desenho, Image.Image)
+    assert desenho.size == (1080, 1920)
 
 
 def test_o_card_sai_sem_nome_completo():
