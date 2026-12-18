@@ -1941,7 +1941,9 @@ async def _acordar_cortes() -> None:
     if not (endereco and chave):
         return
     try:
-        async with httpx.AsyncClient(timeout=150) as http:
+        # instância free do motor hiberna: acorda primeiro, depois manda trabalhar
+        async with httpx.AsyncClient(timeout=240) as http:
+            await http.get(endereco)
             await http.post(f"{endereco}/trabalhar", json={"chave": chave})
     except Exception as exc:
         print(f"[cortes] o motor não atendeu: {type(exc).__name__} {exc}", flush=True)
