@@ -140,11 +140,27 @@ def legenda(item: dict) -> str:
 
 
 async def do_comercial(hora: str, quando: str | None = None) -> dict | None:
-    """Monta a peça do horário e põe na fila. Uma por slot por dia."""
+    """Monta a peça do horário e põe na fila. Uma por slot por dia de publicação.
+
+    A esteira produz adiantado: a marca é o dia em que a peça vai ao ar,
+    senão só sairia uma peça por dia de produção e a fila nunca encheria.
+    """
     hoje = posts._agora().date().isoformat()
-    if questao._memoria().get(f"comercial:{hora}") == hoje:
+    alvo = quando or f"{hoje}T{hora}:00"
+    dia_do_alvo = alvo[:10]
+    memoria = questao._memoria()
+    if memoria.get(f"comercial:{hora}:{dia_do_alvo}") or (
+        dia_do_alvo == hoje and memoria.get(f"comercial:{hora}") == hoje
+    ):
         return None
-    edicao = len(posts.publicados())
+    if any(
+        item.get("serie") == "comercial" and str(item.get("quando") or "")[:10] == dia_do_alvo
+        for item in posts.fila()
+    ):
+        return None
+    edicao = len(posts.publicados()) + sum(
+        1 for item in posts.fila() if item.get("serie") == "comercial"
+    )
     item = peca_do_dia(edicao)
     if item["chave"] != "VITRINE" and not vendas.pronta(item["chave"]):
         # peça de item que ainda não tem preço nem link não vai ao ar
@@ -165,14 +181,14 @@ async def do_comercial(hora: str, quando: str | None = None) -> dict | None:
             # peça não sai em card: com motor configurado, espera a próxima volta
             raise RuntimeError("o motor não entregou a peça agora; tento na próxima volta")
         url = questao.montar_aqui(texto_do_reel, "comercial", estilo, edicao)
-    alvo = quando or f"{hoje}T{hora}:00"
     texto = legenda(item)
     som = trilha(hora)
     if som:
         texto = f"{texto}\n{som}"
     post = posts.agendar(url, texto, quando=alvo, serie="comercial")
     memoria = questao._memoria()
-    memoria[f"comercial:{hora}"] = hoje
+    memoria[f"comercial:{hora}:{dia_do_alvo}"] = True
+    memoria[f"comercial:{hora}"] = dia_do_alvo
     questao._guardar_memoria(memoria)
     return {"post": post, "imagem": url, "peca": item["titulo"]}
 

@@ -363,7 +363,7 @@ def test_foto_com_roteiro_pronto_usa_o_banco_da_serie(monkeypatch):
 
 
 def test_menu_mostra_a_fila_de_posts(monkeypatch):
-    """O dono quer ver o que vai sair, não a fila de corte."""
+    """O dono quer ver as próximas publicações, não só as de hoje."""
     numero = "5511444444444"
     zap.limpar_passo(numero)
     monkeypatch.setattr(
@@ -378,9 +378,9 @@ def test_menu_mostra_a_fila_de_posts(monkeypatch):
     monkeypatch.setattr(zap.posts, "_agora", lambda: datetime.datetime(2026, 12, 17, 10, 0))
     zap.tratar(numero, "oi", com_botoes=True)
     recado = zap.tratar(numero, "2", com_botoes=True)
-    assert "1 post(s) saem hoje" in recado
-    assert "17/12 às 15:00 — cinema" in recado
-    assert "18/12" not in recado
+    assert "2 publicação(ões) na fila" in recado
+    assert "17/12" in recado and "15:00 — cinema" in recado
+    assert "18/12" in recado and "12:00 — comercial" in recado
 
 
 def test_menu_o_que_sai_hoje_mostra_saida_e_o_que_vem(monkeypatch):

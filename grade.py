@@ -1,17 +1,19 @@
-"""A grade do dia: seis publicações, cada série no seu horário.
+"""A grade do dia: oito publicações, cada série no seu horário.
 
 O relógio é fixo e o público já sabe:
 
     07:00  série de tema (abre o dia)
+    09:00  série de tema
     12:00  intervalo comercial
     15:00  série de tema
     18:00  série de tema
-    00:00  O Estudo de Caso da Eugenia fecha o dia
+    21:00  A Voz das Máquinas
+    00:00  O Estudo de Caso da Eugenia
     02:00  série de tema (madrugada)
 
 São mais séries de tema do que horários: quem ocupa cada vaga é a votação dos
-comentários. O dono do horário não muda enquanto a temporada dura; quando ela
-acaba, a vaga vai para a mais votada da fila.
+comentários. O dono do horário não muda: quando a temporada de dez episódios
+acaba, a mesma série abre temporada nova, com tema novo, no mesmo horário.
 """
 
 import os
@@ -119,8 +121,9 @@ def _votos() -> dict[str, int]:
 def _fila() -> list[str]:
     """Quem entra primeiro numa vaga: quem está no ar, depois a mais votada.
 
-    Temporada encerrada sai da fila: ela só volta quando `rodizio.assumir` abre
-    uma temporada nova, senão a mesma série retomaria a vaga que acabou de deixar.
+    Temporada encerrada não entra numa vaga nova: ela só volta a disputar
+    horário depois que `rodizio.assumir` abre a temporada nova dela. Quem já
+    tem horário não perde a vaga ao fechar a temporada.
     """
     import series
 
@@ -147,7 +150,9 @@ def atribuir() -> dict[str, str]:
     """
     mapa = {hora: nome for hora, nome in _mapa().items() if hora in ROTATIVOS}
     for hora, nome in list(mapa.items()):
-        if _acabou(nome) or nome == _estudo():
+        # temporada acabada não perde o horário: a esteira abre a próxima
+        # temporada da mesma série, com tema novo, na mesma vaga
+        if nome == _estudo():
             mapa.pop(hora)
     ocupadas = set(mapa.values())
     livres = [hora for hora in ROTATIVOS if hora not in mapa]
@@ -173,7 +178,7 @@ def series_do_dia(dia: date | None = None) -> list[str]:
 
 
 def do_dia(dia: date | None = None) -> list[dict]:
-    """As seis publicações, na ordem do relógio, com quem ocupa cada horário."""
+    """As oito publicações, na ordem do arco, com quem ocupa cada horário."""
     import series
 
     mapa = atribuir()

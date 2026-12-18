@@ -39,7 +39,7 @@ MENU = (
     "O que você quer?\n"
     "\n"
     "1 mandar vídeo ou foto\n"
-    "2 a fila de hoje\n"
+    "2 ver a fila de posts\n"
     "3 pausar ou religar o robô\n"
     "4 status do robô\n"
     "\n"
@@ -298,25 +298,36 @@ def alternar_pausa() -> str:
 
 
 def fila_de_posts() -> str:
-    """A fila que o doutor quer ver: a de publicação, não a de corte."""
+    """A fila inteira que o doutor quer ver: as próximas 25 publicações.
+
+    Não é só a de hoje: a esteira mantém uns três dias de grade prontos,
+    cada série no seu horário fixo, e é isso que aparece aqui, por dia.
+    """
     try:
         import posts
 
-        do_dia = getattr(posts, "fila_de_hoje", None) or posts.fila
-        fila = sorted(do_dia(), key=lambda item: str(item.get("quando") or ""))
+        fila = sorted(posts.fila(), key=lambda item: str(item.get("quando") or ""))
     except Exception as exc:
         return f"Não consegui ler a fila: {exc}"
     if not fila:
-        return "Hoje não tem mais post na fila.\n\nEscreve menu para voltar."
-    linhas = [f"{len(fila)} post(s) saem hoje:", ""]
-    for item in fila[:8]:
-        hora = _horario_do_dia(item.get("quando") or "") or "sem hora"
+        return "A fila de posts está vazia.\n\nEscreve menu para voltar."
+    mostrados = fila[:25]
+    linhas = [f"{len(mostrados)} publicação(ões) na fila:", ""]
+    dia_atual = ""
+    for item in mostrados:
+        quando = str(item.get("quando") or "")
+        dia = quando[:10]
+        if dia != dia_atual:
+            dia_atual = dia
+            rotulo = f"{dia[8:10]}/{dia[5:7]}" if len(dia) == 10 else "sem dia"
+            linhas.append(rotulo)
+        hora = quando[11:16] or "sem hora"
         serie = str(item.get("serie") or "livre")
-        ideia = str(item.get("legenda") or "").split("\n")[0][:44]
+        ideia = str(item.get("legenda") or "").split("\n")[0][:40]
         linhas.append(f"· {hora} — {serie}: {ideia}")
-    if len(fila) > 8:
-        linhas.append(f"· e mais {len(fila) - 8} post(s)")
-    primeiro = str((fila[0] or {}).get("imagem") or "")
+    if len(fila) > len(mostrados):
+        linhas.append(f"· e mais {len(fila) - len(mostrados)} post(s) depois dessas")
+    primeiro = str((mostrados[0] or {}).get("imagem") or "")
     if primeiro.lower().split("?")[0].endswith((".mp4", ".mov", ".m4v")):
         linhas += ["", f"Vídeo do próximo: {primeiro}"]
     linhas += ["", "Escreve menu para voltar."]
@@ -928,7 +939,7 @@ def botoes_do_passo(passo: str, dados: dict | None = None) -> list[list[dict]]:
 
         return [
             [{"text": "🎬 mandar vídeo ou foto", "callback_data": "1"},
-             {"text": "📋 a fila de hoje", "callback_data": "2"}],
+             {"text": "📋 ver a fila", "callback_data": "2"}],
             [{"text": "▶ religar" if painel.pausado() else "⏸ pausar", "callback_data": "3"},
              {"text": "📊 status do robô", "callback_data": "4"}],
         ]

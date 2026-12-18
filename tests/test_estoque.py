@@ -1,10 +1,21 @@
 import asyncio
+from collections import Counter
+from datetime import datetime
 
 import pytest
 
 import cofre
 import estoque
+import grade
 import posts
+
+MAPA = {
+    "07:00": "brasil",
+    "09:00": "questao",
+    "15:00": "cinema",
+    "18:00": "guerra",
+    "02:00": "replica",
+}
 
 
 @pytest.fixture
@@ -12,78 +23,140 @@ def ambiente(monkeypatch):
     fila: list[dict] = []
     marca: dict = {}
     monkeypatch.setattr(posts, "fila", lambda: list(fila))
+    monkeypatch.setattr(
+        posts, "_agora", lambda: datetime(2026, 12, 18, 6, 0, tzinfo=posts.FUSO)
+    )
+    monkeypatch.setattr(posts, "proximo", lambda: fila[0] if fila else None)
+    monkeypatch.setattr(grade, "_MAPA", dict(MAPA))
     monkeypatch.setattr(cofre, "ler", lambda *a, **k: dict(marca))
-    monkeypatch.setattr(cofre, "gravar", lambda _c, _o, dados, **k: (marca.clear(), marca.update(dados), True)[-1])
+    monkeypatch.setattr(
+        cofre,
+        "gravar",
+        lambda _c, _o, dados, **k: (marca.clear(), marca.update(dados), True)[-1],
+    )
     return fila, marca
 
 
-def _item(serie="cinema", imagem="https://x.test/a.mp4"):
-    return {"serie": serie, "quando": "2026-12-20T15:00:00-03:00", "imagem": imagem, "status": "fila"}
+def _item(slot, serie=None):
+    return {
+        "serie": serie or slot["serie"],
+        "quando": slot["quando"],
+        "imagem": "https://x.test/a.mp4",
+        "status": "fila",
+    }
 
 
-def test_conta_so_video_como_estoque(ambiente):
-    fila, _ = ambiente
-    fila.extend([_item(), _item(imagem="https://x.test/capa.png"), _item(serie="brasil")])
-
-    assert len(estoque.prontos()) == 2
-    assert len(estoque.prontos("cinema")) == 1
-    assert len(estoque.prontos("maquinas")) == 0
+def _encher(fila, quantos):
+    fila.extend(_item(slot) for slot in estoque.proximos_slots()[:quantos])
 
 
-def test_nivel_do_estoque(ambiente, monkeypatch):
-    fila, _ = ambiente
-    monkeypatch.setattr(estoque, "TETO", 4)
-    fila.extend([_item(), _item(), _item(), _item()])
-
-    assert estoque.nivel("cinema")["estado"] == "cheio"
-    fila.pop()
-    assert estoque.nivel("cinema")["estado"] == "medio"
-    fila[:] = fila[:1]
-    assert estoque.nivel("cinema")["estado"] == "baixo"
-    fila.clear()
-    assert estoque.nivel("cinema")["estado"] == "vazio"
-
-
-def test_temporada_manda_no_teto(ambiente):
-    assert estoque.alvo("cinema") == 10
-    assert estoque.nivel("cinema")["alvo"] == 10
-
-
-def test_esteira_nao_produz_com_estoque_cheio(ambiente, monkeypatch):
+def _produtores(monkeypatch, fila, chamadas, falhar_primeira=False):
+    """Troca os três fabricantes por um que só ocupa a vaga pedida."""
+    import comercial
+    import eugenia
     import questao
 
+    def registrar(serie, hora, quando):
+        chamadas.append((serie, hora, quando))
+        if falhar_primeira and len(chamadas) == 1:
+            raise RuntimeError("o modelo não devolveu episódio")
+        fila.append(_item({"serie": serie, "quando": quando}))
+        return {"serie": serie, "quando": quando}
+
+    async def do_dia(serie="questao", hora=None, quando=None):
+        return registrar(serie, hora, quando)
+
+    async def do_comercial(hora, quando=None):
+        return registrar("comercial", hora, quando)
+
+    def publicar_slot(hora, quando=None):
+        return registrar("eugenia", hora, quando)
+
+    monkeypatch.setattr(questao, "do_dia", do_dia)
+    monkeypatch.setattr(comercial, "do_comercial", do_comercial)
+    monkeypatch.setattr(eugenia, "publicar_slot", publicar_slot)
+
+
+def test_vinte_e_cinco_vagas_divididas_pelos_horarios_fixos(ambiente):
+    slots = estoque.proximos_slots()
+
+    assert len(slots) == 25
+    assert [s["quando"] for s in slots] == sorted(s["quando"] for s in slots)
+    # três dias de grade e a primeira vaga do quarto: cada horário tem 3 ou 4
+    por_hora = Counter(s["hora"] for s in slots)
+    assert set(por_hora) == set(grade.HORARIOS)
+    assert sorted(por_hora.values()) == [3, 3, 3, 3, 3, 3, 3, 4]
+    # a série de um horário é sempre a mesma nas 25 vagas
+    for hora in grade.HORARIOS:
+        assert len({s["serie"] for s in slots if s["hora"] == hora}) == 1
+
+
+def test_conta_so_publicacao_na_vaga_certa(ambiente):
     fila, _ = ambiente
-    monkeypatch.setattr(estoque, "TETO", 1)
-    import series
+    slots = estoque.proximos_slots()
+    fila.append(_item(slots[0]))
+    fila.append(_item(slots[1], serie="social"))  # série errada no horário
+    fila.append(
+        {
+            "serie": slots[2]["serie"],
+            "quando": "2026-12-20T10:00:00-03:00",  # fora da grade
+            "imagem": "https://x.test/a.mp4",
+            "status": "fila",
+        }
+    )
 
-    for nome in series.ORDEM:
-        if series.dados(nome).get("video"):
-            fila.append(_item(serie=nome))
+    assert len(estoque.prontos()) == 1
+    assert len(estoque.prontos(slots[0]["serie"])) == 1
+    # vaga ocupada pela série errada não é vaga vazia: quem endireita é a grade
+    assert estoque.faltantes()[0] == slots[2]
+
+
+def test_nivel_e_alvo_das_vinte_e_cinco(ambiente):
+    fila, _ = ambiente
+    _encher(fila, 25)
+
+    geral = estoque.nivel()
+    assert geral["prontos"] == geral["alvo"] == 25
+    assert geral["estado"] == "cheio"
+    for serie in {s["serie"] for s in estoque.proximos_slots()}:
+        nivel = estoque.nivel(serie)
+        assert nivel["prontos"] == nivel["alvo"] == estoque.alvo(serie)
+        assert nivel["estado"] == "cheio"
+
+
+def test_esteira_descansa_acima_da_reserva_e_repone_em_oito(ambiente, monkeypatch):
+    fila, marca = ambiente
     chamadas = []
-    monkeypatch.setattr(questao, "do_dia", lambda **k: chamadas.append(k))
+    _produtores(monkeypatch, fila, chamadas)
+    _encher(fila, 24)
+    marca["repondo"] = False
 
-    resultado = asyncio.run(estoque.puxar())
-    assert resultado["motivo"] == "temporadas cheias ou encerradas"
+    descansando = asyncio.run(estoque.puxar())
+    assert descansando["produzidos"] == 0
+    assert "reposição só ao cair para 8" in descansando["motivo"]
     assert chamadas == []
+
+    fila[:] = fila[:8]
+    repondo = asyncio.run(estoque.puxar())
+    assert repondo["produzidos"] == 1
+    assert marca["repondo"] is True
+    assert chamadas[0][0] == estoque.proximos_slots()[8]["serie"]
 
 
 def test_esteira_produz_um_por_vez_e_respeita_a_folga(ambiente, monkeypatch):
-    import questao
-
     fila, marca = ambiente
     monkeypatch.setattr(estoque, "FOLGA", 600)
     chamadas = []
-
-    async def falso_do_dia(serie="questao"):
-        chamadas.append(serie)
-        fila.append(_item(serie=serie))
-        return {"serie": serie}
-
-    monkeypatch.setattr(questao, "do_dia", falso_do_dia)
+    _produtores(monkeypatch, fila, chamadas)
 
     primeiro = asyncio.run(estoque.puxar())
     assert primeiro["produzidos"] == 1
     assert len(chamadas) == 1
+    assert chamadas[0] == (
+        estoque.proximos_slots()[0]["serie"],
+        estoque.proximos_slots()[0]["hora"],
+        estoque.proximos_slots()[0]["quando"],
+    )
 
     segundo = asyncio.run(estoque.puxar())
     assert segundo["produzidos"] == 0
@@ -92,43 +165,33 @@ def test_esteira_produz_um_por_vez_e_respeita_a_folga(ambiente, monkeypatch):
     assert marca  # a produção ficou marcada
 
 
-def test_serie_mais_vazia_vai_primeiro(ambiente, monkeypatch):
-    import series
-
+def test_primeira_vaga_vazia_vai_primeiro(ambiente):
     fila, _ = ambiente
-    for nome in series.ORDEM:
-        if series.dados(nome).get("video") and nome != "maquinas":
-            fila.append(_item(serie=nome))
+    _encher(fila, 1)
 
-    assert estoque.proxima_serie() == "maquinas"
+    assert estoque.proxima_serie() == estoque.proximos_slots()[1]["serie"]
 
 
-def test_maquinas_nunca_fecha(ambiente, monkeypatch):
+def test_temporada_acabada_nao_fecha_o_horario(ambiente, monkeypatch):
     import temporada
 
     monkeypatch.setattr(temporada, "acabou", lambda serie: True)
     abertas = []
-    monkeypatch.setattr(temporada, "definir_total", lambda serie, quantos: abertas.append((serie, quantos)))
+    monkeypatch.setattr(
+        temporada, "definir_total", lambda serie, quantos: abertas.append((serie, quantos))
+    )
 
     assert estoque._aberta("maquinas") is True
     assert abertas == [("maquinas", 0)]
-    assert estoque._aberta("cinema") is False
+    # cinema acabou a temporada, mas o horário continua dele: a próxima
+    # temporada abre no mesmo slot, sem deixar a vaga vazia
+    assert estoque._aberta("cinema") is True
 
 
 def test_esteira_segue_quando_uma_serie_falha(ambiente, monkeypatch):
-    import questao
-
     fila, _ = ambiente
     chamadas = []
-
-    async def falso_do_dia(serie="questao"):
-        chamadas.append(serie)
-        if len(chamadas) == 1:
-            raise RuntimeError("o modelo não devolveu pergunta")
-        fila.append(_item(serie=serie))
-        return {"serie": serie}
-
-    monkeypatch.setattr(questao, "do_dia", falso_do_dia)
+    _produtores(monkeypatch, fila, chamadas, falhar_primeira=True)
 
     resultado = asyncio.run(estoque.puxar())
     assert resultado["produzidos"] == 1

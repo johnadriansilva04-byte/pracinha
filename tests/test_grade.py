@@ -1,4 +1,4 @@
-"""A grade do dia: seis publicações, cada série no seu horário, vaga decidida por voto."""
+"""A grade do dia: oito publicações, cada série no seu horário fixo."""
 
 import pytest
 
@@ -9,8 +9,8 @@ import temporada
 import votos
 
 
-def test_seis_publicacoes_por_dia():
-    """Seis posts, cada um na hora fixa da sua série: o horário não muda nunca."""
+def test_oito_publicacoes_por_dia():
+    """Oito posts, cada um na hora fixa da sua série: o horário não muda nunca."""
     itens = grade.do_dia()
     assert len(itens) == grade.POSTS_POR_DIA == len(grade.HORARIOS)
     for item in itens:
@@ -40,15 +40,26 @@ def test_quatro_series_de_tema_sem_repetir():
     assert len(set(de_tema)) == len(de_tema)
 
 
-def test_serie_que_acabou_sai_e_outra_entra(monkeypatch):
+def test_serie_que_acabou_mantem_o_horario(monkeypatch):
+    """Temporada de dez fechou: a mesma série abre a próxima no mesmo horário."""
+    monkeypatch.setattr(
+        grade,
+        "_MAPA",
+        {"07:00": "brasil", "09:00": "questao", "15:00": "cinema",
+         "18:00": "guerra", "02:00": "replica"},
+    )
     monkeypatch.setattr(temporada, "total", lambda nome: 10)
     monkeypatch.setattr(temporada, "acabou", lambda nome: nome == "cinema")
-    escolhidas = grade.series_do_dia()
-    assert "cinema" not in escolhidas
-    assert len(escolhidas) == len(grade.ROTATIVOS)
+    assert grade.atribuir()["15:00"] == "cinema"
+    assert "cinema" in grade.series_do_dia()
 
 
-def test_voto_do_publico_puxa_a_serie_para_a_vaga(monkeypatch):
+def test_voto_do_publico_puxa_a_serie_para_a_vaga_aberta(monkeypatch):
+    monkeypatch.setattr(
+        grade,
+        "_MAPA",
+        {"07:00": "brasil", "09:00": "questao", "18:00": "guerra", "02:00": "replica"},
+    )
     monkeypatch.setattr(temporada, "total", lambda nome: 10 if nome == "cinema" else 0)
     monkeypatch.setattr(temporada, "acabou", lambda nome: nome == "cinema")
     monkeypatch.setattr(

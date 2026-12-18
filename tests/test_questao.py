@@ -335,42 +335,49 @@ def test_orientacao_do_dono_fica_guardada(client):
     assert any("futuro" in o["texto"] for o in guardadas)
 
 
-def test_horario_recebe_a_proxima_serie_quando_a_temporada_acaba(monkeypatch):
+def test_temporada_acabada_abre_outra_no_mesmo_horario(monkeypatch):
     import grade
     import rodizio
     import temporada
 
     registros = []
-    totais = {"cinema": 5, "brasil": 0}
-    monkeypatch.setattr(temporada, "total", lambda serie: totais.get(serie, 0))
+    marcas = []
+    monkeypatch.setattr(
+        grade,
+        "_MAPA",
+        {"07:00": "brasil", "09:00": "questao", "15:00": "cinema",
+         "18:00": "guerra", "02:00": "replica"},
+    )
+    monkeypatch.setattr(temporada, "total", lambda serie: 10)
     monkeypatch.setattr(temporada, "acabou", lambda serie: serie == "cinema")
-    episodios = {"cinema": 6, "brasil": 1}
-    monkeypatch.setattr(temporada, "proximo_episodio", lambda serie: episodios.get(serie, 1))
+    monkeypatch.setattr(temporada, "proximo_episodio", lambda serie: 11)
     monkeypatch.setattr(temporada, "definir_total", lambda serie, quantos: registros.append((serie, quantos)))
+    monkeypatch.setattr(temporada, "marcar_nova_temporada", marcas.append)
 
     assert rodizio.da_vez("03:00") is None  # horário sem série na grade
-    nova = rodizio.proxima("cinema")
-    assert nova and nova != "cinema"
-    assert grade.hora_da_serie(nova) == "15:00"  # a vaga do cinema foi preenchida
-    assert rodizio.assumir("cinema") == nova
-    assert registros == [(nova, 5)]
+    # o horário não muda de dono: cinema abre temporada nova às 15h
+    assert grade.atribuir()["15:00"] == "cinema"
+    assert rodizio.assumir("cinema") == "cinema"
+    assert registros == [("cinema", 20)]
+    assert marcas == ["cinema"]
 
 
-def test_sem_fila_a_serie_volta_com_temporada_nova(monkeypatch):
-    import grade
+def test_serie_volta_com_temporada_nova_de_dez(monkeypatch):
     import rodizio
-    import series
     import temporada
 
     registros = []
-    monkeypatch.setattr(temporada, "total", lambda serie: 5)
+    marcas = []
+    monkeypatch.setattr(temporada, "total", lambda serie: 10)
     monkeypatch.setattr(temporada, "acabou", lambda serie: True)
-    monkeypatch.setattr(temporada, "proximo_episodio", lambda serie: 6)
+    monkeypatch.setattr(temporada, "proximo_episodio", lambda serie: 11)
     monkeypatch.setattr(temporada, "definir_total", lambda serie, quantos: registros.append((serie, quantos)))
+    monkeypatch.setattr(temporada, "marcar_nova_temporada", marcas.append)
 
-    # sem ninguém na fila daquele horário, a própria série volta com temporada nova
+    # fechou os dez: a própria série volta com temporada nova, tema novo
     assert rodizio.assumir("reversa") == "reversa"
-    assert registros == [("reversa", 10)]
+    assert registros == [("reversa", 20)]
+    assert marcas == ["reversa"]
 
 
 def test_pesquisador_procura_o_que_contradiz_a_tese(monkeypatch):

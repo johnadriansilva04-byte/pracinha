@@ -1009,10 +1009,10 @@ async def do_replica(quando: str | None = None) -> dict | None:
     return {"post": post, "imagem": url, "desafio": desafio, "dados": dados}
 
 
-async def do_piloto(serie: str) -> dict | None:
-    """Primeiro post da série: explica o que ela é antes da história começar."""
-    slot = series.dados(serie)["horario"]
-    alvo = quando_da_serie(serie, hora=slot)
+async def do_piloto(serie: str, quando: str | None = None, hora: str | None = None) -> dict | None:
+    """Primeiro post da temporada: explica a série antes da história começar."""
+    slot = hora or series.dados(serie)["horario"]
+    alvo = quando or quando_da_serie(serie, hora=slot)
     if alvo is None:
         return None
     piloto = series.piloto(serie)
@@ -1035,7 +1035,7 @@ async def do_piloto(serie: str) -> dict | None:
         )
         url = _subir(png)
     item = posts.agendar(url, legenda, alvo, serie=serie)
-    _anotar_dia(slot, posts._agora().date().isoformat(), serie)
+    _anotar_dia(slot, str(alvo)[:10], serie)
     return {"serie": serie, "imagem": url, "legenda": legenda, "post": item}
 
 
@@ -1082,12 +1082,18 @@ async def do_dia(
     """Um episódio por slot, por dia: se o slot de hoje já saiu, não repete."""
     hoje = posts._agora().date().isoformat()
     slot = hora or series.dados(serie)["horario"]
+    # temporada é de dez episódios: sem total definido, o décimo fecha a conta
+    # (a Voz das Máquinas é eterna e não fecha temporada)
+    eterna = bool(series.dados(serie).get("eterna"))
+    if not eterna and not temporada.total(serie) and temporada.proximo_episodio(serie) > series.EPISODIOS:
+        temporada.definir_total(serie, series.EPISODIOS)
+    if not eterna and temporada.acabou(serie):
+        # o horário não fica vazio nem muda de dono: a mesma série abre
+        # temporada nova, com tema novo, começando pelo piloto
+        nova = rodizio.assumir(serie)
+        return await do_piloto(nova, quando=quando, hora=slot) if nova else None
     if serie in cinema.OBJETOS:
         return await do_dia_cinema(serie, quando, hora=slot)
-    if temporada.acabou(serie):
-        # o horário não fica vazio: a próxima da fila assume com o piloto dela
-        nova = rodizio.assumir(serie)
-        return await do_piloto(nova) if nova else None
     alvo = quando or quando_da_serie(serie, hora=slot)
     # a marca é o dia de publicação, não o dia em que a esteira rodou: senão o
     # episódio de hoje bloqueia o de amanhã e o estoque nunca enche
@@ -1095,7 +1101,7 @@ async def do_dia(
         return None
     if temporada.guardados(serie):
         # temporada planejada: o dia continua a história do episódio anterior
-        return (await gerar_temporada(serie, 1, com_video=com_video, hora=slot))[0]
+        return (await gerar_temporada(serie, 1, com_video=com_video, hora=slot, quando=alvo))[0]
     return await gerar_e_agendar(alvo, com_video=com_video, serie=serie, hora=slot)
 
 
@@ -1154,7 +1160,7 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
     """Sai o próximo episódio da temporada de arquivo, na ordem (Cinema de Arquivo ou Brasil)."""
     slot = hora or series.dados(serie)["horario"]
     hoje = posts._agora().date().isoformat()
-    alvo = quando_da_serie(serie, hora=slot)
+    alvo = quando or quando_da_serie(serie, hora=slot)
     if alvo is None:
         return None
 
@@ -1162,7 +1168,7 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
     if trocado:
         return trocado
 
-    if _memoria().get(f"ultimo_dia:{serie}:{slot}") == hoje:
+    if _memoria().get(f"ultimo_dia:{serie}:{slot}") == alvo[:10]:
         return None
     if any(item.get("serie") == serie and (item.get("quando") or "")[:10] == alvo[:10] for item in posts.listar()):
         return None
@@ -1183,7 +1189,7 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
         item = posts.agendar(pronto["imagem"], pronto["legenda"], alvo, serie=serie)
         cortes.marcar_publicado(pronto["id"])
         cinema.marcar_episodio(episodio, serie)
-        _anotar_dia(slot, hoje, serie)
+        _anotar_dia(slot, alvo[:10], serie)
         return {"pergunta": pronto.get("rotulo", ""), "imagem": pronto["imagem"], "serie": serie, "post": item}
 
     pedido = cortes.enfileirar(f"{serie}:{filme['id']}", serie, 45, filme["titulo"], episodio=episodio)
@@ -1210,7 +1216,7 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
     )
     item = posts.agendar(url, legenda, alvo, serie=serie)
     cinema.marcar_episodio(episodio, serie)
-    _anotar_dia(slot, hoje, serie)
+    _anotar_dia(slot, alvo[:10], serie)
     return {"pergunta": pergunta, "imagem": item["imagem"], "serie": serie, "post": item, "corte": pedido["id"]}
 
 
@@ -1241,7 +1247,11 @@ def _legenda_do_episodio(ep: dict, serie: str) -> str:
 
 
 async def gerar_temporada(
-    serie: str = "questao", quantos: int = 5, com_video: bool | None = None, hora: str | None = None
+    serie: str = "questao",
+    quantos: int = 5,
+    com_video: bool | None = None,
+    hora: str | None = None,
+    quando: str | None = None,
 ) -> list[dict]:
     slot = hora or series.dados(serie)["horario"]
     """Monta a temporada e deixa um episódio por dia na fila, na ordem da história."""
@@ -1274,12 +1284,14 @@ async def gerar_temporada(
                 serie=serie,
             )
             url = _subir(png)
-        item = posts.agendar(url, texto["legenda"], quando_da_serie(serie, indice, hora=slot), serie=serie)
+        alvo = quando if indice == 0 and quando else quando_da_serie(serie, indice, hora=slot)
+        item = posts.agendar(url, texto["legenda"], alvo, serie=serie)
         temporada.contar_episodio(serie, ep["ep"])
         feitos.append({**texto, "imagem": url, "serie": serie, "ep": ep["ep"], "post": item})
     temporada.guardar_resto(serie, episodios[quantos:])
     temporada.lembrar(serie, feitos)
     dados = _memoria()
-    dados[f"ultimo_dia:{serie}:{slot}"] = posts._agora().date().isoformat()
+    ultimo = feitos[-1]["post"].get("quando") if feitos else ""
+    dados[f"ultimo_dia:{serie}:{slot}"] = str(ultimo or posts._agora())[:10]
     _guardar_memoria(dados)
     return feitos
