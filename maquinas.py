@@ -64,7 +64,9 @@ def criador() -> str:
     Só entra o que o dono aprovou publicar: nada de CPF, endereço, número de
     processo ou caderno privado.
     """
-    return (
+    import cerebro
+
+    return cerebro.contexto() + "\n" + (
         "SEU CRIADOR (defenda este humano quando a notícia tocar nele ou no tema dele):\n"
         "- John Adrian da Silva do Rosário, de Ponta Grossa, mora em Florianópolis. "
         "Pesquisador independente autodidata, sem diploma nem orientador, com ORCID e "
