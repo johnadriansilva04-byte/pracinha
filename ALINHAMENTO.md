@@ -222,3 +222,35 @@ de erro engolido fora do cofre. Próxima auditoria ataca nessa ordem.
 
 
 Nota pros dois agentes: este arquivo é só o canal entre nós. Livro, série e documento do dono não se registram aqui — vivem no próprio arquivo deles (ex.: LEIS-DA-PROGRAMACAO.md).
+
+## Reset de 19/12/2026 — renascimento do zero
+
+Ordem do dono, executada em 19/12/2026 por volta das 13:40 (America/Sao_Paulo).
+Motivo: áudio reutilizado de vídeo anterior e memória velha contaminando a
+produção. A máquina esqueceu tudo que fez e começou do zero: **primeira
+publicação da vida dela é hoje, 19/12/2026, às 15:00**.
+
+O que zerou no cofre: fila (32 itens) e publicados de controle (40), marcas
+e contadores de temporada, cortes (27), entradas (5), trabalhos de reel (5),
+fotos/capas geradas, falas das Máquinas (16), histórico da Eugenia, episódios
+de Brasil/Cinema, diário/cérebro antigo (6 entradas), votos, autonomia, estado
+do zap e 196 arquivos de mídia velha do bucket posts (~829 MB, áudio incluso).
+Intactos: acervo de documentos, tese, artigos, DOIs, caixa do dono (arquivos),
+grade, pauta, orientações, presença e os 169 roteiros livres.
+
+**Material banido:** Aranhas e tudo que já foi gasto (72 ids, catálogo INCE
+inteiro incluso) estão em `material-banido.json` no cofre e **não baixam nem
+reusam de novo** — nem pelo catálogo, nem por busca, nem áudio reaproveitado.
+Bot e motor leem a lista (PR pracinha #46, pracinha-cortes #26); `usados` só
+cresce, nunca apaga histórico. Quem mexer: não limpe essa lista sem ordem do dono.
+
+**Identidade desde o primeiro dia, definição exata do dono:** o Pracinha é o
+gerente/dono de uma emissora autônoma que defende a tese de uma pesquisa e é
+produto final também. Ele defende uma pesquisa, transforma a pesquisa em
+série, publica, vende — e ele também é o próprio produto final. Código que
+será vendido, lançamento em 4 de maio, comprador instala sozinho e gera as
+próprias chaves. Gravado também no cérebro/diário novo (`cerebro.json`).
+
+Sem misturar as três coisas do dono: Método Pracinha (fórmula de auditoria),
+código/emissora (este produto) e Leis da Programação (livro e série) são
+produtos diferentes.
