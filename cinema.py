@@ -135,6 +135,16 @@ def _gravar(dados: dict, serie: str = "cinema") -> None:
     cofre.gravar(COFRE, OBJETOS.get(serie, OBJETO), dados)
 
 
+def _banidos() -> set[str]:
+    """Material banido pelo dono (reset 2026-12-19): filme já gasto não
+    baixa nem reusa de novo, catálogo INCE incluso (Aranhas e companhia)."""
+    try:
+        dados = cofre.ler(COFRE, "material-banido.json", dict)
+        return {str(i) for i in dados.get("ids") or []}
+    except Exception:
+        return set()
+
+
 
 
 def filme_com_angulo(filme: dict, serie: str = "cinema") -> dict:
@@ -236,7 +246,11 @@ def proximo_episodio(serie: str = "cinema") -> dict | None:
     """
     dados = _ler(serie)
     feitos = set(dados.get("episodios") or [])
-    catalogo = temporada(serie)
+    banidos = _banidos() | {str(u) for u in dados.get("usados") or []}
+    catalogo = [p for p in temporada(serie) if str(p["filme"].get("id")) not in banidos]
+    if not catalogo:
+        print(f"[cinema] {serie}: catálogo inteiro banido/usado, nenhum episódio para a vaga", flush=True)
+        return None
     if not catalogo:
         print(f"[cinema] {serie}: catálogo vazio, nenhum episódio para a vaga", flush=True)
         return None
@@ -280,9 +294,11 @@ def marcar_episodio(numero: int, serie: str = "cinema") -> None:
     feitos.append(relativo)
     dados["episodios"] = sorted(feitos)
     catalogo = temporada(serie)
-    dados["usados"] = [
-        passo["filme"]["id"] for passo in catalogo if passo["episodio"] in dados["episodios"]
-    ]
+    # usados só cresce: apagar histórico ressuscitava filme gasto (reset 2026-12-19)
+    dados["usados"] = sorted(
+        {str(u) for u in dados.get("usados") or []}
+        | {passo["filme"]["id"] for passo in catalogo if passo["episodio"] in dados["episodios"]}
+    )
     _gravar(dados, serie)
 
 def arquivo(filme: dict) -> str:
