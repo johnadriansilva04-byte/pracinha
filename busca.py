@@ -61,15 +61,21 @@ TERMOS = {
 }
 
 DESCARTAR = ("youtube-", "soundcloud-", "twitter-", "archiveteam_")
-TITULOS_PROIBIDOS = ("bondage", "nude", "naked", "erotic", "sex ", "girls", "trailer", "le fay")
+TITULOS_PROIBIDOS = (
+    "bondage", "nude", "naked", "erotic", "sex ", "girls", "trailer", "le fay",
+    # lixo de encode/release que passa no filtro de título mas não é arquivo de época
+    "commercial", "folgers", "hindi", "web-dl", "web. dl", "avc.x", "x264",
+    "x265", "esubs", "480p", "720p", "1080p", "br rip", "brrip", "dvdrip",
+    "hdrip", "bluray", "blu-ray", "hdtv", "dvdscr", "cam.", "telesync",
+)
 
 
-def _pedir(termo: str, limite: int) -> list[dict]:
+def _pedir(termo: str, limite: int, pagina: int = 1) -> list[dict]:
     parametros = {
         "q": termo,
         "fl[]": ["identifier", "title", "year"],
         "rows": limite,
-        "page": 1,
+        "page": pagina,
         "output": "json",
         "sort[]": "downloads desc",
     }
@@ -127,24 +133,30 @@ def procurar(serie: str, limite: int = 8) -> list[dict]:
         return guardado[1]
     termos = TERMOS.get(serie, [])
     por_assunto = max(1, limite // max(1, len(termos)))
+    # Cavar além da página 1: os mais baixados já foram usados e banidos;
+    # a página funda do acervo é onde mora o filme que ninguém gastou.
+    alvo_por_termo = por_assunto * 4
     achados: list[dict] = []
     vistos: set[str] = set()
     for termo in termos:
-        try:
-            fila = _da_resposta(_pedir(termo, por_assunto + 2), serie)
-        except Exception as exc:  # acervo fora do ar não pode parar a produção
-            print(f"[busca] {serie}: {termo[:40]} falhou ({exc})", flush=True)
-            continue
         entraram = 0
-        for filme in fila:
-            if filme["id"] in vistos:
-                continue
-            vistos.add(filme["id"])
-            achados.append(filme)
-            entraram += 1
-            if entraram >= por_assunto:
+        for pagina in range(1, 7):
+            try:
+                fila = _da_resposta(_pedir(termo, 20, pagina), serie)
+            except Exception as exc:  # acervo fora do ar não pode parar a produção
+                print(f"[busca] {serie}: {termo[:40]} p{pagina} falhou ({exc})", flush=True)
                 break
-    CACHE[serie] = (time.time(), achados[:limite])
+            for filme in fila:
+                if filme["id"] in vistos:
+                    continue
+                vistos.add(filme["id"])
+                achados.append(filme)
+                entraram += 1
+                if entraram >= alvo_por_termo:
+                    break
+            if entraram >= alvo_por_termo or not fila:
+                break
+    CACHE[serie] = (time.time(), achados[:limite * 3])
     return CACHE[serie][1]
 
 
