@@ -238,6 +238,30 @@ def _cofre_cheio() -> bool:
         return False
 
 
+def _abrir_espaco_no_cofre() -> bool:
+    """Cofre cheio não pode travar a esteira para sempre.
+
+    Quem sobe o vídeo é o motor, então a limpeza de `nuvem.abrir_espaco`
+    (apaga os mais antigos, protegendo a fila) nunca era chamada no caminho
+    da esteira: cofre cheio recusava produzir e nada abria espaço. Aqui a
+    esteira abre espaço ela mesma e só recusa se continuar sem folga.
+    """
+    try:
+        import nuvem
+
+        protegidos = set()
+        for item in posts.fila():
+            for campo in ("imagem", "capa"):
+                endereco = str(item.get(campo) or "").split("?")[0].rstrip("/")
+                if endereco:
+                    protegidos.add(endereco.rsplit("/", 1)[-1])
+        # folga para um vídeo grande do motor, não só para um card
+        nuvem.abrir_espaco(50, protegidos=protegidos)
+    except Exception as exc:
+        print(f"[esteira] não abri espaço no cofre: {exc}", flush=True)
+    return not _cofre_cheio()
+
+
 async def _produzir(slot: dict) -> dict | None:
     serie, hora, quando = slot["serie"], slot["hora"], slot["quando"]
     import entrada
@@ -302,7 +326,7 @@ async def puxar() -> dict:
     vagas = faltantes()
     if not vagas:
         return {"ok": True, "produzidos": 0, "motivo": "nenhuma vaga vazia nas próximas publicações"}
-    if _cofre_cheio():
+    if _cofre_cheio() and not _abrir_espaco_no_cofre():
         return {"ok": True, "produzidos": 0, "motivo": "cofre do Supabase sem folga"}
     if getattr(questao, "em_espera", None) and questao.em_espera():
         return {"ok": True, "produzidos": 0, "motivo": "cota do modelo estourada"}
