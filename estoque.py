@@ -378,6 +378,17 @@ async def _puxar_uma_vez() -> dict:
         return {**_registrar(f"já tem episódio na forja ({questao.ESTADO.get('serie') or '?'} em {questao.ESTADO.get('etapa') or '?'}); não empilho outra produção"), "contagem": conta}
     falhas: list[str] = []
     for slot in vagas:
+        if len(falhas) >= 3:
+            # teto por volta: sem ele, uma volta tenta as 25 vagas em
+            # sequência (horas na CPU fraca) e a próxima volta — que
+            # recolheria corte pronto e a vaga mais próxima — nunca chega
+            return {
+                **_registrar(
+                    "nenhuma vaga saiu nesta volta (teto de 3 falhas): " + "; ".join(falhas[:3]),
+                    etapa="erro", erro="; ".join(falhas[:3]),
+                ),
+                "contagem": conta,
+            }
         serie = slot["serie"]
         await asyncio.to_thread(_aberta, serie)
         _registrar(f"produzindo {serie} para a vaga {slot['quando']} (estoque {total}/{TETO})", etapa="produzindo", serie=serie)

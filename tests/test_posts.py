@@ -647,3 +647,23 @@ def test_fila_de_hoje_ignora_o_estoque_de_amanha(monkeypatch):
 
     assert [i["imagem"] for i in posts.fila_de_hoje()] == ["a.mp4"]
     assert posts.proximo()["imagem"] == "a.mp4"
+
+
+def test_defeito_cancelado_futuro_nao_bloqueia_agendar(fila):
+    """Zeragem não condena o roteiro: cancelado com mesma legenda/imagem
+    não pode barrar o episódio que nasceu depois (guerra 19/12)."""
+    item = posts.agendar(
+        "https://x.test/guerra.mp4",
+        "1793. A França convoca o povo para a guerra total.",
+        "2030-01-01T18:00:00-03:00",
+        serie="guerra",
+    )
+    posts.cancelar(item["id"])
+    assert posts.por_id(item["id"])["status"] == "cancelado"
+    novo = posts.agendar(
+        "https://x.test/guerra2.mp4",
+        "1793. A França convoca o povo para a guerra total.",
+        "2030-01-02T18:00:00-03:00",
+        serie="guerra",
+    )
+    assert novo["status"] == "fila"

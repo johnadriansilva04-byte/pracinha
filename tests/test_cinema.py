@@ -194,3 +194,20 @@ def test_defeito_do_dia_cinema_esgotado_produz_em_vez_de_none_calado(limpo, monk
     pronto = asyncio.run(questao.do_dia(serie="brasil", quando="2026-12-20T07:00:00-03:00", hora="07:00"))
     assert pronto is not None and pronto["imagem"]
     assert "Temporada 2" in posts.listar()[0]["legenda"]
+
+
+def test_defeito_cinema_manda_historia_do_dossie(limpo, monkeypatch):
+    """Só pergunta/fato/dica saía com 22s e o motor reprovava."""
+    capturado = {}
+
+    async def video_falso(texto, *a, **k):
+        capturado.update(texto)
+        return "https://x.test/reel.mp4"
+
+    monkeypatch.setattr(questao, "_video_no_motor", video_falso)
+    pronto = asyncio.run(
+        questao.do_dia_cinema(serie="cinema", quando="2026-12-20T15:00:00-03:00", hora="15:00")
+    )
+    assert pronto is not None
+    assert len(capturado.get("historia") or []) >= 3
+    assert sum(len(frase.split()) for frase in capturado["historia"]) >= 30

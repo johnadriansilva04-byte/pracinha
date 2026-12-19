@@ -1239,6 +1239,18 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
     asyncio.create_task(_pedir_corte(pedido))
     pergunta = cinema.pergunta(filme)
     dossie = cinema.dossie(filme, serie)
+    # história montada do dossiê: só pergunta/fato/dica saía com 22s e o
+    # motor reprovava por roteiro pobre; gancho+fato+dica+fio dá duração
+    fio = passo.get("fio") or cinema.fio(serie, episodio)
+    historia = [
+        parte for parte in (
+            filme.get("gancho"),
+            next((f.get("fato") for f in (dossie.get("fatos") or []) if f.get("fato")), ""),
+            dossie.get("tese") or filme.get("dica"),
+            fio,
+            cinema.fecho(serie),
+        ) if parte and str(parte).strip()
+    ]
     legenda = cinema.legenda(
         filme, episodio, series.dados(serie)["cta"], passo.get("fio") or cinema.fio(serie, episodio)
     )
@@ -1248,6 +1260,7 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
             "pergunta": pergunta,
             "fato": next((f.get("fato") for f in (dossie.get("fatos") or []) if f.get("fato")), ""),
             "dica": dossie.get("tese") or "",
+            "historia": historia,
             "legenda": legenda,
         },
         _estilo_do_dia(serie),
