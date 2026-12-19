@@ -601,7 +601,9 @@ def operacao() -> dict:
                 ultimo = time.strftime("%d/%m %H:%M", time.localtime(bruto))
         except (TypeError, ValueError):
             ultimo = str(dados.get("ultimo") or "")
-        return {"repondo": bool(dados.get("repondo")), "ultimo": ultimo}
+        estado = dados.get("estado") if isinstance(dados.get("estado"), dict) else {}
+        tique = dados.get("tique") if isinstance(dados.get("tique"), dict) else {}
+        return {"repondo": bool(dados.get("repondo")), "ultimo": ultimo, "estado": estado, "tique": tique}
 
     def _diario() -> list:
         import cerebro
@@ -725,6 +727,10 @@ def operacao() -> dict:
     # motivo real da última volta da esteira (folga/cofre/cota/forja/erro):
     # sem isto o painel dizia "aguardando" com a fila 0/25 e ninguém sabia por quê
     esteira_estado = dict(getattr(estoque, "ESTADO", {}) or {})
+    if not esteira_estado.get("motivo"):
+        # memória vazia (restart) não apaga o motivo: o cofre guarda a
+        # última decisão da esteira e o heartbeat do tique
+        esteira_estado = dict(producao.get("estado") or {})
     if esteira_estado.get("motivo") and plano["precisa_trabalhar"]:
         etapa = f"{esteira_estado.get('etapa') or 'esteira'}: {esteira_estado['motivo']}"
     producao = {**producao, "etapa": etapa, "serie": plano.get("serie", ""), "hora": plano.get("hora", ""),

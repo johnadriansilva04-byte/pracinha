@@ -9,6 +9,7 @@ produz um episódio por vez, com folga entre produções, até voltar a 25.
 
 import asyncio
 import os
+import threading
 import time
 from datetime import datetime, time as hora_do_dia, timedelta
 
@@ -28,6 +29,30 @@ COFRE, OBJETO = "docs", "esteira.json"
 # com a fila 0/25 e o healthz verde.
 ESTADO: dict = {"etapa": "parada", "motivo": "", "serie": "", "desde": 0.0, "erro": "", "produzidos": 0}
 _PRODUZINDO = False
+_TRAVA_MARCA = threading.Lock()
+
+
+def _persistir(chave: str, valor: dict) -> None:
+    """Grava uma chave do estado no esteira.json sem apagar as marcas.
+
+    Em 19/12/2026 a esteira parou depois das 15:03 e de fora só se via
+    repondo=true e o último sucesso: o motivo de cada volta morria na
+    memória e no log da máquina do dono, e ninguém distinguia produção
+    desligada, tique morto e produção falhando. Agora cada decisão e
+    cada tique deixam rastro no cofre. Thread separada: gravar é HTTP
+    síncrono e não pode congelar o loop do bot.
+    """
+    try:
+        with _TRAVA_MARCA:
+            dados = _marca()
+            dados[chave] = valor
+            cofre.gravar(COFRE, OBJETO, dados)
+    except Exception as exc:
+        print(f"[esteira] estado não persistiu no cofre: {exc}", flush=True)
+
+
+def _persistir_async(chave: str, valor: dict) -> None:
+    threading.Thread(target=_persistir, args=(chave, valor), daemon=True).start()
 
 
 def _registrar(motivo: str, etapa: str = "aguardando", serie: str = "", erro: str = "", produzidos: int = 0) -> dict:
@@ -41,7 +66,25 @@ def _registrar(motivo: str, etapa: str = "aguardando", serie: str = "", erro: st
             questao.ESTADO.update(erro=erro)
     except Exception:
         pass
+    _persistir_async("estado", dict(ESTADO))
     return {"ok": True, "produzidos": produzidos, "motivo": motivo}
+
+
+def registrar_tique(producao_auto: bool, conta: dict) -> None:
+    """Heartbeat do tique no cofre: prova que o relógio bateu e o que viu.
+
+    Sem isto, PRODUCAO_AUTO=0 e tique morto são indistinguíveis de fora:
+    os dois deixam a fila vazia, o healthz verde e nenhum rastro.
+    """
+    _persistir_async("tique", {
+        "em": time.time(),
+        "producao_auto": bool(producao_auto),
+        "prontos": conta.get("prontos"),
+        "teto": conta.get("teto"),
+        "baixo": bool(conta.get("baixo")),
+    })
+    if not producao_auto:
+        _registrar("produção desligada (PRODUCAO_AUTO=0): estoque fica como está", etapa="desligada")
 
 
 def _e_video(item: dict) -> bool:

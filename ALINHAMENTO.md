@@ -269,3 +269,13 @@ requisição tem tempo máximo e chave única estável por episódio; estourou,
 confere pela chave se já fez antes de tentar de novo, nunca repetir às
 cegas. Recibo por canal gravado na hora; entrega do motor com nome
 derivado do conteúdo.
+
+**Esteira parada sem rastro (19/12/2026, depois das 15:03):** healthz verde,
+fila vazia, nenhum trabalho de reel novo no cofre depois das 15:02 e
+`esteira.json` só com `repondo=true` e o último sucesso. O motivo de cada
+volta morria na memória e no log local: de fora, PRODUCAO_AUTO=0, tique
+morto e produção falhando eram o mesmo silêncio. Conserto: cada decisão da
+esteira grava `estado` (etapa/motivo/erro) e cada tique grava heartbeat
+(`tique`: hora, producao_auto, prontos/teto) no `esteira.json`; painel lê
+do cofre quando a memória está vazia. Causa da parada em si só o log local
+(`docker logs pracinha-bot-1`) ou o novo rastro depois do deploy provam.

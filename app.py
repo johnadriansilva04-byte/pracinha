@@ -1932,11 +1932,12 @@ async def _producao_segura() -> dict:
     except (asyncio.TimeoutError, TimeoutError):
         print("[esteira] produção estourou o teto de 35min e foi cancelada; locks liberados", flush=True)
         questao.ESTADO.update(etapa="erro", erro="produção estourou o teto de 35min", motivo="produção cancelada pelo teto de 35min")
-        estoque.ESTADO.update(etapa="erro", erro="produção estourou o teto de 35min", motivo="produção cancelada pelo teto de 35min")
+        estoque._registrar("produção cancelada pelo teto de 35min", etapa="erro", erro="produção estourou o teto de 35min")
         return {"ok": False, "produzidos": 0, "motivo": "produção estourou o teto de 35min e foi cancelada"}
     except Exception as exc:
         print(f"[esteira] produção quebrou: {type(exc).__name__}: {exc}", flush=True)
         questao.ESTADO.update(etapa="erro", erro=f"{type(exc).__name__}: {exc}", motivo=f"produção quebrou: {exc}")
+        estoque._registrar(f"produção quebrou: {exc}", etapa="erro", erro=f"{type(exc).__name__}: {exc}")
         return {"ok": False, "produzidos": 0, "motivo": f"produção quebrou: {exc}"}
 
 
@@ -1980,6 +1981,9 @@ async def _tique() -> None:
     # PRODUCAO_AUTO=0: projeto reduzido ao basico — o bot atende, vende e
     # publica o que ja esta na fila; ninguem produz episodio novo.
     producao_off = (os.environ.get("PRODUCAO_AUTO") or "1").strip() == "0"
+    # heartbeat no cofre: sem rastro, PRODUCAO_AUTO=0, tique morto e
+    # produção falhando eram o mesmo silêncio de fora (19/12/2026)
+    estoque.registrar_tique(not producao_off, conta)
     if producao_off:
         print("[tique] producao desligada (PRODUCAO_AUTO=0)", flush=True)
     if conta["baixo"] and not producao_off:
