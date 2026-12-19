@@ -15,6 +15,9 @@ log() { echo "[vigia $(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 
 git config --global --add safe.directory "$BOT_DIR" 2>/dev/null || true
 git config --global --add safe.directory "$MOTOR_DIR" 2>/dev/null || true
+# Checkout Windows entrega CRLF; sem isso o git do container ve o repo
+# inteiro como modificado e o vigia trava achando que ha alteracao local.
+git config --global core.autocrlf true 2>/dev/null || true
 
 # Devolve 0 se a main remota esta na frente e o pull foi feito.
 atualizar_repo() {
