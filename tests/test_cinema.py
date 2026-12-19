@@ -46,7 +46,6 @@ def test_temporada_sai_em_ordem_e_sem_repetir(limpo):
         vistos.append(passo["episodio"])
         cinema.marcar_episodio(passo["episodio"])
     assert vistos == list(range(1, total + 1))
-    assert cinema.proximo_episodio() is None
 
 
 def test_pedido_de_corte_nao_duplica(limpo):
@@ -173,3 +172,25 @@ def test_corte_pronto_troca_o_card_no_mesmo_horario(limpo):
     assert posts.por_id(card["id"])["imagem"] == "https://x.test/corte-orquideas.mp4"
     assert posts.por_id(card["id"])["quando"] == quando
     assert cortes.prontos("cinema") == []
+
+
+def test_defeito_temporada_esgotada_brasil_cinema_mortos_abre_temporada_nova(limpo, capsys):
+    """19/12: episodios 1-13 feitos de catalogo 13 -> None calado, 07h/15h mortos."""
+    for serie in ("cinema", "brasil"):
+        limpo.clear(); limpo.update({"episodios": list(range(1, 14)), "itens": []})
+        passo = cinema.proximo_episodio(serie)
+        assert passo is not None, serie
+        assert passo["episodio"] == 14 and passo["temporada"] == 2
+        assert "Temporada 2" in passo["fio"]
+        cinema.marcar_episodio(passo["episodio"], serie)
+        assert limpo["episodios"] == [1]  # relativo a temporada nova
+        seguinte = cinema.proximo_episodio(serie)
+        assert seguinte["episodio"] == 15
+    assert "temporada 1 esgotada" in capsys.readouterr().out
+
+
+def test_defeito_do_dia_cinema_esgotado_produz_em_vez_de_none_calado(limpo, monkeypatch):
+    limpo.clear(); limpo.update({"episodios": list(range(1, 14)), "itens": []})
+    pronto = asyncio.run(questao.do_dia(serie="brasil", quando="2026-12-20T07:00:00-03:00", hora="07:00"))
+    assert pronto is not None and pronto["imagem"]
+    assert "Temporada 2" in posts.listar()[0]["legenda"]

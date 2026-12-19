@@ -10,13 +10,14 @@ set -u
 INTERVALO="${VIGIA_INTERVALO_SEG:-300}"
 BOT_DIR="${BOT_DIR:-/repos/pracinha}"
 MOTOR_DIR="${MOTOR_DIR:-/repos/pracinha-cortes}"
-COMPOSE="docker compose -p pracinha --project-directory $BOT_DIR -f $BOT_DIR/docker-compose.local.yml"
+COMPOSE="${VIGIA_COMPOSE:-docker compose -p pracinha --project-directory $BOT_DIR -f $BOT_DIR/docker-compose.local.yml}"
 # Cache de verdade: BuildKit + cache de camadas do host. Nunca --no-cache,
 # nunca --pull (base nova so quando o dono rodar atualizar na mao).
 export DOCKER_BUILDKIT=1
 export COMPOSE_DOCKER_CLI_BUILD=1
 
 log() { echo "[vigia $(date '+%Y-%m-%d %H:%M:%S')] $*"; }
+agora() { echo "${VIGIA_AGORA:-$(date +%s)}"; }
 
 git config --global --add safe.directory "$BOT_DIR" 2>/dev/null || true
 git config --global --add safe.directory "$MOTOR_DIR" 2>/dev/null || true
@@ -60,6 +61,59 @@ motor_livre() {
   return 0
 }
 
+# Ocupado de verdade (corpo diz ocupado:true) e diferente de sem resposta:
+# sem resposta quem trata e o restart do compose/healthz, nao o watchdog.
+motor_ocupado() {
+  corpo="$(wget -q -T 5 -O - http://motor:8000/saude 2>/dev/null)" || return 1
+  case "$corpo" in *'"ocupado": true'*|*'"ocupado":true'*) return 0 ;; esac
+  return 1
+}
+
+# Watchdog do render travado: motor ocupado CONTINUAMENTE alem do teto de
+# espera do bot (30 min) e render morto segurando a trava. Sem isto era
+# deadlock de deploy: vigia so deploya motor livre, ocupado pra sempre =
+# conserto pendente pra sempre e o motor nunca se recupera sozinho.
+MOTOR_TRAVADO_SEG="${VIGIA_MOTOR_TRAVADO_SEG:-2400}"
+WATCHDOG_COOLDOWN="${VIGIA_WATCHDOG_COOLDOWN_SEG:-3600}"
+OCUPADO_DESDE="${VIGIA_MOTOR_OCUPADO_DESDE:-/tmp/motor-ocupado-desde}"
+ULTIMO_WATCHDOG="${VIGIA_ULTIMO_WATCHDOG:-/tmp/ultimo-watchdog-motor}"
+MOTOR_PENDENTE="${VIGIA_MOTOR_PENDENTE:-/tmp/motor-pendente}"
+
+vigiar_motor_travado() {
+  if ! motor_ocupado; then
+    rm -f "$OCUPADO_DESDE"
+    return 0
+  fi
+  if [ ! -f "$OCUPADO_DESDE" ]; then
+    agora > "$OCUPADO_DESDE"
+    log "motor: ocupado, comecando a contar (watchdog em ${MOTOR_TRAVADO_SEG}s se nao liberar)"
+    return 0
+  fi
+  desde="$(cat "$OCUPADO_DESDE" 2>/dev/null || echo 0)"
+  ocupado_ha=$(( $(agora) - desde ))
+  [ "$ocupado_ha" -lt "$MOTOR_TRAVADO_SEG" ] && return 0
+  ultimo="$(cat "$ULTIMO_WATCHDOG" 2>/dev/null || echo 0)"
+  if [ $(( $(agora) - ultimo )) -lt "$WATCHDOG_COOLDOWN" ]; then
+    log "motor: ocupado ha ${ocupado_ha}s, mas watchdog em cooldown (${WATCHDOG_COOLDOWN}s); nao vira ciclo de restart"
+    return 0
+  fi
+  log "motor: OCUPADO ha ${ocupado_ha}s (teto ${MOTOR_TRAVADO_SEG}s, acima dos 30 min que o bot espera): render travado, reiniciando SO o motor"
+  agora > "$ULTIMO_WATCHDOG"
+  rm -f "$OCUPADO_DESDE"
+  if [ -f "$MOTOR_PENDENTE" ]; then
+    log "motor: deployando a main pendente que o render travado segurava"
+    if deploy motor forcar; then
+      rm -f "$MOTOR_PENDENTE"
+    else
+      log "motor: deploy pendente falhou apos watchdog; reiniciando o motor mesmo assim"
+      $COMPOSE restart motor || log "motor: restart do watchdog falhou, veja os logs"
+    fi
+  else
+    $COMPOSE restart motor && log "motor: reiniciado pelo watchdog" || log "motor: restart do watchdog falhou, veja os logs"
+  fi
+  agora > "/tmp/ultimo-deploy-motor"
+}
+
 # Cooldown: merge atras de merge de madrugada virava queda atras de
 # queda. No maximo um deploy por servico a cada 10 min; o resto espera.
 COOLDOWN="${VIGIA_COOLDOWN_SEG:-600}"
@@ -67,14 +121,14 @@ pode_deployar() {
   marca="/tmp/ultimo-deploy-$1"
   [ -f "$marca" ] || return 0
   ultimo="$(cat "$marca" 2>/dev/null || echo 0)"
-  [ $(( $(date +%s) - ultimo )) -ge "$COOLDOWN" ]
+  [ $(( $(agora) - ultimo )) -ge "$COOLDOWN" ]
 }
 
 # Build primeiro com o servico velho NO AR; so com a imagem pronta troca.
 # Build falhou -> servico velho continua. --no-deps: nao recria o outro.
 deploy() {
-  servico="$1"
-  if ! pode_deployar "$servico"; then
+  servico="$1"; forcar="${2:-}"
+  if [ "$forcar" != "forcar" ] && ! pode_deployar "$servico"; then
     log "$servico: deploy segurado pelo cooldown (${COOLDOWN}s), fica pro proximo ciclo"
     return 2
   fi
@@ -85,13 +139,18 @@ deploy() {
   fi
   log "$servico: imagem pronta, trocando so ele"
   if $COMPOSE up -d --no-build --no-deps "$servico"; then
-    date +%s > "/tmp/ultimo-deploy-$servico"
+    agora > "/tmp/ultimo-deploy-$servico"
     log "$servico: no ar com a main nova"
     return 0
   fi
   log "$servico: troca falhou, veja os logs"
   return 1
 }
+
+# Teste da logica sem entrar no loop: VIGIA_SO_FUNCOES=1 . ./vigia.sh
+if [ "${VIGIA_SO_FUNCOES:-}" = "1" ]; then
+  return 0 2>/dev/null || exit 0
+fi
 
 log "vigia no ar: conferindo a main dos dois repos a cada ${INTERVALO}s"
 while true; do
@@ -101,15 +160,16 @@ while true; do
 
   if [ "$mudou_motor" = 1 ]; then
     if motor_livre; then
-      deploy motor || touch /tmp/motor-pendente
+      deploy motor || touch "$MOTOR_PENDENTE"
     else
       log "motor: main nova puxada, mas motor ocupado/renderizando; deploy no proximo ciclo"
-      touch /tmp/motor-pendente
+      touch "$MOTOR_PENDENTE"
     fi
   fi
-  if [ "$mudou_motor" = 0 ] && [ -f /tmp/motor-pendente ] && motor_livre; then
+  vigiar_motor_travado
+  if [ "$mudou_motor" = 0 ] && [ -f "$MOTOR_PENDENTE" ] && motor_livre; then
     log "motor: deployando a main nova que estava pendente"
-    deploy motor && rm -f /tmp/motor-pendente
+    deploy motor && rm -f "$MOTOR_PENDENTE"
   fi
   if [ "$mudou_bot" = 1 ]; then
     deploy bot || touch /tmp/bot-pendente
@@ -123,6 +183,7 @@ while true; do
   falhas=0; esperado=0
   while [ "$esperado" -lt "$INTERVALO" ]; do
     sleep 30; esperado=$((esperado + 30))
+    vigiar_motor_travado
     if wget -q -T 5 -O /dev/null http://bot:8000/healthz 2>/dev/null; then
       falhas=0
     else
@@ -130,7 +191,7 @@ while true; do
       log "bot: healthz nao respondeu ($falhas/3)"
       if [ "$falhas" -ge 3 ] && pode_deployar bot; then
         log "bot: travado, reiniciando so ele"
-        $COMPOSE restart bot && date +%s > /tmp/ultimo-deploy-bot
+        $COMPOSE restart bot && agora > /tmp/ultimo-deploy-bot
         falhas=0
       fi
     fi

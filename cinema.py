@@ -209,6 +209,13 @@ def fecho(serie: str) -> str:
     return FECHOS.get(serie, FECHOS["cinema"])
 
 
+ANGULOS = (
+    "outro olhar sobre o mesmo arquivo: o que a câmera mostrava e o que ela calava",
+    "o arquivo relido pelo avesso: quem filmou, para quem, e quem ficou fora do quadro",
+    "a mesma cena, outra pergunta: o que esse filme prova sobre o país de hoje",
+)
+
+
 def temporada(serie: str = "cinema") -> list[dict]:
     """A temporada inteira, na ordem: episódio, filme e o fio que liga ao anterior."""
     return [
@@ -218,24 +225,65 @@ def temporada(serie: str = "cinema") -> list[dict]:
 
 
 def proximo_episodio(serie: str = "cinema") -> dict | None:
-    """Próximo episódio que ainda não foi para a fila."""
-    feitos = set(_ler(serie).get("episodios") or [])
-    for passo in temporada(serie):
+    """Próximo episódio que ainda não foi para a fila.
+
+    Temporada esgotada NÃO devolve None calado com a vaga vazia (era o
+    defeito que matou brasil 07h e cinema 15h: catálogo de 13, episódios
+    1-13 feitos, e a série morria por desenho). Esgotou, abre temporada
+    nova no mesmo horário: catálogo recomeça com ângulo novo, numeração
+    continua de onde parou e o log diz o que aconteceu. None só se o
+    catálogo estiver vazio de verdade — e aí também com log.
+    """
+    dados = _ler(serie)
+    feitos = set(dados.get("episodios") or [])
+    catalogo = temporada(serie)
+    if not catalogo:
+        print(f"[cinema] {serie}: catálogo vazio, nenhum episódio para a vaga", flush=True)
+        return None
+    numero_temporada = int(dados.get("temporada") or 1)
+    deslocamento = int(dados.get("deslocamento") or 0)
+    for passo in catalogo:
         if passo["episodio"] not in feitos:
-            return passo
-    return None
+            return {
+                **passo,
+                "episodio": deslocamento + passo["episodio"],
+                "temporada": numero_temporada,
+                "fio": passo["fio"] if numero_temporada == 1 else (
+                    f"Temporada {numero_temporada}: {ANGULOS[(numero_temporada - 2) % len(ANGULOS)]}."
+                    if passo["episodio"] == 1 else passo["fio"]
+                ),
+            }
+    # esgotou: abre a próxima temporada agora, sem deixar a vaga vazia
+    nova = numero_temporada + 1
+    novo_deslocamento = deslocamento + max(feitos or {len(catalogo)})
+    dados.update(temporada=nova, deslocamento=novo_deslocamento, episodios=[])
+    _gravar(dados, serie)
+    print(
+        f"[cinema] {serie}: temporada {numero_temporada} esgotada "
+        f"({len(feitos)} episódios feitos de {len(catalogo)} no catálogo); "
+        f"abrindo temporada {nova} com ângulo novo, episódio {novo_deslocamento + 1}",
+        flush=True,
+    )
+    return proximo_episodio(serie)
 
 
 def marcar_episodio(numero: int, serie: str = "cinema") -> None:
     dados = _ler(serie)
-    feitos = [n for n in (dados.get("episodios") or []) if n != numero]
-    feitos.append(numero)
+    deslocamento = int(dados.get("deslocamento") or 0)
+    relativo = numero - deslocamento
+    if relativo <= 0:
+        # episódio de temporada anterior chegando atrasado (corte pronto
+        # depois da virada): não apaga nem reabre a temporada atual
+        print(f"[cinema] {serie}: episódio {numero} é de temporada anterior, não mexo na atual", flush=True)
+        return
+    feitos = [n for n in (dados.get("episodios") or []) if n != relativo]
+    feitos.append(relativo)
     dados["episodios"] = sorted(feitos)
+    catalogo = temporada(serie)
     dados["usados"] = [
-        f["id"] for f in filmes(serie) if f["id"] in {t["filme"]["id"] for t in temporada(serie) if t["episodio"] in dados["episodios"]}
+        passo["filme"]["id"] for passo in catalogo if passo["episodio"] in dados["episodios"]
     ]
     _gravar(dados, serie)
-
 
 def arquivo(filme: dict) -> str:
     """URL direta do mp4 dentro do acervo do archive.org."""

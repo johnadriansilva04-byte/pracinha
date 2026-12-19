@@ -22,6 +22,13 @@ Estado em 19/12/2026 ~09h. Escrito para quem assumir: leia antes de mexer.
 - **Espera do reel**: bot espera até 30 min (`_esperar_reel` 120×15s).
 - **Roteiro logado**: motor imprime `[reel] roteiro: pergunta | historia` no início do trabalho.
 
+## Corrigido em 19/12 (esteira calada / cinema morto / deadlock de deploy)
+
+- **Esteira nunca cala**: `estoque.puxar()` registra todo motivo (folga/cofre/cota/forja/vaga urgente/falha de cada vaga) em log + `estoque.ESTADO` + `questao.ESTADO["motivo"]`; painel e `/painel/forja` mostram. Tique não descarta mais o retorno nem cria 3 tarefas competindo pelos locks: uma produção única (`app._disparar_producao`), `gerar`/`_video_no_motor` falham rápido com a forja/motor ocupados em vez de empilhar esperando lock por 30 min.
+- **Cinema/brasil**: catálogo esgotado (episódios 1-13 de 13) abria nada e devolvia `None` calado — 07h/15h mortos. Agora `cinema.proximo_episodio` abre temporada nova com ângulo novo, numeração continua (14, 15...), log claro; `questao.do_dia` não deixa a conta de `questoes.json` mandar em cinema/brasil.
+- **Watchdog do vigia**: motor `ocupado:true` continuamente por >40 min (acima dos 30 min que o bot espera) = render travado: vigia reinicia só o motor e deploya a main pendente, com cooldown de 1h. Sem isso, deploy do conserto ficava pendente pra sempre atrás do render morto.
+- Dedup por similaridade + legenda reserva + comercial mesclando vitrine + rota `/instalar` entraram junto (dedup da fila com `minimo=8` para legenda curta não barrar encher as 25).
+
 ## Riscos conhecidos / pontos fracos
 
 1. **Wikimedia/Openverse instável**: devolve "robot policy" / 403 com frequência. A validação rejeita rápido agora, mas a fonte continua rendendo pouco — se faltar material, avaliar user-agent ou reduzir peso do Commons.
@@ -30,8 +37,8 @@ Estado em 19/12/2026 ~09h. Escrito para quem assumir: leia antes de mexer.
 4. **Estoque estava 0/25**: verificar se é real (posts expirados/fila drenada) ou leitura errada do cofre.
 5. **Supabase flaky**: SSL EOF/timeouts seguem ocorrendo; mitigado com threads, mas a latência continua — tiques longos são normais.
 6. **RAM continua no limite**: 8GB total, WSL com 4GB. Se o WSL travar, só restart do Docker resolve — o vigia-saude reinicia containers, não a VM.
-7. **Dedup é literal**: links exatos e frases normalizadas. Paráfrases do mesmo assunto passam — não há dedup semântico.
-8. **Legenda fallback fraca**: se o LLM não devolve `legenda`, a legenda do post vira a `pergunta`.
+7. ~~**Dedup é literal**~~: corrigido com dedup por similaridade leve (`similaridade.py`: normalização + palavras significativas/Jaccard) na escolha da notícia (`questao.py`, título guardado na memória), na fila (`posts.py`, corpo sem rodapé, janela de 24h, e frase parafraseada na legenda) e na pauta de comentários (`aprendizado.py`). Limite: sinônimo passa ("carro" x "automóvel"); título só entra na memória daqui pra frente.
+8. ~~**Legenda fallback fraca**~~: corrigido — sem `legenda` do LLM, `questao._legenda_reserva` monta caso (história ou fato+dica) + pergunta + um CTA só, nunca a pergunta crua.
 
 ## Verificação rápida
 

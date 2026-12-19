@@ -722,7 +722,13 @@ def operacao() -> dict:
         etapa = "repondo o estoque até encher as 25"
     else:
         etapa = "grade coberta — só publica o que venceu"
-    producao = {**producao, "etapa": etapa, "serie": plano.get("serie", ""), "hora": plano.get("hora", "")}
+    # motivo real da última volta da esteira (folga/cofre/cota/forja/erro):
+    # sem isto o painel dizia "aguardando" com a fila 0/25 e ninguém sabia por quê
+    esteira_estado = dict(getattr(estoque, "ESTADO", {}) or {})
+    if esteira_estado.get("motivo") and plano["precisa_trabalhar"]:
+        etapa = f"{esteira_estado.get('etapa') or 'esteira'}: {esteira_estado['motivo']}"
+    producao = {**producao, "etapa": etapa, "serie": plano.get("serie", ""), "hora": plano.get("hora", ""),
+                "motivo": esteira_estado.get("motivo", ""), "erro": esteira_estado.get("erro", "")}
 
     return {
         "plano": plano,

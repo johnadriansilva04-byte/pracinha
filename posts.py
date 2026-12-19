@@ -18,6 +18,8 @@ from pathlib import Path
 
 import httpx
 
+import similaridade
+
 DATA_DIR = Path(os.environ.get("DATA_DIR", str(Path(__file__).parent)))
 ARQUIVO = DATA_DIR / "posts.jsonl"
 PUBLICADOS = DATA_DIR / "publicados.jsonl"
@@ -317,6 +319,7 @@ def _sem_repeticao(legenda: str) -> str:
     comparar texto exato deixava os dois passarem e o post repetia.
     """
     vistos: set[str] = set()
+    frases_vistas: list[str] = []
     cta_visto = False
     blocos = []
     for bloco in re.split(r"\n\s*\n", legenda or ""):
@@ -326,9 +329,15 @@ def _sem_repeticao(legenda: str) -> str:
                 continue
             chave = re.sub(r"\W+", "", _sem_acento(frase))
             eh_cta = "comenta a palavra" in _sem_acento(frase)
-            if chave in vistos or (eh_cta and cta_visto):
+            # paráfrase da frase já dita também é repetição, não só a cópia
+            parafrase = any(
+                similaridade.mesmo_assunto(frase, vista, limiar=0.7, minimo=4)
+                for vista in frases_vistas
+            )
+            if chave in vistos or parafrase or (eh_cta and cta_visto):
                 continue
             vistos.add(chave)
+            frases_vistas.append(frase)
             cta_visto = cta_visto or eh_cta
             frases.append(frase)
         if frases:
@@ -388,6 +397,23 @@ def _sem_espaco(texto: str) -> str:
     return " ".join((texto or "").split()).lower()
 
 
+def _corpo_da_legenda(legenda: str) -> str:
+    """Legenda sem rodapé (CTA, convite com link, etiquetas): só o assunto.
+
+    Sem tirar o rodapé, dois episódios diferentes da mesma série pareceriam
+    o mesmo assunto na comparação por similaridade.
+    """
+    blocos = []
+    for bloco in re.split(r"\n\s*\n", legenda or ""):
+        baixo = _sem_acento(bloco)
+        if "comenta a palavra" in baixo or "http" in baixo:
+            continue
+        if bloco.strip() and all(p.startswith("#") for p in bloco.split()):
+            continue
+        blocos.append(bloco)
+    return "\n\n".join(blocos)
+
+
 def agendar(
     imagem: str, legenda: str, quando: str | None = None, serie: str = "", capa: str = ""
 ) -> dict:
@@ -402,6 +428,7 @@ def agendar(
 
 def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> dict:
     corpo = _sem_espaco(legenda)[:160]
+    assunto = _corpo_da_legenda(legenda)
     if serie:
         legenda = _com_rodape(legenda, serie)
     if quando:
@@ -412,13 +439,20 @@ def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> 
     if not repetido and serie not in ("emergencia",) and corpo:
         recente = _agora() - timedelta(hours=24)
         for item in _ler() + _ler_publicados():
-            # o rodapé muda de série para série; o corpo do texto é que não pode repetir
-            if not _sem_espaco(item.get("legenda") or "").startswith(corpo):
-                continue
             instante_repetido = _instante(
                 item.get("quando") or item.get("publicado_em") or "", _agora().tzinfo
             )
-            if instante_repetido and instante_repetido >= recente:
+            if not instante_repetido or instante_repetido < recente:
+                continue
+            # o rodapé muda de série para série; o corpo do texto é que não pode repetir,
+            # nem com outra redação: paráfrase do mesmo assunto também é repetição
+            legenda_item = item.get("legenda") or ""
+            if _sem_espaco(legenda_item).startswith(corpo) or similaridade.mesmo_assunto(
+                assunto, _corpo_da_legenda(legenda_item), limiar=0.5, minimo=8
+                # minimo=8: legenda curta parecida (texto+data+serie) nao pode
+                # barrar a esteira de encher as 25 vagas; parafrase de verdade
+                # tem assunto de sobra
+            ):
                 repetido = [item]
                 break
     if repetido:

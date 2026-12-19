@@ -160,7 +160,7 @@ def test_esteira_produz_um_por_vez_e_respeita_a_folga(ambiente, monkeypatch):
 
     segundo = asyncio.run(estoque.puxar())
     assert segundo["produzidos"] == 0
-    assert segundo["motivo"] == "folga da esteira"
+    assert segundo["motivo"].startswith("folga da esteira")
     assert len(chamadas) == 1
     assert marca  # a produção ficou marcada
 
@@ -259,3 +259,47 @@ def test_cofre_cheio_abre_espaco_em_vez_de_travar_a_esteira(ambiente, monkeypatc
 
     assert resultado["produzidos"] == 1
     assert estado["protegidos"] == {"protegido.mp4", "capa.jpg"}
+
+
+def test_defeito_puxar_descartado_esteira_nunca_cala_motivo(ambiente, monkeypatch, capsys):
+    """19/12: retorno de puxar() descartado, fila 0/25, nenhum motivo no log/painel."""
+    fila, marca = ambiente
+    chamadas = []
+    _produtores(monkeypatch, fila, chamadas)
+    monkeypatch.setattr(estoque, "FOLGA", 600)
+    marca["ultimo"] = str(__import__("time").time())
+    resultado = asyncio.run(estoque.puxar())
+    assert resultado["produzidos"] == 0 and "folga" in resultado["motivo"]
+    assert estoque.ESTADO["motivo"] == resultado["motivo"]
+    saida = capsys.readouterr().out
+    assert "[esteira]" in saida and "folga" in saida
+
+
+def test_defeito_todas_as_vagas_falham_motivo_nao_e_nenhuma_vaga_vazia(ambiente, monkeypatch):
+    """Antes: tudo falhava e o motivo dizia 'nenhuma vaga vazia' — mentira."""
+    fila, _ = ambiente
+    monkeypatch.setattr(posts, "_agora", lambda: datetime(2026, 12, 18, 3, 0, tzinfo=posts.FUSO))
+    import questao, comercial, eugenia
+    async def falha(*a, **k):
+        raise RuntimeError("motor caiu")
+    monkeypatch.setattr(questao, "do_dia", falha)
+    monkeypatch.setattr(comercial, "do_comercial", falha)
+    monkeypatch.setattr(eugenia, "publicar_slot", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("motor caiu")))
+    resultado = asyncio.run(estoque.puxar())
+    assert resultado["produzidos"] == 0
+    assert "nenhuma vaga saiu" in resultado["motivo"] and "motor caiu" in resultado["motivo"]
+    assert estoque.ESTADO["etapa"] == "erro"
+
+
+def test_defeito_producoes_empilhadas_uma_por_vez(ambiente, monkeypatch):
+    """Chamada com produção em curso não empilha: registra e sai na hora."""
+    fila, _ = ambiente
+    chamadas = []
+    _produtores(monkeypatch, fila, chamadas)
+    estoque._PRODUZINDO = True
+    try:
+        resultado = asyncio.run(estoque.puxar())
+    finally:
+        estoque._PRODUZINDO = False
+    assert resultado["produzidos"] == 0 and "não empilho" in resultado["motivo"]
+    assert chamadas == []
