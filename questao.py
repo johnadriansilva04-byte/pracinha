@@ -1117,10 +1117,21 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
     if trocado:
         return trocado
 
+    # episódio cancelado/erro/arquivado não ocupa a vaga: só bloqueia quem
+    # está na fila, publicando ou já publicou (igual ao caminho genérico)
+    existe = any(
+        item.get("serie") == serie
+        and (item.get("quando") or "")[:10] == alvo[:10]
+        and str(item.get("status") or "") in ("fila", "publicando", "publicado")
+        for item in posts.listar()
+    )
+    if existe:
+        return None
     if _memoria().get(f"ultimo_dia:{serie}:{slot}") == alvo[:10]:
-        return None
-    if any(item.get("serie") == serie and (item.get("quando") or "")[:10] == alvo[:10] for item in posts.listar()):
-        return None
+        # marca órfã de episódio cancelado não trava a vaga do dia
+        dados = _memoria()
+        dados.pop(f"ultimo_dia:{serie}:{slot}", None)
+        _guardar_memoria(dados)
 
     passo = cinema.proximo_episodio(serie)
     if passo is None:
