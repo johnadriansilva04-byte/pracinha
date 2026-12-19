@@ -5,8 +5,8 @@ Aqui só mora HTML, CSS e JavaScript. Quem monta os números é o `painel.py`.
 
 FUNDO_VIVO = """<style>
 #chuva,#rosto{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
-#chuva{opacity:.55}
-#rosto{opacity:.8}
+#chuva{opacity:.32}
+#rosto{opacity:.55}
 @media(prefers-reduced-motion:reduce){#chuva{opacity:.3}}
 </style>
 <canvas id="chuva" aria-hidden="true"></canvas>
@@ -20,12 +20,12 @@ FUNDO_VIVO = """<style>
   var W=0,H=0,cols=[],passo=0,t=0,ultimo=0;
   var parado=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function medir(){
-    var dpr=Math.min(2,window.devicePixelRatio||1);
+    var dpr=Math.min(1.25,window.devicePixelRatio||1);
     W=window.innerWidth; H=window.innerHeight;
     [chuva,rostoC].forEach(function(c){c.width=W*dpr;c.height=H*dpr;});
     c1.setTransform(dpr,0,0,dpr,0,0); c2.setTransform(dpr,0,0,dpr,0,0);
-    var n=Math.min(60,Math.max(12,Math.floor(W/22))); passo=W/n; cols=[];
-    for(var i=0;i<n;i++) cols.push({x:i*passo+Math.random()*4,y:Math.random()*-H,v:60+Math.random()*140,g:glifos(18)});
+    var n=Math.min(28,Math.max(10,Math.floor(W/44))); passo=W/n; cols=[];
+    for(var i=0;i<n;i++) cols.push({x:i*passo+Math.random()*4,y:Math.random()*-H,v:40+Math.random()*80,g:glifos(12)});
     c1.clearRect(0,0,W,H); desenharRosto(0.12);
   }
   function glifos(n){var a=[],i;for(i=0;i<n;i++)a.push(GLIFOS[Math.floor(Math.random()*GLIFOS.length)]);return a;}
@@ -33,7 +33,7 @@ FUNDO_VIVO = """<style>
     var cx=W/2, cy=H*0.72, r=Math.min(220,Math.min(W,H)*0.22);
     c2.clearRect(0,0,W,H); c2.save();
     c2.globalAlpha=a; c2.fillStyle='#40beff'; c2.strokeStyle='#40beff';
-    c2.shadowColor='#40beff'; c2.shadowBlur=28;
+    c2.shadowColor='#40beff'; c2.shadowBlur=12;
     var ow=r*0.66, oh=r*0.17;
     [-1,1].forEach(function(l){
       var x=cx+l*r*0.46;
@@ -45,13 +45,14 @@ FUNDO_VIVO = """<style>
     c2.restore();
   }
   function quadro(ts){
-    if(ts-ultimo<33){requestAnimationFrame(quadro);return;}
+    if(document.hidden){requestAnimationFrame(quadro);return;}
+    if(ts-ultimo<50){requestAnimationFrame(quadro);return;}
     var dt=Math.min(0.06,(ts-ultimo)/1000)||0.033; ultimo=ts;
     c1.fillStyle='rgba(4,7,6,0.28)'; c1.fillRect(0,0,W,H);
     c1.font='16px ui-monospace,Menlo,Consolas,monospace';
     for(var i=0;i<cols.length;i++){
       var c=cols[i]; c.y+=c.v*dt;
-      if(c.y-c.g.length*17>H){c.y=Math.random()*-200;c.v=60+Math.random()*140;c.g=glifos(18);}
+      if(c.y-c.g.length*17>H){c.y=Math.random()*-200;c.v=40+Math.random()*80;c.g=glifos(12);}
       for(var k=0;k<c.g.length;k++){
         var y=c.y-k*17; if(y<-20||y>H) continue;
         var q=k/c.g.length;
@@ -63,7 +64,8 @@ FUNDO_VIVO = """<style>
     t+=dt; desenharRosto(0.10+0.03*Math.sin(t*1.6));
     requestAnimationFrame(quadro);
   }
-  window.addEventListener('resize',medir);
+  var espera=0;
+  window.addEventListener('resize',function(){clearTimeout(espera);espera=setTimeout(medir,180);});
   medir();
   if(!parado) requestAnimationFrame(quadro);
 })();
@@ -110,14 +112,14 @@ body::before{
   mask-image:radial-gradient(circle at 50% 0%,#000,transparent 88%);
 }
 body::after{
-  content:"";position:fixed;inset:0;z-index:80;pointer-events:none;
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
   background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);
   opacity:.28;
 }
 header,main{position:relative;z-index:1}
 a{color:var(--accent-2);text-decoration:none}
 header{padding:10px 12px 8px;border-bottom:1px solid rgba(43,255,158,.14);
-  background:linear-gradient(180deg,rgba(3,7,10,.96),rgba(3,7,10,.72));backdrop-filter:blur(8px)}
+  background:rgba(3,7,10,.96)}
 .linha-topo{display:flex;align-items:center;gap:10px;min-width:0}
 .marca{width:38px;height:38px;flex:0 0 auto;display:grid;place-items:center;
   filter:drop-shadow(0 0 10px rgba(43,255,158,.35))}
@@ -180,7 +182,7 @@ main#inicio{display:block;min-height:0;overflow:hidden;padding:8px 10px 10px}
   transform:translateY(100%);visibility:hidden;transition:transform .3s cubic-bezier(.22,.85,.24,1)}
 body.tela-aberta #tela{transform:none;visibility:visible}
 .tela-topo{display:flex;align-items:center;gap:10px;padding:10px 12px;
-  border-bottom:1px solid rgba(34,211,238,.2);background:rgba(6,13,20,.9);backdrop-filter:blur(8px)}
+  border-bottom:1px solid rgba(34,211,238,.2);background:rgba(6,13,20,.97)}
 .tela-topo h2{margin:0;flex:1;font:700 12px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;
   color:var(--accent-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tela-topo button{width:36px;height:36px;flex:0 0 auto;display:grid;place-items:center;cursor:pointer;
@@ -289,7 +291,7 @@ details > div,details > p,details > ul,details > table{margin:12px 14px}
 .botao-grande small{display:block;font:500 10px/1.4 var(--mono);letter-spacing:.04em;
   text-transform:none;color:var(--muted);margin-top:8px}
 .folha{position:fixed;inset:0;z-index:70;display:grid;align-items:end;justify-items:center;
-  background:rgba(2,5,7,.75);backdrop-filter:blur(6px)}
+  background:rgba(2,5,7,.82)}
 .folha .caixa{width:min(760px,100%);max-height:80vh;overflow:auto;padding:18px 18px 26px;
   border:1px solid rgba(43,255,158,.3);border-radius:16px 16px 0 0;
   background:linear-gradient(180deg,rgba(11,23,32,.98),rgba(6,13,20,.98))}
@@ -366,15 +368,27 @@ main#inicio{overflow:visible;padding:16px 14px 40px}
 .secao-titulo{font:700 11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:6px 2px 0}
 @media (max-width:700px){.hero{padding:16px}.hero-num{font-size:44px}}
 
-/* --- cyberpunk clandestino + celular enxuto --- */
-body::after{display:block;opacity:.16}
+/* --- cyberpunk clandestino + celular enxuto ---
+   Regra de camadas: fundo e scanlines em z-index 0, conteúdo em 1,
+   tela de módulo em 60, folha em 70. Personagem nenhum mora em
+   camada fixa: ele vive na caixa dele dentro do card. */
+body::after{display:block;opacity:.10}
 .hero{position:relative;overflow:hidden}
 .hero::before{content:"";position:absolute;inset:0;pointer-events:none;
   background-image:linear-gradient(rgba(43,255,158,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(43,255,158,.06) 1px,transparent 1px);
   background-size:34px 34px;mask-image:radial-gradient(circle at 85% 20%,#000,transparent 75%)}
 .hero-layout{display:flex;gap:18px;align-items:center;position:relative}
 .hero-info{flex:1;min-width:0}
-#pracinha-3d{width:190px;height:190px;flex:0 0 auto;filter:drop-shadow(0 0 22px rgba(43,255,158,.35))}
+.personagem{margin:0;flex:0 0 auto;width:176px;height:176px;border-radius:16px;
+  border:1px solid rgba(43,255,158,.18);overflow:hidden;pointer-events:none;
+  background:radial-gradient(circle at 50% 42%,rgba(34,211,238,.10),rgba(3,7,10,.55) 72%)}
+.personagem canvas{display:block;width:100%;height:100%;pointer-events:none}
+.op-etapa{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:13px;color:var(--text)}
+.op-etapa small{color:var(--muted)}
+.op-ponto{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.op-ponto.vivo{background:var(--accent);box-shadow:0 0 10px var(--accent);animation:pulso 1.6s ease-in-out infinite}
+.vaga .legenda{display:block;margin-top:6px;font-size:11px;line-height:1.35;color:var(--muted);
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .card-info{border:1px solid var(--line);border-radius:16px;background:rgba(3,7,10,.5);margin-top:12px;overflow:hidden}
 .card-info summary{cursor:pointer;list-style:none;padding:13px 14px;font:700 11px/1 var(--mono);
   letter-spacing:.16em;text-transform:uppercase;color:var(--accent-2);display:flex;justify-content:space-between}
@@ -383,15 +397,16 @@ body::after{display:block;opacity:.16}
 .card-info[open] summary::after{content:"−"}
 .card-info .conteudo{padding:0 14px 14px}
 @media (max-width:700px){
-  #pracinha-3d{width:118px;height:118px}
-  .hero-layout{gap:10px}
+  .personagem{width:104px;height:104px;border-radius:13px}
+  .hero-layout{gap:10px;align-items:flex-start}
+  .hero-grade{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .caixas{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero-num{font-size:40px}
   .atalhos{grid-template-columns:repeat(3,minmax(0,1fr))}
   .atalho{padding:11px}.atalho small{display:none}
   .chips{display:none}
 }
 
-#pracinha-vivo{position:fixed;inset:0;width:100%;height:100%;z-index:65;pointer-events:none}
-header,main{position:relative;z-index:1}
 </style>
 </head>
 <body>
@@ -407,7 +422,6 @@ header,main{position:relative;z-index:1}
   </div>
   <div class="chips" id="chips"></div>
 </header>
-<canvas id="pracinha-vivo" aria-hidden="true"></canvas>
 <main id="inicio">__DECK__</main>
 <section id="tela" aria-hidden="true">
   <div class="tela-topo">
@@ -511,9 +525,16 @@ const reais = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
 
 async function dados(tipo, extra) {
   const p = new URLSearchParams(Object.assign({ tipo }, extra || {}));
-  const r = await pedir('/painel/dados?' + p.toString());
-  if (!r.ok) throw new Error('falha ao carregar');
-  return r.json();
+  const controle = ('AbortController' in window) ? new AbortController() : null;
+  const relogio = controle ? setTimeout(function () { controle.abort(); }, 9000) : 0;
+  try {
+    const r = await pedir('/painel/dados?' + p.toString(),
+      controle ? { signal: controle.signal } : {});
+    if (!r.ok) throw new Error('falha ao carregar');
+    return await r.json();
+  } finally {
+    if (relogio) clearTimeout(relogio);
+  }
 }
 
 function chips(s) {
@@ -1592,231 +1613,221 @@ document.addEventListener('keydown', function (ev) {
   if (ev.key === 'Escape' && location.hash) location.hash = '';
 });
 window.addEventListener('hashchange', desenhar);
-setInterval(function () { pintarCara(); selos(); pintarOperacao(); }, 60000);
+setInterval(function () {
+  if (document.hidden) return; /* aba escondida não gasta rede nem bateria */
+  pintarCara(); selos(); pintarOperacao();
+}, 60000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
 
-function desenharPracinha3D(canvas, cor) {
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width, H = canvas.height, cx = W / 2, cy = H / 2 + 8;
-  const escala = Math.min(W, H) / 3.1;
-  // cabeça-monitor como caixa 3D: vértices fixos = proporções oficiais
-  const v = [[-1,-.82,-.55],[1,-.82,-.55],[1,.82,-.55],[-1,.82,-.55],
-             [-1,-.82,.55],[1,-.82,.55],[1,.82,.55],[-1,.82,.55]];
-  const faces = [
-    {p:[4,5,6,7], c:'#071711'}, {p:[1,0,3,2], c:'#040b0e'},
-    {p:[0,4,7,3], c:'#0a2019'}, {p:[5,1,2,6], c:'#0d2a20'},
-    {p:[7,6,2,3], c:'#123528'}, {p:[0,1,5,4], c:'#050d10'}
-  ];
-  function projetar(p, ay, ax) {
-    let [x,y,z] = p;
-    let c = Math.cos(ay), s = Math.sin(ay);
-    [x,z] = [x*c - z*s, x*s + z*c];
-    c = Math.cos(ax); s = Math.sin(ax);
-    [y,z] = [y*c - z*s, y*s + z*c];
-    const f = 3.4 / (3.4 + z);
-    return [cx + x*escala*f, cy + y*escala*f, z, f];
+/* ------------------------------------------------------------------ */
+/* Card de operação: monta uma vez, depois só atualiza os números.     */
+/* Recriar o card a cada atualização fechava os detalhes no celular,  */
+/* reiniciava o personagem e, numa falha, apagava o que já estava na  */
+/* tela. Falha de leitura mantém o último dado bom e avisa por cima.  */
+/* ------------------------------------------------------------------ */
+let operacaoBoa = null;
+
+function montarOperacao(alvo) {
+  alvo.innerHTML =
+    '<div class="hero-layout">' +
+      '<div class="hero-info">' +
+        '<span class="hero-rotulo">publicações prontas</span>' +
+        '<div class="hero-num" id="op-num">–<small>/25</small></div>' +
+        '<p class="hero-texto" id="op-texto">Lendo a operação…</p>' +
+        '<div class="hero-barra"><i id="op-barra" style="width:0%"></i></div>' +
+        '<p class="op-etapa" id="op-etapa"></p>' +
+        '<div class="alertas" id="op-alertas"></div>' +
+      '</div>' +
+      '<figure class="personagem" aria-hidden="true">' +
+        '<canvas id="pracinha-vivo"></canvas>' +
+      '</figure>' +
+    '</div>' +
+    '<details class="card-info" id="op-card-vagas"><summary>próximas vagas da grade</summary>' +
+      '<div class="conteudo"><div class="hero-grade" id="op-vagas"></div></div></details>' +
+    '<details class="card-info" id="op-card-caixas"><summary>sua caixa, pasta por série</summary>' +
+      '<div class="conteudo"><div class="caixas" id="op-caixas"></div></div></details>' +
+    '<details class="card-info" id="op-card-pauta"><summary>pauta da semana</summary>' +
+      '<div class="conteudo" id="op-pauta"></div></details>';
+  /* PC: cards abertos. Celular: fechados, abrem ao tocar — e quem
+     abriu continua aberto nas atualizações seguintes. */
+  if (window.matchMedia('(min-width: 701px)').matches) {
+    alvo.querySelectorAll('.card-info').forEach(function (c) { c.open = true; });
   }
-  function linha(a,b,corL,largura){ctx.strokeStyle=corL;ctx.lineWidth=largura;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
-  function quadro(t) {
-    const ay = Math.sin(t/1600) * .42, ax = Math.sin(t/2300) * .13 - .05;
-    const pts = v.map(p => projetar(p, ay, ax));
-    ctx.clearRect(0,0,W,H);
-    // halo clandestino
-    const g = ctx.createRadialGradient(cx,cy,10,cx,cy,escala*1.7);
-    g.addColorStop(0,'rgba(43,255,158,.20)'); g.addColorStop(1,'rgba(43,255,158,0)');
-    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
-    // antena
-    const base = projetar([0,-.82,0], ay, ax), topo = projetar([0,-1.45,0], ay, ax);
-    linha(base, topo, '#22d3ee', 3);
-    ctx.fillStyle = '#ff2d95'; ctx.shadowColor = '#ff2d95'; ctx.shadowBlur = 16;
-    ctx.beginPath(); ctx.arc(topo[0], topo[1], 6, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
-    // faces ordenadas por profundidade
-    faces.map(f => ({f, z: f.p.reduce((s,i)=>s+pts[i][2],0)/4}))
-      .sort((a,b)=>b.z-a.z).forEach(({f}) => {
-        ctx.beginPath();
-        f.p.forEach((i,k)=> k ? ctx.lineTo(pts[i][0],pts[i][1]) : ctx.moveTo(pts[i][0],pts[i][1]));
-        ctx.closePath(); ctx.fillStyle = f.c; ctx.fill();
-        ctx.strokeStyle = cor; ctx.lineWidth = 2; ctx.stroke();
-      });
-    // capacete: aba sobre a frente
-    const aba = [[-1.14,-.82,.62],[1.14,-.82,.62],[1.14,-.62,.62],[-1.14,-.62,.62]]
-      .map(p=>projetar(p,ay,ax));
-    ctx.beginPath(); aba.forEach((p,k)=> k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath();
-    ctx.fillStyle = '#0b1d18'; ctx.fill(); ctx.strokeStyle = '#22d3ee'; ctx.stroke();
-    // olhos em onda + boca, colados no visor (z da frente)
-    const piscar = (t % 4200) > 4050 ? .12 : 1;
-    ctx.strokeStyle = cor; ctx.lineCap = 'round'; ctx.shadowColor = cor; ctx.shadowBlur = 12;
-    [-.42,.42].forEach(ex => {
-      ctx.lineWidth = 5; ctx.beginPath();
-      for (let i=0;i<=20;i++){
-        const x = ex - .26 + .52*i/20;
-        const y = -.08 + Math.sin(i/20*Math.PI*2 + t/280) * .09 * piscar;
-        const p = projetar([x,y,.58], ay, ax);
-        i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1]);
-      }
-      ctx.stroke();
-    });
-    ctx.strokeStyle = '#22d3ee'; ctx.shadowColor = '#22d3ee'; ctx.lineWidth = 4; ctx.beginPath();
-    for (let i=0;i<=28;i++){
-      const x = -.38 + .76*i/28;
-      const y = .42 + Math.sin(i/28*Math.PI*4 + t/190) * .055;
-      const p = projetar([x,y,.58], ay, ax);
-      i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1]);
-    }
-    ctx.stroke(); ctx.shadowBlur = 0;
-    requestAnimationFrame(quadro);
-  }
-  requestAnimationFrame(quadro);
+  pracinhaNoCartao(document.getElementById('pracinha-vivo'));
+}
+
+function pintarDadosOperacao(o) {
+  const p = o.plano || {};
+  const teto = p.teto || 25;
+  const prontos = p.prontos || 0;
+  document.getElementById('op-num').innerHTML = prontos + '<small>/' + teto + '</small>';
+  document.getElementById('op-texto').innerHTML = o.pausado
+    ? 'O robô está <b>pausado</b>. Nada publica até religar.'
+    : p.precisa_trabalhar
+      ? 'Estoque baixo: a próxima vaga vazia é <b>' + esc(p.hora) + ' · ' + esc(p.serie) +
+        '</b>. É ela que a esteira produz agora, olhando primeiro a sua caixa.'
+      : 'Grade coberta. O cron só conta os vídeos e publica o que venceu — sem produzir à toa.';
+  const barra = document.getElementById('op-barra');
+  barra.style.width = Math.min(100, Math.round(100 * prontos / teto)) + '%';
+  barra.className = p.baixo ? 'baixo' : '';
+
+  const prod = o.producao || {};
+  const produzindo = !o.pausado && (prod.repondo || p.precisa_trabalhar);
+  document.getElementById('op-etapa').innerHTML =
+    '<span class="op-ponto' + (produzindo ? ' vivo' : '') + '"></span>' +
+    '<span><b>Esteira:</b> ' + esc(prod.etapa || 'sem notícia da esteira') +
+    (prod.ultimo ? ' <small>· última produção ' + esc(prod.ultimo) + '</small>' : '') + '</span>';
+
+  document.getElementById('op-alertas').innerHTML = (o.alertas || []).map(function (a) {
+    return '<div class="alerta ' + esc(a.nivel) + '">' + esc(a.texto) + '</div>';
+  }).join('');
+
+  document.getElementById('op-vagas').innerHTML = (o.proximas || []).map(function (v) {
+    return '<div class="vaga ' + (v.pronto ? 'pronta' : 'vazia') + '">' +
+      '<span class="hora">' + esc(v.hora) + '</span>' +
+      '<span class="serie">' + esc(v.serie) + '</span>' +
+      '<span class="estado">' + (v.pronto ? '● pronto' : '○ vaga vazia') + '</span>' +
+      (v.legenda ? '<span class="legenda">' + esc(v.legenda) + '</span>' : '') + '</div>';
+  }).join('') || '<p class="dica">Grade não lida agora.</p>';
+
+  document.getElementById('op-caixas').innerHTML = (o.caixas || []).map(function (c) {
+    return '<div class="caixa"><b>' + esc(c.serie) + (c.hora ? ' · ' + esc(c.hora) : '') + '</b>' +
+      '<small>caixa-do-dono/' + esc(c.serie) + '/</small>' +
+      '<span class="conta">' + (c.videos || 0) + ' vídeo(s) · ' + (c.fotos || 0) + ' foto(s) de capa</span></div>';
+  }).join('') || '<p class="dica">Caixas não lidas agora.</p>';
+
+  const pauta = o.pauta || {};
+  const roteiros = pauta.roteiros || {};
+  const series = Object.keys(roteiros);
+  document.getElementById('op-pauta').innerHTML = series.length
+    ? '<p class="dica">Semana ' + esc(pauta.semana || '—') + ' · ' + series.length + ' série(s) com roteiro.</p>' +
+      series.map(function (serie) {
+        return '<div class="caixa" style="margin-top:8px"><b>' + esc(serie) + '</b>' +
+          '<small>' + esc(String(roteiros[serie]).slice(0, 220)) + '</small></div>';
+      }).join('')
+    : '<p class="dica">Nenhuma pauta gravada para esta semana.</p>';
 }
 
 async function pintarOperacao() {
   const alvo = document.getElementById('operacao');
   if (!alvo) return;
+  if (!document.getElementById('op-num')) montarOperacao(alvo);
   try {
     const o = await dados('operacao');
-    const p = o.plano || {};
-    const pct = Math.min(100, Math.round(100 * (p.prontos || 0) / (p.teto || 25)));
-    const estado = o.pausado
-      ? 'O robô está <b>pausado</b>. Nada publica até religar.'
-      : p.precisa_trabalhar
-        ? 'Estoque baixo: a próxima vaga vazia é <b>' + esc(p.hora) + ' · ' + esc(p.serie) + '</b>. É ela que a esteira produz agora, olhando primeiro a sua caixa.'
-        : 'Grade coberta. O cron só conta os vídeos e publica o que venceu — sem produzir à toa.';
-    const vagas = (o.proximas || []).map(function (v) {
-      return '<div class="vaga ' + (v.pronto ? 'pronta' : 'vazia') + '">' +
-        '<span class="hora">' + esc(v.hora) + '</span>' +
-        '<span class="serie">' + esc(v.serie) + '</span>' +
-        '<span class="estado">' + (v.pronto ? '● pronto' : '○ vaga vazia') + '</span></div>';
-    }).join('');
-    const alertas = (o.alertas || []).map(function (a) {
-      return '<div class="alerta ' + esc(a.nivel) + '">' + esc(a.texto) + '</div>';
-    }).join('');
-    const caixas = (o.caixas || []).map(function (c) {
-      return '<div class="caixa"><b>' + esc(c.serie) + (c.hora ? ' · ' + esc(c.hora) : '') + '</b>' +
-        '<small>caixa-do-dono/' + esc(c.serie) + '/</small>' +
-        '<span class="conta">' + c.videos + ' vídeo(s) · ' + c.fotos + ' foto(s) de capa</span></div>';
-    }).join('');
-    const prod = o.producao || {};
-    const pauta = o.pauta || {};
-    const seriesPauta = Object.keys(pauta.roteiros || {});
-    const extras =
-      (prod.repondo ? '<div class="alerta aviso">Esteira produzindo agora' +
-        (prod.ultimo ? ' · última produção ' + esc(prod.ultimo) : '') + '</div>' : '') +
-      (seriesPauta.length ? '<div class="alerta">Pauta da semana ' + esc(pauta.semana) +
-        ': ' + seriesPauta.map(esc).join(', ') + '</div>' : '');
-    alvo.innerHTML =
-      '<div class="hero-layout"><div class="hero-info">' +
-      '<span class="hero-rotulo">publicações prontas</span>' +
-      '<div class="hero-num">' + (p.prontos || 0) + '<small>/' + (p.teto || 25) + '</small></div>' +
-      '<p class="hero-texto">' + estado + '</p>' +
-      '<div class="hero-barra"><i class="' + (p.baixo ? 'baixo' : '') + '" style="width:' + pct + '%"></i></div>' +
-      (alertas || extras ? '<div class="alertas">' + alertas + extras + '</div>' : '') +
-      '</div></div>' +
-      '<details class="card-info"><summary>próximas vagas da grade</summary><div class="conteudo"><div class="hero-grade">' + vagas + '</div></div></details>' +
-      '<details class="card-info"><summary>sua caixa, pasta por série</summary><div class="conteudo"><div class="caixas">' + caixas + '</div></div></details>';
-    if (window.matchMedia('(min-width: 701px)').matches) {
-      alvo.querySelectorAll('.card-info').forEach(function (c) { c.open = true; });
-    }
+    operacaoBoa = o;
+    pintarDadosOperacao(o);
   } catch (e) {
-    alvo.innerHTML = '<p class="aviso">Não consegui ler a operação agora. Toca em ⟳ ou abre Posts.</p>';
+    /* Degradação graciosa: com dado bom na tela, ele fica; sem dado,
+       o card explica e oferece tentar de novo — nunca some. */
+    if (operacaoBoa) {
+      const caixa = document.getElementById('op-alertas');
+      if (!caixa.innerHTML.includes('última leitura boa')) {
+        caixa.innerHTML =
+          '<div class="alerta aviso">Atualização falhou agora; mostrando a última leitura boa.</div>' +
+          caixa.innerHTML;
+      }
+    } else {
+      document.getElementById('op-texto').textContent =
+        'Não consegui ler a operação agora. Ela tenta de novo sozinha em instantes.';
+      document.getElementById('op-etapa').innerHTML =
+        '<button type="button" id="op-tentar">tentar de novo</button>';
+      document.getElementById('op-tentar').onclick = pintarOperacao;
+    }
   }
 }
 
-function pracinhaVivo(canvas) {
-  if (!canvas) return;
+/* ------------------------------------------------------------------ */
+/* O Pracinha oficial, no espaço dele dentro do card de operação.     */
+/* Mesma identidade da marca (olhos lâmina azuis inclinados, sorriso   */
+/* crescente azul segmentado, chuva verde, Cruzeiro do Sul e a        */
+/* fumacinha da cobra) — só que confinado: nunca passa por cima de    */
+/* card nenhum, não captura toque nem rolagem e custa pouco: caixa    */
+/* pequena, poucos quadros por segundo, pausa fora da tela e quadro   */
+/* parado para quem prefere menos movimento.                          */
+/* ------------------------------------------------------------------ */
+function pracinhaNoCartao(canvas) {
+  if (!canvas || canvas.dataset.ligado) return;
+  canvas.dataset.ligado = '1';
   const ctx = canvas.getContext('2d');
-  const glifos = '01<>{}[]=+*#$%&@ABCDEFXYZ';
-  let W, H, colunas = [];
-  const cara = { x: .78, y: .24, tx: .78, ty: .24, prox: 0 };
-  const poderes = []; // código que ele joga nas coisas quando se mexe
-  function jogarCodigo(x, y, forca) {
-    for (let i = 0; i < forca; i++) {
-      const a = Math.random() * Math.PI * 2, v = .6 + Math.random() * 2.6;
-      poderes.push({
-        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .6,
-        vida: 1, glifo: glifos[Math.floor(Math.random() * glifos.length)],
-        cor: Math.random() < .22 ? '#ffcc66' : '#2bff9e'
-      });
-    }
-  }
+  const glifos = '01<>{}[]=+*#$%&@';
+  const calmo = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pequeno = window.matchMedia('(max-width: 700px)').matches;
+  const intervalo = pequeno ? 50 : 34; /* ~20fps no celular, ~30 no PC */
+  let W = 0, H = 0, colunas = [], vazados = [], visivel = true, ultimo = 0, raf = 0;
+
   function medir() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    W = window.innerWidth; H = window.innerHeight;
-    canvas.width = W * dpr; canvas.height = H * dpr;
+    const caixa = canvas.getBoundingClientRect();
+    W = Math.max(80, Math.round(caixa.width));
+    H = Math.max(80, Math.round(caixa.height));
+    const dpr = Math.min(pequeno ? 1.25 : 1.5, window.devicePixelRatio || 1);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.min(56, Math.max(14, Math.floor(W / 26)));
-    colunas = Array.from({length: n}, (_, i) => ({
-      x: (i + .5) * W / n, y: Math.random() * -H,
-      v: 55 + Math.random() * 130,
-      letras: Array.from({length: 16}, () => glifos[Math.floor(Math.random() * glifos.length)])
-    }));
+    const n = Math.max(6, Math.min(14, Math.floor(W / 16)));
+    colunas = Array.from({ length: n }, function (_, i) {
+      return {
+        x: (i + .5) * W / n, y: Math.random() * -H,
+        v: 26 + Math.random() * 42,
+        letras: Array.from({ length: 9 }, function () {
+          return glifos[Math.floor(Math.random() * glifos.length)];
+        })
+      };
+    });
   }
-  function onda(cx, cy, largura, amp, freq, t, cor, grossura) {
-    ctx.strokeStyle = cor; ctx.lineWidth = grossura; ctx.lineCap = 'round';
-    ctx.shadowColor = cor; ctx.shadowBlur = 14; ctx.beginPath();
-    for (let i = 0; i <= 36; i++) {
-      const x = cx - largura / 2 + largura * i / 36;
-      const y = cy + Math.sin(i / 36 * Math.PI * 2 * freq + t / 240) * amp;
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    }
-    ctx.stroke(); ctx.shadowBlur = 0;
-  }
-  function quadro(t) {
+
+  function desenhar(t) {
     ctx.clearRect(0, 0, W, H);
-    // chuva de código verde, apagada pra não atrapalhar a navegação
-    ctx.font = '15px ui-monospace,Menlo,Consolas,monospace';
-    colunas.forEach(c => {
-      c.y += c.v / 60;
-      if (c.y - c.letras.length * 17 > H) c.y = Math.random() * -160;
-      if (Math.random() < .03) c.letras[Math.floor(Math.random() * c.letras.length)] =
-        glifos[Math.floor(Math.random() * glifos.length)];
-      c.letras.forEach((g, k) => {
-        const y = c.y - k * 17;
-        if (y < -20 || y > H + 20) return;
-        const q = k / c.letras.length;
-        // ele comanda a chuva: perto dele abre carreiro, o código desvia e apaga
-        const dx = c.x - cara.x * W, dy = y - cara.y * H;
-        const dist = Math.hypot(dx, dy), raio = Math.min(190, Math.max(110, W * .17));
-        const desvio = dist < raio ? (1 - dist / raio) : 0;
-        const x = c.x + (dist ? dx / dist : 0) * desvio * 46;
-        const alfa = (k === 0 ? .34 : (1 - q) * .20) * (1 - desvio * .85);
-        ctx.fillStyle = k === 0 ? 'rgba(220,255,235,' + alfa.toFixed(3) + ')' : 'rgba(43,255,158,' + alfa.toFixed(3) + ')';
-        ctx.fillText(g, x, y);
+    const cx = W / 2, cy = H * .46 + Math.sin(t / 900) * 2;
+    const s = Math.min(W, H) * .40;
+
+    /* chuva de código verde, enxuta e apagada, só dentro da caixa;
+       perto dele abre o carreiro: o código apaga em volta da cara */
+    ctx.font = '11px ui-monospace,Menlo,Consolas,monospace';
+    colunas.forEach(function (c) {
+      c.y += c.v * intervalo / 1000;
+      if (c.y - c.letras.length * 13 > H) c.y = Math.random() * -60;
+      c.letras.forEach(function (g, k) {
+        const y = c.y - k * 13;
+        if (y < -12 || y > H + 12) return;
+        const dist = Math.hypot(c.x - cx, y - cy);
+        const raio = s * 1.25;
+        const apaga = dist < raio ? (1 - dist / raio) * .85 : 0;
+        const alfa = (k === 0 ? .30 : (1 - k / c.letras.length) * .16) * (1 - apaga);
+        ctx.fillStyle = 'rgba(43,255,158,' + alfa.toFixed(3) + ')';
+        ctx.fillText(g, c.x, y);
       });
     });
-    // ele se locomove: escolhe um canto e desliza até lá, devagar
-    if (t > cara.prox) {
-      cara.tx = .16 + Math.random() * .68;
-      cara.ty = .14 + Math.random() * .62;
-      cara.prox = t + 5200 + Math.random() * 4200;
-      jogarCodigo(cara.x * W, cara.y * H, 26); // explosão de código ao partir
-    }
-    cara.x += (cara.tx - cara.x) * .008;
-    cara.y += (cara.ty - cara.y) * .008;
-    const cx = cara.x * W, cy = cara.y * H + Math.sin(t / 700) * 5;
-    const s = Math.min(150, Math.max(86, W * .16));
-    const piscar = (t % 4300) > 4140 ? .15 : 1;
-    // olhos lâmina azuis, inclinados pra dentro, como na referência
-    const raiva = .5 + .5 * Math.sin(t / 3400); // a inclinação respira
-    const olharX = Math.sin(t / 1500) * s * .05;
-    [-1, 1].forEach(lado => {
-      const ex = cx + lado * s * .42 + olharX;
-      const larg = s * .52, alt = s * .17 * piscar;
-      const sobe = s * (.10 + .10 * raiva); // ponta de fora mais alta
+
+    /* referência FEB: Cruzeiro do Sul miúdo sobre ele */
+    ctx.fillStyle = 'rgba(255,204,102,.9)';
+    [[0,-.92],[0,-.66],[-.17,-.78],[.17,-.78],[.08,-.73]].forEach(function (e) {
       ctx.beginPath();
-      ctx.moveTo(ex - lado * larg, cy + alt * .35);            // ponta de dentro, baixa
-      ctx.lineTo(ex - lado * larg * .25, cy - alt);            // topo interno
-      ctx.lineTo(ex + lado * larg, cy - sobe);                 // ponta de fora, alta
-      ctx.lineTo(ex + lado * larg * .45, cy + alt * .75);      // base externa
-      ctx.lineTo(ex - lado * larg * .35, cy + alt);            // base interna
+      ctx.arc(cx + e[0] * s, cy + e[1] * s, Math.max(1.3, s * .022), 0, 7);
+      ctx.fill();
+    });
+
+    /* olhos lâmina azuis, inclinados pra dentro, núcleo claro */
+    const piscar = (t % 4300) > 4150 ? .14 : 1;
+    const inclinacao = .5 + .5 * Math.sin(t / 3400);
+    const olharX = Math.sin(t / 1600) * s * .04;
+    [-1, 1].forEach(function (lado) {
+      const ex = cx + lado * s * .44 + olharX;
+      const larg = s * .50, alt = s * .16 * piscar;
+      const sobe = s * (.09 + .09 * inclinacao);
+      ctx.beginPath();
+      ctx.moveTo(ex - lado * larg, cy + alt * .35);
+      ctx.lineTo(ex - lado * larg * .25, cy - alt);
+      ctx.lineTo(ex + lado * larg, cy - sobe);
+      ctx.lineTo(ex + lado * larg * .45, cy + alt * .75);
+      ctx.lineTo(ex - lado * larg * .35, cy + alt);
       ctx.closePath();
       const g = ctx.createLinearGradient(ex - larg, cy, ex + larg, cy);
       g.addColorStop(0, '#0a2a8f'); g.addColorStop(.55, '#1e7bff'); g.addColorStop(1, '#7be7ff');
       ctx.fillStyle = g;
-      ctx.shadowColor = '#1e7bff'; ctx.shadowBlur = 26; ctx.fill();
-      ctx.strokeStyle = 'rgba(140,230,255,.9)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.shadowColor = 'rgba(30,123,255,.8)'; ctx.shadowBlur = 10;
+      ctx.fill();
       ctx.shadowBlur = 0;
-      // núcleo claro do olho
+      ctx.strokeStyle = 'rgba(140,230,255,.9)'; ctx.lineWidth = 1.4; ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(ex - lado * larg * .55, cy + alt * .15);
       ctx.lineTo(ex + lado * larg * .55, cy - sobe * .55);
@@ -1824,23 +1835,9 @@ function pracinhaVivo(canvas) {
       ctx.closePath();
       ctx.fillStyle = 'rgba(210,245,255,.85)'; ctx.fill();
     });
-    // andando, ele vaza código pelo caminho: é o poder dele vazando
-    const velocidade = Math.hypot(cara.tx - cara.x, cara.ty - cara.y);
-    if (velocidade > .04 && Math.random() < .55) {
-      jogarCodigo(cx + (Math.random() - .5) * s, cy + (Math.random() - .5) * s * .5, 2);
-    }
-    ctx.font = '700 15px ui-monospace,Menlo,Consolas,monospace';
-    for (let i = poderes.length - 1; i >= 0; i--) {
-      const p = poderes[i];
-      p.x += p.vx; p.y += p.vy; p.vy += .035; p.vida -= .016;
-      if (p.vida <= 0) { poderes.splice(i, 1); continue; }
-      ctx.globalAlpha = Math.max(0, p.vida) * .9;
-      ctx.fillStyle = p.cor; ctx.shadowColor = p.cor; ctx.shadowBlur = 10;
-      ctx.fillText(p.glifo, p.x, p.y);
-    }
-    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
-    // sorriso largo em crescente azul, segmentado como na referência
-    const bw = s * .78, by = cy + s * .34, curva = s * .34;
+
+    /* sorriso largo em crescente azul, segmentado */
+    const bw = s * .76, by = cy + s * .34, curva = s * .32;
     ctx.beginPath();
     ctx.moveTo(cx - bw, by);
     ctx.quadraticCurveTo(cx, by + curva * 2, cx + bw, by);
@@ -1848,41 +1845,74 @@ function pracinhaVivo(canvas) {
     ctx.closePath();
     const gm = ctx.createLinearGradient(cx - bw, by, cx + bw, by);
     gm.addColorStop(0, '#0a2a8f'); gm.addColorStop(.5, '#1e7bff'); gm.addColorStop(1, '#7be7ff');
-    ctx.fillStyle = gm; ctx.shadowColor = '#1e7bff'; ctx.shadowBlur = 24; ctx.fill();
+    ctx.fillStyle = gm;
+    ctx.shadowColor = 'rgba(30,123,255,.8)'; ctx.shadowBlur = 10;
+    ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(3,7,10,.65)'; ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(3,7,10,.65)'; ctx.lineWidth = 1.6;
     for (let i = 1; i < 7; i++) {
       const x = cx - bw + bw * 2 * i / 7;
       const y = by + curva * (1 - Math.pow((x - cx) / bw, 2)) * 1.55;
-      ctx.beginPath(); ctx.moveTo(x, y - s * .07); ctx.lineTo(x, y + s * .07); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y - s * .06); ctx.lineTo(x, y + s * .06); ctx.stroke();
     }
-    // referência FEB: Cruzeiro do Sul miúdo sobre ele, como no distintivo
-    ctx.fillStyle = 'rgba(255,204,102,.85)';
-    [[0,-.78],[0,-.52],[-.16,-.64],[.16,-.64],[.07,-.60]].forEach(function (e) {
-      ctx.beginPath(); ctx.arc(cx + e[0] * s, cy + e[1] * s, Math.max(1.6, s * .018), 0, 7); ctx.fill();
-    });
-    // a cobra fumando: fumacinha subindo do canto da boca
-    ctx.strokeStyle = 'rgba(220,255,235,.35)'; ctx.lineWidth = 2.5; ctx.beginPath();
-    for (let i = 0; i <= 16; i++) {
-      const x = cx + s * .40 + Math.sin(i / 16 * Math.PI * 2 + t / 500) * s * .05;
-      const y = cy + s * .40 - i / 16 * s * .42;
+
+    /* a cobra fumando: fumacinha subindo do canto da boca */
+    ctx.strokeStyle = 'rgba(220,255,235,.32)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i <= 12; i++) {
+      const x = cx + s * .40 + Math.sin(i / 12 * Math.PI * 2 + t / 600) * s * .045;
+      const y = cy + s * .40 - i / 12 * s * .40;
       i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
     }
     ctx.stroke();
-    requestAnimationFrame(quadro);
+
+    /* ele vaza um glifo de vez em quando — poder dele, sem enxame */
+    if (!calmo && vazados.length < 10 && Math.random() < .10) {
+      vazados.push({
+        x: cx + (Math.random() - .5) * s * 1.4, y: cy + (Math.random() - .5) * s,
+        vy: -.25 - Math.random() * .4, vida: 1,
+        glifo: glifos[Math.floor(Math.random() * glifos.length)]
+      });
+    }
+    ctx.font = '700 11px ui-monospace,Menlo,Consolas,monospace';
+    vazados = vazados.filter(function (p) {
+      p.y += p.vy; p.vida -= .03;
+      if (p.vida <= 0) return false;
+      ctx.globalAlpha = Math.max(0, p.vida) * .75;
+      ctx.fillStyle = '#2bff9e';
+      ctx.fillText(p.glifo, p.x, p.y);
+      return true;
+    });
+    ctx.globalAlpha = 1;
   }
-  window.addEventListener('resize', medir);
-  window.addEventListener('pointerdown', function (ev) {
-    jogarCodigo(ev.clientX, ev.clientY, 42);
-    cara.tx = Math.min(.9, Math.max(.1, ev.clientX / W));
-    cara.ty = Math.min(.85, Math.max(.12, ev.clientY / H));
-    cara.prox = performance.now() + 4200;
-  });
+
+  function quadro(t) {
+    raf = 0;
+    if (!visivel || document.hidden) return; /* fora da tela: dorme */
+    if (t - ultimo >= intervalo) { ultimo = t; desenhar(t); }
+    raf = requestAnimationFrame(quadro);
+  }
+  function acordar() {
+    if (!raf && visivel && !document.hidden && !calmo) raf = requestAnimationFrame(quadro);
+  }
+
   medir();
-  requestAnimationFrame(quadro);
+  desenhar(1200); /* primeiro quadro já é a cara, mesmo sem animar */
+  if (calmo) return; /* movimento reduzido: quadro parado, sem laço */
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entradas) {
+      visivel = entradas[0].isIntersecting;
+      acordar();
+    }).observe(canvas);
+  }
+  document.addEventListener('visibilitychange', acordar);
+  let espera = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(espera);
+    espera = setTimeout(function () { medir(); desenhar(performance.now()); }, 180);
+  });
+  acordar();
 }
 
-pracinhaVivo(document.getElementById('pracinha-vivo'));
 selos();
 pintarCara();
 pintarOperacao();
