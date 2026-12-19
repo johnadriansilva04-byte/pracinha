@@ -322,3 +322,24 @@ def test_defeito_volta_para_no_teto_de_falhas(ambiente, monkeypatch):
     assert resultado["produzidos"] == 0
     assert len(chamadas) <= 3
     assert "teto de 3 falhas" in resultado["motivo"]
+
+
+def test_motivo_e_tique_ficam_no_cofre(ambiente, monkeypatch):
+    """19/12/2026: esteira parou e de fora só havia repondo=true e o
+    último sucesso — motivo e heartbeat têm que morar no esteira.json."""
+    fila, marca = ambiente
+    marca["ultimo"] = "123"
+    marca["repondo"] = True
+    # thread de persistência roda na hora no teste
+    monkeypatch.setattr(estoque, "_persistir_async", estoque._persistir)
+
+    estoque._registrar("folga da esteira: faltam 9min", etapa="aguardando")
+    assert marca["estado"]["motivo"] == "folga da esteira: faltam 9min"
+    assert marca["ultimo"] == "123" and marca["repondo"] is True
+
+    estoque.registrar_tique(False, {"prontos": 1, "teto": 25, "baixo": True})
+    assert marca["tique"]["producao_auto"] is False
+    assert marca["tique"]["prontos"] == 1
+    assert marca["estado"]["etapa"] == "desligada"
+    assert "PRODUCAO_AUTO=0" in marca["estado"]["motivo"]
+
