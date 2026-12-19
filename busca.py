@@ -156,8 +156,11 @@ def procurar(serie: str, limite: int = 8) -> list[dict]:
                     break
             if entraram >= alvo_por_termo or not fila:
                 break
-    CACHE[serie] = (time.time(), achados[:limite * 3])
-    return CACHE[serie][1]
+    # Cache só guarda acerto: acervo fora do ar devolve lista vazia e ela
+    # não pode ficar 3 dias envenenando a série (lei 7).
+    if achados:
+        CACHE[serie] = (time.time(), achados[:limite * 3])
+    return (CACHE.get(serie) or (0, achados))[1][:limite * 3]
 
 
 def filme(serie: str, identificador: str) -> dict | None:
