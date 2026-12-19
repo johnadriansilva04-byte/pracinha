@@ -549,33 +549,107 @@ border:1px solid var(--line);color:var(--muted)}}
 </body></html>"""
 
 
+def _parte(fn, padrao):
+    """Uma leitura da operação: falhou, volta o neutro e o resto aparece."""
+    try:
+        valor = fn()
+        return padrao if valor is None else valor
+    except Exception:
+        return padrao
+
+
 def operacao() -> dict:
-    """A tela inicial em números: fila, próxima vaga, caixas e alertas."""
+    """A tela inicial em números: fila, próxima vaga, caixas e alertas.
+
+    Degradação graciosa: cada parte lê o cofre em paralelo, com teto de
+    tempo; a parte que falhar ou demorar volta vazia/neutra e o card
+    inteiro nunca cai por causa de uma leitura só.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
     import caixas
     import entrada
     import estoque
     import fotos as banco
     import posts
 
-    plano = estoque.plano()
-    ocupadas = {str(i.get("quando") or "")[:16]: i for i in posts.fila()}
+    def _caixas() -> list:
+        pastas = []
+        for pasta in caixas.pastas():
+            serie = pasta["serie"]
+            pastas.append({
+                **pasta,
+                "videos": len(_parte(lambda s=serie: caixas.da_serie(s), [])),
+                "fotos": len(_parte(lambda s=serie: banco.por_serie(s), [])),
+            })
+        return pastas
+
+    def _espaco() -> dict:
+        import nuvem
+
+        return nuvem.resumo()
+
+    def _producao() -> dict:
+        import cofre
+
+        dados = cofre.ler("docs", "esteira.json", dict, padrao={}, timeout=3) or {}
+        return {
+            "repondo": bool(dados.get("repondo")),
+            "ultimo": str(dados.get("ultimo") or ""),
+        }
+
+    def _diario() -> list:
+        import cerebro
+
+        return [
+            {"dia": e.get("dia", ""), "tipo": e.get("tipo", ""), "texto": e.get("texto", "")}
+            for e in cerebro._diario()[-5:]
+            if isinstance(e, dict)
+        ]
+
+    plano_neutro = {
+        "prontos": 0, "teto": 25, "repor_em": 8, "baixo": False,
+        "precisa_trabalhar": False, "vagas_vazias": 0, "vaga": None,
+        "serie": "", "hora": "", "quando": "",
+    }
+    partes = {
+        "plano": (estoque.plano, plano_neutro),
+        "fila": (posts.fila, []),
+        "caixas": (_caixas, []),
+        "itens": (entrada.todas, []),
+        "espaco": (_espaco, {}),
+        "pauta": (lambda: __import__("pauta").ler(), {"semana": "", "roteiros": {}}),
+        "producao": (_producao, {"repondo": False, "ultimo": ""}),
+        "diario": (_diario, []),
+    }
+    lido: dict = {}
+    import time
+
+    pool = ThreadPoolExecutor(max_workers=len(partes))
+    futuros = {nome: pool.submit(_parte, fn, padrao) for nome, (fn, padrao) in partes.items()}
+    prazo = time.monotonic() + 6  # teto único do card, não por leitura
+    for nome, futuro in futuros.items():
+        try:
+            lido[nome] = futuro.result(timeout=max(0.0, prazo - time.monotonic()))
+        except Exception:
+            lido[nome] = partes[nome][1]
+    pool.shutdown(wait=False)  # leitura lenta fica pra trás, não segura o card
+
+    plano = {**plano_neutro, **(lido["plano"] if isinstance(lido["plano"], dict) else {})}
+    fila = sorted(
+        (i for i in lido["fila"] if isinstance(i, dict)),
+        key=lambda i: str(i.get("quando") or ""),
+    )
+    ocupadas = {str(i.get("quando") or "")[:16]: i for i in fila}
     proximas = []
-    for slot in estoque.proximos_slots(8):
-        item = ocupadas.get(slot["quando"][:16])
+    for slot in _parte(lambda: estoque.proximos_slots(8), []):
+        item = ocupadas.get(str(slot.get("quando") or "")[:16])
         proximas.append({
             **slot,
             "pronto": bool(item),
             "legenda": str((item or {}).get("legenda") or "").split("\n")[0][:70],
         })
-    pastas = []
-    for pasta in caixas.pastas():
-        serie = pasta["serie"]
-        pastas.append({
-            **pasta,
-            "videos": len(caixas.da_serie(serie)),
-            "fotos": len(banco.por_serie(serie)),
-        })
-    itens = entrada.todas()
+    itens = [i for i in lido["itens"] if isinstance(i, dict)]
     alertas = []
     erros = [i for i in itens if i.get("situacao") == "erro"]
     if erros:
@@ -585,26 +659,23 @@ def operacao() -> dict:
             "nivel": "aviso",
             "texto": f"Estoque baixo: vaga das {plano['hora']} ({plano['serie']}) é a próxima a produzir",
         })
-    try:
-        import nuvem
-
-        espaco = nuvem.resumo()
-    except Exception:
-        espaco = {}
+    espaco = lido["espaco"] if isinstance(lido["espaco"], dict) else {}
     if float(espaco.get("uso_mb") or 0) >= 900:
         alertas.append({"nivel": "aviso", "texto": "Cofre do Supabase quase cheio"})
-    fila = sorted(posts.fila(), key=lambda i: str(i.get("quando") or ""))
     return {
         "plano": plano,
+        "prontos": plano["prontos"],
         "proximas": proximas,
-        "caixas": pastas,
+        "vagas": proximas,
+        "caixas": lido["caixas"] if isinstance(lido["caixas"], list) else [],
         "alertas": alertas,
         "proximo_post": fila[0] if fila else None,
         "espaco": espaco,
-        "pausado": pausado(),
-        "pauta": __import__("pauta").ler(),
+        "pausado": _parte(pausado, False),
+        "pauta": lido["pauta"] if isinstance(lido["pauta"], dict) else {"semana": "", "roteiros": {}},
+        "producao": lido["producao"] if isinstance(lido["producao"], dict) else {"repondo": False, "ultimo": ""},
+        "diario": lido["diario"] if isinstance(lido["diario"], list) else [],
     }
-
 
 def pagina() -> str:
     return (

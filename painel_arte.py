@@ -1696,13 +1696,21 @@ async function pintarOperacao() {
         '<small>caixa-do-dono/' + esc(c.serie) + '/</small>' +
         '<span class="conta">' + c.videos + ' vídeo(s) · ' + c.fotos + ' foto(s) de capa</span></div>';
     }).join('');
+    const prod = o.producao || {};
+    const pauta = o.pauta || {};
+    const seriesPauta = Object.keys(pauta.roteiros || {});
+    const extras =
+      (prod.repondo ? '<div class="alerta aviso">Esteira produzindo agora' +
+        (prod.ultimo ? ' · última produção ' + esc(prod.ultimo) : '') + '</div>' : '') +
+      (seriesPauta.length ? '<div class="alerta">Pauta da semana ' + esc(pauta.semana) +
+        ': ' + seriesPauta.map(esc).join(', ') + '</div>' : '');
     alvo.innerHTML =
       '<div class="hero-layout"><div class="hero-info">' +
       '<span class="hero-rotulo">publicações prontas</span>' +
       '<div class="hero-num">' + (p.prontos || 0) + '<small>/' + (p.teto || 25) + '</small></div>' +
       '<p class="hero-texto">' + estado + '</p>' +
       '<div class="hero-barra"><i class="' + (p.baixo ? 'baixo' : '') + '" style="width:' + pct + '%"></i></div>' +
-      (alertas ? '<div class="alertas">' + alertas + '</div>' : '') +
+      (alertas || extras ? '<div class="alertas">' + alertas + extras + '</div>' : '') +
       '</div></div>' +
       '<details class="card-info"><summary>próximas vagas da grade</summary><div class="conteudo"><div class="hero-grade">' + vagas + '</div></div></details>' +
       '<details class="card-info"><summary>sua caixa, pasta por série</summary><div class="conteudo"><div class="caixas">' + caixas + '</div></div></details>';

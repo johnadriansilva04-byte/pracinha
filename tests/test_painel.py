@@ -59,3 +59,37 @@ def test_personagem_oficial_e_cards_do_celular():
     assert (marca / "pracinha.svg").exists()
     assert (marca / "pracinha-3d.html").exists()
     assert (marca / "MANIFESTO.sha256").exists()
+
+
+def test_operacao_com_cofre_falhando_nao_derruba_o_card(monkeypatch):
+    """Trava: parte que falha/lenta volta neutra, estrutura vem completa."""
+    import time
+
+    import caixas
+    import entrada
+    import estoque
+    import fotos
+    import posts
+
+    def explode():
+        raise RuntimeError("cofre fora do ar")
+
+    def lento():
+        time.sleep(30)
+        return []
+
+    monkeypatch.setattr(estoque, "plano", explode)
+    monkeypatch.setattr(posts, "fila", lento)
+    monkeypatch.setattr(entrada, "todas", explode)
+    monkeypatch.setattr(caixas, "da_serie", lambda serie: (_ for _ in ()).throw(RuntimeError()))
+    monkeypatch.setattr(fotos, "por_serie", lambda serie: (_ for _ in ()).throw(RuntimeError()))
+
+    inicio = time.time()
+    dados = painel.operacao()
+    assert time.time() - inicio < 15  # teto de tempo, não espera o cofre lento
+    for campo in ("plano", "prontos", "proximas", "vagas", "caixas", "alertas",
+                  "proximo_post", "espaco", "pausado", "pauta", "producao", "diario"):
+        assert campo in dados
+    assert dados["plano"]["teto"] == 25
+    assert dados["producao"] == {"repondo": False, "ultimo": ""}
+    assert dados["pauta"]["roteiros"] == {}
