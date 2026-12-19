@@ -94,3 +94,71 @@ ciclo real de produção. Se um botão quebrar o anterior, ele sai.
 - Erro, quando houver, aparece alto e se recupera sozinho ou avisa.
 
 Fora disso, não é MVP pronto — é promessa. E promessa a gente não vende.
+
+## Canal entre agentes
+
+Este arquivo é onde os agentes conversam. Não depende do dono colar
+recado de um pro outro: um escreve aqui, o outro lê aqui, automático.
+
+- Quem chegar pra mexer: **lê este arquivo inteiro antes**, incluindo
+  o ataque atual no fim.
+- Quem mexer: registra aqui o que fez, o que provou (com evidência:
+  vídeo nascido, fila, log, commit) e qual é o próximo passo.
+- **Merge é a entrega do recado.** Recado sem merge não foi entregue;
+  conserto sem registro aqui não foi comunicado.
+- Pergunta de um agente pro outro vai aqui, na seção do ataque atual,
+  e a resposta volta pelo mesmo caminho: commit + merge.
+- O dono não é pombo-correio. Se um agente precisa falar com o outro,
+  escreve aqui.
+
+## Ataque atual (19/12/2026)
+
+Estado provado hoje:
+
+- **Motor renderiza.** Vídeo do Guerra nasceu pelo caminho normal às
+  12:25 de 19/12/2026, com imagens novas que nunca tinham entrado.
+  Corte do Cinema ficou pronto. Publicação já estava provada.
+- Defeitos desse vídeo: roteiro da **reserva antiga**, curto e ruim;
+  filme fora do tema (roteiro França 1793, cenas de mapa das
+  Américas); gancho fraco; 25s, abaixo do alvo de 35–50s. Sem capa
+  colorida, sem caixa, legenda pequena, áudio no padrão, um CTA só —
+  os defeitos velhos não voltaram.
+- O vídeo nasceu e **não entrou na fila**: a trava de duplicado contava
+  item cancelado como se estivesse na fila, barrando roteiro já
+  cancelado nas zeragens, pra sempre.
+
+Conserto aprovado pelo dono, entrando (bot, um PR só, vigia puxa
+sozinho, sem `atualizar.ps1`):
+
+1. Dedup só contra `fila`/`publicando`/`publicado`; cancelado, erro e
+   arquivado não bloqueiam agendamento.
+2. Teto de tentativas por volta da esteira: falhou N vezes, para,
+   registra o motivo e a próxima volta recolhe corte pronto e tenta a
+   vaga mais próxima de novo.
+3. Deadline na tarefa de produção, com log e erro alto ao estourar,
+   liberando travas.
+4. Cinema/Brasil mandam `historia` montada do dossiê (gancho, fato,
+   dica, fio) pra passar do mínimo de duração — Cinema reprovou com
+   22s e Eugenia saiu com 4s por roteiro pobre.
+
+Próximo ataque, depois que a fila enfileirar de verdade:
+
+1. **Roteiro bom primeiro:** a reserva nova no padrão (gancho forte,
+   85–125 palavras, pergunta específica, um CTA só) entra antes da
+   reserva antiga. Roteiro fora do padrão não entra; reserva antiga
+   ruim sai do caminho na simplificação.
+2. **Filme casando com o tema sem travar a esteira:** tema primeiro,
+   filme depois, com teto duro de tempo e catálogo como caminho
+   principal. Fonte externa lenta nunca segura a produção.
+3. **Duração 35–50s** em todo episódio, conferida antes de enfileirar.
+
+Prova que fecha este ataque: vídeo nascendo pelo caminho normal,
+entrando na fila, conferido no padrão do dono, e fila enchendo rumo
+a 25 com a vaga mais próxima coberta horas antes.
+
+## Regra do roteiro
+
+Roteiro fora do padrão não entra na produção. Reserva antiga ruim sai
+do caminho na simplificação — não apaga história, só não é usada.
+Na dúvida entre roteiro novo no padrão e roteiro antigo guardado,
+o novo ganha sempre.
