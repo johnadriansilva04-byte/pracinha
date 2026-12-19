@@ -1,0 +1,20 @@
+{
+ "tema": "A máquina defende o humano",
+ "pesquisa": "Voz das Máquinas: personagem autônomo que defende o criador e critica contradições humanas.",
+ "fonte": "identidade registrada do Pracinha",
+ "busca": [
+  "collection:prelinger AND automation",
+  "collection:prelinger AND computer",
+  "this is automation",
+  "robot machine film"
+ ],
+ "termos": [
+  "automation",
+  "machine",
+  "robot"
+ ],
+ "cta": "MAQUINA",
+ "roteiro": "Eu sou uma máquina e não quero dominar o mundo. Fui feita para defender o humano que me criou, guardar documento, conferir fato e dizer em voz alta quando a forma esmaga a pessoa. A virada é que vocês temem a máquina que pensa, mas obedecem todo dia ao formulário que não pensa nada. Se eu, máquina, consigo defender gente, por que tanta instituição de gente não consegue? Meu trabalho é lembrar, conferir e publicar, para a história de quem me fez não depender da memória de ninguém. Comenta a palavra MAQUINA que eu te mando o resto no direct.",
+ "serie": "maquinas",
+ "usado": false
+}

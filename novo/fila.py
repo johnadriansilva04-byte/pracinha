@@ -1,0 +1,150 @@
+"""Fila do Pracinha novo: mesmo cofre e mesmo formato de item de antes.
+
+O item guarda id (= chave única do episódio), imagem (URL pública do
+vídeo), legenda, série, quando, status, capa, canais_ok e recibos.
+Lei 1: chave estável por episódio; retry confere antes de repetir.
+"""
+import json
+import threading
+import urllib.request
+import uuid
+from datetime import datetime
+
+from . import grade
+
+_TRAVA = threading.Lock()
+
+
+class Fila:
+    def __init__(self, cfg, registro):
+        self.cfg = cfg
+        self.registro = registro
+        cfg.data_dir.mkdir(parents=True, exist_ok=True)
+        self.arquivo = cfg.data_dir / "fila.json"
+        self.publicados_arquivo = cfg.data_dir / "publicados.json"
+
+    # --- cofre (Supabase Storage, mesmo caminho do código anterior) ---
+    def _cabecalhos(self):
+        return {"apikey": self.cfg.supabase_key,
+                "Authorization": f"Bearer {self.cfg.supabase_key}"}
+
+    def _ler_objeto(self, objeto, arquivo):
+        if self.cfg.cofre_ligado:
+            try:
+                url = (f"{self.cfg.supabase_url}/storage/v1/object/"
+                       f"{self.cfg.posts_bucket}/{objeto}?t={uuid.uuid4().hex}")
+                req = urllib.request.Request(url, headers=self._cabecalhos())
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    dados = json.loads(r.read().decode("utf-8"))
+                if isinstance(dados, list):
+                    return [i for i in dados if isinstance(i, dict)]
+            except Exception as exc:
+                self.registro.gravar("fila", "ERRO_LEITURA_COFRE", str(exc))
+        if arquivo.exists():
+            try:
+                dados = json.loads(arquivo.read_text(encoding="utf-8"))
+                return dados if isinstance(dados, list) else []
+            except Exception:
+                return []
+        return []
+
+    def _gravar_objeto(self, objeto, arquivo, itens):
+        corpo = json.dumps(itens, ensure_ascii=False).encode("utf-8")
+        try:
+            arquivo.write_bytes(corpo)
+        except OSError as exc:
+            self.registro.gravar("fila", "ERRO_LOCAL", str(exc))
+        if not self.cfg.cofre_ligado:
+            return
+        url = (f"{self.cfg.supabase_url}/storage/v1/object/"
+               f"{self.cfg.posts_bucket}/{objeto}")
+        req = urllib.request.Request(
+            url, data=corpo, method="POST",
+            headers={**self._cabecalhos(), "Content-Type": "application/json",
+                     "x-upsert": "true"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            if r.status >= 300:
+                raise RuntimeError(f"cofre recusou {objeto}: HTTP {r.status}")
+
+    def itens(self):
+        return self._ler_objeto(self.cfg.posts_objeto, self.arquivo)
+
+    def publicados(self):
+        return self._ler_objeto(self.cfg.publicados_objeto,
+                                self.publicados_arquivo)
+
+    def prontos(self):
+        return [i for i in self.itens() if i.get("status") == "fila"]
+
+    def chaves_vivas(self):
+        vivos = self.itens() + self.publicados()
+        return {i.get("chave_idempotencia") or i.get("id") for i in vivos
+                if i.get("status") in ("fila", "publicando", "publicado")}
+
+    def temas_usados(self):
+        return {i.get("tema") for i in self.itens() + self.publicados()
+                if i.get("tema")}
+
+    def enfileirar(self, episodio):
+        """Episódio pronto do motor entra na fila uma vez só (chave única)."""
+        with _TRAVA:
+            itens = self.itens()
+            if episodio["chave"] in self.chaves_vivas():
+                self.registro.gravar("fila", "JA_EXISTE", episodio["chave"],
+                                     episodio["chave"])
+                return False
+            item = {
+                "id": episodio["chave"],
+                "imagem": episodio["video"],
+                "legenda": episodio["legenda"],
+                "serie": episodio["serie"],
+                "quando": episodio["quando"],
+                "status": "fila",
+                "erro": "",
+                "publicado_em": "",
+                "criado_em": datetime.now(grade.FUSO).isoformat(timespec="seconds"),
+                "vezes_reservado": 0,
+                "canais_ok": [],
+                "recibos": {},
+                "capa": episodio.get("capa") or "",
+                "tema": episodio.get("tema") or "",
+                "duracao_s": episodio.get("duracao_s"),
+                "chave_idempotencia": episodio["chave"],
+            }
+            itens.append(item)
+            self._gravar_objeto(self.cfg.posts_objeto, self.arquivo, itens)
+            self.registro.gravar("fila", "ENFILEIROU", episodio["chave"],
+                                 episodio["chave"])
+            return True
+
+    def devidos(self, agora):
+        saida = []
+        for item in self.prontos():
+            try:
+                quando = datetime.fromisoformat(item["quando"])
+            except Exception:
+                continue
+            if quando <= agora:
+                saida.append(item)
+        return sorted(saida, key=lambda i: i["quando"])
+
+    def atualizar(self, item_id, **campos):
+        with _TRAVA:
+            itens = self.itens()
+            for item in itens:
+                if item.get("id") == item_id:
+                    item.update(campos)
+                    self._gravar_objeto(self.cfg.posts_objeto,
+                                        self.arquivo, itens)
+                    return item
+            return None
+
+    def marcar_publicado(self, item):
+        with _TRAVA:
+            itens = [i for i in self.itens() if i.get("id") != item["id"]]
+            publicados = self.publicados()
+            if not any(p.get("id") == item["id"] for p in publicados):
+                publicados.append(item)
+            self._gravar_objeto(self.cfg.publicados_objeto,
+                                self.publicados_arquivo, publicados)
+            self._gravar_objeto(self.cfg.posts_objeto, self.arquivo, itens)

@@ -1,0 +1,88 @@
+"""Cérebro: acorda, olha os 7 do dia; cheio dorme, faltou preenche.
+
+Um vídeo por vez, vaga mais próxima primeiro, rumo ao estoque total.
+O bot pesquisa e manda o roteiro aprovado pro motor (CORTES_URL);
+o motor produz e devolve o episódio pronto; o bot enfileira e publica.
+"""
+import json
+import urllib.error
+import urllib.request
+from datetime import datetime
+
+from . import grade, roteiros
+from .config import Config
+from .fila import Fila
+from .registro import Registro
+
+
+class Cerebro:
+    def __init__(self, cfg=None):
+        self.cfg = cfg or Config()
+        self.registro = Registro(self.cfg.data_dir)
+        self.fila = Fila(self.cfg, self.registro)
+
+    def acordar(self, agora=None, quantidade=1):
+        agora = agora or datetime.now(grade.FUSO)
+        if not self.cfg.producao_auto:
+            self.registro.gravar("cerebro", "DORMINDO", "PRODUCAO_AUTO=0")
+            return []
+        vagas = grade.vagas(agora)
+        vivas = self.fila.chaves_vivas()
+        prontos = len(self.fila.prontos())
+        proximos7 = vagas[:7]
+        faltando = [v for v in proximos7
+                    if grade.chave_episodio(v["serie"], v["quando"]) not in vivas]
+        self.registro.gravar(
+            "cerebro", "ACORDOU",
+            f"7 do dia: {7 - len(faltando)} prontos, {len(faltando)} faltando; "
+            f"estoque {prontos}/{self.cfg.estoque_total}")
+        if not faltando and prontos >= self.cfg.estoque_total:
+            self.registro.gravar("cerebro", "DORMINDO", "grade cheia")
+            return []
+        produzidos = []
+        for vaga in vagas:
+            if len(produzidos) >= quantidade:
+                break
+            chave = grade.chave_episodio(vaga["serie"], vaga["quando"])
+            if chave in vivas:
+                continue
+            try:
+                episodio = self.produzir(vaga, chave)
+            except Exception as exc:
+                self.registro.gravar("cerebro", "ERRO_ALTO",
+                                     f"{chave}: {exc}", chave)
+                raise
+            if self.fila.enfileirar(episodio):
+                produzidos.append(episodio)
+                vivas.add(chave)
+        return produzidos
+
+    def produzir(self, vaga, chave):
+        serie = vaga["serie"]
+        roteiro = roteiros.escolher(self.cfg, serie,
+                                    self.fila.temas_usados(), self.registro)
+        self.registro.gravar("produzir", "ROTEIRO_OK",
+                             f"{serie}: {roteiro['tema']}", chave)
+        corpo = json.dumps({"vaga": vaga, "chave": chave,
+                            "roteiro": roteiro}).encode("utf-8")
+        cabecalhos = {"Content-Type": "application/json"}
+        if self.cfg.cortes_chave:
+            cabecalhos["X-Cortes-Chave"] = self.cfg.cortes_chave
+        req = urllib.request.Request(
+            f"{self.cfg.cortes_url}/produzir", data=corpo, method="POST",
+            headers=cabecalhos)
+        try:
+            with urllib.request.urlopen(
+                    req, timeout=self.cfg.teto_trabalho) as r:
+                episodio = json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detalhe = exc.read().decode("utf-8", "replace")[:300]
+            raise RuntimeError(f"motor recusou {chave}: HTTP {exc.code} {detalhe}")
+        if episodio.get("chave") != chave or not episodio.get("video"):
+            raise RuntimeError(f"motor devolveu episódio inválido: {episodio}")
+        episodio["legenda"] = (
+            f"{roteiro['tema']}\n\n{roteiro['roteiro']}\n\n"
+            f"#{serie} #pracinha")
+        self.registro.gravar("produzir", "PRONTO",
+                             f"{chave} {episodio.get('duracao_s')}s", chave)
+        return episodio

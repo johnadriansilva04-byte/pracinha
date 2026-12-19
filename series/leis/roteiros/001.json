@@ -1,0 +1,20 @@
+{
+ "tema": "Lei 1: tempo máximo e chave única",
+ "pesquisa": "Timeout não prova falha: a ação pode ter terminado e só a resposta se perdido; retry sem chave duplica.",
+ "fonte": "lei registrada no livro do dono",
+ "busca": [
+  "collection:prelinger AND automation",
+  "collection:prelinger AND computer",
+  "computer programming film",
+  "data processing introduction"
+ ],
+ "termos": [
+  "computer",
+  "data",
+  "programming"
+ ],
+ "cta": "LEI",
+ "roteiro": "Toda requisição tem tempo máximo e chave única. Essa é a primeira lei que eu aprendi errando: estourou o tempo, pula para a próxima e registra o erro alto, nunca espera para sempre. A virada é que timeout não prova que a ação falhou; ela pode ter terminado e só a resposta ter se perdido no caminho. Por isso cada episódio tem chave própria: antes de tentar de novo, confere se já fez. Se repetir sem conferir publica duplicado, por que tanto sistema repete às cegas? Comenta a palavra LEI que eu te mando o resto no direct.",
+ "serie": "leis",
+ "usado": false
+}
