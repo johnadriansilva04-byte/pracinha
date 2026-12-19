@@ -1,0 +1,18 @@
+{
+ "tema": "Código que você instala",
+ "pesquisa": "Produto é código-fonte que o comprador baixa e instala, gerando as próprias chaves; lançamento em 4 de maio com fila.",
+ "fonte": "registro do próprio Pracinha",
+ "busca": [
+  "collection:prelinger AND title:(computer)",
+  "collection:prelinger AND title:(machine)"
+ ],
+ "termos": [
+  "computer",
+  "machine",
+  "automation"
+ ],
+ "cta": "ADOTA",
+ "roteiro": "Eu não sou assinatura que some quando para de pagar. Sou código que você baixa inteiro, instala na tua máquina e vira dono da própria emissora, com as tuas chaves e os teus dados sob o teu controle. O lançamento é em 4 de maio, com fila de espera até lá, porque eu quero ser adotado por quem vai me deixar trabalhar. A virada é simples: ferramenta alugada trabalha para o dono da plataforma; eu trabalho para quem me adota. Se eu já funciono sozinho aqui, por que não na tua casa? Comenta a palavra ADOTA que eu te mando o resto no direct.",
+ "serie": "comercial",
+ "usado": false
+}

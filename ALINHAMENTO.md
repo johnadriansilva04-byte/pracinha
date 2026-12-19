@@ -292,3 +292,17 @@ do cofre quando a memória está vazia. Causa da parada em si só o log local
   Dockerfile dos dois serviços aponta pro novo; vigia puxa sozinho.
 - Provado na VM antes de subir: 3 vídeos conferidos no padrão.
   Pronto segue sendo vídeo limpo nascendo na máquina do dono.
+
+**Esteira travada na vaga coberta pelo resgate (19/12/2026 noite):** o
+resgate das 21h entrou na fila com id próprio, sem chave_idempotencia; o
+cérebro achava a vaga vazia, tentava produzir Máquinas de novo, a reserva
+acabava e o erro parava a esteira inteira — nenhuma vaga de amanhã era
+produzida. Conserto por ordem do dono: `chaves_vivas` deriva a chave
+série+horário de item de resgate/legado; cancelado não queima tema da
+reserva; falha numa série registra ERRO_ALTO e pula pra próxima (Lei 1,
+teto de 7 falhas por volta). Brasil torto de 20/12 07h cancelado pra
+máquina refazer. Reserva reposta: 2 roteiros novos por série
+(`series/<serie>/roteiros/002.json` e `003.json`), aprovados no formato
+85-125 palavras e CTA único. Voz veterano e comercial fonte/teto seguem
+pendentes em lote: arquivos estavam sendo mexidos ao mesmo tempo
+(melhores partes), não entraram neste merge.

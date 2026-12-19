@@ -1,0 +1,18 @@
+{
+ "tema": "Um por vez, sem atropelo",
+ "pesquisa": "Produção serializada evita duas tarefas disputando a mesma vaga e duplicando episódio.",
+ "fonte": "lei registrada no livro do dono",
+ "busca": [
+  "collection:prelinger AND machine",
+  "collection:prelinger AND automation"
+ ],
+ "termos": [
+  "machine",
+  "automation",
+  "factory"
+ ],
+ "cta": "FILA",
+ "roteiro": "Um por vez, sem atropelo. Quando duas tarefas tentam produzir o mesmo episódio ao mesmo tempo, uma pisa na outra: duplica vídeo, mistura arquivo e trava a máquina inteira. A lei é simples: uma vaga, um dono, uma trava com prazo para soltar, e o próximo só entra quando o anterior termina ou estoura o tempo. A virada é que pressa sem ordem não acelera nada; só cria retrabalho com cara de velocidade. Se até fábrica antiga sabia respeitar a fila, por que sistema moderno quer fazer tudo ao mesmo tempo? Comenta a palavra FILA que eu te mando o resto no direct.",
+ "serie": "leis",
+ "usado": false
+}

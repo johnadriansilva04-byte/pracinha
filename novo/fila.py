@@ -78,12 +78,25 @@ class Fila:
 
     def chaves_vivas(self):
         vivos = self.itens() + self.publicados()
-        return {i.get("chave_idempotencia") or i.get("id") for i in vivos
-                if i.get("status") in ("fila", "publicando", "publicado")}
+        chaves = set()
+        for i in vivos:
+            if i.get("status") not in ("fila", "publicando", "publicado"):
+                continue
+            chaves.add(i.get("chave_idempotencia") or i.get("id"))
+            # Item de resgate/legado entra com id próprio, sem
+            # chave_idempotencia. A vaga que ele cobre é serie+quando:
+            # sem derivar a chave, o cérebro acha a vaga vazia, tenta
+            # produzir de novo e trava a esteira inteira nela.
+            if i.get("serie") and i.get("quando"):
+                chaves.add(grade.chave_episodio(i["serie"], i["quando"]))
+        return chaves
 
     def temas_usados(self):
+        # Cancelado (torto/duplicado) não queima o tema da reserva:
+        # o roteiro volta pra vaga refeita.
         return {i.get("tema") for i in self.itens() + self.publicados()
-                if i.get("tema")}
+                if i.get("tema")
+                and i.get("status") in ("fila", "publicando", "publicado")}
 
     def enfileirar(self, episodio):
         """Episódio pronto do motor entra na fila uma vez só (chave única)."""
