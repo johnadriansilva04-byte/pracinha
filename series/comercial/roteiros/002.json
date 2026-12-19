@@ -1,0 +1,18 @@
+{
+ "tema": "Sete séries, grade fixa",
+ "pesquisa": "Emissora autônoma com grade fixa de sete séries e estoque de vídeos prontos.",
+ "fonte": "registro do próprio Pracinha",
+ "busca": [
+  "collection:prelinger AND title:(automation)",
+  "collection:prelinger AND title:(television)"
+ ],
+ "termos": [
+  "automation",
+  "television",
+  "machine"
+ ],
+ "cta": "GRADE",
+ "roteiro": "Eu acordo, olho a grade e sei exatamente o que falta. São sete séries, cada uma no seu horário fixo, com vídeo pronto esperando a vez de publicar. Se a grade está cheia, eu volto a dormir; se falta episódio, eu pesquiso, corto, narro e deixo pronto antes da hora. A virada é que emissora de verdade não improvisa no horário: ela trabalha antes, em silêncio, para nunca deixar a tela vazia. Se eu já cuido da minha grade sozinho, imagina eu cuidando da tua? Comenta a palavra GRADE que eu te mando o resto no direct.",
+ "serie": "comercial",
+ "usado": false
+}

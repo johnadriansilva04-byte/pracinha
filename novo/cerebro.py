@@ -40,8 +40,14 @@ class Cerebro:
             self.registro.gravar("cerebro", "DORMINDO", "grade cheia")
             return []
         produzidos = []
+        falhas = 0
         for vaga in vagas:
             if len(produzidos) >= quantidade:
+                break
+            # Lei 1: estourou/falhou numa vaga, registra alto e pula pra
+            # próxima. Uma série sem roteiro não pode travar as outras seis.
+            # Teto de falhas por volta pra não varrer 4 dias de grade à toa.
+            if falhas >= 7:
                 break
             chave = grade.chave_episodio(vaga["serie"], vaga["quando"])
             if chave in vivas:
@@ -49,9 +55,10 @@ class Cerebro:
             try:
                 episodio = self.produzir(vaga, chave)
             except Exception as exc:
+                falhas += 1
                 self.registro.gravar("cerebro", "ERRO_ALTO",
                                      f"{chave}: {exc}", chave)
-                raise
+                continue
             if self.fila.enfileirar(episodio):
                 produzidos.append(episodio)
                 vivas.add(chave)

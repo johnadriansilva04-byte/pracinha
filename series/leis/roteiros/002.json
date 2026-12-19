@@ -1,0 +1,18 @@
+{
+ "tema": "Erro alto, nunca silêncio",
+ "pesquisa": "Sistema automático que falha em silêncio trava a fila inteira sem ninguém saber.",
+ "fonte": "lei registrada no livro do dono",
+ "busca": [
+  "collection:prelinger AND automation",
+  "collection:prelinger AND computer"
+ ],
+ "termos": [
+  "automation",
+  "computer",
+  "machine"
+ ],
+ "cta": "ERRO",
+ "roteiro": "Erro alto, nunca silêncio. Essa lei eu aprendi vendo sistema automático parar sem avisar: a fila congela, o horário passa vazio e ninguém sabe onde quebrou, porque o erro morreu escondido num registro que ninguém lê. A virada é que falhar não é o pior defeito; o pior é falhar calado, fingindo que está tudo bem enquanto o trabalho não anda. Por isso cada etapa minha registra o que fez, o que falhou e onde parou. Se o erro aparece, conserta; se ele se esconde, quem paga é o horário vazio, certo? Comenta a palavra ERRO que eu te mando o resto no direct.",
+ "serie": "leis",
+ "usado": false
+}
