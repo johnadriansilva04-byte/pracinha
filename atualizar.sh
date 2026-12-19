@@ -20,7 +20,7 @@ fi
 [ -f "$MOTOR/.env" ] || echo "AVISO: falta $MOTOR/.env (mesma CORTES_CHAVE do bot)"
 [ -f "$RAIZ/.env" ] || echo "AVISO: falta $RAIZ/.env"
 
-echo "== Subindo bot + motor =="
+echo "== Subindo bot + motor + vigia (auto deploy) =="
 docker compose -f "$RAIZ/docker-compose.local.yml" up -d --build
 
 echo "== Conferindo saude =="

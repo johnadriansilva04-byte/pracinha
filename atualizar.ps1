@@ -23,7 +23,7 @@ if (-not (Test-Path (Join-Path $raiz ".env"))) {
     Write-Warning "Falta $raiz\.env - copie o .env.example e preencha as chaves."
 }
 
-Write-Host "== Subindo bot + motor =="
+Write-Host "== Subindo bot + motor + vigia (auto deploy) =="
 docker compose -f (Join-Path $raiz "docker-compose.local.yml") up -d --build
 
 Write-Host "== Conferindo saude =="
