@@ -218,3 +218,22 @@ Fica registrado, sem mexer nesta rodada (um botão de cada vez):
 loops sequenciais sem teto agregado, `wait_for` que abandona thread
 viva segurando trava, sync dentro do event loop, e os demais pontos
 de erro engolido fora do cofre. Próxima auditoria ataca nessa ordem.
+
+## Programa: Leis da Programação (registrado em 19/12/2026)
+
+Ordem do dono: programa/série própria só sobre **Leis da Programação**,
+livro dele, autoria dele, nascido do erro aprendido na prática.
+Critério do caderno vale pro programa: só lei universal/generalizada,
+nada de erro banal virando episódio.
+
+- **Primeira lei:** tempo em toda requisição — estourou, pula pra
+  próxima; erro alto, nunca silêncio; trava expira sozinha.
+- **Formato quando ligar:** uma lei por episódio, no padrão de vídeo
+  do dono (gancho nos 2s, filme do tema, legenda pequena, um CTA só,
+  35–50s, declaração de IA só pelo botão da plataforma).
+- **Grade ainda não:** MVP é uma série primeiro. O programa fica
+  planejado e anunciado; só entra na grade depois, um botão de cada
+  vez, com prova de produção estável.
+- **Anúncio já roda:** o comercial das 12h anuncia o livro/programa
+  no rodízio (`comercial.peca_das_leis`), mesclando com a fila do
+  código e com a vitrine — não substitui nenhuma das duas.
