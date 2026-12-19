@@ -98,6 +98,18 @@ def test_do_dia_nao_repete_no_mesmo_dia(monkeypatch):
         return {"pergunta": "vale?", "post": {"id": "x"}}
 
     monkeypatch.setattr(questao, "gerar_e_agendar", falso_agendar)
+    # o episódio existe na fila: a marca do dia bloqueia repetir
+    monkeypatch.setattr(
+        posts,
+        "listar",
+        lambda: [
+            {
+                "serie": "questao",
+                "quando": str(questao.quando_da_serie("questao"))[:16],
+                "status": "fila",
+            }
+        ],
+    )
     primeiro = asyncio.run(questao.do_dia())
     segundo = asyncio.run(questao.do_dia())
     assert primeiro and segundo is None

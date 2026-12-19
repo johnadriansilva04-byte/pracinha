@@ -112,6 +112,15 @@ def test_publicar_slot_guarda_historico_e_nao_repete_o_horario(acervo, monkeypat
 
     primeiro = eugenia.publicar_slot("13:00")
     assert primeiro and primeiro["episodio"] == 1
+    # o episódio existe na fila: a marca do slot bloqueia repetir
+    import posts
+
+    hoje = eugenia._agora().date().isoformat()
+    monkeypatch.setattr(
+        posts,
+        "listar",
+        lambda: [{"serie": "eugenia", "quando": f"{hoje}T13:00", "status": "fila"}],
+    )
     assert eugenia.publicar_slot("13:00") is None
 
     dados = eugenia.estado()
@@ -310,3 +319,18 @@ def test_convite_nao_repete_o_que_ja_saiu():
     primeiro = eugenia.pedido_de_auditoria()
     segundo = eugenia.pedido_de_auditoria(usados=primeiro)
     assert segundo != primeiro
+
+
+def test_marca_orfa_de_slot_cancelado_nao_trava_a_meia_noite(acervo, monkeypatch):
+    """Vídeo cancelado na zeragem deixava a marca e a vaga nunca era refeita."""
+    import posts
+    import questao
+
+    monkeypatch.setattr(questao, "_card", lambda *a, **k: b"png")
+    monkeypatch.setattr(questao, "_subir", lambda png: "https://exemplo.supabase.co/manual/eugenia.png")
+    monkeypatch.setattr(posts, "listar", lambda: [])  # nada na fila: marca órfã
+    dados = eugenia.estado()
+    dados["slots"] = ["2026-12-19:00:00"]
+    eugenia._gravar(dados)
+    feito = eugenia.publicar_slot("00:00", quando="2026-12-19T00:00:00-03:00")
+    assert feito and feito["episodio"] >= 1

@@ -794,7 +794,19 @@ def publicar_slot(hora: str = HORARIO, quando: str | None = None) -> dict | None
     dados = estado()
     chave = _chave_do_slot(hora, quando)
     if chave in (dados.get("slots") or []):
-        return None  # este horário já saiu hoje: o relógio bate a cada cinco minutos
+        # marca só vale se a vaga existe de verdade: vídeo cancelado na
+        # zeragem deixava a marca órfã e a meia-noite nunca mais era feita
+        alvo = f"{chave[:10]}T{hora}"
+        existe = any(
+            str(item.get("serie") or "") == SERIE
+            and str(item.get("quando") or "")[:16] == alvo
+            and str(item.get("status") or "") in ("fila", "publicado")
+            for item in posts.listar()
+        )
+        if existe:
+            return None  # este horário já saiu hoje: o relógio bate a cada cinco minutos
+        dados["slots"] = [c for c in (dados.get("slots") or []) if c != chave]
+        _gravar(dados)
     peca = post_do_slot(hora)
     url = ""
     if not url:

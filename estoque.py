@@ -316,8 +316,22 @@ async def puxar() -> dict:
             pronto = await _produzir(slot)
         except Exception as exc:
             print(f"[esteira] {serie} não saiu: {exc}", flush=True)
-            continue
+            pronto = None
         if not pronto:
+            # prioridade absoluta à vaga mais próxima: se ela vai ao ar em
+            # até 2h e não saiu, não fabrica dia distante no lugar — a
+            # próxima batida tenta a urgente de novo
+            try:
+                instante = datetime.fromisoformat(slot["quando"])
+            except ValueError:
+                instante = None
+            if instante and instante - posts._agora() <= timedelta(hours=2):
+                return {
+                    "ok": True,
+                    "produzidos": 0,
+                    "motivo": f"vaga urgente {serie} {slot['quando']} não saiu; tentando ela de novo antes de qualquer outra",
+                    "contagem": conta,
+                }
             continue
         _anotar(serie, repondo=len(prontos()) < TETO)
         return {
