@@ -1,5 +1,7 @@
 # Handoff — Pracinha (bot + motor de cortes)
 
+> **Antes de mexer, leia [ALINHAMENTO.md](ALINHAMENTO.md)** — prompt de alinhamento do dono: simplificar, um botão de cada vez, MVP emissora autônoma.
+
 Estado em 19/12/2026 ~09h. Escrito para quem assumir: leia antes de mexer.
 
 ## Arquitetura

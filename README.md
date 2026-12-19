@@ -1,5 +1,7 @@
 # Pracinha
 
+> **Antes de mexer, leia [ALINHAMENTO.md](ALINHAMENTO.md)** — prompt de alinhamento do dono: simplificar, um botão de cada vez, MVP emissora autônoma.
+
 Atendimento automático das DMs do Instagram (`@el_john_john04`) e da página do Facebook,
 com venda do "Método Pracinha — manual analítico" por Mercado Pago.
 
