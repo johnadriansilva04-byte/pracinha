@@ -713,3 +713,20 @@ def test_painel_mostra_o_estoque(client, monkeypatch):
     assert resposta.status_code == 200
     assert resposta.json()["geral"]["prontos"] == 3
     assert resposta.json()["series"]["cinema"]["estado"] == "baixo"
+
+
+def test_defeito_producao_pendurada_estoura_teto_e_libera(monkeypatch):
+    """Produção sem watchdog segurava a esteira para sempre."""
+    import app as app_module
+    import estoque
+
+    async def pendurada():
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(app_module.estoque, "puxar", pendurada)
+    monkeypatch.setattr(app_module, "PRODUCAO_TETO_SEG", 0.05)
+    monkeypatch.setattr(app_module.ausencia, "ativa", lambda: False)
+    resultado = asyncio.run(app_module._producao_segura())
+    assert resultado["ok"] is False
+    assert "teto" in resultado["motivo"]
+    assert estoque.ESTADO["etapa"] == "erro"

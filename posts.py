@@ -435,10 +435,16 @@ def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> 
         instante = _instante(quando, _agora().tzinfo)
         quando = instante.isoformat(timespec="seconds") if instante else quando
     # Post já publicado (ou já na fila) não volta: a série não repete conteúdo.
-    repetido = [i for i in _ler() + _ler_publicados() if i.get("imagem") == imagem]
+    # Cancelado/erro/arquivado NÃO bloqueia: zeragem da fila não pode
+    # condenar o roteiro para sempre (vídeo nasceu e foi barrado na porta).
+    vivos = [
+        i for i in _ler() + _ler_publicados()
+        if str(i.get("status") or "fila") in ("fila", "publicando", "publicado")
+    ]
+    repetido = [i for i in vivos if i.get("imagem") == imagem]
     if not repetido and serie not in ("emergencia",) and corpo:
         recente = _agora() - timedelta(hours=24)
-        for item in _ler() + _ler_publicados():
+        for item in vivos:
             instante_repetido = _instante(
                 item.get("quando") or item.get("publicado_em") or "", _agora().tzinfo
             )

@@ -1904,6 +1904,7 @@ async def _entrada_seguro() -> None:
 
 
 _PRODUCAO: "asyncio.Task | None" = None
+PRODUCAO_TETO_SEG = 35 * 60  # teto duro da volta de produção
 
 
 async def _producao_segura() -> dict:
@@ -1920,12 +1921,19 @@ async def _producao_segura() -> dict:
             motivo = "ausência ativa: slot virou pedido de informação" if pronto else "ausência ativa, mas a peça já estava na fila"
             print(f"[esteira] {motivo}", flush=True)
             return {"ok": True, "produzidos": 1 if pronto else 0, "motivo": motivo}
-        resultado = await estoque.puxar()
+        # teto duro: produção pendurada não segura a esteira para sempre;
+        # estourar cancela, libera locks e a próxima volta tenta de novo
+        resultado = await asyncio.wait_for(estoque.puxar(), timeout=PRODUCAO_TETO_SEG)
         print(
             f"[esteira] volta terminou: produzidos={resultado.get('produzidos')} motivo={resultado.get('motivo')}",
             flush=True,
         )
         return resultado
+    except (asyncio.TimeoutError, TimeoutError):
+        print("[esteira] produção estourou o teto de 35min e foi cancelada; locks liberados", flush=True)
+        questao.ESTADO.update(etapa="erro", erro="produção estourou o teto de 35min", motivo="produção cancelada pelo teto de 35min")
+        estoque.ESTADO.update(etapa="erro", erro="produção estourou o teto de 35min", motivo="produção cancelada pelo teto de 35min")
+        return {"ok": False, "produzidos": 0, "motivo": "produção estourou o teto de 35min e foi cancelada"}
     except Exception as exc:
         print(f"[esteira] produção quebrou: {type(exc).__name__}: {exc}", flush=True)
         questao.ESTADO.update(etapa="erro", erro=f"{type(exc).__name__}: {exc}", motivo=f"produção quebrou: {exc}")

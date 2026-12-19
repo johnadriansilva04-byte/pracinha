@@ -303,3 +303,22 @@ def test_defeito_producoes_empilhadas_uma_por_vez(ambiente, monkeypatch):
         estoque._PRODUZINDO = False
     assert resultado["produzidos"] == 0 and "não empilho" in resultado["motivo"]
     assert chamadas == []
+
+
+def test_defeito_volta_para_no_teto_de_falhas(ambiente, monkeypatch):
+    """Sem teto, uma volta tentava as 25 vagas por horas e a próxima
+    volta nunca chegava para recolher corte pronto/vaga mais próxima."""
+    fila, _ = ambiente
+    monkeypatch.setattr(posts, "_agora", lambda: datetime(2026, 12, 18, 3, 0, tzinfo=posts.FUSO))
+    import questao, comercial, eugenia
+    chamadas = []
+    async def falha(*a, **k):
+        chamadas.append(1)
+        raise RuntimeError("motor caiu")
+    monkeypatch.setattr(questao, "do_dia", falha)
+    monkeypatch.setattr(comercial, "do_comercial", falha)
+    monkeypatch.setattr(eugenia, "publicar_slot", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("motor caiu")))
+    resultado = asyncio.run(estoque.puxar())
+    assert resultado["produzidos"] == 0
+    assert len(chamadas) <= 3
+    assert "teto de 3 falhas" in resultado["motivo"]
