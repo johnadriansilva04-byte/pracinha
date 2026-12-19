@@ -1028,7 +1028,19 @@ async def do_dia(
     # a marca é o dia de publicação, não o dia em que a esteira rodou: senão o
     # episódio de hoje bloqueia o de amanhã e o estoque nunca enche
     if _memoria().get(f"ultimo_dia:{serie}:{slot}") == (str(alvo)[:10] if alvo else hoje):
-        return None
+        # marca órfã (vídeo cancelado depois de produzido) não pode travar
+        # a vaga: só bloqueia se o episódio existe na fila ou já publicou
+        existe = any(
+            str(item.get("serie") or "") == serie
+            and str(item.get("quando") or "")[:16] == str(alvo)[:16]
+            and str(item.get("status") or "") in ("fila", "publicado")
+            for item in posts.listar()
+        )
+        if existe:
+            return None
+        dados = _memoria()
+        dados.pop(f"ultimo_dia:{serie}:{slot}", None)
+        _guardar_memoria(dados)
     if temporada.guardados(serie):
         # temporada planejada: o dia continua a história do episódio anterior
         return (await gerar_temporada(serie, 1, com_video=com_video, hora=slot, quando=alvo))[0]

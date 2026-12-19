@@ -190,6 +190,10 @@ def test_temporada_acabada_nao_fecha_o_horario(ambiente, monkeypatch):
 
 def test_esteira_segue_quando_uma_serie_falha(ambiente, monkeypatch):
     fila, _ = ambiente
+    # longe da próxima vaga (>2h): falhar uma não trava as demais
+    monkeypatch.setattr(
+        posts, "_agora", lambda: datetime(2026, 12, 18, 3, 0, tzinfo=posts.FUSO)
+    )
     chamadas = []
     _produtores(monkeypatch, fila, chamadas, falhar_primeira=True)
 
@@ -197,3 +201,29 @@ def test_esteira_segue_quando_uma_serie_falha(ambiente, monkeypatch):
     assert resultado["produzidos"] == 1
     assert len(chamadas) == 2
     assert chamadas[0] != chamadas[1]
+
+
+def test_vaga_mais_proxima_tem_prioridade_sobre_dia_distante(ambiente, monkeypatch):
+    """Meia-noite vazia hoje manda: nada de fabricar daqui a 3 dias antes."""
+    fila, _ = ambiente
+    chamadas = []
+    _produtores(monkeypatch, fila, chamadas)
+    resultado = asyncio.run(estoque.puxar())
+    primeira = estoque.proximos_slots()[0]
+    assert resultado["produzidos"] == 1
+    assert chamadas[0][2] == primeira["quando"]
+
+
+def test_vaga_urgente_que_falha_nao_pula_pra_dia_distante(ambiente, monkeypatch):
+    fila, _ = ambiente
+    # relógio a 20 min da meia-noite: a vaga urgente é a Eugenia das 00:00
+    monkeypatch.setattr(
+        posts, "_agora", lambda: datetime(2026, 12, 18, 23, 40, tzinfo=posts.FUSO)
+    )
+    chamadas = []
+    _produtores(monkeypatch, fila, chamadas, falhar_primeira=True)
+    resultado = asyncio.run(estoque.puxar())
+    assert resultado["produzidos"] == 0
+    assert "vaga urgente" in resultado["motivo"]
+    assert len(chamadas) == 1  # não fabricou nenhuma vaga distante
+    assert chamadas[0][0] == "eugenia"
