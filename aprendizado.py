@@ -6,6 +6,8 @@ pediu vira tema, e o dono recebe o relatório da semana em texto simples.
 
 from collections import Counter
 
+import similaridade
+
 
 def serie_que_bombou(metricas: list[dict]) -> str:
     """Série com maior alcance somado; vazio se não houver métrica."""
@@ -38,7 +40,10 @@ def pauta_dos_comentarios(comentarios: list[dict], limite: int = 5) -> list[str]
     for item in comentarios:
         texto = str(item.get("texto") or "").strip()
         chave = texto.lower()[:60]
+        # mesmo pedido com outra redação não vira pauta duas vezes
         if len(texto) < 12 or chave in vistos:
+            continue
+        if any(similaridade.mesmo_assunto(texto, pauta) for pauta in pautas):
             continue
         if "?" in texto or any(p in texto.lower() for p in ("fala sobre", "explica", "quero saber", "faz um video", "faz um vídeo")):
             vistos.add(chave)

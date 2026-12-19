@@ -22,6 +22,27 @@ FOLGA = int(os.environ.get("ESTEIRA_FOLGA_MIN", "12")) * 60
 
 COFRE, OBJETO = "docs", "esteira.json"
 
+# O que a esteira fez/decidiu por último: painel e log leem daqui.
+# Antes o retorno de puxar() era descartado pelo tique e todo motivo de
+# não produzir (folga, cofre, cota, forja, vaga urgente) morria em silêncio
+# com a fila 0/25 e o healthz verde.
+ESTADO: dict = {"etapa": "parada", "motivo": "", "serie": "", "desde": 0.0, "erro": "", "produzidos": 0}
+_PRODUZINDO = False
+
+
+def _registrar(motivo: str, etapa: str = "aguardando", serie: str = "", erro: str = "", produzidos: int = 0) -> dict:
+    ESTADO.update(etapa=etapa, motivo=motivo, serie=serie, desde=time.time(), erro=erro, produzidos=produzidos)
+    print(f"[esteira] {motivo}", flush=True)
+    try:
+        import questao
+
+        questao.ESTADO.update(motivo=motivo, esteira_etapa=etapa, esteira_serie=serie)
+        if erro:
+            questao.ESTADO.update(erro=erro)
+    except Exception:
+        pass
+    return {"ok": True, "produzidos": produzidos, "motivo": motivo}
+
 
 def _e_video(item: dict) -> bool:
     endereco = (item.get("imagem") or "").split("?")[0].lower()
@@ -309,7 +330,31 @@ def plano() -> dict:
 
 
 async def puxar() -> dict:
-    """Só produz se estiver baixo: primeiro conta, depois decide."""
+    """Só produz se estiver baixo: primeiro conta, depois decide.
+
+    Uma produção por vez de verdade: chamada com outra em curso NÃO
+    empilha tarefa esperando lock por 30 min — registra o motivo e sai.
+    Todo caminho de saída registra motivo em ESTADO + log: a esteira
+    nunca mais morre em silêncio.
+    """
+    global _PRODUZINDO
+    if _PRODUZINDO:
+        # não sobrescreve o ESTADO da produção em curso: só anota a recusa
+        motivo = f"já tem produção da esteira em curso ({ESTADO.get('serie') or '?'}: {ESTADO.get('motivo') or ESTADO.get('etapa')}); não empilho outra"
+        ESTADO["recusado"] = motivo
+        print(f"[esteira] {motivo}", flush=True)
+        return {"ok": True, "produzidos": 0, "motivo": motivo}
+    _PRODUZINDO = True
+    try:
+        return await _puxar_uma_vez()
+    except Exception as exc:
+        _registrar(f"produção quebrou: {type(exc).__name__}: {exc}", etapa="erro", erro=f"{type(exc).__name__}: {exc}")
+        raise
+    finally:
+        _PRODUZINDO = False
+
+
+async def _puxar_uma_vez() -> dict:
     import questao
 
     # plano/faltantes/cofre sao leituras sincronas do Supabase: no loop
@@ -317,33 +362,34 @@ async def puxar() -> dict:
     conta = await asyncio.to_thread(plano)
     total = conta["prontos"]
     if not conta["baixo"]:
-        return {
-            "ok": True,
-            "produzidos": 0,
-            "motivo": f"estoque com {total}/{TETO}: reposição só ao cair para {REPOR_EM}",
-            "contagem": conta,
-        }
+        return {**_registrar(f"estoque com {total}/{TETO}: reposição só ao cair para {REPOR_EM}"), "contagem": conta}
     if not await asyncio.to_thread(esfriou):
-        return {"ok": True, "produzidos": 0, "motivo": "folga da esteira", "contagem": conta}
+        falta = max(0, int(FOLGA - (time.time() - _quando())))
+        return {**_registrar(f"folga da esteira: faltam {falta // 60}min para a próxima produção (estoque {total}/{TETO})"), "contagem": conta}
     vagas = await asyncio.to_thread(faltantes)
     if not vagas:
-        return {"ok": True, "produzidos": 0, "motivo": "nenhuma vaga vazia nas próximas publicações"}
+        return {**_registrar(f"nenhuma vaga vazia nas próximas {TETO} publicações (estoque {total}/{TETO})"), "contagem": conta}
     if await asyncio.to_thread(_cofre_cheio) and not await asyncio.to_thread(_abrir_espaco_no_cofre):
-        return {"ok": True, "produzidos": 0, "motivo": "cofre do Supabase sem folga"}
+        return {**_registrar("cofre do Supabase sem folga mesmo depois de abrir espaço; produção segurada"), "contagem": conta}
     if getattr(questao, "em_espera", None) and questao.em_espera():
-        return {"ok": True, "produzidos": 0, "motivo": "cota do modelo estourada"}
+        return {**_registrar("cota do modelo estourada; produção segurada até a cota voltar"), "contagem": conta}
     forja = getattr(questao, "_UM_POR_VEZ", None)
     if forja is not None and forja.locked():
-        return {"ok": True, "produzidos": 0, "motivo": "já tem episódio na forja"}
+        return {**_registrar(f"já tem episódio na forja ({questao.ESTADO.get('serie') or '?'} em {questao.ESTADO.get('etapa') or '?'}); não empilho outra produção"), "contagem": conta}
+    falhas: list[str] = []
     for slot in vagas:
         serie = slot["serie"]
         await asyncio.to_thread(_aberta, serie)
+        _registrar(f"produzindo {serie} para a vaga {slot['quando']} (estoque {total}/{TETO})", etapa="produzindo", serie=serie)
         try:
             pronto = await _produzir(slot)
         except Exception as exc:
+            falhas.append(f"{serie} {slot['quando']}: {type(exc).__name__}: {exc}")
             print(f"[esteira] {serie} não saiu: {exc}", flush=True)
             pronto = None
         if not pronto:
+            if not falhas or not falhas[-1].startswith(f"{serie} {slot['quando']}"):
+                falhas.append(f"{serie} {slot['quando']}: produtor devolveu nada (sem episódio)")
             # prioridade absoluta à vaga mais próxima: se ela vai ao ar em
             # até 2h e não saiu, não fabrica dia distante no lugar — a
             # próxima batida tenta a urgente de novo
@@ -353,23 +399,28 @@ async def puxar() -> dict:
                 instante = None
             if instante and instante - posts._agora() <= timedelta(hours=2):
                 return {
-                    "ok": True,
-                    "produzidos": 0,
-                    "motivo": f"vaga urgente {serie} {slot['quando']} não saiu; tentando ela de novo antes de qualquer outra",
+                    **_registrar(
+                        f"vaga urgente {serie} {slot['quando']} não saiu ({falhas[-1]}); tentando ela de novo antes de qualquer outra",
+                        etapa="erro", serie=serie, erro=falhas[-1],
+                    ),
                     "contagem": conta,
                 }
             continue
         await asyncio.to_thread(lambda: _anotar(serie, repondo=len(prontos()) < TETO))
         return {
-            "ok": True,
-            "produzidos": 1,
+            **_registrar(f"{serie} entrou na fila para {slot['quando']}", etapa="pronto", serie=serie, produzidos=1),
             "serie": serie,
             "hora": slot["hora"],
             "quando": slot["quando"],
             "nivel": await asyncio.to_thread(nivel),
         }
-    return {"ok": True, "produzidos": 0, "motivo": "nenhuma vaga vazia nas próximas publicações"}
-
+    return {
+        **_registrar(
+            "nenhuma vaga saiu nesta volta: " + "; ".join(falhas[:4]),
+            etapa="erro", erro="; ".join(falhas[:4]),
+        ),
+        "contagem": conta,
+    }
 
 def producao_do_dia() -> int:
     """Quantos episódios a esteira já produziu hoje (para o painel)."""

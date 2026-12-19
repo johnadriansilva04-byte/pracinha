@@ -116,6 +116,7 @@ def test_o_tique_nao_monta_post_por_cima_do_horario_cheio(fila, monkeypatch):
     monkeypatch.setattr(app_module, "_acordar_cortes", nada)
     monkeypatch.setattr(app_module, "_processar_posts", nada)
     monkeypatch.setattr(app_module, "_encher_buracos", nada)
+    monkeypatch.setattr(app_module, "_disparar_producao", lambda: True)
     monkeypatch.setattr(app_module.emergencia, "deve_publicar", lambda: False)
 
     asyncio.run(app_module._tique())
@@ -133,3 +134,28 @@ def test_slot_e_montado_adiantado_e_com_atraso_curto():
     assert not app_module._hora_de_montar("21:00", agora)
     assert not app_module._hora_de_montar("02:00", agora)
     assert not app_module._hora_de_montar("hora errada", agora)
+
+
+def test_defeito_tique_empilhava_tres_tarefas_producao_unica(monkeypatch):
+    """19/12: slots+buracos+puxar competindo pelos locks, retorno descartado."""
+    import asyncio
+    import app as app_module
+
+    chamadas = []
+    async def puxar_falso():
+        chamadas.append(1)
+        await asyncio.sleep(0.05)
+        return {"ok": True, "produzidos": 0, "motivo": "folga da esteira"}
+    monkeypatch.setattr(app_module.estoque, "puxar", puxar_falso)
+    monkeypatch.setattr(app_module.ausencia, "ativa", lambda: False)
+    app_module._PRODUCAO = None
+
+    async def cenario():
+        assert app_module._disparar_producao() is True
+        assert app_module._disparar_producao() is False  # não empilha
+        await app_module._PRODUCAO
+        assert app_module._disparar_producao() is True  # liberou, pode de novo
+        await app_module._PRODUCAO
+
+    asyncio.run(cenario())
+    assert len(chamadas) == 2

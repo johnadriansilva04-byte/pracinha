@@ -1400,6 +1400,14 @@ async def capa_imagem() -> Response:
     return FileResponse(arquivo, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
+@app.get("/instalar")
+async def instalar() -> HTMLResponse:
+    """Instalador público: um passo por vez, sem expor segredo nenhum."""
+    import instalador
+
+    return HTMLResponse(instalador.pagina())
+
+
 @app.get("/privacidade")
 async def privacidade() -> HTMLResponse:
     email = os.environ.get("PRIVACIDADE_EMAIL", "contato@pracinha.online")
@@ -1895,6 +1903,50 @@ async def _entrada_seguro() -> None:
         _ENTRADA_RODANDO = False
 
 
+_PRODUCAO: "asyncio.Task | None" = None
+
+
+async def _producao_segura() -> dict:
+    """A ÚNICA produção em curso: resultado sempre logado, nunca descartado.
+
+    Antes o tique criava até 3 tarefas por volta (slots + buracos +
+    estoque.puxar) competindo pelos locks _UM_POR_VEZ/MOTOR, cada uma
+    podendo esperar 30 min de polling do motor, e o retorno de puxar()
+    era descartado: todo motivo de não produzir morria em silêncio.
+    """
+    try:
+        if ausencia.ativa():
+            pronto = await asyncio.to_thread(ausencia.publicar_slot)
+            motivo = "ausência ativa: slot virou pedido de informação" if pronto else "ausência ativa, mas a peça já estava na fila"
+            print(f"[esteira] {motivo}", flush=True)
+            return {"ok": True, "produzidos": 1 if pronto else 0, "motivo": motivo}
+        resultado = await estoque.puxar()
+        print(
+            f"[esteira] volta terminou: produzidos={resultado.get('produzidos')} motivo={resultado.get('motivo')}",
+            flush=True,
+        )
+        return resultado
+    except Exception as exc:
+        print(f"[esteira] produção quebrou: {type(exc).__name__}: {exc}", flush=True)
+        questao.ESTADO.update(etapa="erro", erro=f"{type(exc).__name__}: {exc}", motivo=f"produção quebrou: {exc}")
+        return {"ok": False, "produzidos": 0, "motivo": f"produção quebrou: {exc}"}
+
+
+def _disparar_producao() -> bool:
+    """Dispara a produção se não houver outra; senão registra e não empilha."""
+    global _PRODUCAO
+    if _PRODUCAO is not None and not _PRODUCAO.done():
+        motivo = (
+            f"já tem produção em curso ({estoque.ESTADO.get('serie') or questao.ESTADO.get('serie') or '?'}: "
+            f"{estoque.ESTADO.get('motivo') or questao.ESTADO.get('etapa') or '?'}); tique não empilha outra"
+        )
+        estoque.ESTADO["recusado"] = motivo
+        print(f"[esteira] {motivo}", flush=True)
+        return False
+    _PRODUCAO = asyncio.create_task(_producao_segura())
+    return True
+
+
 async def _tique() -> None:
     """A roda do dia: monta os episódios do horário e publica o que venceu."""
     print("[tique] passo: grade", flush=True)
@@ -1922,38 +1974,24 @@ async def _tique() -> None:
             await asyncio.to_thread(_puxar_esteira)
         except Exception as exc:
             print(f"[esteira] travou: {exc}", flush=True)
-    print("[tique] passo: slots", flush=True)
-    agora = posts._agora()
-    # fila lida uma vez, fora do loop: _slot_ja_tem relia o cofre por slot
-    ocupados = await asyncio.to_thread(
-        lambda: {(item.get("quando") or "")[11:16] for item in posts.fila()
-                 if (item.get("quando") or "").startswith(agora.date().isoformat())}
-    ) if conta["baixo"] else set()
-    for slot in arco.slots() if conta["baixo"] else []:
-        if slot["hora"] in ocupados:
-            continue
-        if not _hora_de_montar(slot["hora"], agora):
-            continue
-        if slot["serie"] == "comercial":
-            asyncio.create_task(_comercial(slot["hora"]))
-        else:
-            asyncio.create_task(_questao_do_dia(slot["serie"], slot["hora"]))
-    if conta["baixo"]:
-        print("[tique] passo: buracos", flush=True)
-        await _encher_buracos()
     print("[tique] passo: cards", flush=True)
     try:
         await asyncio.to_thread(questao.trocar_cards_por_cortes)
     except Exception as exc:
         print(f"[cinema] card não virou vídeo: {exc}", flush=True)
     print("[tique] passo: producao", flush=True)
+    disparou = False
     if conta["baixo"]:
-        try:
-            asyncio.create_task(estoque.puxar())
-        except Exception as exc:
-            print(f"[esteira] produção não saiu: {exc}", flush=True)
-    # vídeo do dono esperando corte acorda o motor mesmo com estoque cheio
-    if conta["baixo"] or await asyncio.to_thread(cortes.pendentes):
+        # UMA produção por vez, pela esteira (primeira vaga vazia manda).
+        # Slots/buracos não criam tarefas paralelas competindo pelo motor.
+        disparou = _disparar_producao()
+    else:
+        print(f"[esteira] estoque {conta['prontos']}/{conta['teto']} sem reposição nesta volta", flush=True)
+    # vídeo do dono esperando corte acorda o motor mesmo com estoque cheio,
+    # mas nunca por cima de uma produção em curso (motor é um só)
+    if disparou or (_PRODUCAO is not None and not _PRODUCAO.done()):
+        print("[cortes] produção em curso: não acordo o motor por cima dela", flush=True)
+    elif await asyncio.to_thread(cortes.pendentes):
         asyncio.create_task(_acordar_cortes())
     asyncio.create_task(presenca.checar())
     if await asyncio.to_thread(emergencia.deve_publicar):
@@ -1975,34 +2013,14 @@ def _slot_tem_post(serie: str, dia: str, hora: str) -> bool:
 
 
 async def _encher_buracos(limite: int = 2) -> None:
-    """A grade é fixa: horário que ficou vazio hoje ou amanhã é montado agora.
+    """Buraco na grade quem enche é a esteira, uma vaga por vez.
 
-    O cron de fora falha e o Render dorme; montar só na janela do horário
-    deixava o dia com um ou dois posts e o resto em branco.
+    Antes isto criava até `limite` tarefas por tique competindo pelos
+    locks do motor junto com os slots e com estoque.puxar(). Agora só
+    dispara a produção única (que pega a primeira vaga vazia) e registra.
     """
-    agora = posts._agora()
-    # fila uma vez so, fora do loop (relia o cofre por slot e travava tudo)
-    na_fila = await asyncio.to_thread(
-        lambda: {(i.get("serie"), (i.get("quando") or "")[:10], (i.get("quando") or "")[11:16])
-                 for i in posts.fila()}
-    )
-    feitos = 0
-    for passo in range(2):
-        dia = (agora + timedelta(days=passo)).date().isoformat()
-        for slot in arco.slots(agora.date() + timedelta(days=passo)):
-            if feitos >= limite:
-                return
-            instante = posts._instante(f"{dia}T{slot['hora']}:00", agora.tzinfo)
-            if not instante or instante <= agora:
-                continue
-            if (slot["serie"], dia, slot["hora"]) in na_fila:
-                continue
-            feitos += 1
-            if slot["serie"] == "comercial":
-                asyncio.create_task(_comercial(slot["hora"]))
-            else:
-                asyncio.create_task(_questao_do_dia(slot["serie"], slot["hora"]))
-
+    print("[esteira] buracos na grade: disparando a produção única da esteira", flush=True)
+    _disparar_producao()
 
 async def _acordar_cortes() -> None:
     """O motor de vídeo é outro serviço e só trabalha quando alguém chama."""
@@ -2012,6 +2030,7 @@ async def _acordar_cortes() -> None:
         return
     # o motor é uma instância só: com um reel na mão, o corte espera a próxima volta
     if questao.MOTOR.locked() or questao.ESTADO.get("etapa") == "video":
+        print("[cortes] motor ocupado com reel: corte espera a próxima volta", flush=True)
         return
     try:
         async with questao.MOTOR:
@@ -2343,6 +2362,8 @@ async def painel_forja(request: Request) -> dict:
 
     estado = dict(questao.ESTADO)
     estado["ha_segundos"] = round(time.time() - float(estado.get("desde") or 0), 1)
+    estado["esteira"] = dict(estoque.ESTADO)
+    estado["producao_em_curso"] = bool(_PRODUCAO is not None and not _PRODUCAO.done())
     return {"ok": True, **estado}
 
 

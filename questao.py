@@ -33,6 +33,7 @@ import maquinas
 import posts
 import rodizio
 import series
+import similaridade
 import temporada
 
 FONTES = (
@@ -131,11 +132,17 @@ def _ja_usou(link: str) -> bool:
     return link in (_memoria().get("links") or [])
 
 
-def _marcar_usado(link: str) -> None:
+def _marcar_usado(link: str, titulo: str = "") -> None:
     dados = _memoria()
     links = [l for l in (dados.get("links") or []) if l != link]
     links.append(link)
     dados["links"] = links[-300:]
+    if titulo:
+        # o título fica guardado para a mesma notícia, com outra redação e
+        # outro link (outro portal), não virar episódio de novo
+        titulos = [t for t in (dados.get("titulos") or []) if t != titulo]
+        titulos.append(titulo)
+        dados["titulos"] = titulos[-300:]
     _guardar_memoria(dados)
 
 
@@ -163,9 +170,17 @@ def _e_rumor(noticia: dict) -> bool:
 def _escolher_noticia() -> dict | None:
     # memoria lida UMA vez: ler o cofre por noticia (15s cada) travava
     # o loop inteiro do bot e o healthz sumia por minutos
-    usados = set(_memoria().get("links") or [])
+    memoria = _memoria()
+    usados = set(memoria.get("links") or [])
+    titulos_usados = list(memoria.get("titulos") or [])
     for noticia in _noticias():
         if noticia["link"] in usados or _e_rumor(noticia):
+            continue
+        # link novo com manchete parafraseada da já usada é a mesma notícia
+        if any(
+            similaridade.mesmo_assunto(noticia["titulo"], titulo, limiar=0.45)
+            for titulo in titulos_usados
+        ):
             continue
         return noticia
     return None
@@ -614,7 +629,46 @@ _UM_POR_VEZ = asyncio.Lock()
 MOTOR = asyncio.Lock()
 
 # O que a forja está fazendo agora: o painel lê isto para dizer onde travou.
-ESTADO: dict = {"etapa": "parada", "serie": "", "desde": 0.0, "erro": ""}
+ESTADO: dict = {"etapa": "parada", "serie": "", "desde": 0.0, "erro": "", "motivo": ""}
+
+
+def _legenda_reserva(texto: dict, cta: str = "") -> str:
+    """Legenda decente quando o modelo não devolve legenda.
+
+    Antes o post saía só com a pergunta crua. Aqui monta do que o roteiro já
+    tem: o caso (história, ou fato+dica), a pergunta como fecho e um CTA só.
+    Frase que repete a pergunta ou outra já usada não entra duas vezes.
+    """
+    pergunta = _limpar(texto.get("pergunta") or "")
+    frases = [f for f in (texto.get("historia") or []) if _limpar(str(f))]
+    if not frases:
+        frases = [texto.get("fato") or "", texto.get("dica") or ""]
+    corpo: list[str] = []
+    for frase in frases:
+        frase = _limpar(str(frase))
+        if not frase:
+            continue
+        if pergunta and similaridade.mesmo_assunto(frase, pergunta, limiar=0.7):
+            continue
+        if any(similaridade.mesmo_assunto(frase, usada, limiar=0.7) for usada in corpo):
+            continue
+        corpo.append(frase if frase[-1] in ".!?" else f"{frase}.")
+        if len(corpo) >= 3 or sum(len(f) for f in corpo) >= 420:
+            break
+    blocos = []
+    if corpo:
+        blocos.append(" ".join(corpo))
+    if pergunta:
+        blocos.append(pergunta if pergunta[-1] in ".!?" else f"{pergunta}?")
+    legenda = "\n\n".join(blocos)
+    if cta and "comenta a palavra" not in legenda.lower():
+        legenda = f"{legenda}\n\n{cta}" if legenda else cta
+    if not legenda:
+        legenda = "Conta nos comentários o que você acha disso."
+    elif legenda == pergunta:
+        # nem história nem CTA da série: nunca a pergunta crua sozinha
+        legenda = f"{legenda}\n\nConta nos comentários o que você acha disso."
+    return legenda
 
 
 async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "") -> dict:
@@ -622,7 +676,14 @@ async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "")
 
     Um episódio por vez: dois ffmpeg ao mesmo tempo estouram a memória da instância.
     """
-    ESTADO.update(etapa="esperando a vez", serie=serie, desde=time.time(), erro="")
+    if _UM_POR_VEZ.locked():
+        # empilhar tarefa esperando o lock por até 30 min (polling do
+        # motor) escondia a produção real e travava a esteira em silêncio:
+        # quem chega com a forja ocupada sai na hora, com motivo no log
+        motivo = f"já tem episódio na forja ({ESTADO.get('serie') or '?'} em {ESTADO.get('etapa') or '?'}); {serie} não empilha, tenta na próxima volta"
+        print(f"[forja] {motivo}", flush=True)
+        raise RuntimeError(motivo)
+    ESTADO.update(etapa="roteiro", serie=serie, desde=time.time(), erro="", motivo=f"produzindo {serie}")
     async with _UM_POR_VEZ:
         ESTADO.update(etapa="roteiro", desde=time.time())
         try:
@@ -660,7 +721,7 @@ async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = ""
         raise RuntimeError("o motor não entregou o vídeo agora; tento na próxima volta")
     if not url:
         url = await asyncio.to_thread(lambda: _subir(_card(texto["pergunta"], kicker=kicker, estilo=estilo, serie=serie)))
-    await asyncio.to_thread(_marcar_usado, noticia["link"])
+    await asyncio.to_thread(_marcar_usado, noticia["link"], noticia.get("titulo") or "")
     if serie == "maquinas":
         try:
             await asyncio.to_thread(
@@ -675,8 +736,8 @@ async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = ""
             )
         except Exception as exc:
             print(f"[maquinas] memória não gravou: {exc}", flush=True)
-    legenda = texto["legenda"] or texto["pergunta"]
     cta = series.dados(serie)["cta"]
+    legenda = (texto.get("legenda") or "").strip() or _legenda_reserva(texto, cta)
     if cta and "comenta a palavra" not in legenda.lower():
         legenda = f"{legenda.rstrip()}\n\n{cta}"
     return {
@@ -726,6 +787,10 @@ async def _video_no_motor(
         "piloto": piloto,
         "assincrono": True,
     }
+    if MOTOR.locked():
+        motivo = "motor já está com um reel na mão; não empilho outro esperando o lock, tento na próxima volta"
+        print(f"[motor] {motivo}", flush=True)
+        raise RuntimeError(motivo)
     erro = ""
     video_pronto = ""
     async with MOTOR:
@@ -863,6 +928,10 @@ async def _replica_no_motor(dados: dict, estilo: int) -> str:
     if not (endereco and chave):
         raise RuntimeError("sem CORTES_URL/CORTES_CHAVE")
     pedido = {"chave": chave, "replica": True, "dados": dados, "estilo": estilo, "serie": "replica"}
+    if MOTOR.locked():
+        motivo = "motor já está com um reel na mão; réplica não empilha esperando o lock"
+        print(f"[motor] {motivo}", flush=True)
+        raise RuntimeError(motivo)
     erro = ""
     async with MOTOR:
         async with httpx.AsyncClient(timeout=900) as http:
@@ -1027,6 +1096,11 @@ async def do_dia(
     slot = hora or series.dados(serie)["horario"]
     # temporada é de dez episódios: sem total definido, o décimo fecha a conta
     # (a Voz das Máquinas é eterna e não fecha temporada)
+    if serie in cinema.OBJETOS:
+        # cinema/brasil têm temporada própria (catálogo do arquivo): a
+        # conta de questoes.json (total/episodios) não pode mandar neles,
+        # senão temporada esgotada nunca cai no rodízio nem abre a nova
+        return await do_dia_cinema(serie, quando, hora=slot)
     eterna = bool(series.dados(serie).get("eterna"))
     if not eterna and not temporada.total(serie) and temporada.proximo_episodio(serie) > series.EPISODIOS:
         temporada.definir_total(serie, series.EPISODIOS)
@@ -1035,8 +1109,6 @@ async def do_dia(
         # temporada nova, com tema novo, começando pelo piloto
         nova = rodizio.assumir(serie)
         return await do_piloto(nova, quando=quando, hora=slot) if nova else None
-    if serie in cinema.OBJETOS:
-        return await do_dia_cinema(serie, quando, hora=slot)
     alvo = quando or quando_da_serie(serie, hora=slot)
     # a marca é o dia de publicação, não o dia em que a esteira rodou: senão o
     # episódio de hoje bloqueia o de amanhã e o estoque nunca enche
@@ -1117,6 +1189,7 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
     hoje = posts._agora().date().isoformat()
     alvo = quando or quando_da_serie(serie, hora=slot)
     if alvo is None:
+        print(f"[cinema] {serie} {slot}: nenhum horário livre nos próximos dias, vaga sem episódio nesta volta", flush=True)
         return None
 
     trocado = trocar_cards_por_cortes()
@@ -1132,6 +1205,7 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
         for item in posts.listar()
     )
     if existe:
+        print(f"[cinema] {serie}: vaga de {alvo[:10]} {slot} já tem episódio na fila/publicado, não monto outro", flush=True)
         return None
     if _memoria().get(f"ultimo_dia:{serie}:{slot}") == alvo[:10]:
         # marca órfã de episódio cancelado não trava a vaga do dia
@@ -1141,6 +1215,8 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
 
     passo = cinema.proximo_episodio(serie)
     if passo is None:
+        print(f"[cinema] {serie}: sem episódio do catálogo para a vaga {alvo}; vaga fica vazia nesta volta", flush=True)
+        ESTADO.update(etapa="erro", serie=serie, erro=f"{serie} sem episódio do catálogo", motivo=f"{serie} sem episódio do catálogo para {alvo}")
         return None
     filme, episodio = passo["filme"], passo["episodio"]
 
@@ -1164,7 +1240,7 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
     pergunta = cinema.pergunta(filme)
     dossie = cinema.dossie(filme, serie)
     legenda = cinema.legenda(
-        filme, episodio, series.dados(serie)["cta"], cinema.fio(serie, episodio)
+        filme, episodio, series.dados(serie)["cta"], passo.get("fio") or cinema.fio(serie, episodio)
     )
     # enquanto o motor corta o filme, o reel sai daqui: nada de card no feed
     url = await _video_no_motor(

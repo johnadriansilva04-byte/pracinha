@@ -116,10 +116,10 @@ def peca_do_codigo() -> dict:
 
 
 def peca_do_dia(edicao: int = 0) -> dict:
-    """Até 4 de maio o intervalo foca na fila do código; depois volta ao rodízio."""
+    """Até 4 de maio mescla fila do código com o rodízio/vitrine; depois, só rodízio."""
     import lancamento
 
-    if not lancamento.liberado():
+    if not lancamento.liberado() and int(edicao or 0) % 2 == 0:
         return peca_do_codigo()
     if campanha.ativa():
         return campanha.do_dia()

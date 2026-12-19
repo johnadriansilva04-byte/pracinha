@@ -298,7 +298,7 @@ def test_legenda_do_post_chama_a_palavra_da_serie(monkeypatch, fila_limpa):
     monkeypatch.setattr(questao, "_escolher_noticia", lambda: {"fonte": "X", "titulo": "t", "link": "https://x.test/n", "resumo": "r"})
     monkeypatch.setattr(questao, "_formular", falso_formular)
     monkeypatch.setattr(questao, "_subir", lambda *a, **k: "https://x.test/reel.mp4")
-    monkeypatch.setattr(questao, "_marcar_usado", lambda link: None)
+    monkeypatch.setattr(questao, "_marcar_usado", lambda link, titulo="": None)
 
     pronto = asyncio.run(questao.gerar(serie="social"))
     assert pronto["legenda"].endswith("Comenta a palavra GOLPE que eu te mando o resto no direct.")

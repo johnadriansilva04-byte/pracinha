@@ -385,12 +385,10 @@ def test_tique_posts_usa_a_senha_do_painel_quando_nao_tem_chave_propria(client, 
     assert resposta.status_code == 200
 
 
-def test_o_relogio_do_github_manda_a_chave_do_tique():
+def test_sem_workflow_despertar_quem_acorda_e_o_relogio_interno():
     from pathlib import Path
 
-    fluxo = Path(".github/workflows/despertar.yml").read_text()
-    assert "X-Posts-Chave" in fluxo
-    assert "secrets.POSTS_SEGREDO" in fluxo
+    assert not Path(".github/workflows/despertar.yml").exists()
 
 
 def test_webhook_recusa_corpo_sem_assinatura(client, monkeypatch):
