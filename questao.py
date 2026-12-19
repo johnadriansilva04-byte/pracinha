@@ -1114,7 +1114,7 @@ async def do_dia_cinema(serie: str = "cinema", quando: str | None = None, hora: 
     pergunta = cinema.pergunta(filme)
     dossie = cinema.dossie(filme, serie)
     legenda = cinema.legenda(
-        filme, episodio, series.dados(serie)["cta"], cinema.fio(serie, episodio), series.pedido_de_voto(episodio)
+        filme, episodio, series.dados(serie)["cta"], cinema.fio(serie, episodio)
     )
     # enquanto o motor corta o filme, o reel sai daqui: nada de card no feed
     url = await _video_no_motor(
@@ -1154,11 +1154,8 @@ def _legenda_do_episodio(ep: dict, serie: str) -> str:
     linhas = [ep.get("gancho"), ep.get("pergunta"), " ".join(p for p in (ep.get("fato"), ep.get("dica")) if p)]
     corpo = "\n".join(linha for linha in linhas if linha)
     final = _fim_de_temporada(serie, int(ep.get("ep") or 1))
-    cta = "\n".join(
-        parte
-        for parte in (series.dados(serie)["cta"], series.pedido_de_voto(int(ep.get("ep") or 1), final))
-        if parte
-    )
+    # um CTA só: no fim da temporada o convite final, senão a palavra da série
+    cta = series.PEDIDO_FINAL if final else series.dados(serie)["cta"]
     return f"{corpo}\n\n{cta}" if cta else corpo
 
 
