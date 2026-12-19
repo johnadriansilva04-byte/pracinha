@@ -1896,6 +1896,7 @@ async def _entrada_seguro() -> None:
 
 async def _tique() -> None:
     """A roda do dia: monta os episódios do horário e publica o que venceu."""
+    print("[tique] passo: grade", flush=True)
     try:
         grade.atribuir()
     except Exception as exc:
@@ -1904,6 +1905,7 @@ async def _tique() -> None:
         await asyncio.to_thread(grade.arrumar)
     except Exception as exc:
         print(f"[grade] a fila não endireitou: {exc}", flush=True)
+    print("[tique] passo: plano", flush=True)
     conta = estoque.plano()
     print(
         f"[tique] {conta['prontos']}/{conta['teto']} vídeos prontos"
@@ -1919,6 +1921,7 @@ async def _tique() -> None:
             _puxar_esteira()
         except Exception as exc:
             print(f"[esteira] travou: {exc}", flush=True)
+    print("[tique] passo: slots", flush=True)
     agora = posts._agora()
     for slot in arco.slots() if conta["baixo"] else []:
         if _slot_ja_tem(slot["hora"]):
@@ -1930,11 +1933,14 @@ async def _tique() -> None:
         else:
             asyncio.create_task(_questao_do_dia(slot["serie"], slot["hora"]))
     if conta["baixo"]:
+        print("[tique] passo: buracos", flush=True)
         await _encher_buracos()
+    print("[tique] passo: cards", flush=True)
     try:
         await asyncio.to_thread(questao.trocar_cards_por_cortes)
     except Exception as exc:
         print(f"[cinema] card não virou vídeo: {exc}", flush=True)
+    print("[tique] passo: producao", flush=True)
     if conta["baixo"]:
         try:
             asyncio.create_task(estoque.puxar())
@@ -1947,7 +1953,9 @@ async def _tique() -> None:
     if emergencia.deve_publicar():
         asyncio.create_task(asyncio.to_thread(emergencia.publicar_agora))
         asyncio.create_task(_pedido_de_ajuda())
+    print("[tique] passo: publicacao", flush=True)
     await _processar_posts()
+    print("[tique] passo: fim", flush=True)
 
 
 def _slot_tem_post(serie: str, dia: str, hora: str) -> bool:
