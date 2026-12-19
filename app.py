@@ -2051,7 +2051,7 @@ async def _acordar_cortes() -> None:
         return
     try:
         async with questao.MOTOR:
-            async with httpx.AsyncClient(timeout=240) as http:
+            async with httpx.AsyncClient(timeout=35) as http:  # acordar é ack, não render
                 await http.get(endereco)
                 await http.post(f"{endereco}/trabalhar", json={"chave": chave})
     except Exception as exc:

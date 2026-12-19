@@ -794,7 +794,7 @@ async def _video_no_motor(
     erro = ""
     video_pronto = ""
     async with MOTOR:
-        async with httpx.AsyncClient(timeout=600) as http:
+        async with httpx.AsyncClient(timeout=35) as http:  # ack assíncrono: 30s + folga
             for endereco in _motores():
                 try:
                     resposta = await http.post(f"{endereco}/reel", json=pedido)
@@ -824,12 +824,16 @@ async def _video_no_motor(
 
 async def _esperar_reel(http, endereco: str, trabalho: str) -> str:
     """Pergunta de 15 em 15s se o vídeo nasceu: conexão curta nunca é cortada."""
-    for _ in range(120):  # até 30 minutos: coleta com retentativa passa de 20
+    import time as _time
+
+    prazo = _time.monotonic() + 30 * 60  # prazo total, não 120 voltas somando timeout
+    while _time.monotonic() < prazo:
         await asyncio.sleep(15)
         try:
-            resposta = await http.get(f"{endereco}/reel/{trabalho}", timeout=30)
+            resposta = await http.get(f"{endereco}/reel/{trabalho}", timeout=20)
             dados = resposta.json()
-        except Exception:
+        except Exception as exc:
+            print(f"[motor] polling do reel falhou (segue tentando): {exc}", flush=True)
             continue
         if dados.get("pronto"):
             if dados.get("ok") and dados.get("video"):
@@ -838,7 +842,7 @@ async def _esperar_reel(http, endereco: str, trabalho: str) -> str:
         if "desconhecido" in str(dados.get("erro") or ""):
             # motor reiniciou e esqueceu o trabalho: esperar 20 min não traz ele de volta
             raise RuntimeError("motor esqueceu o reel (reinício): reenviar")
-    raise RuntimeError("motor não entregou o reel em 20 minutos")
+    raise RuntimeError("motor não entregou o reel em 30 minutos")
 
 
 def _tem_motor() -> bool:
@@ -887,7 +891,7 @@ def _reel_do_motor(texto: dict, serie: str, estilo: int, edicao: int, final: boo
     erro = ""
     for endereco in _motores():
         try:
-            resposta = httpx.post(f"{endereco}/reel", json=pedido, timeout=900)
+            resposta = httpx.post(f"{endereco}/reel", json=pedido, timeout=35)  # ack assíncrono
         except Exception as exc:
             erro = f"{endereco}: {exc}"
             continue
@@ -898,11 +902,13 @@ def _reel_do_motor(texto: dict, serie: str, estilo: int, edicao: int, final: boo
         if dados.get("trabalho"):
             import time as _time
 
-            for _ in range(120):
+            prazo = _time.monotonic() + 30 * 60
+            while _time.monotonic() < prazo:
                 _time.sleep(15)
                 try:
-                    estado = httpx.get(f"{endereco}/reel/{dados['trabalho']}", timeout=30).json()
-                except Exception:
+                    estado = httpx.get(f"{endereco}/reel/{dados['trabalho']}", timeout=20).json()
+                except Exception as exc:
+                    print(f"[motor] polling do reel falhou (segue tentando): {exc}", flush=True)
                     continue
                 if estado.get("pronto"):
                     if estado.get("ok") and estado.get("video"):
@@ -934,7 +940,7 @@ async def _replica_no_motor(dados: dict, estilo: int) -> str:
         raise RuntimeError(motivo)
     erro = ""
     async with MOTOR:
-        async with httpx.AsyncClient(timeout=900) as http:
+        async with httpx.AsyncClient(timeout=600) as http:  # réplica renderiza na chamada: teto do render
             for endereco in _motores():
                 try:
                     resposta = await http.post(f"{endereco}/reel", json=pedido)
@@ -1140,7 +1146,7 @@ async def _pedir_corte(pedido: dict) -> None:
     # o corte do filme leva minutos (frio o motor leva mais): 10 s só dava timeout
     for endereco in _motores():
         try:
-            async with httpx.AsyncClient(timeout=900) as http:
+            async with httpx.AsyncClient(timeout=600) as http:  # corte renderiza na chamada
                 resposta = await http.post(f"{endereco}/cortar", json={"id": pedido["id"], "chave": chave})
             if resposta.status_code < 300:
                 return

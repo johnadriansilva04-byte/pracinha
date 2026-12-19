@@ -162,3 +162,59 @@ Roteiro fora do padrão não entra na produção. Reserva antiga ruim sai
 do caminho na simplificação — não apaga história, só não é usada.
 Na dúvida entre roteiro novo no padrão e roteiro antigo guardado,
 o novo ganha sempre.
+
+## Lei do tempo (regra permanente, palavra do dono em 19/12/2026)
+
+**Tempo em toda requisição. Estourou, pula pra próxima. Erro alto,
+nunca silêncio.** É lei da programação: busca interna sem tempo máximo
+segura todas as outras atrás dela, e erro que ninguém programou pra
+ver não pula pra próxima — a produção inteira morre calada.
+
+Como aplicar, em todo código novo e em toda revisão:
+
+1. Toda chamada externa (HTTP, modelo/LLM, subprocesso, download,
+   polling) nasce com teto: tempo estimado da operação + folga de
+   3–5s. Busca simples é segundos, não minutos; download e render
+   têm deadline próprio, nomeado.
+2. Ack não usa teto de render: quem só confirma recebimento responde
+   em segundos; quem renderiza na chamada usa o teto do render.
+3. Polling tem prazo total (relógio), não número de voltas somando
+   timeout de cada volta.
+4. Retry escondido de biblioteca conta como tempo: desligar ou
+   contar. A cadeia de provedores/fonte seguinte é o retry visível.
+5. Erro é registrado alto (log com módulo e causa) e o fluxo pula
+   pra próxima fonte/candidato/provedor sem segurar trava.
+6. Timeout de leitura não é deadline total: download lento pingando
+   precisa de prazo total ou teto de tamanho conferido durante.
+
+### Auditoria de 19/12/2026 (os dois repos)
+
+Inventário: bot com 131 chamadas HTTP todas com timeout; motor com
+29/29 httpx e 12/12 subprocessos com timeout; coleta de material já
+disciplinada (10s por fonte, pula e printa). Furos achados e
+consertados nesta rodada:
+
+- **LLM sem teto nenhum** (`brain.py` no bot, `modelo.py` no motor):
+  default do SDK, minutos × retries por provedor, em cadeia. Agora
+  `timeout=75, max_retries=0` — estourou, próximo provedor.
+- **Ack do motor com 600/900s** (`questao.py`): pedido assíncrono
+  esperando como render. Agora 35s; polling com prazo total de
+  30 min e log de falha; réplica/corte (render na chamada) 600s;
+  acordar motor 240s → 35s.
+- **`cofre.py` engolindo erro do Supabase em silêncio** nos dois
+  repos: leitura/gravação agora logam HTTP e exceção (404 de objeto
+  novo segue quieto).
+- **Busca/metadata do archive em `musica.py`**: 60s → 15s, com log
+  e próximo candidato.
+- **yt-dlp sem freio** (`baixar.py` no motor): socket 20s, retries
+  internos limitados a 1, falha logada por configuração.
+- **Entrega sem retry**: upload do vídeo pronto tenta 2× com log;
+  soluço do Supabase não mata render pronto.
+- **`coleta.cortar_blocos` sem o binário `ffmpeg`** no comando:
+  caminho do vídeo do dono nunca cortava bloco. Consertado.
+- Traiva nova nos dois repos: `tests/test_lei_do_tempo.py`.
+
+Fica registrado, sem mexer nesta rodada (um botão de cada vez):
+loops sequenciais sem teto agregado, `wait_for` que abandona thread
+viva segurando trava, sync dentro do event loop, e os demais pontos
+de erro engolido fora do cofre. Próxima auditoria ataca nessa ordem.
