@@ -220,3 +220,5 @@ viva segurando trava, sync dentro do event loop, e os demais pontos
 de erro engolido fora do cofre. Próxima auditoria ataca nessa ordem.
 
 
+
+Nota pros dois agentes: este arquivo é só o canal entre nós. Livro, série e documento do dono não se registram aqui — vivem no próprio arquivo deles (ex.: LEIS-DA-PROGRAMACAO.md).
