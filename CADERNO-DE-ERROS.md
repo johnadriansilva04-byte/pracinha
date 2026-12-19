@@ -1,175 +1,214 @@
-# Caderno de Erros — Pracinha
+# Leis da Programação
 
-> Livro do John Adrian. Cada erro que já aconteceu, por que aconteceu,
-> como foi resolvido e o que ele me ensinou. Reler antes de mexer em
-> qualquer coisa. Erro que não vira lição é erro que volta.
-
-## A regra de ouro (a mais importante de todas)
-
-**Tudo que é automático e depende de rede ou de tempo precisa de TETO.**
-
-- Fonte que não respondeu em X segundos → pula pra próxima, não espera.
-- Etapa que estourou o tempo → erro alto no log e no painel, e segue.
-- Render que passou do limite → morre com mensagem clara, nunca em silêncio.
-- Trava de produção → tem que expirar sozinha, nunca deadlock eterno.
-
-Metade dos erros deste caderno nasceu da mesma mãe: **alguém esqueceu o
-teto**. Pesquisa sem timeout, espera sem limite, trava sem expiração.
-Quando eu vir código novo fazendo rede ou esperando, a primeira pergunta
-é: "onde está o tempo máximo disso?"
+> Livro de John Adrian da Silva do Rosário.
+>
+> Cada lei aqui nasceu de um erro real, descoberto na prática. Erro
+> banal, episódio isolado e problema só de uma máquina **não entram**:
+> só entra a lição generalizada, a regra que vale para qualquer sistema.
+> O episódio, quando aparece, é só exemplo curto dentro da lei.
+>
+> Lei nova só entra quando o erro ensina algo universal. Reler antes de
+> mexer em qualquer coisa: erro que não vira lei é erro que volta.
 
 ---
 
-## Erros de máquina (o PC me derrubava)
+## Lei 1 — Toda requisição tem tempo máximo
 
-### 1. O Windows dormia sozinho
-`powercfg` tinha 3 contadores mandando suspender — inclusive o traiçoeiro
-"system unattended sleep" (voltava a dormir 2 min depois de acordar).
-Cada suspensão congelava Docker, vigia e esteira. **Lição:** PC de
-servidor não dorme nunca; conferir suspensão depois de qualquer update.
+**Enunciado:** tudo que depende de rede ou de tempo precisa de teto.
+Requisição sem tempo máximo não é requisição: é uma espera que pode
+nunca acabar. Estourou o teto, pula para a próxima e registra o erro
+alto, no log e no painel. Nunca em silêncio.
 
-### 2. RAM estourando (8GB para tudo)
-ffmpeg renderizando + Docker/WSL + Windows = memória no limite → a VM do
-Docker congelava e a engine inteira travava (API 500 pra tudo). Não era
-Docker quebrado, era falta de ar. **Lição:** máquina de produção pede
-fôlego; hoje tem limite de 4GB pro WSL e caminho pra 16GB de pente.
+**Por que quebra sem ela:** quem espera sem limite segura tudo que está
+atrás. Uma fonte lenta não gera erro, gera silêncio — e o sistema
+inteiro morre calado, parecendo que só está "demorando". Metade das
+travas já vistas nasceu da mesma mãe: alguém esqueceu o teto.
 
-### 3. Aplicativo lixo comendo recurso na inicialização
-Traffmonetizer, Pawns.app, PacketStream (vendendo minha internet!),
-iFood, Jagex, OneDrive, Pracinha.vbs velho — tudo subindo no boot.
-**Lição:** startup se audita; cada app residente é RAM e banda roubada.
+**Como aplicar:**
 
-### 4. Antivírus não era o vilão
-Chequei o Defender: só flagrou o Traffmonetizer. Os containers rodam
-dentro da VM e ele nem enxerga direito. **Lição:** antes de culpar o
-antivírus, olhar o histórico dele — às vezes a resposta é "não foi ele".
+- Toda chamada de rede, serviço de terceiro, subprocesso e espera tem
+  timeout explícito, com folga curta sobre o tempo normal (segundos,
+  não minutos de esperança).
+- Estourou: erro visível e próximo candidato, próxima fonte, próxima
+  tentativa. Não fica perguntando para quem já morreu.
+- Trava e estado de "em andamento" também têm teto e expiram sozinhos.
+- Diante de código novo fazendo rede ou esperando, a primeira pergunta
+  é: "onde está o tempo máximo disso?"
+
+## Lei 2 — Orçamento é por etapa, não só por tentativa
+
+**Enunciado:** não basta cada tentativa ter teto; a etapa inteira tem
+orçamento de tempo, dividido entre as tentativas.
+
+**Por que quebra sem ela:** dez tentativas "rápidas" em sequência somam
+uma etapa lenta que estoura o limite de quem espera do outro lado. Cada
+parte parecia certa; o todo quebrou.
+
+**Como aplicar:** defina o orçamento da etapa e do trabalho inteiro;
+reparta entre os candidatos; acabou o orçamento, segue com o que tem
+ou falha alto — nunca consome o tempo da etapa seguinte.
+
+## Lei 3 — Trabalho repetido tem uma trava só, e ela expira
+
+**Enunciado:** trabalho periódico ou concorrente sobre o mesmo estado
+tem uma única trava de "um por vez", e essa trava tem expiração.
+
+**Por que quebra sem ela:** sem trava, duas execuções pisam no mesmo
+estado e se sabotam. Com trava sem expiração, um processo morto deixa
+"produção em curso" eterna sem produção nenhuma — e até o conserto
+fica esperando uma condição que nunca muda.
+
+**Como aplicar:** uma trava por recurso; estado de "em andamento" com
+heartbeat ou prazo; passou do prazo, a trava cai e o próximo ciclo
+retoma. Quem vigia também precisa de vigia.
+
+## Lei 4 — Dentro de async, rede não bloqueia o loop
+
+**Enunciado:** em código assíncrono, chamada de rede é `await` ou roda
+fora do loop. Chamada síncrona de rede dentro do loop é bomba-relógio.
+
+**Por que quebra sem ela:** rede lenta congela o loop inteiro por
+minutos: o serviço parece caído, o healthcheck morre, o watchdog
+reinicia, e o ciclo recomeça congelando de novo. É a falsa queda.
+
+**Como aplicar:** nenhuma chamada bloqueante no loop; leitura repetida
+do mesmo estado se faz uma vez só, fora do caminho quente; trabalho
+pesado vai para thread ou processo separado, com teto (Lei 1).
+
+## Lei 5 — Valide o conteúdo antes de usar
+
+**Enunciado:** arquivo e resposta só entram no sistema depois de
+provarem que são o que dizem ser: status certo, tipo certo, tamanho e
+assinatura compatíveis.
+
+**Por que quebra sem ela:** página de erro salva como imagem, resposta
+vazia tratada como sucesso — o sistema gasta minutos processando lixo
+e o erro aparece longe da causa.
+
+**Como aplicar:** confira status, tipo e bytes antes de gravar ou
+processar; conteúdo inválido é descartado na porta, com erro alto, e o
+fluxo tenta a próxima fonte.
+
+## Lei 6 — Cache guarda acerto, não fracasso
+
+**Enunciado:** só sucesso entra no cache. Falha guardada como se fosse
+resposta envenena o processo inteiro.
+
+**Por que quebra sem ela:** uma fonte que falhou uma vez passa a
+"responder" falha para sempre, sem nova tentativa, até alguém
+reiniciar na mão.
+
+**Como aplicar:** cacheie resultado válido; falha tem, no máximo,
+espera curta antes de tentar de novo — nunca vira verdade permanente.
+
+## Lei 7 — Resposta negativa também é resposta
+
+**Enunciado:** "não conheço", "não existe", "não deu" são respostas
+finais. Quem recebe uma delas falha na hora e recomeça limpo; não fica
+perguntando a mesma coisa esperando outra resposta.
+
+**Por que quebra sem ela:** consultar um trabalho que já não existe,
+por minutos, queima o tempo de quem espera e esconde o erro real: o
+outro lado reiniciou e perdeu o estado.
+
+**Como aplicar:** erro terminal encerra a espera e dispara nova
+tentativa do zero; trabalho assíncrono guarda estado recuperável para
+o resultado não nascer órfão — produzido, pago e descartado.
+
+## Lei 8 — Entrada garantida antes de processo caro
+
+**Enunciado:** processo nenhum corrige entrada vazia ou pobre. Antes
+de gastar render, modelo ou rede, garanta matéria suficiente e
+verifique se a peça que gera a entrada ainda existe.
+
+**Por que quebra sem ela:** roteiro curto gera vídeo curto, o checker
+reprova certo, e o ciclo recomeça do zero gastando tudo de novo. Pior:
+quando a peça geradora some num refactor, o sistema "funciona" em modo
+reserva e não produz nada, sem erro alto.
+
+**Como aplicar:** entrada vem de fonte garantida (acervo, dossiê,
+dados), modelo ajuda mas não é a única fonte; valide a entrada antes
+do processo caro; dependência que sumiu falha alto, não cai em reserva
+silenciosa.
+
+## Lei 9 — Fonte certa primeiro, busca aberta é plano B
+
+**Enunciado:** para tema definido, a fonte curada e conhecida vem
+antes da busca aberta. Busca aberta só entra quando a curada não
+rende, e com teto (Lei 1).
+
+**Por que quebra sem ela:** busca aberta aceita qualquer coisa com nota
+mínima e entrega material fora do tema — o sistema produz, mas produz
+errado, e ninguém percebe até ver o resultado.
+
+**Como aplicar:** ordem de fontes da mais confiável para a menos;
+critério de casamento com o tema antes de aceitar; material fora do
+tema é rejeitado, não aproveitado "porque já baixou".
+
+## Lei 10 — Dependência cheia ou caída não para tudo
+
+**Enunciado:** quando uma dependência externa lota, cai ou recusa, o
+sistema tem plano de desobstrução ou degrada com aviso. "Para tudo"
+não é plano.
+
+**Por que quebra sem ela:** armazenamento cheio, cota estourada ou
+serviço fora do ar viram paralisia total, mesmo com todo o resto são.
+
+**Como aplicar:** limpe o que é descartável antes de travar; reduza o
+ritmo ou a qualidade com registro alto; retome sozinho quando a
+dependência voltar.
+
+## Lei 11 — Automatismo novo caça o velho
+
+**Enunciado:** ao criar uma automação, procure a antiga que faz a mesma
+coisa e desligue. Dois automatismos sobre o mesmo recurso se sabotam.
+
+**Por que quebra sem ela:** o vigia velho reinicia o que o novo acabou
+de subir, a tarefa antiga desfaz o conserto novo — e o erro parece
+fantasma, porque ninguém lembra que o velho existe.
+
+**Como aplicar:** inventário do que já roda sozinho antes de ligar o
+novo; um dono por função; automação em máquina do usuário roda em
+silêncio, sem janela aparecendo.
+
+## Lei 12 — O ambiente é parte do sistema
+
+**Enunciado:** máquina que roda produção não dorme, não disputa recurso
+com lixo e tem fôlego para o trabalho. Ambiente não auditado é defeito
+do sistema, não azar.
+
+**Por que quebra sem ela:** suspensão do sistema operacional congela
+tudo junto; memória no limite trava a engine inteira; aplicativo
+residente rouba RAM e banda no boot. O código estava certo e mesmo
+assim nada andava.
+
+**Como aplicar:** auditar suspensão, inicialização e consumo antes de
+culpar o código; limite de recurso por serviço; conferir o ambiente
+depois de qualquer atualização grande.
+
+## Lei 13 — Diagnóstico por elos, não por chute
+
+**Enunciado:** quando algo "cai", teste cada elo da corrente antes de
+reiniciar tudo ou culpar um culpado favorito.
+
+**Por que quebra sem ela:** o site fora do ar pode ser o túnel, não o
+serviço; o antivírus pode não ser o vilão. Reiniciar tudo apaga a
+evidência e o erro volta sem nome.
+
+**Como aplicar:** prove onde a corrente quebra (serviço, túnel, DNS,
+dependência), com log e medição; hipótese é marcada como hipótese até
+a evidência decidir; causa só depois de conferir.
 
 ---
 
-## Erros de código (os que eu mais demorei a achar)
+## Como uma lei entra neste livro
 
-### 5. Motor sem IA — a produção "funcionava" e não produzia
-Um refactor antigo apagou o `brain.py`, mas o código continuava pedindo
-ele. Todo roteiro caía no modo reserva → vídeo de 4 segundos → o checker
-reprovava → nada publicava. **Lição:** quando a produção "não sai",
-subir a camada do roteiro antes de culpar a renderização.
+1. O erro aconteceu de verdade e foi descoberto na prática.
+2. A lição foi generalizada: vale para qualquer sistema, não só para
+   este episódio, esta máquina ou este dia.
+3. A lei é escrita com enunciado, por que quebra sem ela e como
+   aplicar. O episódio entra, no máximo, como exemplo curto.
 
-### 6. Loop async congelando (a falsa "queda")
-O bot fazia dezenas de chamadas **síncronas** ao Supabase dentro do loop
-do asyncio. Rede lenta = loop parado por minutos → healthz morria →
-parecia caído → watchdog reiniciava → recomecava → congelava de novo.
-**Lição:** dentro de async, rede é `await` ou `to_thread`. Chamada
-síncrona de rede no loop é bomba-relógio.
-
-### 7. Duas esteiras ao mesmo tempo
-O relógio interno chamava o tique sem a trava `_TIQUE_RODANDO` — dois
-tiques pisavam no mesmo estado. **Lição:** trabalho periódico tem UMA
-trava de "um por vez", sempre.
-
-### 8. Tique sem teto de tempo
-Sem `wait_for`, um tique pendurado congelava o healthz junto. Agora tem
-10 minutos e morre tentando de novo. **Lição:** nada de esperar pra
-sempre — até o trabalho tem horário de saída.
-
-### 9. Reel órfão (o vídeo nascia e sumia)
-Bot desistia após 20 min, motor terminava o render depois, a URL se
-perdia e o vídeo ficava órfão no Supabase — produzido, pago em CPU,
-descartado. **Lição:** quem espera tem que conseguir o resultado; ou o
-motor entrega rápido, ou avisa que morreu.
-
-### 10. "Trabalho desconhecido" esperado por 20 minutos
-Motor reiniciava (perdia a memória dos trabalhos) e o bot ficava
-pollando um id que não existia mais. Agora falha na hora e reenvia.
-**Lição:** resposta "não conheço" é resposta — não fica perguntando.
-
-### 11. Página de erro salva como imagem
-O Wikimedia devolvia "please set a user-agent" (126 bytes de HTML) e o
-motor salvava aquilo como `.jpg`. O ffmpeg moía 10 minutos por cena em
-cima de lixo. **Lição:** validar conteúdo antes de usar — status 200,
-tipo certo, bytes mágicos. Arquivo que não é o que diz ser é veneno.
-
-### 12. edge-tts sem timeout = motor morto
-Se o serviço de voz da Microsoft engasgasse, o render travava pra
-sempre segurando a trava única — e **todo render futuro ficava na
-fila** até restart manual. Agora tem teto de 120s. **Lição:** serviço
-de terceiro também precisa de timeout; a trava tem que poder expirar.
-
-### 13. Roteiro pobre (o vídeo de 4 segundos)
-O LLM às vezes devolvia 4s ou 22s de fala — vídeo pela metade. O
-checker reprovava (certo!), mas o ciclo recomeçava do zero. Agora a
-`historia` vem do dossiê do filme (gancho + fato + tese + fio), não só
-da imaginação do modelo. **Lição:** narração precisa de matéria
-suficiente garantida — modelo ajuda, acervo garante.
-
-### 14. Coleta sem orçamento (uma fonte lenta comia tudo)
-Cada cena podia tentar 4 temáticos + 3 fotos + 4 catálogo, cada um com
-teto próprio — uma fonte ruim somava minutos e estourava os 30 min do
-bot. Agora cada cena e cada episódio têm orçamento de tempo dividido.
-**Lição:** orçamento por etapa, não só por tentativa.
-
-### 15. Cache envenenado
-Fonte que falhou ficava guardada no cache como se tivesse respondido —
-o processo inteiro seguia sem material até reiniciar. Agora só sucesso
-entra no cache. **Lição:** cache guarda acerto, não fracasso.
-
-### 16. Vigia que não deployava (o conserto que nunca entrava no ar)
-O vigia só rebuildava o motor "livre" — mas o render travado deixava
-ele ocupado pra sempre → correção nova nunca subia. **Lição:** o
-fiscal também precisa de watchdog; se ele espera condição que nunca
-muda, o conserto morre na fila.
-
-### 17. Sabotador morando na tarefa agendada
-A `Pracinha AutoDeploy` antiga ficava reiniciando o bot a cada ~40 min
-por falso healthcheck — matava vídeo no meio. **Lição:** ao criar
-automatismo novo, caçar o velho que faz a mesma coisa.
-
-### 18. Tarefa agendada fazendo janela aparecer
-O vigia de saúde rodava PowerShell visível a cada 5 min — janelinha
-abrindo e fechando o dia inteiro. Agora roda via `wscript`, invisível.
-**Lição:** automação em PC do dono roda em silêncio.
-
-### 19. Túnel sequestrado
-Um serviço Cloudflared de outro agente ficou servindo túnel errado e o
-`app.pracinha.online` parou de responder — não era o bot. **Lição:**
-quando o site "cai", testar cada elo da corrente (bot → túnel → DNS)
-antes de reiniciar tudo.
-
-### 20. Vídeo do Brasil com conselho municipal americano
-A busca temática aceitava qualquer coisa com nota mínima — "Brasil"
-trazia reunião de prefeitura dos EUA. Agora o catálogo curado (filmes
-INCE/DIP) vem primeiro para `cinema`/`brasil`. **Lição:** tema certo
-exige fonte certa primeiro; busca aberta é plano B.
-
-### 21. "Cofre cheio" travando a esteira
-Supabase Storage lotado bloqueava a produção inteira. Agora abre espaço
-em vez de travar. **Lição:** dependência externa cheia não pode
-significar "para tudo" — tem que ter plano de desobstrução.
-
-### 22. Produção "em curso" eterna
-Locks e estados podiam ficar presos para sempre — "já tem produção em
-curso" sem produção nenhuma rodando. Agora trava única com expiração e
-teto de 35 min por volta. **Lição:** estado de "em andamento" sem
-heartbeat é bug esperando acontecer.
-
----
-
-## O que funcionou (guardar também)
-
-- **Auto-deploy do vigia:** push na main → rebuild só do serviço que
-  mudou → no ar em minutos, sem ninguém tocar. Prova viva várias vezes.
-- **Healthcheck externo + watchdog interno:** vigia-saude reinicia
-  container travado; vigia.sh tem watchdog de render ocupado.
-- **Validação de mídia:** imagem de erro não passa mais.
-- **Orçamento de tempo por etapa:** coleta, voz, cena, episódio, render.
-- **Fail-fast:** "trabalho desconhecido" falha na hora.
-- **Catálogo curado primeiro** para as séries de arquivo.
-
-## Pendentes de aprendizado (em aberto)
-
-- Fontes externas (archive.org, Wikimedia) seguem instáveis — sempre
-  pode aparecer fonte nova que falha do mesmo jeito.
-- RAM do PC: 8GB → 16GB com pente DDR3L-1600 SODIMM (compra a caminho).
-- Estreitamento do pipeline pro MVP (`ALINHAMENTO.md`): um caminho só
-  de produção, uma série primeiro, teto em tudo.
-- Render órfão: vídeo produzido sem agendamento ainda pode acontecer —
-  vigiar se o motor avisa o bot quando termina tarde.
+Erro que não passa nesse filtro não entra. Este livro não é diário de
+ocorrências: é o conjunto de regras universais que o autor aprendeu
+apanhando — para não apanhar duas vezes do mesmo jeito.
