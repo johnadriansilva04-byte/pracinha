@@ -1969,31 +1969,40 @@ async def _tique() -> None:
         ),
         flush=True,
     )
-    if conta["baixo"]:
+    # PRODUCAO_AUTO=0: projeto reduzido ao basico — o bot atende, vende e
+    # publica o que ja esta na fila; ninguem produz episodio novo.
+    producao_off = (os.environ.get("PRODUCAO_AUTO") or "1").strip() == "0"
+    if producao_off:
+        print("[tique] producao desligada (PRODUCAO_AUTO=0)", flush=True)
+    if conta["baixo"] and not producao_off:
         try:
             await asyncio.to_thread(_puxar_esteira)
         except Exception as exc:
             print(f"[esteira] travou: {exc}", flush=True)
     print("[tique] passo: cards", flush=True)
-    try:
-        await asyncio.to_thread(questao.trocar_cards_por_cortes)
-    except Exception as exc:
-        print(f"[cinema] card não virou vídeo: {exc}", flush=True)
+    if not producao_off:
+        try:
+            await asyncio.to_thread(questao.trocar_cards_por_cortes)
+        except Exception as exc:
+            print(f"[cinema] card não virou vídeo: {exc}", flush=True)
     print("[tique] passo: producao", flush=True)
     disparou = False
-    if conta["baixo"]:
+    if conta["baixo"] and not producao_off:
         # UMA produção por vez, pela esteira (primeira vaga vazia manda).
         # Slots/buracos não criam tarefas paralelas competindo pelo motor.
         disparou = _disparar_producao()
+    elif producao_off:
+        print(f"[esteira] produção desligada; estoque {conta['prontos']}/{conta['teto']} fica como esta", flush=True)
     else:
         print(f"[esteira] estoque {conta['prontos']}/{conta['teto']} sem reposição nesta volta", flush=True)
     # vídeo do dono esperando corte acorda o motor mesmo com estoque cheio,
     # mas nunca por cima de uma produção em curso (motor é um só)
-    if disparou or (_PRODUCAO is not None and not _PRODUCAO.done()):
-        print("[cortes] produção em curso: não acordo o motor por cima dela", flush=True)
-    elif await asyncio.to_thread(cortes.pendentes):
-        asyncio.create_task(_acordar_cortes())
-    asyncio.create_task(presenca.checar())
+    if not producao_off:
+        if disparou or (_PRODUCAO is not None and not _PRODUCAO.done()):
+            print("[cortes] produção em curso: não acordo o motor por cima dela", flush=True)
+        elif await asyncio.to_thread(cortes.pendentes):
+            asyncio.create_task(_acordar_cortes())
+        asyncio.create_task(presenca.checar())
     if await asyncio.to_thread(emergencia.deve_publicar):
         asyncio.create_task(asyncio.to_thread(emergencia.publicar_agora))
         asyncio.create_task(_pedido_de_ajuda())
