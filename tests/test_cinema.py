@@ -69,6 +69,23 @@ def test_corte_pronto_vira_post_do_slot_da_madrugada(limpo):
     assert cortes.prontos("cinema") == []
 
 
+def test_episodio_cancelado_do_dia_nao_trava_brasil_cinema(limpo, monkeypatch):
+    """19/12: brasil das 07h cancelado na zeragem travava a vaga o dia todo."""
+    alvo = questao.quando_da_serie("cinema", hora="15:00")
+    cancelado = posts.agendar("https://x.test/velho.mp4", "velho", alvo, serie="cinema")
+    posts.cancelar(cancelado["id"])
+    memoria = {f"ultimo_dia:cinema:15:00": alvo[:10]}
+    monkeypatch.setattr(questao, "_memoria", lambda: dict(memoria))
+    monkeypatch.setattr(questao, "_guardar_memoria", lambda dados: memoria.update(dados))
+    pedido = cortes.enfileirar("cinema:abc", "cinema", 45, "Aranhas")
+    cortes.concluir(pedido["id"], "https://x.test/corte.mp4", "Episódio 1 do Cinema de Arquivo")
+
+    pronto = asyncio.run(questao.do_dia(serie="cinema", quando=alvo, hora="15:00"))
+
+    assert pronto and pronto["imagem"] == "https://x.test/corte.mp4"
+    assert [i["status"] for i in posts.listar() if i["serie"] == "cinema"].count("fila") == 1
+
+
 def test_sem_corte_pronto_vai_o_card_e_o_pedido_fica_na_fila(limpo):
     pronto = asyncio.run(questao.do_dia(serie="cinema"))
 
