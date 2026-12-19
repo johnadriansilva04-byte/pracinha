@@ -7,6 +7,7 @@ A fila vive no bucket privado do Supabase, porque o disco do Render é apagado a
 cada publicação. O arquivo local fica só como reserva quando o Supabase falha.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -287,8 +288,33 @@ def pendentes(agora: datetime | None = None) -> list[dict]:
     return prontos
 
 
+def chave_idempotencia(item: dict) -> str:
+    """Chave única e estável do episódio (Lei 1): série+horário+arquivo.
+
+    A mesma em toda retentativa e depois de reiniciar: timeout não prova
+    que a ação falhou, então quem repete confere pela chave se já fez.
+    """
+    base = "|".join(str(item.get(c) or "") for c in ("serie", "quando", "imagem"))
+    return hashlib.sha256(base.encode()).hexdigest()[:24]
+
+
+def ja_tentou(item: dict) -> bool:
+    """Já houve tentativa de publicar: repetir exige conferir se já saiu."""
+    return bool(
+        int(item.get("vezes_reservado") or 0)
+        or item.get("canais_ok")
+        or item.get("tentativas")
+        or item.get("erro")
+    )
+
+
 def reservar(post_id: str) -> bool:
-    """Marca o post como em publicação para dois pedidos não publicarem o mesmo."""
+    """Marca o post como em publicação para dois pedidos não publicarem o mesmo.
+
+    A reserva conta como tentativa: processo morto no meio de publicar
+    volta como "publicando" velho, e a retentativa precisa saber que já
+    tentou para conferir se saiu antes de publicar às cegas (Lei 1).
+    """
     with _TRAVA:
         alvo = None
         itens = _ler()
@@ -298,7 +324,12 @@ def reservar(post_id: str) -> bool:
                 break
         if alvo is None or alvo.get("status") not in {"fila", "publicando"}:
             return False
-        alvo.update(status="publicando", reservado_em=_agora().isoformat(timespec="seconds"))
+        alvo.update(
+            status="publicando",
+            reservado_em=_agora().isoformat(timespec="seconds"),
+            vezes_reservado=int(alvo.get("vezes_reservado") or 0) + 1,
+            chave_idempotencia=alvo.get("chave_idempotencia") or chave_idempotencia(alvo),
+        )
         _salvar(itens)
         return True
 
@@ -441,7 +472,10 @@ def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> 
         i for i in _ler() + _ler_publicados()
         if str(i.get("status") or "fila") in ("fila", "publicando", "publicado")
     ]
+    chave = chave_idempotencia({"serie": serie, "quando": quando, "imagem": imagem}) if quando else ""
     repetido = [i for i in vivos if i.get("imagem") == imagem]
+    if not repetido and chave:
+        repetido = [i for i in vivos if (i.get("chave_idempotencia") or chave_idempotencia(i)) == chave]
     if not repetido and serie not in ("emergencia",) and corpo:
         recente = _agora() - timedelta(hours=24)
         for item in vivos:
@@ -493,7 +527,10 @@ def _agendar(imagem: str, legenda: str, quando: str | None, serie: str = "") -> 
         "erro": "",
         "publicado_em": "",
         "criado_em": _agora().isoformat(timespec="seconds"),
+        "vezes_reservado": 0,
+        "recibos": {},
     }
+    item["chave_idempotencia"] = chave_idempotencia(item)
     itens = _ler()
     itens.append(item)
     _salvar(itens)
@@ -546,8 +583,13 @@ def excluir(post_id: str) -> bool:
         return False
 
 
-def marcar_canal(post_id: str, canais: list[str]) -> None:
-    _atualizar(post_id, canais_ok=canais)
+def marcar_canal(post_id: str, canais: list[str], recibo: dict | None = None) -> None:
+    """Recibo por canal gravado na hora: é a prova de que já saiu (Lei 1)."""
+    campos: dict = {"canais_ok": canais}
+    if recibo:
+        atual = por_id(post_id) or {}
+        campos["recibos"] = {**(atual.get("recibos") or {}), **recibo}
+    _atualizar(post_id, **campos)
 
 
 def marcar_publicado(post_id: str) -> None:

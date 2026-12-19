@@ -12,12 +12,18 @@
 
 ---
 
-## Lei 1 — Toda requisição tem tempo máximo
+## Lei 1 — Toda requisição tem tempo máximo e chave única
 
 **Enunciado:** tudo que depende de rede ou de tempo precisa de teto.
 Requisição sem tempo máximo não é requisição: é uma espera que pode
 nunca acabar. Estourou o teto, pula para a próxima e registra o erro
 alto, no log e no painel. Nunca em silêncio.
+
+**Complemento (19/12/2026):** timeout não prova que a ação falhou — o
+trabalho pode ter terminado e só a resposta se perdido. Por isso toda
+ação que não pode acontecer duas vezes carrega uma chave única e
+estável: estourou o tempo, confere pela chave se já fez antes de
+tentar de novo. Nunca repetir às cegas.
 
 **Por que quebra sem ela:** quem espera sem limite segura tudo que está
 atrás. Uma fonte lenta não gera erro, gera silêncio — e o sistema
@@ -32,6 +38,9 @@ travas já vistas nasceu da mesma mãe: alguém esqueceu o teto.
 - Estourou: erro visível e próximo candidato, próxima fonte, próxima
   tentativa. Não fica perguntando para quem já morreu.
 - Trava e estado de "em andamento" também têm teto e expiram sozinhos.
+- Chave única estável por episódio/trabalho, a mesma em toda
+  retentativa e depois de reiniciar; recibo gravado na hora em que a
+  ação sai, para a retentativa conferir em vez de duplicar.
 - Diante de código novo fazendo rede ou esperando, a primeira pergunta
   é: "onde está o tempo máximo disso?"
 
