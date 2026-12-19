@@ -1,10 +1,14 @@
+# syntax=docker/dockerfile:1
 FROM python:3.12-slim
 
-ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 
+# Dependencias ANTES do codigo: mudanca so de codigo reutiliza esta camada.
+# Cache mount do pip: mesmo se a camada invalidar, wheel nao baixa de novo
+# (pip install completo a cada deploy derrubava a maquina do dono).
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 
 COPY . .
 RUN mkdir -p /data

@@ -91,3 +91,18 @@ travado no autenticador MFA perdido.
 ## Domínio do dono
 `pracinha.online` é do dono. Painel acessível de fora via Cloudflare Tunnel
 (gratuito, sem abrir porta) apontando o domínio pro PC local, bot na porta 8000.
+
+## Vigia de auto deploy (conserto 19/12/2026)
+- Build pesado a cada merge derrubava a maquina: pip install completo +
+  export de imagem, servico recriado, tunel fora do compose.
+- Agora: cache mount do pip/apt nos Dockerfiles (wheel nao baixa de novo),
+  vigia builda PRIMEIRO com o servico velho no ar e so depois troca SO o
+  servico cujo repo mudou (`--no-deps`); build falhou, velho continua.
+- Mudanca so de doc/teste: pull sem rebuild nem restart.
+- Motor ocupado/renderizando: deploy espera o proximo ciclo (5 min).
+- `atualizar.ps1` tem pausa no fim: janela nao fecha sozinha.
+- Tunel dentro do compose, OPCIONAL (perfil `tunel`): passo unico do dono
+  e por `TUNNEL_TOKEN=<token do tunel>` no `.env` do repo `pracinha`
+  (nunca no repo nem no chat) e rodar `.\atualizar.ps1` uma vez. Sem token,
+  o servico nem sobe e nada quebra. Com token, um atualizar so levanta
+  bot + motor + vigia + tunel, e o vigia mantem tudo de pe.
