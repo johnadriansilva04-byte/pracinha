@@ -622,6 +622,10 @@ async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = ""
     if noticia is None:
         raise RuntimeError("nenhuma notícia nova nos feeds")
     texto = await _formular(noticia, serie, hora)
+    if not texto.get("historia") and not (texto.get("fato") and texto.get("dica")):
+        # roteiro pobre vira vídeo de 20s repetindo o título: melhor a
+        # esteira tentar na próxima volta do que publicar isso
+        raise RuntimeError("o roteiro veio sem história nem fato: tento na próxima volta")
     estilo = _estilo_do_dia(serie)
     edicao = _edicao(serie)
     kicker = series.dados(serie)["kicker"]
