@@ -262,3 +262,10 @@ casa nova pra operar a emissora. Dito do jeito dele a cada vez, na voz dele;
 nunca frase pronta repetida em todo vídeo. Gravado também no cérebro/diário
 (`cerebro.json`, entrada de 19/12/2026 13:46) e na `IDENTIDADE` de
 `cerebro.py`.
+
+**Lei 1 ganhou chave única (19/12/2026):** timeout não prova que a ação
+falhou — o trabalho pode ter terminado e só a resposta se perdido. Toda
+requisição tem tempo máximo e chave única estável por episódio; estourou,
+confere pela chave se já fez antes de tentar de novo, nunca repetir às
+cegas. Recibo por canal gravado na hora; entrega do motor com nome
+derivado do conteúdo.

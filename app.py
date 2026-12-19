@@ -755,7 +755,7 @@ async def _processar_posts() -> None:
                 continue
             try:
                 # só quem já foi tentado antes corre risco de duplicar
-                if item.get("canais_ok") or item.get("tentativas") or item.get("erro"):
+                if posts.ja_tentou(item):
                     try:
                         token = _page_token() if canal == "pagina" else _access_token()
                     except Exception:
@@ -763,14 +763,14 @@ async def _processar_posts() -> None:
                     if await _ja_publicado(canal, item, token):
                         print(f"[posts] {canal} já tinha esse post, não repito {item['id']}", flush=True)
                         feitos.add(canal)
-                        await asyncio.to_thread(posts.marcar_canal, item["id"], sorted(feitos))
+                        await asyncio.to_thread(posts.marcar_canal, item["id"], sorted(feitos), {canal: "conferido: já estava publicado"})
                         continue
                 if canal == "pagina":
                     marca = await _publicar_na_pagina(item)
                 else:
                     marca = await _publicar_post(item)
                 feitos.add(canal)
-                await asyncio.to_thread(posts.marcar_canal, item["id"], sorted(feitos))
+                await asyncio.to_thread(posts.marcar_canal, item["id"], sorted(feitos), {canal: str(marca)})
                 print(f"[posts] {canal} ok {item['id']} -> {marca}", flush=True)
             except Exception as exc:
                 motivo = str(exc).strip() or type(exc).__name__
