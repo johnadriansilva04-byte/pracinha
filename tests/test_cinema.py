@@ -131,6 +131,25 @@ def test_nao_sai_dois_posts_de_cinema_no_mesmo_dia(limpo, monkeypatch):
     assert len(posts.listar()) == 1
 
 
+def test_cancelado_nao_empurra_episodio_novo_pro_dia_seguinte(limpo, monkeypatch):
+    """19/12: brasil 07h cancelado fazia o agendamento pular o dia inteiro."""
+    quando = "2026-12-19T07:00:00-03:00"
+    monkeypatch.setattr(questao, "quando_da_serie", lambda *a, **k: quando)
+    posts.agendar("https://x.test/velho.mp4", "episódio cancelado", quando, serie="brasil")
+    posts.cancelar(posts.listar()[0]["id"])
+
+    async def video_falso(*a, **k):
+        return "https://x.test/novo.mp4"
+
+    monkeypatch.setattr(questao, "_video_no_motor", video_falso)
+    pronto = asyncio.run(questao.do_dia(serie="brasil", quando=quando, hora="07:00"))
+
+    assert pronto is not None
+    vivos = [i for i in posts.listar() if i.get("status") == "fila"]
+    assert len(vivos) == 1
+    assert vivos[0]["quando"] == quando
+
+
 def test_fila_do_corte_guarda_o_episodio(limpo):
     pedido = cortes.enfileirar("cinema:x", "cinema", 45, "Orquídeas", episodio=2)
     assert pedido["episodio"] == 2

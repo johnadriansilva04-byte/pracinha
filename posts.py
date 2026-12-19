@@ -190,6 +190,9 @@ def _dias_da_serie(serie: str) -> set[str]:
         return set()
     dias = set()
     for item in _ler() + _ler_publicados():
+        # cancelado/erro não fecha o dia: é vaga vazia esperando episódio novo
+        if str(item.get("status") or "") not in ("fila", "publicado"):
+            continue
         if _sem_espaco(str(item.get("serie") or "")) != alvo:
             continue
         quando = str(item.get("quando") or "")
