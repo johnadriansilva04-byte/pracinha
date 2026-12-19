@@ -17,20 +17,8 @@ GRAPH_URL = os.environ.get("IG_GRAPH_URL", "https://graph.facebook.com/v27.0")
 # Declaração de IA (ordem do dono, regra da Meta): vídeo/áudio realista feito
 # ou alterado com IA precisa do rótulo; sem ele, desde dez/2026 o Instagram
 # tira das recomendações. Na Graph API o rótulo é is_ai_generated=true no
-# container (pai, nunca filho de carrossel). A legenda declara também, curta,
-# pra valer em qualquer caminho — inclusive Página, onde o parâmetro pode
-# não ser aceito em todo endpoint.
-DECLARACAO_IA = "Feito com IA: roteiro e voz gerados por inteligência artificial."
-
-
-def legenda_declarada(legenda: str, limite: int) -> str:
-    """Legenda com a declaração de IA no fim, uma vez só, dentro do limite."""
-    texto = (legenda or "").strip()
-    if "feito com ia" in texto.lower():
-        return texto[:limite]
-    espaco = limite - len(DECLARACAO_IA) - 2
-    corpo = texto[:espaco].rstrip() if espaco > 0 else ""
-    return f"{corpo}\n\n{DECLARACAO_IA}" if corpo else DECLARACAO_IA
+# container (pai, nunca filho de carrossel) — é o botão da plataforma.
+# Nada de frase na legenda: declaração é só o rótulo.
 
 
 def eh_video(url: str) -> bool:
@@ -81,7 +69,7 @@ async def publicar_carrossel(conta: str, cabecalhos: dict, imagens: list[str], l
     pai = await http.post(
         f"{GRAPH_URL}/{conta}/media",
         headers=cabecalhos,
-        data={"media_type": "CAROUSEL", "children": ",".join(filhos), "caption": legenda_declarada(legenda, 2200), "is_ai_generated": "true"},
+        data={"media_type": "CAROUSEL", "children": ",".join(filhos), "caption": legenda[:2200], "is_ai_generated": "true"},
     )
     corpo = pai.json() if pai.status_code < 300 else {}
     if not corpo.get("id"):
@@ -113,7 +101,7 @@ async def publicar_post(item: dict, http, conta: str, token: str) -> str:
         simples = {
             "media_type": "REELS",
             "video_url": item["imagem"],
-            "caption": legenda_declarada(item.get("legenda", ""), 2200),
+            "caption": item.get("legenda", "")[:2200],
             "share_to_feed": "true",
             "is_ai_generated": "true",
         }
@@ -130,7 +118,7 @@ async def publicar_post(item: dict, http, conta: str, token: str) -> str:
         variantes = [completo, simples] if completo != simples else [simples]
         variantes.append({**simples, "media_type": "VIDEO"})
     else:
-        variantes = [{"image_url": item["imagem"], "caption": legenda_declarada(item.get("legenda", ""), 2200), "is_ai_generated": "true"}]
+        variantes = [{"image_url": item["imagem"], "caption": item.get("legenda", "")[:2200], "is_ai_generated": "true"}]
 
     corpo: dict = {}
     criacao = None
@@ -164,18 +152,18 @@ async def publicar_na_pagina(item: dict, http, pagina_id: str, token: str) -> st
     if eh_video(item["imagem"]):
         caminho, dados = f"{pagina_id}/videos", {
             "file_url": item["imagem"],
-            "description": legenda_declarada(item.get("legenda") or "", 5000),
+            "description": (item.get("legenda") or "")[:5000],
             "access_token": token,
         }
     else:
         caminho, dados = f"{pagina_id}/photos", {
             "url": item["imagem"],
-            "message": legenda_declarada(item.get("legenda") or "", 5000),
+            "message": (item.get("legenda") or "")[:5000],
             "published": "true",
             "access_token": token,
         }
     # rótulo de IA também na Página; se o endpoint recusar o parâmetro,
-    # repete sem ele — a declaração na legenda continua valendo
+    # repete sem ele pra não travar a publicação
     for tentativa in ({**dados, "is_ai_generated": "true"}, dados):
         resposta = await http.post(f"{GRAPH_URL}/{caminho}", data=tentativa)
         corpo = resposta.json() if resposta.headers.get("content-type", "").startswith("application/json") else {}

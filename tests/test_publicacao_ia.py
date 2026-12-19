@@ -1,7 +1,8 @@
-"""Toda publicação declara IA: rótulo is_ai_generated e legenda declarada.
+"""Toda publicação declara IA só pelo botão: rótulo is_ai_generated.
 
 Regra da Meta: vídeo/áudio realista feito ou alterado com IA sem rótulo perde
-recomendação. Nenhum caminho (reels, foto, carrossel, Página) sai sem declarar.
+recomendação. Nenhum caminho (reels, foto, carrossel, Página) sai sem o
+rótulo — e nenhum leva frase de IA na legenda (ordem do dono).
 """
 
 import asyncio
@@ -36,7 +37,7 @@ class HttpFalso:
         return Resposta({"status_code": "FINISHED"})
 
 
-def test_reels_sai_com_rotulo_e_declaracao():
+def test_reels_sai_com_rotulo_e_legenda_sem_frase_de_ia():
     http = HttpFalso()
     asyncio.run(
         publicacao.publicar_post(
@@ -46,8 +47,8 @@ def test_reels_sai_com_rotulo_e_declaracao():
     )
     dados = http.posts[0][1]
     assert dados["is_ai_generated"] == "true"
-    assert dados["caption"].endswith(publicacao.DECLARACAO_IA)
-    assert "Comenta GUERRA" in dados["caption"]
+    assert dados["caption"] == "oi\n\nComenta GUERRA"
+    assert "feito com ia" not in dados["caption"].lower()
 
 
 def test_foto_e_carrossel_declaram_no_pai_nao_no_filho():
@@ -62,10 +63,11 @@ def test_foto_e_carrossel_declaram_no_pai_nao_no_filho():
     pai = [d for _, d in http.posts if d.get("media_type") == "CAROUSEL"][0]
     assert all("is_ai_generated" not in d for d in filhos)
     assert pai["is_ai_generated"] == "true"
-    assert pai["caption"].endswith(publicacao.DECLARACAO_IA)
+    assert pai["caption"] == "oi"
+    assert "feito com ia" not in pai["caption"].lower()
 
 
-def test_pagina_declara_e_cai_pra_legenda_se_endpoint_recusar():
+def test_pagina_declara_e_repete_sem_rotulo_se_endpoint_recusar():
     http = HttpFalso(recusa_rotulo=True)
     asyncio.run(
         publicacao.publicar_na_pagina(
@@ -74,12 +76,21 @@ def test_pagina_declara_e_cai_pra_legenda_se_endpoint_recusar():
     )
     assert http.posts[0][1]["is_ai_generated"] == "true"
     assert "is_ai_generated" not in http.posts[1][1]
-    assert http.posts[1][1]["description"].endswith(publicacao.DECLARACAO_IA)
+    assert http.posts[1][1]["description"] == "oi"
+    assert "feito com ia" not in http.posts[1][1]["description"].lower()
 
 
-def test_declaracao_nao_duplica_nem_estoura_limite():
-    uma = publicacao.legenda_declarada("oi", 2200)
-    assert publicacao.legenda_declarada(uma, 2200) == uma
-    longa = publicacao.legenda_declarada("x" * 5000, 2200)
-    assert len(longa) <= 2200
-    assert longa.endswith(publicacao.DECLARACAO_IA)
+def test_sem_frase_de_ia_no_codigo_nem_na_legenda_longa():
+    assert not hasattr(publicacao, "DECLARACAO_IA")
+    assert not hasattr(publicacao, "legenda_declarada")
+    http = HttpFalso()
+    asyncio.run(
+        publicacao.publicar_post(
+            {"imagem": "https://x/posts/motor-1.mp4", "legenda": "x" * 5000, "serie": "guerra"},
+            http, "conta", "token",
+        )
+    )
+    dados = http.posts[0][1]
+    assert dados["is_ai_generated"] == "true"
+    assert len(dados["caption"]) == 2200
+    assert "feito com ia" not in dados["caption"].lower()
