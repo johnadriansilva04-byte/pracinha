@@ -549,22 +549,34 @@ border:1px solid var(--line);color:var(--muted)}}
 </body></html>"""
 
 
-def _parte(fn, padrao):
-    """Uma leitura da operação: falhou, volta o neutro e o resto aparece."""
+def _parte(fn, padrao, falhas=None, nome=""):
+    """Uma leitura da operação: falhou, volta o neutro e o resto aparece.
+
+    A falha não some: entra em `falhas` para o card dizer o que não leu,
+    em vez de mostrar zero como se fosse verdade.
+    """
     try:
         valor = fn()
-        return padrao if valor is None else valor
+        if valor is None:
+            raise ValueError("leitura vazia")
+        return valor
     except Exception:
+        if falhas is not None and nome:
+            falhas.append(nome)
         return padrao
 
 
 def operacao() -> dict:
     """A tela inicial em números: fila, próxima vaga, caixas e alertas.
 
-    Degradação graciosa: cada parte lê o cofre em paralelo, com teto de
-    tempo; a parte que falhar ou demorar volta vazia/neutra e o card
-    inteiro nunca cai por causa de uma leitura só.
+    Degradação graciosa e rápida: cada fonte é lida uma única vez, em
+    paralelo e com teto único de tempo; a parte que falhar ou demorar
+    volta neutra, entra em `falhas` e o card inteiro nunca cai nem
+    espera por uma leitura só. Contar caixa/foto por série é conta
+    local sobre a leitura única — reler o cofre por série era o que
+    fazia o card demorar e falhar de forma intermitente.
     """
+    import time
     from concurrent.futures import ThreadPoolExecutor
 
     import caixas
@@ -572,17 +584,6 @@ def operacao() -> dict:
     import estoque
     import fotos as banco
     import posts
-
-    def _caixas() -> list:
-        pastas = []
-        for pasta in caixas.pastas():
-            serie = pasta["serie"]
-            pastas.append({
-                **pasta,
-                "videos": len(_parte(lambda s=serie: caixas.da_serie(s), [])),
-                "fotos": len(_parte(lambda s=serie: banco.por_serie(s), [])),
-            })
-        return pastas
 
     def _espaco() -> dict:
         import nuvem
@@ -593,10 +594,14 @@ def operacao() -> dict:
         import cofre
 
         dados = cofre.ler("docs", "esteira.json", dict, padrao={}, timeout=3) or {}
-        return {
-            "repondo": bool(dados.get("repondo")),
-            "ultimo": str(dados.get("ultimo") or ""),
-        }
+        ultimo = ""
+        try:
+            bruto = float(dados.get("ultimo") or 0)
+            if bruto > 0:
+                ultimo = time.strftime("%d/%m %H:%M", time.localtime(bruto))
+        except (TypeError, ValueError):
+            ultimo = str(dados.get("ultimo") or "")
+        return {"repondo": bool(dados.get("repondo")), "ultimo": ultimo}
 
     def _diario() -> list:
         import cerebro
@@ -612,44 +617,71 @@ def operacao() -> dict:
         "precisa_trabalhar": False, "vagas_vazias": 0, "vaga": None,
         "serie": "", "hora": "", "quando": "",
     }
+    # uma leitura por fonte; nada de reler entrada/fotos série a série
     partes = {
         "plano": (estoque.plano, plano_neutro),
         "fila": (posts.fila, []),
-        "caixas": (_caixas, []),
+        "slots": (lambda: estoque.proximos_slots(8), []),
         "itens": (entrada.todas, []),
+        "fotos": (banco.todas, []),
         "espaco": (_espaco, {}),
         "pauta": (lambda: __import__("pauta").ler(), {"semana": "", "roteiros": {}}),
         "producao": (_producao, {"repondo": False, "ultimo": ""}),
         "diario": (_diario, []),
     }
+    falhas: list[str] = []
     lido: dict = {}
-    import time
-
     pool = ThreadPoolExecutor(max_workers=len(partes))
-    futuros = {nome: pool.submit(_parte, fn, padrao) for nome, (fn, padrao) in partes.items()}
+    futuros = {
+        nome: pool.submit(_parte, fn, padrao, falhas, nome)
+        for nome, (fn, padrao) in partes.items()
+    }
     prazo = time.monotonic() + 6  # teto único do card, não por leitura
     for nome, futuro in futuros.items():
         try:
             lido[nome] = futuro.result(timeout=max(0.0, prazo - time.monotonic()))
         except Exception:
             lido[nome] = partes[nome][1]
+            if nome not in falhas:
+                falhas.append(nome)
     pool.shutdown(wait=False)  # leitura lenta fica pra trás, não segura o card
 
+    def _lista(nome: str) -> list[dict]:
+        valor = lido.get(nome)
+        return [i for i in valor if isinstance(i, dict)] if isinstance(valor, list) else []
+
     plano = {**plano_neutro, **(lido["plano"] if isinstance(lido["plano"], dict) else {})}
-    fila = sorted(
-        (i for i in lido["fila"] if isinstance(i, dict)),
-        key=lambda i: str(i.get("quando") or ""),
-    )
+    fila = sorted(_lista("fila"), key=lambda i: str(i.get("quando") or ""))
     ocupadas = {str(i.get("quando") or "")[:16]: i for i in fila}
     proximas = []
-    for slot in _parte(lambda: estoque.proximos_slots(8), []):
+    for slot in _lista("slots"):
         item = ocupadas.get(str(slot.get("quando") or "")[:16])
         proximas.append({
             **slot,
             "pronto": bool(item),
             "legenda": str((item or {}).get("legenda") or "").split("\n")[0][:70],
         })
-    itens = [i for i in lido["itens"] if isinstance(i, dict)]
+
+    itens = _lista("itens")
+    fotos = _lista("fotos")
+    pastas = []
+    for pasta in _parte(caixas.pastas, [], falhas, "caixas"):
+        serie = pasta.get("serie", "")
+        pastas.append({
+            **pasta,
+            # mesma regra de caixas.da_serie, contada sobre a leitura única
+            "videos": sum(
+                1 for i in itens
+                if str(i.get("serie") or "") == serie
+                and (i.get("caixa") == caixas.DONO or i.get("numero"))
+                and i.get("situacao") in ("na fila", "cortado")
+            ),
+            "fotos": sum(
+                1 for f in fotos
+                if f.get("serie") == serie and (f.get("tipo") or "foto") == "foto"
+            ),
+        })
+
     alertas = []
     erros = [i for i in itens if i.get("situacao") == "erro"]
     if erros:
@@ -660,21 +692,52 @@ def operacao() -> dict:
             "texto": f"Estoque baixo: vaga das {plano['hora']} ({plano['serie']}) é a próxima a produzir",
         })
     espaco = lido["espaco"] if isinstance(lido["espaco"], dict) else {}
-    if float(espaco.get("uso_mb") or 0) >= 900:
+    try:
+        uso_mb = float(espaco.get("uso_mb") or 0)
+    except (TypeError, ValueError):
+        uso_mb = 0.0
+    if uso_mb >= 900:
         alertas.append({"nivel": "aviso", "texto": "Cofre do Supabase quase cheio"})
+    if falhas:
+        rotulos = {
+            "plano": "estoque", "fila": "fila", "slots": "grade", "itens": "sua caixa",
+            "fotos": "fotos de capa", "espaco": "espaço do cofre", "pauta": "pauta",
+            "producao": "esteira", "diario": "diário", "caixas": "caixas",
+        }
+        nomes = ", ".join(rotulos.get(f, f) for f in dict.fromkeys(falhas))
+        alertas.append({
+            "nivel": "aviso",
+            "texto": f"Não li agora: {nomes}. O resto está aí; atualiza em instantes.",
+        })
+
+    producao = lido["producao"] if isinstance(lido["producao"], dict) else {"repondo": False, "ultimo": ""}
+    esta_pausado = _parte(pausado, False)
+    if esta_pausado:
+        etapa = "pausado — nada publica até religar"
+    elif producao.get("repondo") and plano["precisa_trabalhar"]:
+        etapa = f"produzindo a vaga das {plano['hora']} · {plano['serie']}"
+    elif plano["precisa_trabalhar"]:
+        etapa = f"aguardando a esteira para a vaga das {plano['hora']} · {plano['serie']}"
+    elif producao.get("repondo"):
+        etapa = "repondo o estoque até encher as 25"
+    else:
+        etapa = "grade coberta — só publica o que venceu"
+    producao = {**producao, "etapa": etapa, "serie": plano.get("serie", ""), "hora": plano.get("hora", "")}
+
     return {
         "plano": plano,
         "prontos": plano["prontos"],
         "proximas": proximas,
         "vagas": proximas,
-        "caixas": lido["caixas"] if isinstance(lido["caixas"], list) else [],
+        "caixas": pastas,
         "alertas": alertas,
+        "falhas": list(dict.fromkeys(falhas)),
         "proximo_post": fila[0] if fila else None,
         "espaco": espaco,
-        "pausado": _parte(pausado, False),
+        "pausado": esta_pausado,
         "pauta": lido["pauta"] if isinstance(lido["pauta"], dict) else {"semana": "", "roteiros": {}},
-        "producao": lido["producao"] if isinstance(lido["producao"], dict) else {"repondo": False, "ultimo": ""},
-        "diario": lido["diario"] if isinstance(lido["diario"], list) else [],
+        "producao": producao,
+        "diario": _lista("diario"),
     }
 
 def pagina() -> str:
