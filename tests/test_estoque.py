@@ -227,3 +227,35 @@ def test_vaga_urgente_que_falha_nao_pula_pra_dia_distante(ambiente, monkeypatch)
     assert "vaga urgente" in resultado["motivo"]
     assert len(chamadas) == 1  # não fabricou nenhuma vaga distante
     assert chamadas[0][0] == "eugenia"
+
+
+def test_cofre_cheio_abre_espaco_em_vez_de_travar_a_esteira(ambiente, monkeypatch):
+    """19/12: cofre a 1109 MB recusava produzir e nada chamava a limpeza."""
+    import nuvem
+
+    fila, _ = ambiente
+    fila.append(
+        {
+            "serie": "replica",
+            "quando": estoque.proximos_slots()[-1]["quando"],
+            "imagem": "https://x.test/protegido.mp4",
+            "capa": "https://x.test/capa.jpg",
+            "status": "fila",
+        }
+    )
+    estado = {"cheio": True, "protegidos": None}
+
+    def abrir_espaco(mb=0, protegidos=None):
+        estado["protegidos"] = protegidos
+        estado["cheio"] = False
+        return 800.0
+
+    monkeypatch.setattr(estoque, "_cofre_cheio", lambda: estado["cheio"])
+    monkeypatch.setattr(nuvem, "abrir_espaco", abrir_espaco)
+    chamadas = []
+    _produtores(monkeypatch, fila, chamadas)
+
+    resultado = asyncio.run(estoque.puxar())
+
+    assert resultado["produzidos"] == 1
+    assert estado["protegidos"] == {"protegido.mp4", "capa.jpg"}
