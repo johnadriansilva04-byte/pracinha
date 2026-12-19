@@ -52,15 +52,32 @@ atualizar_repo() {
   return 0
 }
 
-# Nao reinicia (nem builda pesado) no meio de render.
+# Nao reinicia (nem builda pesado) no meio de render. /saude responde
+# mesmo renderizando: livre e so com "ocupado": false no corpo.
 motor_livre() {
-  wget -q -T 5 -O /dev/null http://motor:8000/saude 2>/dev/null
+  corpo="$(wget -q -T 5 -O - http://motor:8000/saude 2>/dev/null)" || return 1
+  case "$corpo" in *'"ocupado": true'*|*'"ocupado":true'*) return 1 ;; esac
+  return 0
+}
+
+# Cooldown: merge atras de merge de madrugada virava queda atras de
+# queda. No maximo um deploy por servico a cada 10 min; o resto espera.
+COOLDOWN="${VIGIA_COOLDOWN_SEG:-600}"
+pode_deployar() {
+  marca="/tmp/ultimo-deploy-$1"
+  [ -f "$marca" ] || return 0
+  ultimo="$(cat "$marca" 2>/dev/null || echo 0)"
+  [ $(( $(date +%s) - ultimo )) -ge "$COOLDOWN" ]
 }
 
 # Build primeiro com o servico velho NO AR; so com a imagem pronta troca.
 # Build falhou -> servico velho continua. --no-deps: nao recria o outro.
 deploy() {
   servico="$1"
+  if ! pode_deployar "$servico"; then
+    log "$servico: deploy segurado pelo cooldown (${COOLDOWN}s), fica pro proximo ciclo"
+    return 2
+  fi
   log "$servico: buildando imagem nova (servico atual segue no ar)"
   if ! $COMPOSE build "$servico"; then
     log "$servico: build falhou, servico velho CONTINUA no ar"
@@ -68,6 +85,7 @@ deploy() {
   fi
   log "$servico: imagem pronta, trocando so ele"
   if $COMPOSE up -d --no-build --no-deps "$servico"; then
+    date +%s > "/tmp/ultimo-deploy-$servico"
     log "$servico: no ar com a main nova"
     return 0
   fi
@@ -94,7 +112,27 @@ while true; do
     deploy motor && rm -f /tmp/motor-pendente
   fi
   if [ "$mudou_bot" = 1 ]; then
-    deploy bot
+    deploy bot || touch /tmp/bot-pendente
   fi
-  sleep "$INTERVALO"
+  if [ "$mudou_bot" = 0 ] && [ -f /tmp/bot-pendente ]; then
+    deploy bot && rm -f /tmp/bot-pendente
+  fi
+  # Entre ciclos, vigia a saude do bot: processo travado (loop preso)
+  # nao morre sozinho e o restart do compose nao pega. Tres falhas
+  # seguidas = reinicia SO o bot, com cooldown pra nao virar ciclo.
+  falhas=0; esperado=0
+  while [ "$esperado" -lt "$INTERVALO" ]; do
+    sleep 30; esperado=$((esperado + 30))
+    if wget -q -T 5 -O /dev/null http://bot:8000/healthz 2>/dev/null; then
+      falhas=0
+    else
+      falhas=$((falhas + 1))
+      log "bot: healthz nao respondeu ($falhas/3)"
+      if [ "$falhas" -ge 3 ] && pode_deployar bot; then
+        log "bot: travado, reiniciando so ele"
+        $COMPOSE restart bot && date +%s > /tmp/ultimo-deploy-bot
+        falhas=0
+      fi
+    fi
+  done
 done
