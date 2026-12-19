@@ -312,6 +312,8 @@ async def puxar() -> dict:
     """Só produz se estiver baixo: primeiro conta, depois decide."""
     import questao
 
+    # plano/faltantes/cofre sao leituras sincronas do Supabase: no loop
+    # elas congelavam healthz e painel por minutos a cada tique
     conta = await asyncio.to_thread(plano)
     total = conta["prontos"]
     if not conta["baixo"]:
@@ -357,14 +359,14 @@ async def puxar() -> dict:
                     "contagem": conta,
                 }
             continue
-        await asyncio.to_thread(_anotar, serie, repondo=len(await asyncio.to_thread(prontos)) < TETO)
+        await asyncio.to_thread(lambda: _anotar(serie, repondo=len(prontos()) < TETO))
         return {
             "ok": True,
             "produzidos": 1,
             "serie": serie,
             "hora": slot["hora"],
             "quando": slot["quando"],
-            "nivel": nivel(),
+            "nivel": await asyncio.to_thread(nivel),
         }
     return {"ok": True, "produzidos": 0, "motivo": "nenhuma vaga vazia nas próximas publicações"}
 

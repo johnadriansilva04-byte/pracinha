@@ -161,8 +161,11 @@ def _e_rumor(noticia: dict) -> bool:
 
 
 def _escolher_noticia() -> dict | None:
+    # memoria lida UMA vez: ler o cofre por noticia (15s cada) travava
+    # o loop inteiro do bot e o healthz sumia por minutos
+    usados = set(_memoria().get("links") or [])
     for noticia in _noticias():
-        if _ja_usou(noticia["link"]) or _e_rumor(noticia):
+        if noticia["link"] in usados or _e_rumor(noticia):
             continue
         return noticia
     return None
@@ -632,7 +635,9 @@ async def gerar(com_video: bool = False, serie: str = "questao", hora: str = "")
 
 
 async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = "") -> dict:
-    noticia = _escolher_noticia()
+    # feeds + cofre sao sincronos e lentos: fora do loop, senao o bot
+    # inteiro (healthz, painel, webhook) congela enquanto escolhe noticia
+    noticia = await asyncio.to_thread(_escolher_noticia)
     if noticia is None:
         raise RuntimeError("nenhuma notícia nova nos feeds")
     texto = await _formular(noticia, serie, hora)
@@ -654,11 +659,12 @@ async def _gerar(com_video: bool = False, serie: str = "questao", hora: str = ""
         # o bot não renderiza: a vaga fica para a próxima volta do motor
         raise RuntimeError("o motor não entregou o vídeo agora; tento na próxima volta")
     if not url:
-        url = _subir(_card(texto["pergunta"], kicker=kicker, estilo=estilo, serie=serie))
-    _marcar_usado(noticia["link"])
+        url = await asyncio.to_thread(lambda: _subir(_card(texto["pergunta"], kicker=kicker, estilo=estilo, serie=serie)))
+    await asyncio.to_thread(_marcar_usado, noticia["link"])
     if serie == "maquinas":
         try:
-            maquinas.anotar(
+            await asyncio.to_thread(
+                maquinas.anotar,
                 time.strftime("%Y-%m-%d"),
                 series.episodio_do_dia(serie),
                 noticia["titulo"],

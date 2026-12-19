@@ -1924,8 +1924,13 @@ async def _tique() -> None:
             print(f"[esteira] travou: {exc}", flush=True)
     print("[tique] passo: slots", flush=True)
     agora = posts._agora()
+    # fila lida uma vez, fora do loop: _slot_ja_tem relia o cofre por slot
+    ocupados = await asyncio.to_thread(
+        lambda: {(item.get("quando") or "")[11:16] for item in posts.fila()
+                 if (item.get("quando") or "").startswith(agora.date().isoformat())}
+    ) if conta["baixo"] else set()
     for slot in arco.slots() if conta["baixo"] else []:
-        if await asyncio.to_thread(_slot_ja_tem, slot["hora"]):
+        if slot["hora"] in ocupados:
             continue
         if not _hora_de_montar(slot["hora"], agora):
             continue
@@ -1976,6 +1981,11 @@ async def _encher_buracos(limite: int = 2) -> None:
     deixava o dia com um ou dois posts e o resto em branco.
     """
     agora = posts._agora()
+    # fila uma vez so, fora do loop (relia o cofre por slot e travava tudo)
+    na_fila = await asyncio.to_thread(
+        lambda: {(i.get("serie"), (i.get("quando") or "")[:10], (i.get("quando") or "")[11:16])
+                 for i in posts.fila()}
+    )
     feitos = 0
     for passo in range(2):
         dia = (agora + timedelta(days=passo)).date().isoformat()
@@ -1985,7 +1995,7 @@ async def _encher_buracos(limite: int = 2) -> None:
             instante = posts._instante(f"{dia}T{slot['hora']}:00", agora.tzinfo)
             if not instante or instante <= agora:
                 continue
-            if await asyncio.to_thread(_slot_tem_post, slot["serie"], dia, slot["hora"]):
+            if (slot["serie"], dia, slot["hora"]) in na_fila:
                 continue
             feitos += 1
             if slot["serie"] == "comercial":
