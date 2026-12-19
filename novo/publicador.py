@@ -1,0 +1,178 @@
+"""Publicar no Instagram e na Página, mesmo caminho Graph de antes.
+
+Declaração de IA só pelo rótulo da plataforma (is_ai_generated),
+nada de frase na legenda. Recibo por canal gravado na hora: retry
+confere o recibo antes de repetir (Lei 1), nunca duplica.
+"""
+import json
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime
+
+from . import grade
+
+
+def _post(url, dados, cabecalhos=None, teto=180):
+    corpo = urllib.parse.urlencode(dados).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=corpo, method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded",
+                 **(cabecalhos or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=teto) as r:
+            return r.status, json.loads(r.read().decode("utf-8") or "{}")
+    except urllib.error.HTTPError as exc:
+        texto = exc.read().decode("utf-8", "replace")
+        try:
+            return exc.code, json.loads(texto or "{}")
+        except Exception:
+            return exc.code, {"erro": texto[:200]}
+
+
+def _get(url, params, teto=30):
+    req = urllib.request.Request(url + "?" + urllib.parse.urlencode(params))
+    with urllib.request.urlopen(req, timeout=teto) as r:
+        return json.loads(r.read().decode("utf-8") or "{}")
+
+
+class Publicador:
+    def __init__(self, cfg, fila, registro):
+        self.cfg = cfg
+        self.fila = fila
+        self.registro = registro
+        self._token_pagina = ""
+
+    def canais(self):
+        canais = []
+        if self.cfg.ig_id and self.cfg.ig_token:
+            canais.append("instagram")
+        if self.cfg.fb_page_id:
+            canais.append("pagina")
+        return canais
+
+    def publicar_devidos(self, agora=None):
+        agora = agora or datetime.now(grade.FUSO)
+        feitos = []
+        for item in self.fila.devidos(agora):
+            if self.publicar_item(item):
+                feitos.append(item["id"])
+        return feitos
+
+    def publicar_item(self, item):
+        canais = self.canais()
+        if not canais and not self.cfg.dry_run:
+            raise RuntimeError("sem canal configurado (IG_ID/FB_PAGE_ID)")
+        feitos = set(item.get("canais_ok") or [])
+        recibos = dict(item.get("recibos") or {})
+        erros = []
+        for canal in canais:
+            if canal in feitos:
+                continue
+            try:
+                if self.cfg.dry_run:
+                    marca = "dry-run"
+                elif canal == "instagram":
+                    marca = self._instagram(item)
+                else:
+                    marca = self._pagina(item)
+                feitos.add(canal)
+                recibos[canal] = marca
+                item = self.fila.atualizar(
+                    item["id"], canais_ok=sorted(feitos), recibos=recibos,
+                    vezes_reservado=int(item.get("vezes_reservado") or 0) + 1)
+                self.registro.gravar("publicar", "CANAL_OK",
+                                     f"{canal} {marca}", item["id"])
+            except Exception as exc:
+                erros.append(f"{canal}: {exc}")
+                self.registro.gravar("publicar", "ERRO_ALTO",
+                                     f"{canal}: {exc}", item["id"])
+        if erros:
+            self.fila.atualizar(item["id"], erro="; ".join(erros)[:300])
+            return False
+        item["status"] = "publicado"
+        item["publicado_em"] = datetime.now(grade.FUSO).isoformat(timespec="seconds")
+        item["canais_ok"] = sorted(feitos)
+        item["recibos"] = recibos
+        self.fila.marcar_publicado(item)
+        self.registro.gravar("publicar", "PUBLICOU",
+                             ",".join(sorted(feitos)), item["id"])
+        return True
+
+    def _instagram(self, item):
+        cabecalhos = {"Authorization": f"Bearer {self.cfg.ig_token}"}
+        simples = {
+            "media_type": "REELS",
+            "video_url": item["imagem"],
+            "caption": (item.get("legenda") or "")[:2200],
+            "share_to_feed": "true",
+            "is_ai_generated": "true",
+        }
+        variantes = [simples]
+        if item.get("capa"):
+            variantes.insert(0, {**simples, "cover_url": item["capa"]})
+        variantes.append({**simples, "media_type": "VIDEO"})
+        corpo, status = {}, 0
+        for dados in variantes:
+            status, corpo = _post(
+                f"{self.cfg.graph_url}/{self.cfg.ig_id}/media",
+                dados, cabecalhos)
+            if status < 300 and corpo.get("id"):
+                break
+            self.registro.gravar(
+                "publicar", "VARIANTE_RECUSADA",
+                f"{dados.get('media_type')} HTTP {status}", item["id"])
+        if not corpo.get("id"):
+            raise RuntimeError(f"container recusado HTTP {status}: {corpo}")
+        self._esperar_container(corpo["id"], cabecalhos)
+        status, publicado = _post(
+            f"{self.cfg.graph_url}/{self.cfg.ig_id}/media_publish",
+            {"creation_id": corpo["id"]}, cabecalhos)
+        if status >= 300:
+            raise RuntimeError(f"publicação recusada HTTP {status}: {publicado}")
+        return str(publicado.get("id") or corpo["id"])
+
+    def _esperar_container(self, container, cabecalhos, segundos=300):
+        limite = time.time() + segundos
+        while time.time() < limite:
+            try:
+                corpo = _get(f"{self.cfg.graph_url}/{container}",
+                             {"fields": "status_code,status",
+                              "access_token": self.cfg.ig_token})
+            except Exception:
+                corpo = {}
+            estado = (corpo.get("status_code") or "").upper()
+            if estado == "FINISHED":
+                return
+            if estado in ("ERROR", "EXPIRED"):
+                raise RuntimeError(f"Instagram recusou a mídia: {corpo}")
+            time.sleep(4)
+        raise RuntimeError(f"Instagram processando há mais de {segundos}s")
+
+    def _token_da_pagina(self):
+        if self.cfg.page_token:
+            return self.cfg.page_token
+        if self._token_pagina:
+            return self._token_pagina
+        corpo = _get(f"{self.cfg.graph_url}/{self.cfg.fb_page_id}",
+                     {"fields": "access_token",
+                      "access_token": self.cfg.ig_token})
+        token = corpo.get("access_token") or ""
+        if not token:
+            raise RuntimeError("sem token da Página")
+        self._token_pagina = token
+        return token
+
+    def _pagina(self, item):
+        dados = {
+            "file_url": item["imagem"],
+            "description": (item.get("legenda") or "")[:5000],
+            "access_token": self._token_da_pagina(),
+        }
+        for tentativa in ({**dados, "is_ai_generated": "true"}, dados):
+            status, corpo = _post(
+                f"{self.cfg.graph_url}/{self.cfg.fb_page_id}/videos",
+                tentativa)
+            if status < 300 and corpo.get("id"):
+                return str(corpo["id"])
+        raise RuntimeError(f"Página recusou HTTP {status}: {corpo}")

@@ -279,3 +279,16 @@ esteira grava `estado` (etapa/motivo/erro) e cada tique grava heartbeat
 (`tique`: hora, producao_auto, prontos/teto) no `esteira.json`; painel lê
 do cofre quando a memória está vazia. Causa da parada em si só o log local
 (`docker logs pracinha-bot-1`) ou o novo rastro depois do deploy provam.
+
+## 19/12/2026 noite — aplicativo novo do zero sobe por ordem do dono
+
+- Código atual guardado nas branches `arquivo/antes-do-novo-2026-12-19`
+  dos dois repos. Nada apagado.
+- Novo em `novo/`: bot (cérebro, grade fixa de 7 séries, fila no mesmo
+  cofre/formato, publicação IG+Página) e motor (fontes livres sem
+  banido, corte 9:16, voz, legenda pequena sem caixa, música, capa do
+  vídeo, conferência item a item, entrega no balde público).
+- Mesmas variáveis de sempre, nenhuma nova, nada pro dono configurar.
+  Dockerfile dos dois serviços aponta pro novo; vigia puxa sozinho.
+- Provado na VM antes de subir: 3 vídeos conferidos no padrão.
+  Pronto segue sendo vídeo limpo nascendo na máquina do dono.
