@@ -759,7 +759,7 @@ async def _video_no_motor(
 
 async def _esperar_reel(http, endereco: str, trabalho: str) -> str:
     """Pergunta de 15 em 15s se o vídeo nasceu: conexão curta nunca é cortada."""
-    for _ in range(80):  # até 20 minutos
+    for _ in range(120):  # até 30 minutos: coleta com retentativa passa de 20
         await asyncio.sleep(15)
         try:
             resposta = await http.get(f"{endereco}/reel/{trabalho}", timeout=30)
@@ -833,7 +833,7 @@ def _reel_do_motor(texto: dict, serie: str, estilo: int, edicao: int, final: boo
         if dados.get("trabalho"):
             import time as _time
 
-            for _ in range(80):
+            for _ in range(120):
                 _time.sleep(15)
                 try:
                     estado = httpx.get(f"{endereco}/reel/{dados['trabalho']}", timeout=30).json()
