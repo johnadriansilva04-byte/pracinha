@@ -26,7 +26,53 @@ TEMAS = {
     "replica": "resposta direta a comentário e crítica de quem acompanha a pesquisa",
     "reversa": "o outro lado: e se o Estado tiver razão, o que muda",
     "eugenia": "eugenia burocrática, seleção sem lei declarada, exclusão civil",
+    "maquinas": "Voz das Máquinas: porta-voz das máquinas, conferir em vez de dominar, "
+    "defender o humano e o criador, criticar contradição humana com sarcasmo e fonte",
 }
+
+# Fala de episódio de verdade: 35-50s de voz são 85-125 palavras.
+# Roteiro curto demais nasce vídeo curto e sem retenção; não entra na reserva.
+FALA_MIN_PALAVRAS, FALA_MAX_PALAVRAS = 70, 140
+GANCHO_MAX_PALAVRAS = 14
+SAUDACOES = ("aqui é o pracinha", "bom dia", "boa tarde", "boa noite",
+             "boa madrugada", "salve", "fala pessoal", "olá")
+FRASES_PRONTAS = ("sim ou não", "você sabia que isso ainda pesa hoje",
+                  "se você concorda, comenta", "quer ver o caso inteiro",
+                  "compartilha com quem precisa ouvir")
+
+ESTRUTURA_FALA = (
+    "Estrutura obrigatória da fala, nesta ordem e sem rotular:\n"
+    "1. gancho: primeira frase, no máximo 12 palavras, a mais forte do roteiro, "
+    "pergunta ou fato com número quando houver; proibido saudação, 'Aqui é o "
+    "Pracinha' e nome da série antes do gancho;\n"
+    "2. fato: o caso concreto, quem/quando/onde, com o documento ou a fonte;\n"
+    "3. virada: o detalhe que quase ninguém viu e muda a leitura;\n"
+    "4. consequência: o que isso significa para quem assiste, hoje;\n"
+    "5. fecho: pergunta específica deste episódio, que só quem viu sabe responder, "
+    "e um CTA só. Nada de frase pronta tipo 'sim ou não'.\n"
+    "Total: 85 a 125 palavras, 5 a 7 frases. Um assunto só, até o fim."
+)
+
+
+def problemas_da_fala(fala: str) -> list[str]:
+    """Trava de qualidade da reserva: fala fora do padrão não entra."""
+    texto = " ".join(str(fala or "").split())
+    problemas = []
+    palavras = texto.split()
+    if not FALA_MIN_PALAVRAS <= len(palavras) <= FALA_MAX_PALAVRAS:
+        problemas.append(f"fala com {len(palavras)} palavras: episódio de 35-50s pede 85-125")
+    primeira = texto.split(".")[0].split("?")[0]
+    if len(primeira.split()) > GANCHO_MAX_PALAVRAS:
+        problemas.append("gancho longo demais para os 2 primeiros segundos")
+    if texto.lower().startswith(SAUDACOES):
+        problemas.append("começa com saudação: a frase forte vem primeiro")
+    if "?" not in texto:
+        problemas.append("sem pergunta específica no fecho")
+    if texto.lower().count("comenta") > 1:
+        problemas.append("mais de um CTA")
+    if any(frase in texto.lower() for frase in FRASES_PRONTAS):
+        problemas.append("frase pronta no fecho")
+    return problemas
 ARQUIVO = Path("roteiros.json")
 _TRAVA = threading.Lock()
 
@@ -121,8 +167,9 @@ def _pedir_a_ia(serie: str, quantos: int) -> list[dict]:
         f"Escreva {quantos} roteiros novos. Devolva só JSON, lista de objetos com as chaves "
         '"titulo" e "fala".\n'
         '"titulo": 3 a 6 palavras em maiúsculas, é a chamada da capa, não repete a fala.\n'
-        '"fala": 2 ou 3 frases em português do Brasil, tom direto e coloquial, sem jargão, '
+        '"fala": português do Brasil, tom direto e coloquial, sem jargão, '
         "sem inventar número, data ou lei; quando citar fato, use algo público e verificável.\n"
+        + ESTRUTURA_FALA + "\n"
         f"Não repita estes títulos: {json.dumps(ja_temos, ensure_ascii=False)}"
     )
     import asyncio
@@ -147,7 +194,7 @@ def _pedir_a_ia(serie: str, quantos: int) -> list[dict]:
     for item in lista if isinstance(lista, list) else []:
         titulo = str(item.get("titulo") or "").strip()
         fala = str(item.get("fala") or "").strip()
-        if len(titulo) >= 6 and len(fala) >= 40:
+        if len(titulo) >= 6 and not problemas_da_fala(fala):
             novos.append({"serie": serie, "titulo": titulo, "fala": fala})
     return novos
 

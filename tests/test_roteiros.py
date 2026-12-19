@@ -72,3 +72,30 @@ def test_repor_so_as_series_curtas(arquivo, monkeypatch):
     assert "cinema" not in entraram
     assert entraram.get("guerra") == 1
     assert "cinema" not in pedidos
+
+
+FALA_BOA = (
+    "Um nome errado pode apagar uma pessoa do sistema? "
+    "O cadastro diz uma coisa, o documento diz outra, e quem paga a diferença é sempre o cidadão. "
+    "A virada é simples: o dado certo já estava no arquivo do próprio Estado, esperando alguém conferir. "
+    "Enquanto ninguém confere, a pessoa perde prazo, benefício e anos de vida em fila de balcão. "
+    "Documento guardado sem conferência não protege ninguém, só ocupa prateleira. "
+    "Na sua cidade, qual papel já te fez voltar outro dia? Comenta a palavra PAIS."
+)
+
+
+def test_maquinas_entra_na_reposicao_automatica():
+    # Série eterna das 21h não pode ficar fora da reserva: era a única com 1 roteiro.
+    assert "maquinas" in roteiros.TEMAS
+
+
+def test_fala_curta_demais_nao_entra_na_reserva():
+    assert roteiros.problemas_da_fala("Fala curta. Comenta aí?")
+    assert roteiros.problemas_da_fala(FALA_BOA) == []
+
+
+def test_fala_com_frase_pronta_e_dois_cta_reprova():
+    ruim = FALA_BOA + " Comenta de novo: sim ou não?"
+    problemas = roteiros.problemas_da_fala(ruim)
+    assert any("CTA" in p for p in problemas)
+    assert any("frase pronta" in p for p in problemas)
