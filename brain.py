@@ -83,7 +83,7 @@ def reservas() -> list[tuple[AsyncOpenAI, str]]:
     if url and key:
         reservas.append((
             AsyncOpenAI(base_url=url, api_key=key),
-            os.environ.get("LLM_RESERVA_MODEL") or "gemini-2.5-flash",
+            os.environ.get("LLM_RESERVA_MODEL") or "gemini-3.5-flash-lite",
         ))
     if not contas:
         key2 = os.environ.get("MODEL_API_KEY") or os.environ.get("OPENAI_API_KEY")
