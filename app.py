@@ -2317,12 +2317,16 @@ async def painel_estoque(request: Request) -> dict:
     """Quanto vídeo pronto tem no estoque, por série e no total."""
     if not _autorizado(request):
         raise HTTPException(status_code=403, detail="chave invalida")
-    return {
-        "ok": True,
-        "geral": estoque.nivel(),
-        "series": {nome: estoque.nivel(nome) for nome in series.ORDEM},
-        "producao_do_dia": estoque.producao_do_dia(),
-    }
+    # nivel() le o cofre (sincrono): no loop ele congelava healthz/painel
+    def _contar() -> dict:
+        return {
+            "ok": True,
+            "geral": estoque.nivel(),
+            "series": {nome: estoque.nivel(nome) for nome in series.ORDEM},
+            "producao_do_dia": estoque.producao_do_dia(),
+        }
+
+    return await asyncio.to_thread(_contar)
 
 
 @app.get("/painel/atrasado")

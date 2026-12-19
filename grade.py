@@ -17,6 +17,7 @@ acaba, a mesma série abre temporada nova, com tema novo, no mesmo horário.
 """
 
 import os
+import time as _tempo
 from datetime import date, datetime, time, timedelta
 
 import cofre
@@ -32,6 +33,11 @@ ROTATIVAS = len(ROTATIVOS)
 POSTS_POR_DIA = len(HORARIOS)
 
 _MAPA: dict[str, str] | None = None
+# atribuir() relia questoes.json/votos do cofre por serie a cada chamada;
+# proximos_slots chama do_dia por dia e o painel chama nivel por serie:
+# milhares de leituras sincronas travavam o loop (healthz morto por minutos).
+_ATRIBUICAO: tuple[float, tuple, dict[str, str]] | None = None
+_ATRIBUICAO_TTL = 15.0
 
 
 def _agora() -> datetime:
@@ -71,8 +77,9 @@ def _mapa() -> dict[str, str]:
 
 
 def _guardar(mapa: dict[str, str]) -> None:
-    global _MAPA
+    global _MAPA, _ATRIBUICAO
     _MAPA = dict(mapa)
+    _ATRIBUICAO = None
     cofre.gravar(COFRE, OBJETO, {"slots": dict(mapa)})
 
 
@@ -148,6 +155,10 @@ def atribuir() -> dict[str, str]:
     Vaga aberta vai primeiro para quem já tem aquele horário como preferido
     (cinema às 15h, brasil às 7h...) e só depois para a mais votada.
     """
+    global _ATRIBUICAO
+    chave = tuple(sorted(_mapa().items()))
+    if _ATRIBUICAO and _ATRIBUICAO[1] == chave and _tempo.monotonic() - _ATRIBUICAO[0] < _ATRIBUICAO_TTL:
+        return dict(_ATRIBUICAO[2])
     mapa = {hora: nome for hora, nome in _mapa().items() if hora in ROTATIVOS}
     for hora, nome in list(mapa.items()):
         # temporada acabada não perde o horário: a esteira abre a próxima
@@ -168,6 +179,7 @@ def atribuir() -> dict[str, str]:
         mapa[hora] = nome
     if mapa != _mapa():
         _guardar(mapa)
+    _ATRIBUICAO = (_tempo.monotonic(), tuple(sorted(_mapa().items())), dict(mapa))
     return mapa
 
 
