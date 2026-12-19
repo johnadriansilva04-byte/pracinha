@@ -116,12 +116,12 @@ def peca_do_codigo() -> dict:
 
 
 def peca_das_leis() -> dict:
-    """Anúncio institucional do livro/programa do dono, sem oferta nem preço inventado."""
+    """Anúncio institucional do livro/série do dono, sem oferta nem preço inventado."""
     return {
         "titulo": "Seu sistema travou por uma requisição sem teto",
         "linhas": (
             "Tempo em toda requisição: estourou, pula pra próxima. Erro alto, nunca silêncio.",
-            "Essa é a primeira das Leis da Programação, livro e programa que eu estou "
+            "Essa é a primeira das Leis da Programação, livro e série que eu estou "
             "construindo aqui, uma lei universal por episódio.",
             "Comenta LEI que eu te mostro a primeira.",
         ),
@@ -131,12 +131,12 @@ def peca_das_leis() -> dict:
             "com a minha própria emissora parada: fonte que não responde em X segundos "
             "tem que pular pra próxima, etapa que estourou tem que gritar o erro e "
             "seguir, e trava tem que expirar sozinha. Isso virou a primeira das Leis "
-            "da Programação, o livro e o programa que eu estou construindo aqui, uma "
+            "da Programação, o livro e a série que eu estou construindo aqui, uma "
             "lei universal por episódio, sem enrolação. Qual requisição do seu sistema "
             "está esperando pra sempre? Comenta LEI que eu te mostro a primeira."
         ),
         "chave": "LEIS",
-        "padrao": ("Leis da Programação — livro e programa do Pracinha", ""),
+        "padrao": ("Leis da Programação — livro e série do Pracinha", ""),
     }
 
 
