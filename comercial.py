@@ -115,6 +115,31 @@ def peca_do_codigo() -> dict:
     }
 
 
+def peca_das_leis() -> dict:
+    """Anúncio institucional do livro/programa do dono, sem oferta nem preço inventado."""
+    return {
+        "titulo": "Seu sistema travou por uma requisição sem teto",
+        "linhas": (
+            "Tempo em toda requisição: estourou, pula pra próxima. Erro alto, nunca silêncio.",
+            "Essa é a primeira das Leis da Programação, livro e programa que eu estou "
+            "construindo aqui, uma lei universal por episódio.",
+            "Comenta LEI que eu te mostro a primeira.",
+        ),
+        "texto": (
+            "Seu sistema não travou por falta de força. Travou porque uma requisição "
+            "sem teto segurou todas as outras atrás dela. Eu aprendi isso na prática, "
+            "com a minha própria emissora parada: fonte que não responde em X segundos "
+            "tem que pular pra próxima, etapa que estourou tem que gritar o erro e "
+            "seguir, e trava tem que expirar sozinha. Isso virou a primeira das Leis "
+            "da Programação, o livro e o programa que eu estou construindo aqui, uma "
+            "lei universal por episódio, sem enrolação. Qual requisição do seu sistema "
+            "está esperando pra sempre? Comenta LEI que eu te mostro a primeira."
+        ),
+        "chave": "LEIS",
+        "padrao": ("Leis da Programação — livro e programa do Pracinha", ""),
+    }
+
+
 def peca_do_dia(edicao: int = 0) -> dict:
     """Até 4 de maio mescla fila do código com o rodízio/vitrine; depois, só rodízio."""
     import lancamento
@@ -123,6 +148,9 @@ def peca_do_dia(edicao: int = 0) -> dict:
         return peca_do_codigo()
     if campanha.ativa():
         return campanha.do_dia()
+    if int(edicao or 0) % 4 == 3:
+        # anúncio das Leis mescla no rodízio, sem tirar vitrine nem fila do código
+        return peca_das_leis()
     return peca(edicao)
 
 
@@ -182,7 +210,7 @@ async def do_comercial(hora: str, quando: str | None = None) -> dict | None:
         1 for item in posts.fila() if item.get("serie") == "comercial"
     )
     item = peca_do_dia(edicao)
-    if item["chave"] != "VITRINE" and not vendas.pronta(item["chave"]):
+    if item["chave"] not in ("VITRINE", "LEIS") and not vendas.pronta(item["chave"]):
         # peça de item que ainda não tem preço nem link não vai ao ar
         item = peca(1)
     texto_do_reel = {
