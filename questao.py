@@ -767,23 +767,24 @@ async def _esperar_reel(http, endereco: str, trabalho: str) -> str:
     raise RuntimeError("motor não entregou o reel em 20 minutos")
 
 
-MOTOR_PADRAO = "https://pracinha-cortes.onrender.com"
-
-
 def _tem_motor() -> bool:
     """Com chave ou endereço de motor, quem grava é o motor: o bot não tem memória para isso."""
     return bool((os.environ.get("CORTES_URL") or "").strip() or (os.environ.get("CORTES_CHAVE") or "").strip())
 
 
 def _motores() -> list[str]:
-    """O endereço configurado e, atrás dele, o motor do Render.
+    """O motor configurado e, se existir, o reserva do env MOTOR_RESERVA.
 
-    O motor do Modal já saiu do ar sem avisar ("workspace is disabled") e o bot ficou
-    pedindo reel a um endereço morto; a segunda opção mantém a fila andando.
+    O Render ficou para trás quando a produção migrou para a máquina local:
+    chamar um endereço morto depois do motor bom só mascara o erro real e
+    ainda arrisca publicar em dobro se o serviço antigo voltar.
     """
     vistos: set[str] = set()
     saida: list[str] = []
-    for endereco in ((os.environ.get("CORTES_URL") or "").strip().rstrip("/"), MOTOR_PADRAO):
+    for endereco in (
+        (os.environ.get("CORTES_URL") or "").strip().rstrip("/"),
+        (os.environ.get("MOTOR_RESERVA") or "").strip().rstrip("/"),
+    ):
         if endereco and endereco not in vistos:
             vistos.add(endereco)
             saida.append(endereco)
