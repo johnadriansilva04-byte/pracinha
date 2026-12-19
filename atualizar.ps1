@@ -24,7 +24,17 @@ if (-not (Test-Path (Join-Path $raiz ".env"))) {
 }
 
 Write-Host "== Subindo bot + motor + vigia (auto deploy) =="
-docker compose -f (Join-Path $raiz "docker-compose.local.yml") up -d --build
+# Build primeiro (com cache), troca depois: servico velho nao cai a toa.
+# Tunel so entra se o dono pos TUNNEL_TOKEN no .env (perfil opcional).
+$compose = Join-Path $raiz "docker-compose.local.yml"
+$perfil = @()
+$envBot = Join-Path $raiz ".env"
+if ((Test-Path $envBot) -and (Select-String -Path $envBot -Pattern "^TUNNEL_TOKEN=.+" -Quiet)) {
+    $perfil = @("--profile", "tunel")
+    Write-Host "TUNNEL_TOKEN achado no .env: tunel entra junto"
+}
+docker compose -f $compose @perfil build
+docker compose -f $compose @perfil up -d --no-build
 
 Write-Host "== Conferindo saude =="
 Start-Sleep -Seconds 5
@@ -32,3 +42,6 @@ try { Invoke-WebRequest -UseBasicParsing http://localhost:8000/healthz | Out-Nul
 catch { Write-Warning "bot ainda nao respondeu em :8000/healthz - veja: docker compose -f docker-compose.local.yml logs bot" }
 try { Invoke-WebRequest -UseBasicParsing http://localhost:8001/saude | Out-Null; Write-Host "motor OK  http://localhost:8001/saude" }
 catch { Write-Warning "motor ainda nao respondeu em :8001/saude - veja: docker compose -f docker-compose.local.yml logs motor" }
+
+# Pausa no fim: a janela NAO fecha sozinha na cara do dono.
+Read-Host "Pronto. Aperta Enter pra fechar"

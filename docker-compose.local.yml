@@ -20,8 +20,9 @@ services:
       - motor
     restart: unless-stopped
   # Vigia de auto deploy: confere a main dos dois repos a cada 5 min e,
-  # mudando, rebuilda/reinicia so o servico afetado. Merge acorda a
-  # maquina sozinho. Instalacao = rodar atualizar.ps1/.sh UMA vez.
+  # mudando codigo, builda primeiro (servico velho no ar) e troca so o
+  # servico afetado. So doc/teste = pull sem rebuild. Instalacao = rodar
+  # atualizar.ps1/.sh UMA vez.
   vigia:
     image: docker:cli
     working_dir: /repos/pracinha
@@ -36,4 +37,15 @@ services:
     depends_on:
       - bot
       - motor
+    restart: unless-stopped
+  # Tunel Cloudflare (app.pracinha.online): OPCIONAL, perfil "tunel".
+  # So sobe se o dono por TUNNEL_TOKEN no .env deste repo (token nunca
+  # no repo nem no chat) e rodar atualizar de novo. Sem token, nem existe
+  # e nada quebra. Assim um atualizar so levanta bot+motor+vigia+tunel.
+  tunel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunel"]
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:-}
+    depends_on:
+      - bot
     restart: unless-stopped

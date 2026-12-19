@@ -21,7 +21,14 @@ fi
 [ -f "$RAIZ/.env" ] || echo "AVISO: falta $RAIZ/.env"
 
 echo "== Subindo bot + motor + vigia (auto deploy) =="
-docker compose -f "$RAIZ/docker-compose.local.yml" up -d --build
+# Build primeiro (com cache), troca depois. Tunel so com TUNNEL_TOKEN no .env.
+PERFIL=""
+if [ -f "$RAIZ/.env" ] && grep -q "^TUNNEL_TOKEN=.\+" "$RAIZ/.env"; then
+  PERFIL="--profile tunel"
+  echo "TUNNEL_TOKEN achado no .env: tunel entra junto"
+fi
+docker compose -f "$RAIZ/docker-compose.local.yml" $PERFIL build
+docker compose -f "$RAIZ/docker-compose.local.yml" $PERFIL up -d --no-build
 
 echo "== Conferindo saude =="
 sleep 5
