@@ -51,8 +51,14 @@ O agente local pega SÓ este repo (`pracinha`). O motor chega junto pelo script:
    - Windows (PowerShell): `.\atualizar.ps1`
    - Linux/macOS: `./atualizar.sh`
    O script dá pull no bot, clona ou dá pull no `pracinha-cortes` ao lado,
-   sobe bot + motor com `docker compose -f docker-compose.local.yml up -d --build`
-   e confere a saúde dos dois. Atualização futura = rodar o mesmo comando.
+   sobe bot + motor + vigia com `docker compose -f docker-compose.local.yml up -d --build`
+   e confere a saúde dos dois.
+   **Auto deploy:** esse comando roda UMA vez. O serviço `vigia` (vigia.sh)
+   fica conferindo a main dos dois repos a cada 5 minutos; merge novo ->
+   pull --ff-only e rebuild/reinício só do serviço afetado, sem reiniciar o
+   motor no meio de trabalho (se ele não responde saúde, espera o próximo
+   ciclo). Log: `docker compose -f docker-compose.local.yml logs -f vigia`.
+   Repo com alteração local não commitada o vigia não toca.
 3. Variáveis: `.env` neste repo e em `../pracinha-cortes/.env` (mesmas do Render:
    Supabase, Meta, Telegram, modelo; `CORTES_CHAVE` IGUAL nos dois).
    No compose, `CORTES_URL=http://motor:8000` já vem pronto.

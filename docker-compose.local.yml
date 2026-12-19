@@ -19,3 +19,20 @@ services:
     depends_on:
       - motor
     restart: unless-stopped
+  # Vigia de auto deploy: confere a main dos dois repos a cada 5 min e,
+  # mudando, rebuilda/reinicia so o servico afetado. Merge acorda a
+  # maquina sozinho. Instalacao = rodar atualizar.ps1/.sh UMA vez.
+  vigia:
+    image: docker:cli
+    working_dir: /repos/pracinha
+    environment:
+      VIGIA_INTERVALO_SEG: "300"
+    volumes:
+      - .:/repos/pracinha
+      - ../pracinha-cortes:/repos/pracinha-cortes
+      - /var/run/docker.sock:/var/run/docker.sock
+    entrypoint: ["sh", "-c", "apk add --no-cache -q git >/dev/null 2>&1; exec sh /repos/pracinha/vigia.sh"]
+    depends_on:
+      - bot
+      - motor
+    restart: unless-stopped
