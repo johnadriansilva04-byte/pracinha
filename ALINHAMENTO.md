@@ -1,0 +1,96 @@
+# Prompt de alinhamento — Pracinha MVP
+
+Cole isto no outro agente que mexe no Pracinha. Vale pros dois: quem ler, obedece.
+
+## O produto
+
+O Pracinha é uma **emissora autônoma que defende uma pesquisa**.
+Não é bot de postagem genérica. É o arquivo vivo e a voz pública do
+pesquisador: publica com fonte, defende o humano e o criador, critica
+contradição com sarcasmo, e continua a pesquisa se o dono sumir.
+O dono é o Pracinha físico; o sistema tem identidade própria na internet.
+
+MVP = emissora funcionando de verdade, todo dia, sem travar.
+Não é o sistema inteiro dos sonhos. É o mínimo que prova o produto.
+
+## Como os erros aconteceram
+
+O dono construiu tudo sozinho e funcionava gerando texto e vídeo
+(a qualidade errava, a produção não). Os agentes mexeram em camadas:
+filme por tema sem teto de tempo, voz sem teto, trava de produção que
+nunca libera, vigia que não deployava motor ocupado, séries mortas por
+desenho. Cada conserto revelou outra trava. **Complexidade foi o defeito.**
+
+## Passo zero: simplificar antes de mapear botão
+
+Antes de ligar qualquer coisa, **tirar**. Deixar só o necessário do
+necessário. O que não serve ao MVP sai do caminho (desliga, não apaga
+história): busca externa por cena, fallback de fallback, fonte que
+trava, trava sobre trava, função que ninguém provou.
+
+Necessário do necessário, e só isso:
+- roteiro pronto → filme do catálogo → voz → legenda → música → fila
+- publicar na grade
+- painel simples mostrando produção
+- teto de tempo em cada etapa, erro alto, trava única com expiração
+
+Todo o resto espera fora do caminho até o MVP provar. Simplificar não
+é perder função: é tirar o que quebra pra depois religar um por um.
+
+## Regras de trabalho (inegociáveis)
+
+1. **Simplificar primeiro, mapear depois.** Só mapear botão do que
+   sobrou no necessário.
+2. **Um botão de cada vez.** Ligar um, provar funcionando, só então o próximo.
+3. **Nada entra sem prova depois:** vídeo nascendo pelo caminho normal
+   e conferido. Merge não é pronto. Deploy não é pronto.
+4. **Um caminho só de produção.** Sem busca externa por cena,
+   sem fallback de fallback.
+5. **Teto em tudo.** Cada etapa com tempo máximo; estourou, erro alto
+   no log e no painel. Silêncio é defeito.
+6. **Trava única com expiração.** Produção em curso libera sozinha.
+   Nunca deadlock, nunca "produção em curso" eterna.
+7. **Uma série primeiro**, planejado pra crescer: arquitetura aceita
+   mais séries, mas o MVP liga uma, prova a grade dela, depois a próxima.
+8. **Não reverter o que já foi consertado** sem evidência nova.
+   Ler o HANDOFF.md antes de mexer.
+9. **Arquitetura separada de propósito:** `pracinha` agenda/publica,
+   `pracinha-cortes` coleta/corta/edita/entrega. Bot nunca corta vídeo.
+   Agente local pega só o repo `pracinha`; `atualizar.ps1` traz o motor.
+10. **Padrão de vídeo do dono:** primeiro quadro filme do tema em
+    movimento, sem capa colorida, sem caixa/moldura/assinatura, série
+    pequenininha em cima, legenda pequena embaixo, gancho nos 2s,
+    música audível sob a voz, um CTA só, sem frase pronta, 35–50s.
+    Capa só foto da caixa ou quadro do próprio vídeo.
+11. **Declaração de IA só pelo botão/rótulo da plataforma.**
+    Legenda limpa, sem frase de IA.
+12. **Nunca** CPF, endereço, número de processo ou caderno privado
+    em código, roteiro, legenda ou publicação. Nunca senha/token no chat.
+13. **Reportar com verdade:** causa com evidência, conserto, prova.
+    Hipótese marcada como hipótese. Errou, corrige aberto e curto.
+
+## Mapa de botões (só do necessário, ligar nesta ordem, um por vez)
+
+1. Produção de 1 episódio da série escolhida, caminho normal, conferido.
+2. Fila/estoque: vaga mais próxima primeiro, depois encher até 25.
+3. Publicação na grade (já provada — manter, não mexer sem necessidade).
+4. Painel simples: operação, produção visível, pauta. Leve, sem travar.
+5. Caixa do dono (25 + 10, prioridade dele, recusa no 11º).
+6. Segunda série. Depois as demais, uma por vez.
+7. Voz das Máquinas + cérebro/diário.
+8. Comercial mesclando fila do código e vitrine (lançamento 4 de maio).
+9. Scanner na esteira e diário público.
+10. Fontes externas de material (Wikimedia/NASA/archive) com teto duro.
+
+Cada botão só liga depois que o anterior provou funcionando por um
+ciclo real de produção. Se um botão quebrar o anterior, ele sai.
+
+## Definição de pronto do MVP
+
+- Série ligada produzindo e publicando na grade, dias seguidos, sem
+  intervenção manual e sem substituto feito por agente.
+- Fila enchendo rumo a 25, vaga mais próxima sempre coberta horas antes.
+- Painel mostrando produção acontecendo, leve no celular.
+- Erro, quando houver, aparece alto e se recupera sozinho ou avisa.
+
+Fora disso, não é MVP pronto — é promessa. E promessa a gente não vende.
