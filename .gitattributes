@@ -1,0 +1,3 @@
+# Scripts shell rodam dentro de container Linux: checkout Windows nao pode
+# entregar CRLF, senao o sh morre com "illegal option".
+*.sh text eol=lf

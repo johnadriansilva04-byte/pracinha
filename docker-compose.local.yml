@@ -31,7 +31,8 @@ services:
       - .:/repos/pracinha
       - ../pracinha-cortes:/repos/pracinha-cortes
       - /var/run/docker.sock:/var/run/docker.sock
-    entrypoint: ["sh", "-c", "apk add --no-cache -q git >/dev/null 2>&1; exec sh /repos/pracinha/vigia.sh"]
+    # CRLF do checkout Windows mata o sh: limpa os \r antes de rodar o vigia.
+    entrypoint: ["sh", "-c", "apk add --no-cache -q git >/dev/null 2>&1; tr -d '\\r' < /repos/pracinha/vigia.sh > /tmp/vigia.sh && exec sh /tmp/vigia.sh"]
     depends_on:
       - bot
       - motor
