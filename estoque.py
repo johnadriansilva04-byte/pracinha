@@ -266,7 +266,7 @@ async def _produzir(slot: dict) -> dict | None:
     serie, hora, quando = slot["serie"], slot["hora"], slot["quando"]
     import entrada
 
-    do_dono = entrada.usar_na_vaga(serie, quando)
+    do_dono = await asyncio.to_thread(entrada.usar_na_vaga, serie, quando)
     if do_dono is not None:
         return do_dono
     if serie == "comercial":
@@ -312,7 +312,7 @@ async def puxar() -> dict:
     """Só produz se estiver baixo: primeiro conta, depois decide."""
     import questao
 
-    conta = plano()
+    conta = await asyncio.to_thread(plano)
     total = conta["prontos"]
     if not conta["baixo"]:
         return {
@@ -321,12 +321,12 @@ async def puxar() -> dict:
             "motivo": f"estoque com {total}/{TETO}: reposição só ao cair para {REPOR_EM}",
             "contagem": conta,
         }
-    if not esfriou():
+    if not await asyncio.to_thread(esfriou):
         return {"ok": True, "produzidos": 0, "motivo": "folga da esteira", "contagem": conta}
-    vagas = faltantes()
+    vagas = await asyncio.to_thread(faltantes)
     if not vagas:
         return {"ok": True, "produzidos": 0, "motivo": "nenhuma vaga vazia nas próximas publicações"}
-    if _cofre_cheio() and not _abrir_espaco_no_cofre():
+    if await asyncio.to_thread(_cofre_cheio) and not await asyncio.to_thread(_abrir_espaco_no_cofre):
         return {"ok": True, "produzidos": 0, "motivo": "cofre do Supabase sem folga"}
     if getattr(questao, "em_espera", None) and questao.em_espera():
         return {"ok": True, "produzidos": 0, "motivo": "cota do modelo estourada"}
@@ -335,7 +335,7 @@ async def puxar() -> dict:
         return {"ok": True, "produzidos": 0, "motivo": "já tem episódio na forja"}
     for slot in vagas:
         serie = slot["serie"]
-        _aberta(serie)
+        await asyncio.to_thread(_aberta, serie)
         try:
             pronto = await _produzir(slot)
         except Exception as exc:
@@ -357,7 +357,7 @@ async def puxar() -> dict:
                     "contagem": conta,
                 }
             continue
-        _anotar(serie, repondo=len(prontos()) < TETO)
+        await asyncio.to_thread(_anotar, serie, repondo=len(await asyncio.to_thread(prontos)) < TETO)
         return {
             "ok": True,
             "produzidos": 1,

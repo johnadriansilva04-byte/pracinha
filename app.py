@@ -728,8 +728,8 @@ async def _processar_posts() -> None:
         await asyncio.to_thread(roteiros_module.repor_o_que_falta)
     except Exception as exc:
         print(f"[roteiros] reposição falhou: {exc}", flush=True)
-    for item in posts.pendentes():
-        if not posts.reservar(item["id"]):
+    for item in await asyncio.to_thread(posts.pendentes):
+        if not await asyncio.to_thread(posts.reservar, item["id"]):
             continue
         if _dry_run():
             print(f"[posts] DRY_RUN publicaria {item['id']} ({item.get('quando')})", flush=True)
@@ -739,7 +739,8 @@ async def _processar_posts() -> None:
             # sem imagem o Instagram publica só o texto: melhor segurar do que sair pela metade
             print(f"[posts] mídia sumiu do cofre, segurando {item['id']}", flush=True)
             tentativas = int(item.get("tentativas") or 0) + 1
-            posts._atualizar(
+            await asyncio.to_thread(
+                posts._atualizar,
                 item["id"],
                 erro="mídia indisponível",
                 tentativas=tentativas,
@@ -762,14 +763,14 @@ async def _processar_posts() -> None:
                     if await _ja_publicado(canal, item, token):
                         print(f"[posts] {canal} já tinha esse post, não repito {item['id']}", flush=True)
                         feitos.add(canal)
-                        posts.marcar_canal(item["id"], sorted(feitos))
+                        await asyncio.to_thread(posts.marcar_canal, item["id"], sorted(feitos))
                         continue
                 if canal == "pagina":
                     marca = await _publicar_na_pagina(item)
                 else:
                     marca = await _publicar_post(item)
                 feitos.add(canal)
-                posts.marcar_canal(item["id"], sorted(feitos))
+                await asyncio.to_thread(posts.marcar_canal, item["id"], sorted(feitos))
                 print(f"[posts] {canal} ok {item['id']} -> {marca}", flush=True)
             except Exception as exc:
                 motivo = str(exc).strip() or type(exc).__name__
@@ -780,10 +781,10 @@ async def _processar_posts() -> None:
             tentativas = int(item.get("tentativas") or 0) + 1
             if _erro_passageiro(junto) and tentativas < 4:
                 quando = (posts._agora() + timedelta(minutes=6)).isoformat(timespec="seconds")
-                posts._atualizar(item["id"], status="fila", quando=quando, erro="", tentativas=tentativas)
+                await asyncio.to_thread(posts._atualizar, item["id"], status="fila", quando=quando, erro="", tentativas=tentativas)
                 print(f"[posts] {item['id']} volta para a fila ({tentativas}): {junto}", flush=True)
                 continue
-            posts.marcar_erro(item["id"], junto)
+            await asyncio.to_thread(posts.marcar_erro, item["id"], junto)
             await avisar_falha(
                 "Um post da fila não saiu.",
                 _resumo_da_falha(item, erros),
@@ -791,12 +792,12 @@ async def _processar_posts() -> None:
                 dica="O post ficou marcado como erro no painel. Dá para reenviar no botão \"tentar de novo\".",
             )
         else:
-            posts.marcar_publicado(item["id"])
+            await asyncio.to_thread(posts.marcar_publicado, item["id"])
             await _avisar_publicado(item, sorted(feitos))
 
 
 async def _processar_agenda() -> None:
-    for item in agenda.pendentes():
+    for item in await asyncio.to_thread(agenda.pendentes):
         texto = item["texto"]
         if item.get("dado") and "{link}" in texto:
             texto = texto.replace("{link}", item["dado"])
@@ -804,7 +805,7 @@ async def _processar_agenda() -> None:
             await send_messenger(os.environ.get("PAGE_ID", ""), item["pessoa"], texto)
         else:
             await send_dm(os.environ.get("IG_ID", "me"), item["pessoa"], texto)
-        agenda.marcar_feito(item)
+        await asyncio.to_thread(agenda.marcar_feito, item)
         print(f"[agenda] {item['tipo']} enviado para {item['pessoa']}", flush=True)
 
 
@@ -1898,7 +1899,7 @@ async def _tique() -> None:
     """A roda do dia: monta os episódios do horário e publica o que venceu."""
     print("[tique] passo: grade", flush=True)
     try:
-        grade.atribuir()
+        await asyncio.to_thread(grade.atribuir)
     except Exception as exc:
         print(f"[grade] não consegui fechar a grade: {exc}", flush=True)
     try:
@@ -1906,7 +1907,7 @@ async def _tique() -> None:
     except Exception as exc:
         print(f"[grade] a fila não endireitou: {exc}", flush=True)
     print("[tique] passo: plano", flush=True)
-    conta = estoque.plano()
+    conta = await asyncio.to_thread(estoque.plano)
     print(
         f"[tique] {conta['prontos']}/{conta['teto']} vídeos prontos"
         + (
@@ -1918,13 +1919,13 @@ async def _tique() -> None:
     )
     if conta["baixo"]:
         try:
-            _puxar_esteira()
+            await asyncio.to_thread(_puxar_esteira)
         except Exception as exc:
             print(f"[esteira] travou: {exc}", flush=True)
     print("[tique] passo: slots", flush=True)
     agora = posts._agora()
     for slot in arco.slots() if conta["baixo"] else []:
-        if _slot_ja_tem(slot["hora"]):
+        if await asyncio.to_thread(_slot_ja_tem, slot["hora"]):
             continue
         if not _hora_de_montar(slot["hora"], agora):
             continue
@@ -1947,10 +1948,10 @@ async def _tique() -> None:
         except Exception as exc:
             print(f"[esteira] produção não saiu: {exc}", flush=True)
     # vídeo do dono esperando corte acorda o motor mesmo com estoque cheio
-    if conta["baixo"] or cortes.pendentes():
+    if conta["baixo"] or await asyncio.to_thread(cortes.pendentes):
         asyncio.create_task(_acordar_cortes())
     asyncio.create_task(presenca.checar())
-    if emergencia.deve_publicar():
+    if await asyncio.to_thread(emergencia.deve_publicar):
         asyncio.create_task(asyncio.to_thread(emergencia.publicar_agora))
         asyncio.create_task(_pedido_de_ajuda())
     print("[tique] passo: publicacao", flush=True)
@@ -1984,7 +1985,7 @@ async def _encher_buracos(limite: int = 2) -> None:
             instante = posts._instante(f"{dia}T{slot['hora']}:00", agora.tzinfo)
             if not instante or instante <= agora:
                 continue
-            if _slot_tem_post(slot["serie"], dia, slot["hora"]):
+            if await asyncio.to_thread(_slot_tem_post, slot["serie"], dia, slot["hora"]):
                 continue
             feitos += 1
             if slot["serie"] == "comercial":
