@@ -14,6 +14,24 @@ import capas
 
 GRAPH_URL = os.environ.get("IG_GRAPH_URL", "https://graph.facebook.com/v27.0")
 
+# Declaração de IA (ordem do dono, regra da Meta): vídeo/áudio realista feito
+# ou alterado com IA precisa do rótulo; sem ele, desde dez/2026 o Instagram
+# tira das recomendações. Na Graph API o rótulo é is_ai_generated=true no
+# container (pai, nunca filho de carrossel). A legenda declara também, curta,
+# pra valer em qualquer caminho — inclusive Página, onde o parâmetro pode
+# não ser aceito em todo endpoint.
+DECLARACAO_IA = "Feito com IA: roteiro e voz gerados por inteligência artificial."
+
+
+def legenda_declarada(legenda: str, limite: int) -> str:
+    """Legenda com a declaração de IA no fim, uma vez só, dentro do limite."""
+    texto = (legenda or "").strip()
+    if "feito com ia" in texto.lower():
+        return texto[:limite]
+    espaco = limite - len(DECLARACAO_IA) - 2
+    corpo = texto[:espaco].rstrip() if espaco > 0 else ""
+    return f"{corpo}\n\n{DECLARACAO_IA}" if corpo else DECLARACAO_IA
+
 
 def eh_video(url: str) -> bool:
     return url.lower().split("?")[0].endswith((".mp4", ".mov", ".m4v"))
@@ -63,7 +81,7 @@ async def publicar_carrossel(conta: str, cabecalhos: dict, imagens: list[str], l
     pai = await http.post(
         f"{GRAPH_URL}/{conta}/media",
         headers=cabecalhos,
-        data={"media_type": "CAROUSEL", "children": ",".join(filhos), "caption": legenda},
+        data={"media_type": "CAROUSEL", "children": ",".join(filhos), "caption": legenda_declarada(legenda, 2200), "is_ai_generated": "true"},
     )
     corpo = pai.json() if pai.status_code < 300 else {}
     if not corpo.get("id"):
@@ -88,15 +106,16 @@ async def publicar_post(item: dict, http, conta: str, token: str) -> str:
     cabecalhos = {"Authorization": f"Bearer {token}"}
     imagens = [str(url) for url in (item.get("imagens") or []) if url][:10]
     if len(imagens) > 1:
-        marca = await publicar_carrossel(conta, cabecalhos, imagens, (item.get("legenda") or "")[:2200], http)
+        marca = await publicar_carrossel(conta, cabecalhos, imagens, item.get("legenda") or "", http)
         if marca:
             return marca
     if eh_video(item["imagem"]):
         simples = {
             "media_type": "REELS",
             "video_url": item["imagem"],
-            "caption": item.get("legenda", "")[:2200],
+            "caption": legenda_declarada(item.get("legenda", ""), 2200),
             "share_to_feed": "true",
+            "is_ai_generated": "true",
         }
         completo = dict(simples)
         audio = audios.config_do_post(item.get("serie") or "")
@@ -111,7 +130,7 @@ async def publicar_post(item: dict, http, conta: str, token: str) -> str:
         variantes = [completo, simples] if completo != simples else [simples]
         variantes.append({**simples, "media_type": "VIDEO"})
     else:
-        variantes = [{"image_url": item["imagem"], "caption": item.get("legenda", "")[:2200]}]
+        variantes = [{"image_url": item["imagem"], "caption": legenda_declarada(item.get("legenda", ""), 2200), "is_ai_generated": "true"}]
 
     corpo: dict = {}
     criacao = None
@@ -143,28 +162,23 @@ async def publicar_post(item: dict, http, conta: str, token: str) -> str:
 async def publicar_na_pagina(item: dict, http, pagina_id: str, token: str) -> str:
     """O mesmo post na Página do Facebook: vídeo vai por file_url, foto por url."""
     if eh_video(item["imagem"]):
-        resposta = await http.post(
-            f"{GRAPH_URL}/{pagina_id}/videos",
-            data={
-                "file_url": item["imagem"],
-                "description": (item.get("legenda") or "")[:5000],
-                "access_token": token,
-            },
-        )
-        corpo = resposta.json() if resposta.headers.get("content-type", "").startswith("application/json") else {}
-        if resposta.status_code >= 300 or not corpo.get("id"):
-            raise RuntimeError(f"Página recusou o vídeo {resposta.status_code}: {resposta.text[:200]}")
-        return str(corpo["id"])
-    resposta = await http.post(
-        f"{GRAPH_URL}/{pagina_id}/photos",
-        data={
+        caminho, dados = f"{pagina_id}/videos", {
+            "file_url": item["imagem"],
+            "description": legenda_declarada(item.get("legenda") or "", 5000),
+            "access_token": token,
+        }
+    else:
+        caminho, dados = f"{pagina_id}/photos", {
             "url": item["imagem"],
-            "message": (item.get("legenda") or "")[:5000],
+            "message": legenda_declarada(item.get("legenda") or "", 5000),
             "published": "true",
             "access_token": token,
-        },
-    )
-    corpo = resposta.json() if resposta.headers.get("content-type", "").startswith("application/json") else {}
-    if resposta.status_code >= 300 or not corpo.get("id"):
-        raise RuntimeError(f"Página recusou {resposta.status_code}: {resposta.text[:200]}")
-    return str(corpo["id"])
+        }
+    # rótulo de IA também na Página; se o endpoint recusar o parâmetro,
+    # repete sem ele — a declaração na legenda continua valendo
+    for tentativa in ({**dados, "is_ai_generated": "true"}, dados):
+        resposta = await http.post(f"{GRAPH_URL}/{caminho}", data=tentativa)
+        corpo = resposta.json() if resposta.headers.get("content-type", "").startswith("application/json") else {}
+        if resposta.status_code < 300 and corpo.get("id"):
+            return str(corpo["id"])
+    raise RuntimeError(f"Página recusou {resposta.status_code}: {resposta.text[:200]}")
