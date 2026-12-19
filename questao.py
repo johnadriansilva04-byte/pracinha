@@ -764,6 +764,9 @@ async def _esperar_reel(http, endereco: str, trabalho: str) -> str:
             if dados.get("ok") and dados.get("video"):
                 return dados["video"]
             raise RuntimeError(dados.get("erro") or "motor não devolveu vídeo")
+        if "desconhecido" in str(dados.get("erro") or ""):
+            # motor reiniciou e esqueceu o trabalho: esperar 20 min não traz ele de volta
+            raise RuntimeError("motor esqueceu o reel (reinício): reenviar")
     raise RuntimeError("motor não entregou o reel em 20 minutos")
 
 
@@ -834,6 +837,9 @@ def _reel_do_motor(texto: dict, serie: str, estilo: int, edicao: int, final: boo
                     if estado.get("ok") and estado.get("video"):
                         return estado["video"]
                     erro = estado.get("erro") or "motor não devolveu vídeo"
+                    break
+                if "desconhecido" in str(estado.get("erro") or ""):
+                    erro = "motor esqueceu o reel (reinício): reenviar"
                     break
             continue
         if dados.get("ok") and dados.get("video"):
