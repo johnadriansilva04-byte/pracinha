@@ -1869,7 +1869,9 @@ async def _tique_seguro() -> None:
         return
     _TIQUE_RODANDO = True
     try:
-        await _tique()
+        await asyncio.wait_for(_tique(), timeout=600)
+    except asyncio.TimeoutError:
+        print("[tique] passou de 10 min e foi interrompido", flush=True)
     except Exception as exc:
         print(f"[tique] não terminou: {type(exc).__name__} {exc}", flush=True)
     finally:
@@ -2006,7 +2008,7 @@ async def _relogio_de_casa(intervalo: int = 300) -> None:
     while True:
         await asyncio.sleep(intervalo)
         try:
-            await _tique()
+            await _tique_seguro()
         except Exception as exc:
             print(f"[relogio] tique não rodou: {exc}", flush=True)
 
