@@ -224,9 +224,16 @@ async def _chamar(modelo, nome: str, conversa: list[dict]) -> dict:
 async def _pedir(modelo, nome: str, conversa: list[dict]) -> dict:
     global _ESPERA_ATE, _ATE_RESERVA
 
-    outro = brain.reserva()
-    if outro and time.time() < _ATE_RESERVA:
-        return await _chamar(outro[0], outro[1], conversa)
+    outros = brain.reservas()
+    if outros and time.time() < _ATE_RESERVA:
+        ultimo = None
+        for cliente_reserva, modelo_reserva in outros:
+            try:
+                return await _chamar(cliente_reserva, modelo_reserva, conversa)
+            except Exception as exc:
+                ultimo = exc
+                continue
+        raise ultimo
 
     espera = 15
     for tentativa in range(3):
@@ -236,10 +243,17 @@ async def _pedir(modelo, nome: str, conversa: list[dict]) -> dict:
             if not _limite(exc):
                 raise
             if tentativa == 2:
-                if outro:
-                    print("[roteiro] cota estourada: entro com a conta de reserva", flush=True)
+                if outros:
+                    print("[roteiro] cota estourada: entro com os reservas", flush=True)
                     _ATE_RESERVA = time.time() + 600
-                    return await _chamar(outro[0], outro[1], conversa)
+                    ultimo = None
+                    for cliente_reserva, modelo_reserva in outros:
+                        try:
+                            return await _chamar(cliente_reserva, modelo_reserva, conversa)
+                        except Exception as exc:
+                            ultimo = exc
+                            continue
+                    raise ultimo
                 _ESPERA_ATE = time.time() + 600
                 raise RuntimeError(
                     "cota do modelo estourada (429): volto em dez minutos"

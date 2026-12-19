@@ -70,19 +70,35 @@ def _client() -> tuple[AsyncOpenAI, str] | None:
     )
 
 
+def reservas() -> list[tuple[AsyncOpenAI, str]]:
+    """Todos os reservas na ordem: segunda conta CF, depois provedor extra do env.
+
+    O env aceita qualquer endpoint compatível com OpenAI (Google Gemini,
+    por exemplo): LLM_RESERVA_URL + LLM_RESERVA_KEY + LLM_RESERVA_MODEL.
+    """
+    contas = _contas_cf()
+    reservas = contas[1:]
+    url = (os.environ.get("LLM_RESERVA_URL") or "").strip()
+    key = (os.environ.get("LLM_RESERVA_KEY") or "").strip()
+    if url and key:
+        reservas.append((
+            AsyncOpenAI(base_url=url, api_key=key),
+            os.environ.get("LLM_RESERVA_MODEL") or "gemini-2.5-flash",
+        ))
+    if not contas:
+        key2 = os.environ.get("MODEL_API_KEY") or os.environ.get("OPENAI_API_KEY")
+        if key2:
+            reservas.append((
+                AsyncOpenAI(base_url=os.environ.get("LLM_BASE_URL", "https://api.meta.ai/v1"), api_key=key2),
+                os.environ.get("LLM_MODEL_RESERVA") or "muse-spark-1.3",
+            ))
+    return reservas
+
+
 def reserva() -> tuple[AsyncOpenAI, str] | None:
     """Entra quando a conta principal bate no limite: a segunda conta, ou outro provedor."""
-    contas = _contas_cf()
-    if len(contas) > 1:
-        return contas[1]
-
-    key = os.environ.get("MODEL_API_KEY") or os.environ.get("OPENAI_API_KEY")
-    if not key:
-        return None
-    return (
-        AsyncOpenAI(base_url=os.environ.get("LLM_BASE_URL", "https://api.meta.ai/v1"), api_key=key),
-        os.environ.get("LLM_MODEL_RESERVA") or "muse-spark-1.3",
-    )
+    contas = reservas()
+    return contas[0] if contas else None
 
 
 # Quando o modelo falha, o atendimento não pode ficar mudo: a pessoa recebe um
