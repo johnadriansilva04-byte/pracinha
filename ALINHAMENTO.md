@@ -396,3 +396,21 @@ do cofre quando a memória está vazia. Causa da parada em si só o log local
 - Manoel foi respondido manualmente pelo assistente no comentário,
   sem duplicar. O CTA prometeu só "o resto no direct", nenhum
   documento nomeado no roteiro nem na legenda.
+
+## 20/12/2026 madrugada — treinamento da IA no pacote
+
+- Ordem do dono: colocar as ferramentas que usamos e escrever uma
+  conversa pra IA — curso pra ela percorrer o código entendendo,
+  conversando com as ferramentas, pensando o projeto pra replicar
+  com várias pessoas.
+- Criado `TREINAMENTO-IA.md` na raiz: você comanda, código trabalha
+  (token dura a semana); painel é da IA, registrando obrigações, o
+  que se cria e o que o dono defende, tela única sem rolagem; outro
+  dono baixa o código, joga na IA dele e o fim muda (pesquisa,
+  restaurante, loja) sem mudar o jeito. Ferramentas uma a uma
+  (GitHub, motor, bot, cofre, Meta, painel, voz), ordem pra percorrer
+  o código, funil de três coisas (código sem mensalidade, vitrine,
+  o que defende), obrigações só com aprovação e em ordem de
+  importância, padrão inegociável e prova final do curso.
+- Direto e simples, sem parede de texto. Vale pros dois repos: quem
+  chegar, lê o treinamento antes de mexer.

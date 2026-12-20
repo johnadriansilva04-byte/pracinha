@@ -1,6 +1,8 @@
 # Pracinha
 
 > **Antes de mexer, leia [ALINHAMENTO.md](ALINHAMENTO.md)** — prompt de alinhamento do dono: simplificar, um botão de cada vez, MVP emissora autônoma.
+>
+> **IA nova aqui? Faça o [TREINAMENTO-IA.md](TREINAMENTO-IA.md)** — curso em conversa pra percorrer o código, as ferramentas e o projeto antes de mexer.
 
 Atendimento automático das DMs do Instagram (`@el_john_john04`) e da página do Facebook,
 com venda do "Método Pracinha — manual analítico" por Mercado Pago.
