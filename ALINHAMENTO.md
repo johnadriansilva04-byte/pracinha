@@ -494,3 +494,151 @@ do cofre quando a memória está vazia. Causa da parada em si só o log local
 - Pronto de verdade: vigia puxar nos dois serviços e episódio novo
   nascer com conferência preservada passando na trava; merge só é
   progresso.
+
+## 20/12/2026 — RESET DE ENTENDIMENTO: o motor é extensão do Muse
+
+Ordem e definição do dono em 20/12/2026, entre 14:51 e 14:58
+(America/Sao_Paulo). Esta seção **substitui qualquer definição anterior
+que conflite com ela**, inclusive a ideia de motor/emissora criando
+sozinho sem o Muse. Nesta rodada o dono mandou só entender e registrar
+aqui; nada além deste registro foi autorizado por essa ordem.
+
+### A frase central
+
+**O que se vende é uma extensão para o Muse.** Uma ferramenta feita
+para o Muse usar, para ele não ficar gastando tokens gerando vídeo do
+nada nem fazendo na mão o trabalho pesado.
+
+- O motor **não cria nada sem o Muse**. Ele não acorda sozinho para
+  inventar tema, roteiro, seleção ou vídeo.
+- Quem pensa, decide, pede, confere, reprova, pede de outro jeito,
+  aprova e manda publicar é o **Muse**.
+- O motor só executa requisição do Muse: pesquisa, busca, baixa,
+  corta, edita, enfileira e publica pelo caminho que o Muse mandar.
+- É extensão **do Muse**, não do dono. O dono/cliente não é o
+  operador da ferramenta; ele fala com o Muse e o Muse opera.
+- No celular do cliente, quem comanda é o Muse. A ferramenta é para
+  o Muse orquestrar a partir da conversa, sem o cliente ficar
+  apertando botão em painel, CapCut ou site para a produção andar.
+  Botão que só o humano aperta quebra o "sozinho"; por isso o caminho
+  normal tem que ser requisição do Muse ao motor, não clique manual.
+
+### Por que isso existe: token é o gargalo que o código resolve
+
+- Gerar vídeo do nada dentro do Muse gasta token e memória da
+  conversa. Baixar filme inteiro, assistir, cortar e renderizar
+  dentro do Muse também gasta.
+- O trabalho pesado fica no computador do cliente, dentro do motor.
+  O Muse não baixa o material inteiro: ele faz a requisição, o motor
+  baixa e corta lá, e só manda os pedaços de volta.
+- O Muse lê/confere os pedaços. Se veio errado, fora do tema ou
+  feio, ele **faz outra requisição de outro jeito** — outra busca,
+  outro trecho, outra fonte — em vez de aceitar o torto ou gerar do
+  nada gastando token.
+- Regra de desenho, palavra do dono: olhar o que gasta token do
+  Muse, o que facilitaria o serviço dele, e colocar isso em código
+  automatizado no computador do cliente para o Muse acessar.
+  O que não gasta token de verdade não precisa virar motor.
+
+### Os três motores
+
+São três motores, cada um com um trabalho, todos sob ordem do Muse.
+Nenhum dos três decide sozinho o que vai ao ar.
+
+#### 1. Motor de pesquisa
+
+- Antes da produção, alguém precisa saber o que pesquisar/publicar.
+- Se pesquisar gastar token demais, o Muse manda o motor de
+  pesquisa pesquisar e trazer o resultado organizado para ele decidir.
+- Se não gastar tanto, o próprio Muse pesquisa. Motor de pesquisa
+  só existe onde economiza token de verdade; não é enfeite.
+- A decisão continua do Muse: tema, ângulo, roteiro, o que entra e
+  o que fica fora. Pesquisa traz material; quem julga é o Muse.
+
+#### 2. Motor de requisição, download e corte
+
+- Ele não precisa acordar nem ficar rodando à toa: **o Muse acorda
+  ele na hora que quiser**, chamando pela requisição.
+- O Muse manda pesquisar/buscar e baixar; o motor baixa o material
+  na máquina do cliente.
+- O motor corta e manda só os pedaços para o Muse: vários
+  pedacinhos curtos, de uns 3, 4, 5 segundos, de várias partes do
+  mesmo filme/material — não o arquivo inteiro.
+- O Muse confere os pedaços sem gastar memória/token com o material
+  inteiro. Pedaço errado não vira vídeo torto: volta requisição de
+  outro jeito até vir pedaço certo.
+- Isso vale também para material que o dono/cliente fornece e para
+  projeto no CapCut: o Muse não precisa esperar o cliente entregar
+  projeto pronto nem depender de clique dele; ele pode requisitar
+  pelo motor o que o motor fornece e, se usar CapCut, usar como
+  etapa de edição sob comando dele, não como portão manual.
+
+#### 3. Motor audiovisual
+
+- Depois que os pedaços certos voltam, o Muse passa o material pela
+  máquina audiovisual do motor para editar.
+- É o Muse quem manda o que escrever e montar em cada cena: o
+  contexto da cena, o que está sendo apresentado, qual é a ideia e,
+  quando for venda, o que está sendo vendido.
+- O audiovisual executa a edição pesada — corte final, voz, legenda,
+  música, montagem — na máquina do cliente, sem o Muse gerar o
+  vídeo do nada dentro da conversa.
+- Vídeo só está pronto depois de o Muse conferir o resultado.
+  Merge, render ou arquivo gerado não são "pronto" por si sós.
+
+### O outro lado: chaves, painel, fila e publicação
+
+- Do outro lado dos motores ficam as chaves de API, o painel e as
+  contas conectadas, já ligados na máquina/conta do cliente.
+- Com o vídeo conferido e aprovado pelo Muse, ele coloca na fila e
+  o sistema publica nas redes sociais que conseguirmos ligar —
+  Instagram, Facebook, YouTube, TikTok e as demais que entrarem pelo
+  mesmo caminho de requisição.
+- Publicar também não pode depender de o cliente apertar botão em
+  cada rede. Se uma rede só publica com clique manual, isso é furo
+  do desenho a atacar com API/requisição, não rotina aceitável.
+- Segredo continua segredo: chave de API é do cliente, fica na
+  máquina/conta dele, nunca no chat e nunca com o dono do Pracinha.
+
+### Como o cliente compra, instala e usa
+
+1. O cliente compra o **código** — a extensão/motor — não uma
+   assinatura de emissora que cria sozinha.
+2. Ele mostra o código para o Muse dele, pelo GitHub, no celular
+   dele. É o Muse dele quem lê e entende a ferramenta.
+3. O Muse instrui a instalação no computador do cliente através do
+   agente local dele (o Devin, na foto que o dono mostrou em
+   20/12/2026: agente no notebook do dono, já atualizando os repos
+   pela main e aguardando instruções). Cliente não precisa virar
+   técnico nem configurar peça por peça na mão.
+4. Instalado, tudo fica na máquina do cliente: motores, material
+   baixado, cortes, edição, chaves e contas dele.
+5. O Muse entra como usuário/orquestrador com a conta do cliente e
+   só orquestra a criação: acorda o motor, requisita pesquisa,
+   download e corte, confere os pedaços, manda o audiovisual editar,
+   aprova, enfileira e publica.
+6. Se o cliente quiser fazer manual, ele pode. Mas não precisa:
+   o desenho é ele mandar o Muse fazer, e o Muse fazer usando a
+   extensão. Manual é possibilidade, nunca obrigação do fluxo.
+
+### O que isso muda no entendimento antigo
+
+- **Não é** motor autônomo que cria vídeo sozinho e o Muse só olha.
+  Sem requisição e conferência do Muse, o motor não cria nada.
+- **Não é** painel para o humano operar apertando botão. Painel, se
+  existir, é leitura/estado; quem opera é o Muse por requisição.
+- **Não é** o Muse gerando vídeo do nada e gastando token/memória.
+  O pesado é do motor, na máquina do cliente; o Muse orquestra.
+- **Não é** vender promessa de alcance nem emissora mágica. Vende-se
+  a extensão que deixa o Muse produzir e publicar sem gastar token
+  no trabalho pesado, com o cliente dono do código e da máquina.
+- A pesquisa/tese do dono continua sendo o conteúdo que o Muse do
+  dono defende com essa ferramenta; para outro cliente, o fim muda
+  (restaurante, loja, outro tema) e o jeito de orquestrar é o mesmo.
+
+### Resumo em uma linha, para qualquer agente que chegar
+
+**Muse orquestra pelo celular; o motor é a extensão dele no
+computador do cliente — pesquisa, baixa, corta em pedaços, edita no
+audiovisual e publica pela fila, tudo por requisição do Muse, sem
+gastar token dele no trabalho pesado e sem o cliente apertar botão.**
