@@ -29,6 +29,7 @@ from .publicador import Publicador
 
 ESTADO = {"ok": True, "ultima_volta": "", "ultimo_erro": "", "fila": 0}
 _SVG = None
+_FILA_PAINEL = {"quando": 0.0, "fila": []}
 
 
 def _svg_personagem():
@@ -109,13 +110,18 @@ def servir():
                 return
             if rota == "painel":
                 estado = dict(ESTADO)
-                try:
-                    fila = cerebro.fila.prontos()
-                except Exception as exc:
-                    print(f"[painel] ERRO_ALTO lendo fila: {exc}",
-                          flush=True)
-                    fila = []
-                    estado["ultimo_erro"] = str(exc)[:300]
+                # Fila do painel com cache curto: abrir a página não
+                # pode bater no cofre toda vez e derrubar a conexão
+                # na máquina do dono (quedas conferidas em 20/12).
+                fila = _FILA_PAINEL["fila"]
+                if time.time() - _FILA_PAINEL["quando"] > 30:
+                    try:
+                        fila = cerebro.fila.prontos()
+                        _FILA_PAINEL.update(quando=time.time(), fila=fila)
+                    except Exception as exc:
+                        print(f"[painel] ERRO_ALTO lendo fila: {exc}",
+                              flush=True)
+                        estado["ultimo_erro"] = str(exc)[:300]
                 self._responder(
                     200,
                     painel.pagina(
