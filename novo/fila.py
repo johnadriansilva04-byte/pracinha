@@ -22,6 +22,8 @@ class Fila:
         cfg.data_dir.mkdir(parents=True, exist_ok=True)
         self.arquivo = cfg.data_dir / "fila.json"
         self.publicados_arquivo = cfg.data_dir / "publicados.json"
+        self.banidos_arquivo = cfg.data_dir / "material-banido.json"
+        self.bloqueios_arquivo = cfg.data_dir / "trava-bloqueios.json"
 
     # --- cofre (Supabase Storage, mesmo caminho do código anterior) ---
     def _cabecalhos(self):
@@ -73,6 +75,68 @@ class Fila:
         return self._ler_objeto(self.cfg.publicados_objeto,
                                 self.publicados_arquivo)
 
+    def _ler_dict(self, objeto, arquivo):
+        if self.cfg.cofre_ligado:
+            try:
+                url = (f"{self.cfg.supabase_url}/storage/v1/object/"
+                       f"{self.cfg.posts_bucket}/{objeto}?t={uuid.uuid4().hex}")
+                req = urllib.request.Request(url, headers=self._cabecalhos())
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    dados = json.loads(r.read().decode("utf-8"))
+                if isinstance(dados, dict):
+                    return dados
+            except Exception as exc:
+                # Banido ilegivel nao vira liberado: erro alto e o
+                # chamador barra (fail-closed na trava).
+                raise RuntimeError(
+                    f"registro {objeto} ilegivel no cofre: {exc}")
+        if arquivo.exists():
+            try:
+                dados = json.loads(arquivo.read_text(encoding="utf-8"))
+                return dados if isinstance(dados, dict) else {}
+            except Exception:
+                return {}
+        return {}
+
+    def banidos(self):
+        """Ids banidos do cofre: sobrevivem a reset de fila/publicados."""
+        dados = self._ler_dict("material-banido.json",
+                               self.banidos_arquivo)
+        ids = dados.get("ids") or []
+        return [str(i) for i in ids if i]
+
+    def bloqueios(self):
+        return self._ler_objeto("trava-bloqueios.json",
+                                self.bloqueios_arquivo)
+
+    def registrar_bloqueio(self, item, motivos):
+        """Historico persistente: mesmo material reconhecido depois."""
+        with _TRAVA:
+            bloqueios = self.bloqueios()
+            chave = item.get("chave_idempotencia") or item.get("id")
+            registro = {
+                "chave": chave, "serie": item.get("serie"),
+                "quando": item.get("quando"),
+                "filme": item.get("filme") or "",
+                "imagem": item.get("imagem") or "",
+                "tema": item.get("tema") or "",
+                "motivos": list(motivos),
+                "hora": datetime.now(grade.FUSO).isoformat(timespec="seconds"),
+            }
+            bloqueios.append(registro)
+            self._gravar_objeto("trava-bloqueios.json",
+                                self.bloqueios_arquivo, bloqueios)
+            vezes = sum(1 for b in bloqueios if b.get("chave") == chave)
+            return registro, vezes
+
+    def marcar_barrado(self, item, motivos):
+        """Vaga segurada sem publicar torto: sai dos prontos, cerebro
+        refaz a mesma vaga; historico fica em trava-bloqueios.json."""
+        return self.atualizar(
+            item["id"], status="barrado",
+            erro="TRAVA: " + "; ".join(motivos)[:280],
+            trava_motivos=list(motivos))
+
     def prontos(self):
         return [i for i in self.itens() if i.get("status") == "fila"]
 
@@ -106,6 +170,11 @@ class Fila:
                 self.registro.gravar("fila", "JA_EXISTE", episodio["chave"],
                                      episodio["chave"])
                 return False
+            # Barrado da mesma vaga e substituido pelo refeito; o
+            # motivo fica no registro de bloqueios, nao some.
+            itens = [i for i in itens
+                     if not (i.get("id") == episodio["chave"]
+                             and i.get("status") == "barrado")]
             item = {
                 "id": episodio["chave"],
                 "imagem": episodio["video"],
@@ -123,6 +192,12 @@ class Fila:
                 "tema": episodio.get("tema") or "",
                 "duracao_s": episodio.get("duracao_s"),
                 "chave_idempotencia": episodio["chave"],
+                # Prova do motor preservada pra trava conferir antes
+                # de publicar (antes era descartada aqui).
+                "filme": episodio.get("filme") or "",
+                "licenca_filme": episodio.get("licenca_filme") or "",
+                "conferencia": episodio.get("conferencia") or {},
+                "origem": episodio.get("origem") or "",
             }
             itens.append(item)
             self._gravar_objeto(self.cfg.posts_objeto, self.arquivo, itens)
