@@ -199,6 +199,17 @@ def servir():
                 else:
                     self._responder(status, {"ok": False, "erro": "link invalido ou expirado"})
                 return
+            if caminho.startswith("/codigo/"):
+                token = caminho.rsplit("/", 1)[-1]
+                params = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
+                status, alvo = loja.entrega_codigo(token, params.get("ref", ""))
+                if status == 302:
+                    self._redirecionar(alvo)
+                elif status == 200:
+                    self._arquivo(alvo, "application/pdf")
+                else:
+                    self._responder(status, {"ok": False, "erro": "link invalido ou expirado"})
+                return
             if caminho.startswith("/guia/") and caminho.endswith(".pdf"):
                 arquivo = loja.guia_pdf(caminho[len("/guia/"):-4])
                 if arquivo:

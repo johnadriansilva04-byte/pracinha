@@ -76,6 +76,8 @@ def preco(item: dict) -> str:
         return proprio
     if item["chave"] == "OFFER_KIT" and pagamento.preco() > 0:
         return f"R$ {pagamento.preco():.2f}".replace(".", ",")
+    if item["chave"] == "OFFER_CODIGO" and pagamento.preco_cheio() > 0:
+        return f"R$ {pagamento.preco_cheio():.2f}".replace(".", ",")
     return ""
 
 
@@ -165,10 +167,10 @@ def bloco_oferta(texto: str = "") -> str:
 
 
 def item_para_link(texto: str) -> str:
-    """Só o kit tem checkout próprio: os outros itens passam pelo Dr. John."""
+    """Qual item tem checkout próprio: kit e código. Os demais passam pelo Dr. John."""
     citado = produto(texto)
-    if citado is not None and not citado["checkout"]:
-        return ""
+    if citado is not None:
+        return citado["chave"] if citado["checkout"] else ""
     return "OFFER_KIT"
 
 

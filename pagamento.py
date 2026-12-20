@@ -18,6 +18,7 @@ COMPRAS = DATA_DIR / "compras.jsonl"
 KIT_PDF = Path(__file__).with_name("kit") / "metodo-pracinha-manual-analitico.pdf"
 KIT_BUCKET = os.environ.get("KIT_BUCKET", "docs")
 KIT_OBJETO = os.environ.get("KIT_OBJETO", "metodo-pracinha-manual-analitico.pdf")
+CODIGO_OBJETO = os.environ.get("CODIGO_OBJETO", "guia-instalacao-pracinha.pdf")
 KIT_LINK_SEGUNDOS = int(os.environ.get("KIT_LINK_SEGUNDOS", "300"))
 ENTREGA_VALIDADE = int(os.environ.get("KIT_LINK_VALIDADE", "86400"))
 
@@ -165,6 +166,54 @@ def criar_link(platform: str, sender: str) -> str | None:
     return (resposta.json() or {}).get("init_point")
 
 
+def criar_link_codigo(platform: str, sender: str) -> str | None:
+    """Checkout do código-fonte: pacote inteiro no preço cheio, com o
+    guia de instalação entregue depois do pagamento aprovado."""
+    if not _token() or preco_cheio() <= 0:
+        return None
+    corpo = {
+        "items": [
+            {
+                "title": "Pracinha — o código, pacote completo",
+                "description": "Código-fonte do Pracinha + guia de instalação passo a passo",
+                "quantity": 1,
+                "currency_id": "BRL",
+                "unit_price": preco_cheio(),
+            }
+        ],
+        "external_reference": f"codigo:{platform}:{sender}",
+        "metadata": {"kind": "codigo"},
+        "notification_url": f"{_base_url()}/mp/webhook",
+        "back_urls": {
+            "success": f"{_base_url()}/kit/obrigado",
+            "pending": f"{_base_url()}/kit/obrigado",
+            "failure": f"{_base_url()}/kit/obrigado",
+        },
+        "auto_return": "approved",
+    }
+    try:
+        resposta = httpx.post(
+            f"{MP_API}/checkout/preferences",
+            headers={"Authorization": f"Bearer {_token()}"},
+            json=corpo,
+            timeout=20,
+        )
+    except Exception as exc:
+        print(f"[mp] falha ao criar link do código: {exc}", flush=True)
+        return None
+    if resposta.status_code >= 300:
+        print(f"[mp] código recusado: {resposta.status_code} {resposta.text[:200]}", flush=True)
+        return None
+    return (resposta.json() or {}).get("init_point")
+
+
+def criar_link_para_item(chave: str, platform: str, sender: str) -> str | None:
+    """Checkout do item citado: kit, código ou o que o catálogo abrir."""
+    if chave == "OFFER_CODIGO":
+        return criar_link_codigo(platform, sender)
+    return criar_link(platform, sender)
+
+
 def assinatura_valida(cabecalhos: dict, data_id: str) -> bool:
     """Fail-closed: sem segredo configurado, nada é aceito."""
     segredo = _segredo()
@@ -262,13 +311,18 @@ def link_entrega(referencia: str) -> str:
 
 def link_do_kit(segundos: int | None = None) -> str | None:
     """Link temporário do PDF guardado no Supabase: o arquivo não fica no código."""
+    return link_do_pdf(KIT_OBJETO, segundos)
+
+
+def link_do_pdf(objeto: str, segundos: int | None = None) -> str | None:
+    """Link assinado de qualquer PDF guardado no bucket docs."""
     url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
     chave = (os.environ.get("SUPABASE_KEY") or "").strip()
     if not (url and chave):
         return None
     try:
         resposta = httpx.post(
-            f"{url}/storage/v1/object/sign/{KIT_BUCKET}/{KIT_OBJETO}",
+            f"{url}/storage/v1/object/sign/{KIT_BUCKET}/{objeto}",
             json={"expiresIn": segundos or KIT_LINK_SEGUNDOS},
             headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
             timeout=10,
@@ -281,3 +335,8 @@ def link_do_kit(segundos: int | None = None) -> str | None:
         return None
     caminho = (resposta.json() or {}).get("signedURL") or ""
     return f"{url}/storage/v1{caminho}" if caminho else None
+
+
+def link_do_codigo(segundos: int | None = None) -> str | None:
+    """Link assinado do guia de instalação do código."""
+    return link_do_pdf(CODIGO_OBJETO, segundos)

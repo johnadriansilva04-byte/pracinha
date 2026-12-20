@@ -730,7 +730,8 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
         turns.append({"role": "assistant", "content": reply})
         print(f"[{platform}] respondido: {reply}", flush=True)
         if assunto_da_vez == "venda" and vendas.item_para_link(text) and pagamento.configurado():
-            link = pagamento.criar_link(platform, sender)
+            link = pagamento.criar_link_para_item(
+                vendas.item_para_link(text), platform, sender)
             if link:
                 await _mandar_oferta(platform, sender, link)
                 if sender not in _esperando_zap:
@@ -821,6 +822,33 @@ async def mp_webhook(cfg, parametros: dict, cabecalhos: dict, corpo: dict) -> di
         plataforma, _, remetente = resto.partition(":")
         await send_botao(plataforma, remetente, inscricao.aviso_pc(pago.get("nome") or ""), [])
         return {"recebido": True, "inscricao": "aprovada"}
+    if referencia.startswith("codigo:"):
+        if pagamento.ja_processado(recurso):
+            return {"recebido": True, "duplicado": True}
+        pagamento.registrar_compra(referencia, recurso, float(info.get("transaction_amount") or 0))
+        _, _, resto = referencia.partition(":")
+        plataforma, _, remetente = resto.partition(":")
+        if plataforma not in {"instagram", "messenger"} or not remetente:
+            return {"recebido": True, "erro": "referência inválida"}
+        token = pagamento.token_entrega(referencia)
+        link_guia = (f"{(os.environ.get('PUBLIC_URL') or '').rstrip('/')}/codigo/{token}"
+                     f"?ref={referencia}" if token else "")
+        if not link_guia:
+            print("[mp] sem KIT_SEGREDO: link do guia não foi gerado", flush=True)
+            await alerta.mandar("Compra do código aprovada sem link",
+                                f"{referencia} pagou e o guia não saiu: configure KIT_SEGREDO")
+            return {"recebido": True, "erro": "sem segredo de entrega"}
+        texto = (
+            "Pagamento confirmado, companheiro. Aqui está o guia de instalação do "
+            f"Pracinha passo a passo: {link_guia} — ele vale 24 horas.\n\n"
+            "O pacote é o código inteiro no teu nome: clona o repositório, entrega "
+            "pro teu agente de IA instalar e depois pro Muse operar. Qualquer passo "
+            "que travar, me chama aqui."
+        )
+        if not await enviar_arquivo(plataforma, remetente, link_guia):
+            await _enviar(plataforma, remetente, texto)
+        print(f"[mp] guia do código entregue para {referencia}", flush=True)
+        return {"recebido": True, "codigo": "entregue"}
     plataforma, _, remetente = referencia.partition(":")
     if plataforma not in {"instagram", "messenger"} or not remetente:
         return {"recebido": True, "erro": "referência inválida"}
@@ -864,6 +892,16 @@ def entrega_kit(token: str, ref: str) -> tuple[int, str]:
         return 302, guardado
     if pagamento.KIT_PDF.exists():
         return 200, str(pagamento.KIT_PDF)
+    return 503, ""
+
+
+def entrega_codigo(token: str, ref: str) -> tuple[int, str]:
+    """Link assinado do guia de instalação do código: (status, url|arquivo)."""
+    if not ref or not pagamento.token_confere(ref, token):
+        return 403, ""
+    guardado = pagamento.link_do_codigo()
+    if guardado:
+        return 302, guardado
     return 503, ""
 
 

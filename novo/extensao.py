@@ -19,7 +19,8 @@ from pathlib import Path
 
 from . import grade, trava
 
-TETOS = {"pesquisar": 240, "baixar": 420, "cortar": 1800, "editar": 1800}
+TETOS = {"pesquisar": 240, "baixar": 420, "cortar": 1800, "editar": 1800,
+         "imagem": 300}
 CAMPOS_EPISODIO = ("chave", "serie", "quando", "video", "legenda")
 
 
@@ -88,6 +89,10 @@ class Extensao:
                              "clipes": "índices escolhidos", "serie": "texto",
                              "quando": "ISO", "chave": "id do episódio", "nome": "texto"},
                  "saida": {"trabalho": "id"}},
+                {"nome": "imagem", "metodo": "POST", "rota": "/muse/imagem",
+                 "entrada": {"prompt": "o que desenhar", "largura": "1080",
+                             "altura": "1920", "seed": "opcional"},
+                 "saida": {"trabalho": "id — imagem única gerada do zero"}},
                 {"nome": "trabalho", "metodo": "GET", "rota": "/muse/trabalho/{id}",
                  "entrada": {"id": "id devolvido"}, "saida": {"estado": "rodando|pronto|erro"}},
                 {"nome": "enfileirar", "metodo": "POST", "rota": "/muse/enfileirar",
@@ -364,6 +369,16 @@ class Extensao:
             if not dados["identificador"]:
                 return 422, {"ok": False, "erro": "identificador vazio"}
             return 202, self._criar_trabalho("editar", dados)
+        if caminho == "/muse/imagem":
+            prompt = str(corpo.get("prompt") or corpo.get("texto") or "")
+            if not prompt.strip():
+                return 422, {"ok": False, "erro": "prompt vazio"}
+            dados = {"prompt": prompt,
+                     "largura": int(corpo.get("largura") or 1080),
+                     "altura": int(corpo.get("altura") or 1920)}
+            if corpo.get("seed") is not None:
+                dados["seed"] = int(corpo["seed"])
+            return 202, self._criar_trabalho("imagem", dados)
         if caminho == "/muse/enfileirar":
             return self.enfileirar(corpo)
         if caminho == "/muse/publicar":
