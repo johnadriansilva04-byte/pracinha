@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
-from . import grade
+from . import aviso, grade
 
 
 def _post(url, dados, cabecalhos=None, teto=180):
@@ -94,6 +94,16 @@ class Publicador:
         item["publicado_em"] = datetime.now(grade.FUSO).isoformat(timespec="seconds")
         item["canais_ok"] = sorted(feitos)
         item["recibos"] = recibos
+        # Aviso no Telegram do dono, uma vez só, recibo no item
+        # (Lei 1). Falha de aviso não desfaz publicação: erro alto
+        # no registro e segue. Sem isto a máquina publicava calada.
+        recibo_aviso, erro_aviso = aviso.avisar_publicado(item)
+        if recibo_aviso:
+            item["aviso_telegram"] = recibo_aviso
+        if erro_aviso:
+            item["aviso_erro"] = erro_aviso
+            self.registro.gravar("publicar", "ERRO_ALTO",
+                                 erro_aviso, item["id"])
         self.fila.marcar_publicado(item)
         self.registro.gravar("publicar", "PUBLICOU",
                              ",".join(sorted(feitos)), item["id"])

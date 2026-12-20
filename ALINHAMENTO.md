@@ -433,3 +433,25 @@ do cofre quando a memória está vazia. Causa da parada em si só o log local
   conta e na máquina de cada dono. Limite honesto registrado no
   manual: vídeo limpo repetido em todas as séries, alcance no
   Instagram e instalação por comprador de fora ainda não provados.
+
+## 20/12/2026 meio-dia — aviso de publicação no Telegram
+
+- Cobrança do dono: a máquina publicou (00:01, 07:12, 09:11,
+  12:07) e nenhum aviso chegou no Telegram/bot.
+- Causa provada, camada a camada: o aplicativo novo
+  (`python -m novo servidor`) não tinha código de Telegram
+  nenhum — o aviso existia no app anterior (`_avisar_publicado`
+  em `app.py` + `alerta.mandar`) e ficou para trás na troca.
+  `novo/config.py` nem lia `TELEGRAM_TOKEN`/`TELEGRAM_DONO` e o
+  publicador só gravava recibo no cofre. Não era configuração:
+  era função ausente.
+- Conserto: `novo/aviso.py` (mesmas variáveis de sempre, teto de
+  15s, recibo `aviso_telegram` gravado no item publicado, Lei 1:
+  já avisado não avisa de novo; falha de aviso vira ERRO_ALTO no
+  registro e não desfaz a publicação), chamado pelo publicador
+  logo antes de `marcar_publicado`. Testes
+  `tests/test_novo_aviso.py` 3/3.
+- Prova de verdade: próximo horário publicado depois do vigia
+  puxar, com a mensagem chegando no Telegram do dono. Se o
+  `.env` do bot não tiver `TELEGRAM_TOKEN`/`TELEGRAM_DONO`, o
+  erro fica gravado no item (`aviso_erro`) em vez de silêncio.
