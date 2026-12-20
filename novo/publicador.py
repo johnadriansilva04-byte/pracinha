@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
-from . import aviso, grade
+from . import aviso, grade, trava
 
 
 def _post(url, dados, cabecalhos=None, teto=180):
@@ -60,6 +60,24 @@ class Publicador:
         return feitos
 
     def publicar_item(self, item):
+        # Trava antes de qualquer canal: torto/repetido/banido/
+        # descricao trocada/abertura solida nao vai ao ar, nem em
+        # dry-run. Bloqueio com motivo concreto, vaga segurada.
+        try:
+            motivos = trava.conferir(item, self.fila.publicados(),
+                                     self.fila.banidos())
+        except Exception as exc:
+            motivos = [f"trava nao conseguiu conferir: {exc}"]
+        if motivos:
+            _, vezes = self.fila.registrar_bloqueio(item, motivos)
+            self.fila.marcar_barrado(item, motivos)
+            self.registro.gravar("trava", "BARROU",
+                                 "; ".join(motivos)[:300], item["id"])
+            _, erro_aviso = aviso.avisar_barrado(item, motivos, vezes)
+            if erro_aviso:
+                self.registro.gravar("trava", "ERRO_ALTO",
+                                     erro_aviso, item["id"])
+            return False
         canais = self.canais()
         if not canais and not self.cfg.dry_run:
             raise RuntimeError("sem canal configurado (IG_ID/FB_PAGE_ID)")
