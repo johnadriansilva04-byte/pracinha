@@ -642,3 +642,36 @@ Nenhum dos três decide sozinho o que vai ao ar.
 computador do cliente — pesquisa, baixa, corta em pedaços, edita no
 audiovisual e publica pela fila, tudo por requisição do Muse, sem
 gastar token dele no trabalho pesado e sem o cliente apertar botão.**
+
+### Perguntas abertas registradas em 20/12/2026 (responder com prova, não com chute)
+
+O dono mandou incluir estas perguntas no registro. São perguntas para
+responder/decidir antes de prometer ou vender qualquer coisa — não são
+afirmações, não são ordem de executar agora e nenhuma resposta entra
+aqui sem fonte, teste ou decisão dele.
+
+1. **Inteligência e gambiarra no Brasil:** gambiarra é inteligência
+   brasileira — resolver com o que tem, sem esperar estrutura perfeita?
+   Como falar disso no conteúdo e no produto sem romantizar precariedade
+   nem vender improviso como qualidade? Onde a gambiarra inteligente
+   vira engenharia de verdade (o motor como extensão do Muse) e onde
+   ela só tapa buraco e quebra depois?
+2. **Quanto tempo dura de graça:** o que neste desenho é gratuito e por
+   quanto tempo dura? Limite do plano gratuito do Muse, cotas gratuitas
+   de API, material de fonte livre, rodar na máquina do cliente sem
+   mensalidade de hospedagem — o que acaba primeiro, o que passa a
+   custar, quanto custa e quem paga? Nada de prometer "grátis para
+   sempre" sem essa conta fechada.
+3. **Agendar às 7h e publicar em todas as redes por API:** dá para o
+   Muse deixar agendado e o sistema publicar às 07:00 em todas as
+   redes — Instagram, Facebook, YouTube, TikTok e as demais — só por
+   API/requisição, sem clique do cliente em cada rede? Qual rede
+   permite, qual exige revisão/aprovação do aplicativo, qual token
+   expira e precisa renovar, e qual passo único (se houver) o cliente
+   faz uma vez na instalação para depois nunca mais apertar botão?
+4. **Bot de Telegram para a venda:** a venda do código pode ser feita
+   por um bot no Telegram? Como ficaria fila de espera, pagamento,
+   entrega do acesso ao código, suporte e proteção contra revenda/
+   pirataria por esse caminho, comparado à venda direta pela DM do
+   Instagram já desenhada? O bot vende sozinho ou só organiza a fila
+   para o Muse/dono fechar?
