@@ -14,6 +14,9 @@ dizendo "true" (20/12/2026).
 não responde comentário nenhum, como aconteceu em 20/12/2026 com a
 palavra FORMA do Manoel. Verificação GET e POST assinado aqui;
 atendimento em segundo plano pra Meta não reenviar o evento.
+Varredura de comentários a cada 5 min é o plano B: se a Meta não
+entregar o webhook, o funil atende mesmo assim, sem manual, e o
+/healthz mostra a última varredura (prova, não promessa).
 """
 import json
 import os
@@ -94,6 +97,22 @@ def _loop_produzir(cerebro, espera=60, voltas=None, dormir=time.sleep):
         dormir(espera_atual)
 
 
+def _loop_funil(atendente, espera=300, voltas=None,
+                dormir=time.sleep):
+    """Comentário -> direct sem depender só do webhook da Meta."""
+    feitas = 0
+    while voltas is None or feitas < voltas:
+        feitas += 1
+        resumo = atendente.varrer()
+        ESTADO["funil"] = {
+            **resumo,
+            "quando": datetime.now(grade.FUSO).isoformat()}
+        if resumo.get("erro"):
+            print(f"[webhook] ERRO_ALTO varredura: {resumo['erro']}",
+                  flush=True)
+        dormir(espera)
+
+
 def servir():
     cfg = Config()
     ESTADO.update(cortes_url=cfg.cortes_url,
@@ -105,6 +124,8 @@ def servir():
     threading.Thread(target=_loop_publicar, args=(cerebro, publicador),
                      daemon=True).start()
     threading.Thread(target=_loop_produzir, args=(cerebro,),
+                     daemon=True).start()
+    threading.Thread(target=_loop_funil, args=(atendente,),
                      daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):

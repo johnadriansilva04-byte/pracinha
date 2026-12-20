@@ -1,0 +1,50 @@
+import pathlib, sys, tempfile, types
+sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
+from novo import webhook
+
+class Cfg:
+    ig_id="999"; ig_token="x"; graph_url="https://graph.example/v1"; dry_run=False
+    data_dir=pathlib.Path(tempfile.mkdtemp())
+class Fila:
+    def __init__(self): self.vistos=[]
+    def _ler_objeto(self,nome,arq): return [dict(v) for v in self.vistos]
+    def _gravar_objeto(self,nome,arq,dados): self.vistos=dados
+    def publicados(self): return [{"legenda":"Comenta a palavra MEME que eu te mando o resto no direct.","recibos":{"instagram":"111"}}]
+class Reg:
+    def __init__(self): self.linhas=[]
+    def gravar(self,*a): self.linhas.append(a)
+
+def novo():
+    fila,reg=Fila(),Reg()
+    at=webhook.Atendente(Cfg(),fila,reg)
+    enviados=[]
+    at._responder_privado=lambda cid,txt:(enviados.append(("direct",cid)) or (200,{}))
+    at._responder_publico=lambda cid,txt:(enviados.append(("publico",cid)) or (200,{}))
+    return at,fila,reg,enviados
+
+COM={"id":"c1","texto":"MEME","autor":"fulano","autor_id":"42","media_id":"111"}
+
+# 1 varredura atende sem webhook, direct antes do publico
+at,fila,reg,env=novo()
+at._comentarios_da_media=lambda mid:[dict(COM)]
+r=at.varrer(); assert r=={"medias":1,"comentarios":1,"atendidos":1,"erro":""},r
+assert env==[("direct","c1"),("publico","c1")],env
+# 2 varredura de novo nao duplica
+r=at.varrer(); assert len(env)==2,env
+# 3 erro nao queima etapa: falha 1x, proxima varredura entrega
+at,fila,reg,env=novo()
+falhas=[1]
+def privado(cid,txt):
+    if falhas[0]: falhas[0]-=1; raise RuntimeError("Meta 400")
+    env.append(("direct",cid)); return 200,{}
+at._responder_privado=privado
+at._comentarios_da_media=lambda mid:[dict(COM)]
+at.varrer(); assert env==[],env
+assert fila.vistos[0]["etapas"]==[] and fila.vistos[0]["tentativas"]["direct"]==1,fila.vistos
+at.varrer(); assert env==[("direct","c1"),("publico","c1")],env
+# 4 propria resposta nao dispara; palavra errada nao dispara
+at,fila,reg,env=novo()
+at.atender_comentarios([{"id":"c2","texto":"@x gancho. Te chamei no direct","autor":"el","autor_id":"999","media_id":"111"},
+                        {"id":"c3","texto":"oi","autor":"fulano","autor_id":"42","media_id":"111"}])
+assert env==[]
+print("4/4 ok")
