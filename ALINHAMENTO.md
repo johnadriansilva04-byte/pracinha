@@ -414,3 +414,22 @@ do cofre quando a memória está vazia. Causa da parada em si só o log local
   importância, padrão inegociável e prova final do curso.
 - Direto e simples, sem parede de texto. Vale pros dois repos: quem
   chegar, lê o treinamento antes de mexer.
+
+## 20/12/2026 madrugada — pacote fechado
+
+- Ordem do dono: fechar a ideia agora. Pacote conferido item a item:
+  manual de adoção (`MANUAL-ADOCAO.md`, novo na raiz), treinamento
+  da IA (`TREINAMENTO-IA.md`), painel de obrigações em tela única
+  sem rolagem (obrigações na frente, resto escondido, adicionar só
+  com aprovação), motor na máquina do dono orquestrado pelo Muse
+  sem gastar token (limite dura a semana, renova toda semana),
+  funil de três coisas só (código sem mensalidade, vitrine
+  Shopee/link, o que o dono defende — pesquisa aqui, restaurante
+  ou qualquer fim em outro dono).
+- Preço é hipótese de teste, NÃO decidido: R$ 697–997 uma vez.
+  Liberação 4 de maio com fila de espera; depois venda direta na DM.
+- Prova do projeto, na palavra do dono: a IA ter entendido —
+  publicar todo dia gastando menos token, orquestrando o motor na
+  conta e na máquina de cada dono. Limite honesto registrado no
+  manual: vídeo limpo repetido em todas as séries, alcance no
+  Instagram e instalação por comprador de fora ainda não provados.

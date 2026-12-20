@@ -2,6 +2,8 @@
 
 > **Antes de mexer, leia [ALINHAMENTO.md](ALINHAMENTO.md)** — prompt de alinhamento do dono: simplificar, um botão de cada vez, MVP emissora autônoma.
 >
+> **Quer adotar um Pracinha? Leia o [MANUAL-ADOCAO.md](MANUAL-ADOCAO.md)** — o que ele faz, o funil de três coisas e o preço (hipótese, não decidido).
+>
 > **IA nova aqui? Faça o [TREINAMENTO-IA.md](TREINAMENTO-IA.md)** — curso em conversa pra percorrer o código, as ferramentas e o projeto antes de mexer.
 
 Atendimento automático das DMs do Instagram (`@el_john_john04`) e da página do Facebook,
