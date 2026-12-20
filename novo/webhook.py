@@ -356,14 +356,26 @@ class Atendente:
             if not self.cfg.ig_id or not self.cfg.ig_token:
                 raise RuntimeError("IG_ID/IG_ACCESS_TOKEN ausente")
             comentarios = []
+            erros = []
             for item in self.fila.publicados()[-limite_medias:]:
                 media_id = str((item.get("recibos") or {})
                                .get("instagram") or "")
                 if not media_id:
                     continue
                 resumo["medias"] += 1
-                comentarios.extend(self._comentarios_da_media(media_id))
+                # Mídia apagada pelo dono devolve 400: isola o erro
+                # nela, nunca aborta a varredura das outras.
+                try:
+                    comentarios.extend(
+                        self._comentarios_da_media(media_id))
+                except Exception as exc:
+                    erros.append(f"{media_id}: {exc}")
             resumo["comentarios"] = len(comentarios)
+            if erros:
+                resumo["erro"] = "; ".join(erros)[:300]
+                self.registro.gravar(
+                    "webhook", "ERRO_ALTO",
+                    f"varredura midias: {resumo['erro']}")
             resumo["atendidos"] = len(
                 self.atender_comentarios(comentarios))
         except Exception as exc:
