@@ -48,3 +48,14 @@ at.atender_comentarios([{"id":"c2","texto":"@x gancho. Te chamei no direct","aut
                         {"id":"c3","texto":"oi","autor":"fulano","autor_id":"42","media_id":"111"}])
 assert env==[]
 print("4/4 ok")
+
+# 5 midia apagada (400) nao aborta varredura das outras
+at,fila,reg,env=novo()
+fila.publicados=lambda:[{"legenda":"Comenta a palavra MEME x","recibos":{"instagram":"111"}},
+                        {"legenda":"Comenta a palavra MEME x","recibos":{"instagram":"apagada"}}]
+def comentarios(mid):
+    if mid=="apagada": raise RuntimeError("HTTP Error 400")
+    return [dict(COM)]
+at._comentarios_da_media=comentarios
+r=at.varrer(); assert r["atendidos"]==1 and "apagada" in r["erro"],r
+print("5/5 ok")
