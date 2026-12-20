@@ -1,0 +1,16 @@
+{
+ "tema": "Estoque pronto antes da hora",
+ "pesquisa": "Lei: episódio pronto horas antes no estoque, nunca nascendo em cima do horário.",
+ "fonte": "filme em domínio público",
+ "busca": [
+  "warehouse storage film",
+  "stockroom archive film"
+ ],
+ "termos": [
+  "warehouse"
+ ],
+ "cta": "LEI",
+ "roteiro": "Lei da Programação: estoque pronto antes da hora. Vídeo que nasce em cima do horário nasce torto, porque pressa não confere nada. A grade certa produz antes, guarda pronto e publica no relógio sem correria. Quem vive apagando incêndio chama de azar o que é falta de estoque. Se o teu dia só funciona no susto, o que tu poderia deixar pronto hoje pra amanhã não pegar fogo? Comenta a palavra LEI que eu te mando o resto no direct.",
+ "serie": "leis",
+ "usado": false
+}

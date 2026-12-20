@@ -1,0 +1,16 @@
+{
+ "tema": "Grace Hopper achou o primeiro bug",
+ "pesquisa": "Grace Hopper popularizou o termo bug ao achar uma mariposa num relé em 1947.",
+ "fonte": "filme em domínio público",
+ "busca": [
+  "Grace Hopper computer film",
+  "early computer room film"
+ ],
+ "termos": [
+  "computer"
+ ],
+ "cta": "MAQUINA",
+ "roteiro": "Em 1947, Grace Hopper achou uma mariposa morta dentro de um relé do computador e colou o inseto no registro: era o primeiro bug da história, literalmente. O filme antigo mostra salas de máquina onde erro se caçava com a mão e paciência. A virada é que hoje o erro se esconde em silêncio, e silêncio é o pior defeito. Se até mariposa virava registro, por que teu sistema esconde o erro em vez de gritar? Comenta a palavra MAQUINA que eu te mando o resto no direct.",
+ "serie": "maquinas",
+ "usado": false
+}
