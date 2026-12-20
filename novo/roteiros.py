@@ -7,6 +7,7 @@ a partir dos temas-semente da série. Roteiro reprovado não segue.
 import json
 import urllib.request
 
+from . import sequencia
 from .config import RAIZ
 
 TEMAS = {
@@ -59,9 +60,20 @@ def aprovar(roteiro):
 
 def _da_reserva(serie, temas_usados):
     pasta = RAIZ / "series" / serie / "roteiros"
-    for arquivo in sorted(pasta.glob("*.json")):
-        dados = json.loads(arquivo.read_text(encoding="utf-8"))
-        if not dados.get("usado") and dados.get("tema") not in temas_usados:
+    todos = [json.loads(a.read_text(encoding="utf-8"))
+             for a in sorted(pasta.glob("*.json"))]
+    # Sequência de 3 minutos primeiro, na ordem das partes, sem pular:
+    # mestre validado inteiro antes da parte 1 sair. Cancelado não
+    # queima tema, então a parte cancelada volta a ser a próxima.
+    partes = [d for d in todos if d.get("sequencia")]
+    if partes:
+        mestre = sequencia.validar_mestre(partes, aprovar)
+        proxima = sequencia.proxima_parte(mestre["partes"], temas_usados)
+        if proxima:
+            return proxima
+    for dados in todos:
+        if (not dados.get("usado") and not dados.get("sequencia")
+                and dados.get("tema") not in temas_usados):
             return dados
     return None
 
@@ -86,7 +98,10 @@ def _do_modelo(cfg, serie, temas_usados, registro):
         "gancho forte na primeira frase, fato com fonte, virada, pergunta "
         "específica e termina com 'Comenta a palavra X que eu te mando o "
         "resto no direct.' Sem inventar número, data ou nome sem fonte. "
-        "Nunca use a frase 'sim ou não'.")
+        "Nunca use a frase 'sim ou não'. Escreva para a voz ler corrido, "
+        "sem soletrar: sigla por extenso (Força Expedicionária Brasileira, "
+        "não a sigla), número por extenso, nada de palavra estrangeira "
+        "como direct ou timeout, acento em tudo.")
     corpo = json.dumps({
         "model": cfg.modelo_nome,
         "messages": [

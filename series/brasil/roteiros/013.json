@@ -1,0 +1,52 @@
+{
+ "pesquisa": "Belo Horizonte inaugurada em 12/12/1897 como Cidade de Minas, no antigo Curral del-Rei; plano da Comissão Construtora chefiada por Aarão Reis; filme de 1949 em domínio público mostra o desenvolvimento da cidade planejada. Fontes: IBGE e acervo Prelinger.",
+ "fonte": "IBGE; filme Belo Horizonte (1949), domínio público",
+ "busca": [
+  "collection:prelinger AND Brazil"
+ ],
+ "termos": [
+  "brazil",
+  "belo",
+  "horizonte"
+ ],
+ "termos_obrigatorios": [
+  "belo horizonte"
+ ],
+ "cta": "CIDADE",
+ "serie": "brasil",
+ "usado": false,
+ "tema": "Belo Horizonte, a capital desenhada, parte 3 de 5",
+ "roteiro": "A capital foi inaugurada sem estar pronta. Em 1897, a Constituição do Estado exigia a mudança, e Belo Horizonte abriu as portas com obra pela metade, crise no país e recurso curto para terminar o projeto. Mesmo assim, a cidade vingou: em 1901 trocou o nome Cidade de Minas por Belo Horizonte, e o filme de 1949 já mostra uma capital de verdade, com avenida cheia e prédio alto. Ou seja, o plano sobreviveu à pressa de quem mandou inaugurar. Se inauguraram antes de terminar, quem pagou a conta do resto da obra? Comenta a palavra CIDADE que eu te mando o resto no direct.",
+ "cenas": [
+  {
+   "visual": "paisagem",
+   "descricao": "cidade e montanhas"
+  },
+  {
+   "visual": "acao",
+   "descricao": "ruas e movimento"
+  },
+  {
+   "visual": "paisagem",
+   "descricao": "avenidas e prédios"
+  },
+  {
+   "visual": "acao",
+   "descricao": "gente e carros na rua"
+  },
+  {
+   "visual": "paisagem",
+   "descricao": "vista da cidade"
+  }
+ ],
+ "trecho": {
+  "inicio_s": 420,
+  "fim_s": 630
+ },
+ "sequencia": {
+  "mestre": "brasil-belo-horizonte-1949",
+  "parte": 3,
+  "total": 5,
+  "ordem_serie": 1
+ }
+}
