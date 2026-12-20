@@ -376,3 +376,23 @@ do cofre quando a memória está vazia. Causa da parada em si só o log local
 - Prova limpa do motor sozinho: Brasil parte 2 de 5 nasceu na
   máquina do dono 20/12 00:41 pelo caminho normal (43,1s, 720x1280,
   1 trilha, filme da cidade, cartão 0.0, série/legenda pequenas).
+
+## 20/12/2026 madrugada — webhook de comentários de volta
+
+- Defeito: o app novo subiu só com /healthz e /estado; a rota
+  /webhook da Meta não existia nele, então comentário nenhum
+  chegava e o robô nunca respondia. Caso real: Manoel comentou
+  FORMA no reel da meia-noite (eugenia) e ficou sem resposta.
+- Conserto: novo/webhook.py + rota no servidor. Verificação GET
+  (META_VERIFY_TOKEN), POST com assinatura HMAC (APP_SECRET),
+  palavra do CTA casada com a legenda do item publicado, resposta
+  privada no direct e recibo por comment_id no cofre
+  (webhook-comentarios-vistos.json) pra nunca responder duas vezes.
+  Mesmas variáveis de antes, nada novo pro dono configurar.
+- Prova local 3/3: FORMA casa e responde uma vez só (reenvio da
+  Meta não duplica), assinatura errada barra, palavra errada não
+  responde. Merge não é pronto: pronto é comentário novo sendo
+  respondido pelo robô na máquina do dono depois do vigia puxar.
+- Manoel foi respondido manualmente pelo assistente no comentário,
+  sem duplicar. O CTA prometeu só "o resto no direct", nenhum
+  documento nomeado no roteiro nem na legenda.
