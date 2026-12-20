@@ -1,6 +1,8 @@
 """Servidor do bot novo: painel na raiz, /healthz e o loop da emissora.
 
-A cada volta: publica o que venceu e, faltando vaga, produz um.
+Duas voltas separadas: publicar o que venceu (curta, é o batimento)
+e produzir faltando vaga (longa, teto de 30 min no motor). Uma
+nunca espera a outra — motor lento não segura o horário.
 Erro alto no registro e no log, com espera antes de tentar de novo —
 nunca silêncio, nunca loop quente comendo a máquina.
 
@@ -46,23 +48,49 @@ def _svg_personagem():
     return _SVG
 
 
-def _loop(cerebro, publicador):
-    espera = 30
-    while True:
+def _loop_publicar(cerebro, publicador, espera=30, voltas=None,
+                   dormir=time.sleep):
+    """Publicar nunca espera produzir.
+
+    Produzir é uma requisição síncrona ao motor com teto de 30 min
+    (PRACINHA_TETO_TRABALHO_SEG). Na mesma volta, um motor lento
+    segurava a publicação do horário atrás dele: atrasos de 7-12 min
+    em 20/12/2026 e ultima_volta parada desde as 14:18 com o
+    Comercial das 15h na fila. Publicação tem volta própria, curta;
+    ultima_volta é o batimento dela.
+    """
+    feitas = 0
+    while voltas is None or feitas < voltas:
+        feitas += 1
         try:
             publicador.publicar_devidos()
-            cerebro.acordar(quantidade=1)
             ESTADO.update(ok=True, ultimo_erro="",
                           ultima_volta=datetime.now(grade.FUSO).isoformat(),
                           fila=len(cerebro.fila.prontos()))
-            espera = 60
         except Exception as exc:
             ESTADO.update(ok=False, ultimo_erro=str(exc)[:300],
                           ultima_volta=datetime.now(grade.FUSO).isoformat())
-            print(f"[novo] ERRO_ALTO: {exc}", flush=True)
+            print(f"[novo] ERRO_ALTO publicar: {exc}", flush=True)
             traceback.print_exc()
-            espera = min(espera * 2, 900)
-        time.sleep(espera)
+        dormir(espera)
+
+
+def _loop_produzir(cerebro, espera=60, voltas=None, dormir=time.sleep):
+    """Produção em volta própria: travar aqui não trava o horário."""
+    feitas = 0
+    while voltas is None or feitas < voltas:
+        feitas += 1
+        try:
+            cerebro.acordar(quantidade=1)
+            ESTADO["ultima_producao"] = datetime.now(
+                grade.FUSO).isoformat()
+            espera_atual = espera
+        except Exception as exc:
+            ESTADO["ultimo_erro"] = str(exc)[:300]
+            print(f"[novo] ERRO_ALTO produzir: {exc}", flush=True)
+            traceback.print_exc()
+            espera_atual = min(espera * 4, 900)
+        dormir(espera_atual)
 
 
 def servir():
@@ -70,7 +98,9 @@ def servir():
     cerebro = Cerebro(cfg)
     publicador = Publicador(cfg, cerebro.fila, cerebro.registro)
     atendente = webhook.Atendente(cfg, cerebro.fila, cerebro.registro)
-    threading.Thread(target=_loop, args=(cerebro, publicador),
+    threading.Thread(target=_loop_publicar, args=(cerebro, publicador),
+                     daemon=True).start()
+    threading.Thread(target=_loop_produzir, args=(cerebro,),
                      daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):
