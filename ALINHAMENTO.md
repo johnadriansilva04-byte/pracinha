@@ -324,3 +324,36 @@ do cofre quando a memória está vazia. Causa da parada em si só o log local
   substituído pelo conferido na mesma chave, sem duplicar.
 - Próximo passo: primeiro vídeo limpo nascendo na máquina do dono
   com esse código; merge não é pronto.
+
+## 19/12/2026 noite — série em sequência de 3 minutos + fala sem soletração
+
+- Ordem do dono: sequência em todas as séries, por ordem da grade, uma
+  de cada vez, sem pular. Implantação começou pelo Brasil (07:00,
+  primeira da grade); próximas na ordem: Personagens, Guerra,
+  Comercial, Memes, Leis, Voz das Máquinas.
+- Desenho: mestre de 3:00-3:30 por tema, mesmo filme casado uma vez,
+  cortado em 5 partes de 36-42s no mesmo horário, parte continuando a
+  anterior, cada uma fechando em pergunta específica + um CTA só.
+  `novo/sequencia.py` valida o mestre inteiro antes da parte 1 sair;
+  parte cancelada não queima tema e volta a ser a próxima.
+- Primeiro mestre: Brasil, "Belo Horizonte, a capital desenhada"
+  (filme de 1949 em domínio público, 5 janelas de trecho sem repetir,
+  535 palavras, ~183s estimados), roteiros 011-015 na reserva.
+- Defeito nomeado pelo dono: a voz fala soletrando e erra palavras.
+  Causa: sigla em caixa alta, número cru, estrangeira (direct,
+  timeout) e roteiro sem acento entrando direto no Piper/edge.
+  Conserto no motor: `novo/fala.py` normaliza o texto falado — sigla
+  vira nome por extenso (FEB, DPU, ANPP, TRF4, BR-230), número vira
+  palavra (1930, 25 mil, 5h32, 1ª), estrangeira vira português
+  (direct→privado), acento corrigido, caixa alta vira palavra comum.
+  Roteiro cuja fala ainda soletraria reprova alto. Legenda guarda o
+  texto original. Voz veterano (frase a frase, pausa por pontuação)
+  entrou junto, era o merge pendente.
+- Prova na VM: parte 1 do Brasil nasceu conferida item a item
+  (39,8s, 720x1280, 1 trilha, -14,2 LUFS, filme do tema, um CTA).
+  Escuta por transcrição local (faster-whisper base) contra o
+  roteiro: datas ouvidas como data (12 de dezembro de 1897, filme de
+  1949), "privado" no lugar de direct, nenhuma soletração; erros
+  restantes são do transcritor pequeno (Belo→Pelo, rua larga).
+  Merge não é pronto: pronto é parte limpa nascendo na máquina do
+  dono, e a sequência seguir parte 2-5 sem pular.
