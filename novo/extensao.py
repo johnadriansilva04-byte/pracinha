@@ -92,7 +92,8 @@ class Extensao:
                 {"nome": "imagem", "metodo": "POST", "rota": "/muse/imagem",
                  "entrada": {"prompt": "o que desenhar", "largura": "1080",
                              "altura": "1920", "seed": "opcional"},
-                 "saida": {"trabalho": "id — imagem única gerada do zero"}},
+                 "saida": {"trabalho": "id — imagem única gerada do zero; "
+                           "o resultado traz url pública pra conferir e usar"}},
                 {"nome": "trabalho", "metodo": "GET", "rota": "/muse/trabalho/{id}",
                  "entrada": {"id": "id devolvido"}, "saida": {"estado": "rodando|pronto|erro"}},
                 {"nome": "enfileirar", "metodo": "POST", "rota": "/muse/enfileirar",
