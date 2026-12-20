@@ -455,3 +455,42 @@ do cofre quando a memória está vazia. Causa da parada em si só o log local
   puxar, com a mensagem chegando no Telegram do dono. Se o
   `.env` do bot não tiver `TELEGRAM_TOKEN`/`TELEGRAM_DONO`, o
   erro fica gravado no item (`aviso_erro`) em vez de silêncio.
+
+## 20/12/2026 — trava antes de publicar
+
+- Bot (`novo/trava.py`, chamado no `publicador.publicar_item` antes
+  de qualquer canal, inclusive dry-run): barra com motivo concreto
+  descrição trocada (tema fora da legenda), material banido
+  (`material-banido.json` no cofre, sobrevive a reset de
+  fila/publicados; registro ilegível barra, fail-closed), material
+  repetido (mesmo vídeo, mesmo filme+tema ou mesma legenda já
+  publicada; sequência parte 1/2 com mesmo filme e tema novo não é
+  repetição) e conferência do motor reprovada (filme do tema,
+  cartão/texto, abertura, trechos). Episódio novo do motor sem
+  conferência barra; item antigo sem conferência (fila descartava
+  filme/conferência) passa pelas checagens de
+  descrição/banido/repetido — transição nomeada.
+- Bloqueio: status `barrado` (sai dos prontos, cérebro refaz a
+  mesma vaga, refeito substitui o barrado sem duplicar id),
+  histórico persistente em `trava-bloqueios.json` no cofre e aviso
+  no Telegram do dono com os motivos; mesma vaga barrada 2x+ vira
+  "PROBLEMA REAL" no aviso, sem liberar material qualquer.
+- Fila preserva `filme`/`conferencia`/`licenca_filme` do motor
+  (antes descartava em `enfileirar`).
+- Motor: `midia.conferir` remede a abertura no vídeo final
+  (`abertura_filme_movimento`, primeiros 2s sem sólido/cartão) e
+  devolve a conferência inteira; `fontes` lê os banidos do cofre
+  (fail-closed) e o banimento genérico "ince" saiu (largo demais,
+  correção do dono) — banido é id gasto nomeado.
+- Provas locais: bot `tests/test_novo_trava.py` 7/7 (inclui
+  publicador barrando sem publicar e registrando), motor
+  `tests/test_novo_trava_motor.py` 3/3 (abertura bege sólida
+  reprova, movimento aprova). Caso ruim real sem ir ao ar:
+  Cinema 19/12 com descrição velha + filme banido barrado pelos
+  três motivos. Fila real de 20/12 conferida item a item: nenhum
+  bloqueio falso. Brasil parte 2 (motor, 22/12) passa na trava e
+  foi inspecionado limpo (43,1s, 720x1280, 1 trilha, -15,1 LUFS,
+  abertura aprovada, fração cartão 0,0).
+- Pronto de verdade: vigia puxar nos dois serviços e episódio novo
+  nascer com conferência preservada passando na trava; merge só é
+  progresso.
