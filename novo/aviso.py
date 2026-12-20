@@ -70,3 +70,30 @@ def avisar_publicado(item, enviar=None):
     except Exception as exc:
         return "", f"aviso telegram falhou: {exc}"[:300]
     return recibo, ""
+
+
+def texto_barrado(item, motivos, vezes=1):
+    linhas = ["Trava barrou um episódio. ⛔",
+              f"Série: {item.get('serie') or '?'}",
+              f"Vaga: {item.get('quando') or '?'}"]
+    if item.get("tema"):
+        linhas.append(f"Tema: {item['tema']}")
+    linhas += [f"- {m}" for m in motivos]
+    if vezes >= 2:
+        linhas.append(
+            f"PROBLEMA REAL: mesma vaga barrada {vezes}x seguidas; "
+            "não vou liberar material qualquer pra preencher.")
+    else:
+        linhas.append("Vaga segurada pra refazer; nada torto foi ao ar.")
+    return "\n".join(linhas)
+
+
+def avisar_barrado(item, motivos, vezes=1, enviar=None):
+    """Motivo concreto pro dono, uma vez por bloqueio. (recibo, erro)"""
+    if not configurado():
+        return "", "TELEGRAM_TOKEN/TELEGRAM_DONO ausente no .env do bot"
+    try:
+        recibo = (enviar or _enviar)(texto_barrado(item, motivos, vezes))
+    except Exception as exc:
+        return "", f"aviso de trava falhou: {exc}"[:300]
+    return recibo, ""
