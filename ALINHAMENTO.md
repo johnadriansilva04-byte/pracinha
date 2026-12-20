@@ -436,6 +436,8 @@ do cofre quando a memória está vazia. Causa da parada em si só o log local
 
 ## 20/12/2026 meio-dia — aviso de publicação no Telegram
 
+> **CORREÇÃO DO DONO em 20/12/2026 16:02 — esta seção é histórico, não é a definição vigente.** O Telegram **é bot de venda, não aviso de publicação** (ver seção final deste arquivo). Não apresentar, não desenhar e não vender o Telegram como canal que avisa que publicou. O código de aviso que existiu/provou naquele dia é legado a não confundir com a função do Telegram.
+
 - Cobrança do dono: a máquina publicou (00:01, 07:12, 09:11,
   12:07) e nenhum aviso chegou no Telegram/bot.
 - Causa provada, camada a camada: o aplicativo novo
@@ -473,7 +475,8 @@ do cofre quando a memória está vazia. Causa da parada em si só o log local
 - Bloqueio: status `barrado` (sai dos prontos, cérebro refaz a
   mesma vaga, refeito substitui o barrado sem duplicar id),
   histórico persistente em `trava-bloqueios.json` no cofre e aviso
-  no Telegram do dono com os motivos; mesma vaga barrada 2x+ vira
+  no Telegram do dono com os motivos *(legado histórico — pela correção
+  de 20/12/2026 16:02, Telegram é bot de venda, não aviso; ver seção final)*; mesma vaga barrada 2x+ vira
   "PROBLEMA REAL" no aviso, sem liberar material qualquer.
 - Fila preserva `filme`/`conferencia`/`licenca_filme` do motor
   (antes descartava em `enfileirar`).
@@ -669,9 +672,43 @@ aqui sem fonte, teste ou decisão dele.
    permite, qual exige revisão/aprovação do aplicativo, qual token
    expira e precisa renovar, e qual passo único (se houver) o cliente
    faz uma vez na instalação para depois nunca mais apertar botão?
-4. **Bot de Telegram para a venda:** a venda do código pode ser feita
-   por um bot no Telegram? Como ficaria fila de espera, pagamento,
-   entrega do acesso ao código, suporte e proteção contra revenda/
-   pirataria por esse caminho, comparado à venda direta pela DM do
-   Instagram já desenhada? O bot vende sozinho ou só organiza a fila
-   para o Muse/dono fechar?
+4. **Bot de Telegram para a venda — definição do dono, não hipótese:**
+   o Telegram **é bot de venda, outro modo de venda do código, e não
+   aviso de publicação** (correção expressa em 20/12/2026 16:02).
+   O que continua em aberto é só o desenho dessa venda: como ficam
+   fila de espera, pagamento, entrega do acesso ao código, suporte e
+   proteção contra revenda/pirataria por esse caminho, comparado à
+   venda direta pela DM do Instagram já desenhada? O bot vende sozinho
+   ou só organiza a fila para o Muse/dono fechar?
+
+## 20/12/2026 16:02 — CORREÇÃO VIGENTE: Telegram é bot de venda, não aviso de publicação
+
+Correção expressa do dono em 20/12/2026, às 16:02 (America/Sao_Paulo),
+depois de o assistente misturar as duas coisas ao explicar o sistema
+("Telegram avisa"): *"Que Telegram avisa, eu não tinha falado que o
+Telegram era outro modo de venda"*. Esta seção **substitui qualquer
+definição anterior que conflite com ela** neste arquivo e vale para
+qualquer agente que chegar.
+
+- **Telegram = bot de venda.** É outro modo/canal de venda do código
+  (a extensão do Muse), ao lado da venda direta pela DM do Instagram.
+  Função dele é vender/organizar a venda: fila de espera, atendimento
+  de quem quer adotar/comprar, pagamento, entrega do acesso ao código
+  e suporte — desenho exato ainda a fechar com o dono, sem inventar.
+- **Telegram NÃO é aviso de publicação.** Não dizer que "o Telegram
+  avisa" quando um vídeo publica, não desenhar o bot como notificador
+  de horário/fila e não usar aviso de publicação como função, prova
+  ou promessa do Telegram.
+- As seções acima que falam de `novo/aviso.py`, recibo
+  `aviso_telegram` e "aviso no Telegram" da trava são **registro
+  histórico** do que foi consertado/provado em 20/12/2026 (inclusive o
+  aviso que chegou às 15:01). Histórico não é definição: esse código
+  é legado em relação à função do Telegram e não autoriza nenhum
+  agente a voltar a tratar Telegram como canal de aviso. Remover ou
+  reaproveitar esse código para a venda é decisão/execução separada,
+  só com ordem do dono — esta correção é de entendimento e registro.
+- Aviso de publicação, quando precisar existir, é outra coisa:
+  estado no painel, recibo no cofre e o Muse reportando resultado
+  conferido ou problema real ao dono. Não pendurar isso no Telegram.
+- Resumo para não misturar de novo: **publicação é fila/API nas redes;
+  Telegram é venda.**
