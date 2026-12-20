@@ -357,3 +357,22 @@ do cofre quando a memória está vazia. Causa da parada em si só o log local
   restantes são do transcritor pequeno (Belo→Pelo, rua larga).
   Merge não é pronto: pronto é parte limpa nascendo na máquina do
   dono, e a sequência seguir parte 2-5 sem pular.
+
+## 20/12/2026 madrugada — prova do motor e tela de texto
+
+- Fila conferida 00:38: 20 e 21/12 com os 7 horários cobertos, sem
+  duplicar. Defeitos nos nascidos do motor em 19/12: Comercial 15h
+  inteiro em tela de texto em inglês, Leis 20h filme fora do tema,
+  Personagens/Guerra com 2 trilhas de áudio (nascidos antes do merge
+  das melhores partes).
+- Causa do comercial: `conferir` confiava no carimbo
+  trechos_aprovados e não remedia o vídeo final. Conserto motor
+  PR #32: `_fracao_cartao` remede o arquivo pronto quadro a quadro,
+  `sem_cartao_texto` reprova acima de 20%. Prova: comercial real
+  1.0, guerra/memes 0.0, testes 3/3.
+- Os 4 tortos de 20/12 foram cancelados no cofre pra máquina
+  refazer com código atual; horário vazio perto da hora, substituto
+  conferido do assistente, sem duplicar.
+- Prova limpa do motor sozinho: Brasil parte 2 de 5 nasceu na
+  máquina do dono 20/12 00:41 pelo caminho normal (43,1s, 720x1280,
+  1 trilha, filme da cidade, cartão 0.0, série/legenda pequenas).
