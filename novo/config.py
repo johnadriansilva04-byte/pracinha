@@ -3,6 +3,52 @@
 Nenhuma variável nova, nada pro dono configurar. Os padrões são os
 mesmos do código anterior (bucket docs, fila-posts.json, DRY_RUN=0
 publica de verdade).
+
+Mapa para quem instala (agente de IA ou humano): este arquivo é a
+lista completa do que a máquina precisa. Se uma chave falta, o
+sistema fecha a porta (403/erro alto) em vez de abrir — descobrir
+o que falta é ler os `os.environ.get` daqui de cima para baixo.
+
+- SUPABASE_URL / SUPABASE_KEY: cofre do projeto (fila, publicados,
+  registros). Painel do Supabase > Project Settings > API.
+- CORTES_URL / CORTES_CHAVE: endereço e chave do motor de vídeo
+  (o outro repo, pracinha-cortes). Na mesma máquina: a chave pode
+  ser a mesma do PAINEL_SENHA.
+- MUSE_CHAVE: senha da extensão do Muse. Se vazia, cai em
+  CORTES_CHAVE/PAINEL_SENHA — não precisa inventar variável nova.
+- PRODUCAO_AUTO: "0" desliga a esteira automática — é o modo Muse:
+  o bot não escolhe tema nem roteiro sozinho, só enfileira o que o
+  Muse mandar por /muse/*.
+- IG_ID / IG_ACCESS_TOKEN / FB_PAGE_ID / PAGE_ACCESS_TOKEN: contas
+  das redes (Meta for Developers > app > Graph API).
+- MODEL_API_KEY / OPENAI_API_KEY + LLM_BASE_URL / LLM_MODEL: modelo
+  de roteiro. Sem ele, o cérebro usa a reserva configurada.
+- DRY_RUN=1: enfileira e agenda mas NÃO publica — modo prova.
+
+Loja e DM (novo/loja.py — resgate do app anterior, mesma máquina):
+- MP_ACCESS_TOKEN / MP_WEBHOOK_SECRET: checkout e webhook do Mercado
+  Pago (Painel do desenvolvedor MP > Suas integrações > Webhooks,
+  apontando para PUBLIC_URL/mp/webhook).
+- KIT_SEGREDO: assina o link de entrega do manual (/metodo/{token}).
+- KIT_PRECO_VALOR / INCRI_PRECO / INCRI_PRECO_NORMAL: preços do kit e
+  do beta (vírgula ou ponto, os dois valem).
+- OFFER_KIT_LINK / MANUAL_LINK: link direto do manual, se houver;
+  sem ele a entrega sai pelo link assinado do /mp/webhook.
+- OFFER_AUDITORIA_PRECO / OFFER_AUDITORIA_NOME: oferta extra pós-venda
+  (opcional; vazio desliga).
+- VITRINE_LINK / VITRINE_PALAVRA: loja da vitrine e a palavra-gatilho.
+- HACKERS_LINK: curso grátis oferecido no fluxo de segurança.
+- TELEGRAM_TOKEN / TELEGRAM_DONO / TELEGRAM_SECRET: alertas de lead e
+  vendas no Telegram do dono.
+- CALLMEBOT_KEY / ALERTA_WHATSAPP / ALERTA_WEBHOOK: canais de aviso.
+- CF_API_TOKEN(_1) / CF_ACCOUNT_ID(_1) / LLM_MODEL: modelo que escreve
+  as respostas do direct (Cloudflare Workers AI ou qualquer endpoint
+  OpenAI via LLM_BASE_URL + MODEL_API_KEY/OPENAI_API_KEY).
+- MAX_REPLIES_PER_MINUTE: teto de respostas por minuto por pessoa.
+- PAGE_ACCESS_TOKEN / PAGE_ID (ou FB_PAGE_ID): canal Messenger; sem
+  eles só o Instagram responde.
+- O direct e os botões dependem de IG_ID + IG_ACCESS_TOKEN válidos e
+  do webhook da Meta apontado para PUBLIC_URL/webhook.
 """
 import os
 from pathlib import Path

@@ -27,7 +27,7 @@ import urllib.parse
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import grade, painel, webhook
+from . import grade, loja, painel, webhook
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -159,12 +159,65 @@ def servir():
                 return autorizacao[7:].strip()
             return ""
 
+        def _redirecionar(self, url):
+            self.send_response(302)
+            self.send_header("Location", url)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def _arquivo(self, caminho, media):
+            try:
+                dados = open(caminho, "rb").read()
+            except OSError:
+                self._responder(404, {"ok": False, "erro": "arquivo"})
+                return
+            self._responder(200, dados, media)
+
         def do_GET(self):
             caminho, _, query = self.path.partition("?")
+            caminho = caminho.rstrip("/") or "/"
             if caminho == "/muse" or caminho.startswith("/muse/"):
                 status, dados = extensao.responder(
                     "GET", caminho, {}, self._chave_muse())
                 self._responder(status, dados)
+                return
+            # Loja: entrega do manual, guia, capa, páginas públicas.
+            if caminho == "/kit/obrigado":
+                self._responder(
+                    200,
+                    "<h1>Pagamento recebido</h1><p>Se aprovado, o manual chega no seu direct em instantes.</p>",
+                    "text/html; charset=utf-8")
+                return
+            if caminho.startswith("/metodo/") or caminho.startswith("/kit/"):
+                token = caminho.rsplit("/", 1)[-1]
+                params = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
+                status, alvo = loja.entrega_kit(token, params.get("ref", ""))
+                if status == 302:
+                    self._redirecionar(alvo)
+                elif status == 200:
+                    self._arquivo(alvo, "application/pdf")
+                else:
+                    self._responder(status, {"ok": False, "erro": "link invalido ou expirado"})
+                return
+            if caminho.startswith("/guia/") and caminho.endswith(".pdf"):
+                arquivo = loja.guia_pdf(caminho[len("/guia/"):-4])
+                if arquivo:
+                    self._arquivo(arquivo, "application/pdf")
+                else:
+                    self._responder(404, {"ok": False, "erro": "sem guia"})
+                return
+            if caminho == "/capa.png":
+                arquivo = loja.capa_png()
+                if arquivo:
+                    self._arquivo(arquivo, "image/png")
+                else:
+                    self._responder(404, {"ok": False, "erro": "sem capa"})
+                return
+            if caminho == "/instalar":
+                self._responder(200, loja.instalar_html(), "text/html; charset=utf-8")
+                return
+            if caminho == "/privacidade":
+                self._responder(200, loja.privacidade_html(), "text/html; charset=utf-8")
                 return
             rota = painel.rota(caminho)
             if rota == "webhook":
@@ -227,6 +280,21 @@ def servir():
                     "POST", caminho, dados, self._chave_muse())
                 self._responder(status, resposta)
                 return
+            if caminho == "/mp/webhook":
+                tamanho = int(self.headers.get("Content-Length") or 0)
+                corpo = self.rfile.read(tamanho) if tamanho else b"{}"
+                params = {k: v[0] for k, v in
+                          urllib.parse.parse_qs(self.path.partition("?")[2]).items()}
+                try:
+                    dados = json.loads(corpo or b"{}")
+                except Exception:
+                    self._responder(400, {"ok": False, "erro": "json"})
+                    return
+                cabecalhos = {k.lower(): v for k, v in self.headers.items()}
+                resultado = loja.mp_webhook_sync(cfg, params, cabecalhos, dados)
+                status = 401 if resultado.get("erro") == "assinatura invalida" else 200
+                self._responder(status, resultado)
+                return
             if caminho != "/webhook":
                 self._responder(404, {"ok": False, "erro": "rota"})
                 return
@@ -259,6 +327,15 @@ def servir():
                 atendente.atender(body)
             except Exception as exc:
                 print(f"[webhook] ERRO_ALTO ao atender: {exc}",
+                      flush=True)
+                traceback.print_exc()
+            # Direct e postback vão pra loja: venda, vitrine, método,
+            # beta, reunião — a máquina de DM inteira do app anterior.
+            try:
+                if loja.extrair_mensagens(body):
+                    loja.atender_eventos(cfg, body)
+            except Exception as exc:
+                print(f"[webhook] ERRO_ALTO na loja: {exc}",
                       flush=True)
                 traceback.print_exc()
 

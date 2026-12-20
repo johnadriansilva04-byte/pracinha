@@ -38,6 +38,10 @@ cd ../pracinha-cortes && pip install -r requirements.txt   # precisa de ffmpeg
 # 3. variáveis (as mesmas de sempre; segredo fica na máquina)
 #    bot:   SUPABASE_URL, SUPABASE_KEY, CORTES_URL, CORTES_CHAVE,
 #           MUSE_CHAVE, IG_ID, IG_ACCESS_TOKEN, FB_PAGE_ID, PAGE_ACCESS_TOKEN
+#           + loja: MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET, KIT_SEGREDO,
+#           KIT_PRECO_VALOR, INCRI_PRECO, VITRINE_LINK, TELEGRAM_*,
+#           CF_API_TOKEN(_1), CF_ACCOUNT_ID(_1)  (mapa completo em
+#           novo/config.py — cada chave que falta fecha a porta)
 #    motor: SUPABASE_URL, SUPABASE_KEY, CORTES_CHAVE, DATA_DIR
 #    MUSE_CHAVE e CORTES_CHAVE podem ser a mesma chave.
 #    PRODUCAO_AUTO=0: o Muse é o operador; o bot não inventa tema/roteiro
@@ -239,6 +243,28 @@ A fila e a publicação são do bot: `/muse/enfileirar`, `/muse/publicar`,
   último erro. O cliente não precisa apertar botão para a produção andar.
 - `GET /healthz` — o bot está de pé (`"novo": true`).
 - `GET /saude` no motor — o motor está de pé e não está ocupado.
+
+## Loja e DM: automático, fora do /muse
+
+A máquina de venda **não passa pelo Muse** e não tem rota `/muse/*`:
+ela vive no webhook (`novo/loja.py`, resgate do app anterior).
+
+- **Direct** (`POST /webhook`, campo `messaging`): o bot atende
+  sozinho — saudação, intenção de compra, vitrine, método, série,
+  curso, segurança, reunião, beta — com o modelo das contas CF.
+- **Checkout**: intenção de compra gera preferência no Mercado Pago
+  (`pagamento.criar_link`) e o link vai no direct com a capa.
+- **Pagamento** (`POST /mp/webhook`): assinatura HMAC do MP; aprovado,
+  entrega o manual no direct (`/metodo/{token}` baixa o PDF por 24h).
+- **Páginas públicas**: `/kit/obrigado`, `/metodo/{token}`, `/kit/{token}`,
+  `/guia/{tema}.pdf`, `/capa.png`, `/instalar`, `/privacidade`.
+
+O Muse não precisa operar nada disso — mas precisa saber que existe:
+direct ocupado é o funil de venda trabalhando, não bug. Se o dono
+perguntar "o direct parou", a primeira checagem é
+`APP_SECRET`/`META_VERIFY_TOKEN` no webhook da Meta e
+`MP_WEBHOOK_SECRET` no webhook do MP, ambos apontando para
+`PUBLIC_URL`.
 
 ## Verificação rápida
 

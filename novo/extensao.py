@@ -48,9 +48,11 @@ class Extensao:
             "nome": "pracinha-muse",
             "versao": "1",
             "descricao": (
-                "Extensão local do Pracinha. O Muse pensa, escolhe e aprova; "
-                "esta API baixa, corta, edita, enfileira e publica na máquina "
-                "do cliente, sem gerar vídeo dentro da conversa."
+                "Extensão local do Pracinha, feita para você operar sem "
+                "gastar token: você pensa, escolhe e aprova; baixar, "
+                "cortar, narrar, montar e publicar rodam na máquina do "
+                "cliente por requisição sua. Comece por /muse/estado "
+                "para ver fila, vagas e saúde do motor antes de agir."
             ),
             "chave": "X-Muse-Chave",
             "fluxo": [
@@ -58,9 +60,12 @@ class Extensao:
                 "enfileirar", "publicar",
             ],
             "regras": [
-                "Não baixe o filme inteiro no chat: use /muse/baixar e /muse/cortar.",
-                "Confira os clipes antes de /muse/editar; clipe errado volta requisição.",
-                "Confira a conferencia do /muse/editar antes de enfileirar.",
+                "Você é o operador: com PRODUCAO_AUTO=0 a esteira não escolhe tema nem roteiro — quem produz é você, por aqui.",
+                "Trabalho longo não se segura na conversa: dispare /muse/baixar, /muse/cortar ou /muse/editar e consulte /muse/trabalho/{id} até pronto|erro — a resposta já traz o id.",
+                "Não baixe o filme inteiro no chat: use /muse/baixar e /muse/cortar; clipes de 3-5s bastam para escolher a janela.",
+                "Confira os clipes antes de /muse/editar; clipe errado volta requisição, não vai pra fila.",
+                "Confira a conferencia do /muse/editar antes de enfileirar; a trava confere de novo e barra o que reprovar.",
+                "Chave de episódio é idempotente: reenviar o mesmo episódio não duplica — pode retentar sem medo depois de timeout.",
                 "Publicar só com \"aprovar\": true depois da sua conferência.",
                 "Chave e contas ficam na máquina do cliente; nunca no chat.",
             ],
