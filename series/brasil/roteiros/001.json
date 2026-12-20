@@ -1,7 +1,7 @@
 {
  "tema": "Brasil filmado em 1930",
- "pesquisa": "Filme da Ford de 1930 mostra estradas, trabalhadores e cenas do Brasil; acervo do governo dos EUA em domínio público.",
- "fonte": "acervo Ford, domínio público",
+ "pesquisa": "Filme da Ford, maio de 1930: rio Cupari e selva do Tapajos antes do desenvolvimento, trabalhadores e morros desmatados; catalogo do acervo do governo dos EUA, dominio publico. A primeira parte do filme e desfile de carros nos EUA e nao entra.",
+ "fonte": "acervo Ford/NARA, dominio publico",
  "busca": [
   "Ford Brazil 1930",
   "Brazil scenes 1930"
@@ -11,8 +11,37 @@
   "brasil",
   "ford"
  ],
- "cta": "ESTRADA",
- "roteiro": "Em 1930, uma câmera estrangeira filmou o Brasil abrindo estrada na enxada. O filme da Ford, hoje em domínio público, mostra caminhão tapando buraco, trabalhador espalhando terra e mato sendo derrubado para a estrada passar. Não é propaganda de carro: é o país sendo costurado à mão, antes do asfalto virar promessa de campanha. A virada é simples e amarga: quase cem anos depois, estrada continua sendo anúncio, obra e abandono, tudo ao mesmo tempo. Se em 1930 já filmavam o Brasil abrindo caminho, por que o caminho nunca termina? Comenta a palavra ESTRADA que eu te mando o resto no direct.",
+ "termos_obrigatorios": [
+  "brazil",
+  "brasil"
+ ],
+ "trecho": {
+  "inicio_s": 110
+ },
+ "cenas": [
+  {
+   "visual": "paisagem",
+   "descricao": "morro e mata"
+  },
+  {
+   "visual": "acao",
+   "descricao": "rio e selva em movimento"
+  },
+  {
+   "visual": "paisagem",
+   "descricao": "area desmatada"
+  },
+  {
+   "visual": "rosto",
+   "descricao": "trabalhadores junto ao caminhao"
+  },
+  {
+   "visual": "paisagem",
+   "descricao": "selva e rio"
+  }
+ ],
+ "cta": "RIO",
+ "roteiro": "Em maio de 1930, uma camera da Ford filmou o Brasil antes da estrada: rio, selva e morro desmatado. O filme, hoje em dominio publico, sobe o rio Cupari, no Tapajos, e mostra a mata do jeito que era antes do desenvolvimento, com trabalhador e caminhao abrindo clareira na mao. Nao e propaganda de carro: e o pais sendo filmado como territorio vazio, pronto pra ser ocupado. A virada e amarga: quase cem anos depois, chamam de progresso a mesma derrubada. Se em 1930 ja filmavam a selva como promessa, quem lucrou com ela? Comenta a palavra RIO que eu te mando o resto no direct.",
  "serie": "brasil",
  "usado": false
 }

@@ -293,16 +293,34 @@ do cofre quando a memória está vazia. Causa da parada em si só o log local
 - Provado na VM antes de subir: 3 vídeos conferidos no padrão.
   Pronto segue sendo vídeo limpo nascendo na máquina do dono.
 
-**Esteira travada na vaga coberta pelo resgate (19/12/2026 noite):** o
-resgate das 21h entrou na fila com id próprio, sem chave_idempotencia; o
-cérebro achava a vaga vazia, tentava produzir Máquinas de novo, a reserva
-acabava e o erro parava a esteira inteira — nenhuma vaga de amanhã era
-produzida. Conserto por ordem do dono: `chaves_vivas` deriva a chave
-série+horário de item de resgate/legado; cancelado não queima tema da
-reserva; falha numa série registra ERRO_ALTO e pula pra próxima (Lei 1,
-teto de 7 falhas por volta). Brasil torto de 20/12 07h cancelado pra
-máquina refazer. Reserva reposta: 2 roteiros novos por série
-(`series/<serie>/roteiros/002.json` e `003.json`), aprovados no formato
-85-125 palavras e CTA único. Voz veterano e comercial fonte/teto seguem
-pendentes em lote: arquivos estavam sendo mexidos ao mesmo tempo
-(melhores partes), não entraram neste merge.
+## 2026-12-19 noite — melhores partes do filme (ordem do dono)
+
+- Defeito: o corte pegava início fixo (44s) sem olhar o filme. Brasil
+  20/12 07h nasceu com trânsito americano e duas trilhas de áudio;
+  Máquinas pegou tela de créditos. Padrão provado na VM não era app
+  pronto na máquina do dono.
+- Conserto: `novo/melhores.py` no motor mede cada janela do filme
+  (movimento, nitidez, contraste, rosto/ação por proxy de pele) e
+  reprova quadro sólido e cartão/créditos de texto. Cada cena do
+  roteiro (`cenas[].visual`) pega a melhor janela do seu tipo, sem
+  repetir trecho e sem esticar pra fora do trecho medido. Roteiro
+  pode declarar `trecho` quando a pesquisa sabe onde o tema mora.
+- Filme fora do tema reprova alto antes de enfileirar:
+  `termos_obrigatorios`/`termos_proibidos` conferidos na busca e de
+  novo na descrição do item; candidato reprovado pula pro próximo,
+  nunca publica torto em silêncio.
+- Áudio: stem da música não vaza mais como 2ª trilha no mp4 (uma
+  trilha só mixada), voz entra a 50ms (sem silêncio inicial).
+  Conferência ganhou `uma_trilha_audio_mixada`,
+  `sem_silencio_inicial`, `trechos_melhores_aprovados` e
+  `filme_do_tema`.
+- Roteiro Brasil da reserva corrigido pra verdade do filme (rio
+  Cupari/Tapajós 1930, selva e trabalhadores; a parte do desfile nos
+  EUA fica fora pelo `trecho`). Bot pede `cenas` e
+  `termos_obrigatorios` ao modelo e valida o visual.
+- Prova na VM: Brasil 20/12 07h refeito, 39,2s, 720x1280, 1 trilha,
+  silêncio inicial 0,07s, -14,07 LUFS, trechos rio/selva/
+  trabalhadores conferidos quadro a quadro. Fila do cofre: torto
+  substituído pelo conferido na mesma chave, sem duplicar.
+- Próximo passo: primeiro vídeo limpo nascendo na máquina do dono
+  com esse código; merge não é pronto.

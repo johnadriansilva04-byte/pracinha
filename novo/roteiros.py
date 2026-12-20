@@ -48,6 +48,10 @@ def aprovar(roteiro):
         problemas.append("sem pergunta especifica")
     if not roteiro.get("busca") or not roteiro.get("termos"):
         problemas.append("sem busca/termos pro filme")
+    for cena in roteiro.get("cenas") or []:
+        if cena.get("visual") not in ("acao", "rosto", "paisagem", "detalhe"):
+            problemas.append("cena sem visual valido")
+            break
     if problemas:
         raise RuntimeError("roteiro reprovado: " + "; ".join(problemas))
     return {**roteiro, "palavras": palavras, "aprovado": True}
@@ -73,7 +77,12 @@ def _do_modelo(cfg, serie, temas_usados, registro):
         "Responda SÓ JSON com as chaves: tema, pesquisa, fonte, busca "
         "(lista de 2-3 buscas em inglês para filme livre no archive.org), "
         "termos (lista de 2-4 palavras em inglês que aparecem no título do "
-        "filme), cta (uma palavra), roteiro. O roteiro tem 85 a 125 palavras, "
+        "filme), termos_obrigatorios (1-2 palavras em inglês sem as quais "
+        "o filme é fora do tema), cenas (lista de 4-6 objetos "
+        "{visual: acao|rosto|paisagem|detalhe, descricao} casando cada "
+        "parte do roteiro com a imagem), cta (uma palavra), roteiro. "
+        "Só descreva cena que o filme realmente tem; na dúvida, cena "
+        "genérica de paisagem/ação, nunca invente o que a câmera mostra. O roteiro tem 85 a 125 palavras, "
         "gancho forte na primeira frase, fato com fonte, virada, pergunta "
         "específica e termina com 'Comenta a palavra X que eu te mando o "
         "resto no direct.' Sem inventar número, data ou nome sem fonte. "
