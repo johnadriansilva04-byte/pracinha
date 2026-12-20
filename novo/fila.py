@@ -41,7 +41,14 @@ class Fila:
                 if isinstance(dados, list):
                     return [i for i in dados if isinstance(i, dict)]
             except Exception as exc:
+                # Cofre ligado e leitura falhou: NUNCA cair no arquivo
+                # local velho. Em 20/12/2026 isso ressuscitou um item
+                # cancelado (comercial torto de 19/12) por cima da fila
+                # atual e ele publicou as 15h. Falha fechada: erro alto,
+                # volta seguinte tenta de novo, nada grava por cima.
                 self.registro.gravar("fila", "ERRO_LEITURA_COFRE", str(exc))
+                raise RuntimeError(
+                    f"cofre ilegivel ({objeto}), nao uso copia local: {exc}")
         if arquivo.exists():
             try:
                 dados = json.loads(arquivo.read_text(encoding="utf-8"))
