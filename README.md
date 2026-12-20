@@ -1,5 +1,10 @@
 # Pracinha
 
+> **Fila nova + extensão do Muse (local):** rode o bot com
+> `python -m novo servidor` e o motor com
+> `PORT=8001 python -m novo servidor-motor`. O `uvicorn app:app` abaixo
+> é a geração antiga: ele não tem `/muse` nem a fila nova.
+
 > **Antes de mexer, leia [ALINHAMENTO.md](ALINHAMENTO.md)** — prompt de alinhamento do dono: simplificar, um botão de cada vez, MVP emissora autônoma.
 >
 > **Quer adotar um Pracinha? Leia o [MANUAL-ADOCAO.md](MANUAL-ADOCAO.md)** — o que ele faz, o funil de três coisas e o preço (hipótese, não decidido).
@@ -25,6 +30,9 @@ com venda do "Método Pracinha — manual analítico" por Mercado Pago.
 
 ```bash
 pip install -r requirements.txt
+# bot novo (fila + extensão do Muse + painel):
+python -m novo servidor
+# bot antigo (app.py, sem /muse):
 uvicorn app:app --reload
 ```
 
@@ -84,6 +92,25 @@ python -m pytest tests -q
 ```
 
 Nenhum teste fala com Supabase, Mercado Pago ou modelo de verdade (`tests/conftest.py`).
+
+## Extensão do Muse (sem gastar token no trabalho pesado)
+
+O Muse orquestra pelo celular e chama a API local `/muse/*`; o bot
+enfileira e publica, o motor (`pracinha-cortes`) pesquisa, baixa, corta
+em clipes de 3–5s, narra, monta e confere. O contrato completo, com os
+exemplos e as regras de token, está em [`EXTENSAO-MUSE.md`](EXTENSAO-MUSE.md);
+o schema para importar as ferramentas está em
+[`extensao-muse.openapi.json`](extensao-muse.openapi.json).
+
+```bash
+python -m novo servidor          # bot + API /muse + painel
+# motor, no outro repo:
+python -m novo servidor-motor    # /pesquisar, /baixar, /cortar, /editar
+```
+
+Chave: `X-Muse-Chave` (fallback `CORTES_CHAVE`/`PAINEL_SENHA`). Sem
+chave configurada, ação responde 503; publicar exige `"aprovar": true`.
+O painel em `/painel` é leitura/estado: quem opera é o Muse.
 
 ## Documentos
 

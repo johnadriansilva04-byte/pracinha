@@ -42,6 +42,11 @@ class Config:
         self.cortes_url = (os.environ.get("CORTES_URL")
                            or "http://motor:8000").strip().rstrip("/")
         self.cortes_chave = os.environ.get("CORTES_CHAVE") or ""
+        # Chave da extensão do Muse. Reaproveita a chave que já existe
+        # (CORTES_CHAVE/PAINEL_SENHA) pra não inventar variável nova.
+        self.muse_chave = (os.environ.get("MUSE_CHAVE")
+                           or os.environ.get("CORTES_CHAVE")
+                           or os.environ.get("PAINEL_SENHA") or "").strip()
         self.teto_trabalho = _int("PRACINHA_TETO_TRABALHO_SEG", 1800)
         # contas (mesmas variáveis do bot anterior)
         self.ig_id = (os.environ.get("IG_ID") or "").strip()

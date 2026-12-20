@@ -1,0 +1,184 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Pracinha — extensão do Muse",
+    "version": "1.0.0",
+    "description": "Porta única do Muse para operar o Pracinha na máquina do cliente: pesquisa, baixa, corta, edita, enfileira e publica. O pesado roda no motor local; o Muse só manda requisição e confere os pedaços."
+  },
+  "servers": [
+    {"url": "http://127.0.0.1:8000", "description": "bot na máquina do cliente"}
+  ],
+  "security": [{"MuseChave": []}],
+  "paths": {
+    "/muse/ferramentas": {
+      "get": {
+        "operationId": "ferramentas",
+        "summary": "Manifesto dos três motores e das ferramentas",
+        "security": [],
+        "responses": {"200": {"description": "manifesto", "content": {"application/json": {"schema": {"type": "object"}}}}}
+      }
+    },
+    "/muse/estado": {
+      "get": {
+        "operationId": "estado",
+        "summary": "Fila pronta, próximas vagas e saúde do motor",
+        "responses": {"200": {"description": "estado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Estado"}}}}}
+      }
+    },
+    "/muse/pesquisar": {
+      "post": {
+        "operationId": "pesquisar",
+        "summary": "Pesquisa filme livre pelo roteiro; devolve candidatos com licença",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["roteiro"], "properties": {"roteiro": {"$ref": "#/components/schemas/Roteiro"}}}}}},
+        "responses": {
+          "200": {"description": "candidatos", "content": {"application/json": {"schema": {"type": "object", "properties": {"ok": {"type": "boolean"}, "resultado": {"type": "object", "properties": {"candidatos": {"type": "array", "items": {"$ref": "#/components/schemas/Candidato"}}}}}}}}},
+          "502": {"description": "motor não respondeu"}
+        }
+      }
+    },
+    "/muse/baixar": {
+      "post": {
+        "operationId": "baixar",
+        "summary": "Baixa o candidato escolhido; devolve um trabalho para consultar",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["candidato", "roteiro"], "properties": {"candidato": {"$ref": "#/components/schemas/Candidato"}, "roteiro": {"$ref": "#/components/schemas/Roteiro"}}}}}},
+        "responses": {"202": {"description": "trabalho criado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TrabalhoCriado"}}}}}
+      }
+    },
+    "/muse/cortar": {
+      "post": {
+        "operationId": "cortar",
+        "summary": "Corta o filme em clipes de 3–5s para o Muse conferir",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["identificador", "roteiro"], "properties": {"identificador": {"type": "string"}, "roteiro": {"$ref": "#/components/schemas/Roteiro"}, "segundos": {"type": "integer", "default": 50}, "tamanho": {"type": "number", "default": 4}, "maximo": {"type": "integer", "default": 16}}}}}},
+        "responses": {"202": {"description": "trabalho criado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TrabalhoCriado"}}}}}
+      }
+    },
+    "/muse/editar": {
+      "post": {
+        "operationId": "editar",
+        "summary": "Monta o episódio com os clipes escolhidos e confere item a item",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["identificador", "roteiro"], "properties": {"identificador": {"type": "string"}, "roteiro": {"$ref": "#/components/schemas/Roteiro"}, "clipes": {"type": "array", "items": {"type": "integer"}}, "serie": {"type": "string"}, "quando": {"type": "string", "format": "date-time"}, "chave": {"type": "string"}, "nome": {"type": "string"}}}}}},
+        "responses": {"202": {"description": "trabalho criado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TrabalhoCriado"}}}}}
+      }
+    },
+    "/muse/trabalho/{id}": {
+      "get": {
+        "operationId": "trabalho",
+        "summary": "Consulta um trabalho de baixar/cortar/editar",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "estado do trabalho", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Trabalho"}}}}, "404": {"description": "não existe"}}
+      }
+    },
+    "/muse/enfileirar": {
+      "post": {
+        "operationId": "enfileirar",
+        "summary": "Coloca o episódio conferido na fila, uma vez só",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["episodio"], "properties": {"episodio": {"$ref": "#/components/schemas/Episodio"}}}}}},
+        "responses": {"200": {"description": "enfileirado", "content": {"application/json": {"schema": {"type": "object", "properties": {"ok": {"type": "boolean"}, "id": {"type": "string"}, "entrou": {"type": "boolean"}, "ja_existe": {"type": "boolean"}}}}}}, "422": {"description": "trava barrou", "content": {"application/json": {"schema": {"type": "object", "properties": {"ok": {"type": "boolean"}, "motivos": {"type": "array", "items": {"type": "string"}}}}}}}}
+      }
+    },
+    "/muse/publicar": {
+      "post": {
+        "operationId": "publicar",
+        "summary": "Publica o episódio aprovado pelo Muse",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["id", "aprovar"], "properties": {"id": {"type": "string"}, "aprovar": {"type": "boolean", "const": true}}}}}},
+        "responses": {"200": {"description": "publicação", "content": {"application/json": {"schema": {"type": "object", "properties": {"ok": {"type": "boolean"}, "id": {"type": "string"}, "canais": {"type": "array", "items": {"type": "string"}}, "erro": {"type": "string"}}}}}}, "422": {"description": "sem aprovação explícita"}}
+      }
+    },
+    "/muse/reprovar": {
+      "post": {
+        "operationId": "reprovar",
+        "summary": "Segura a vaga sem publicar torto; guarda os motivos",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}, "motivos": {"type": "array", "items": {"type": "string"}}}}}}},
+        "responses": {"200": {"description": "barrado", "content": {"application/json": {"schema": {"type": "object", "properties": {"ok": {"type": "boolean"}, "id": {"type": "string"}, "vezes": {"type": "integer"}, "motivos": {"type": "array", "items": {"type": "string"}}}}}}}}
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "MuseChave": {"type": "apiKey", "in": "header", "name": "X-Muse-Chave"}
+    },
+    "schemas": {
+      "Roteiro": {
+        "type": "object",
+        "required": ["tema", "roteiro", "busca", "termos", "cenas"],
+        "properties": {
+          "tema": {"type": "string"},
+          "roteiro": {"type": "string", "description": "85–125 palavras, uma pergunta, um CTA"},
+          "busca": {"type": "array", "items": {"type": "string"}},
+          "termos": {"type": "array", "items": {"type": "string"}},
+          "termos_obrigatorios": {"type": "array", "items": {"type": "string"}},
+          "termos_proibidos": {"type": "array", "items": {"type": "string"}},
+          "cenas": {"type": "array", "items": {"type": "object", "properties": {"visual": {"type": "string", "enum": ["acao", "rosto", "paisagem", "detalhe"]}, "descricao": {"type": "string"}}}},
+          "cta": {"type": "string"},
+          "fonte": {"type": "string"},
+          "pesquisa": {"type": "string"}
+        }
+      },
+      "Candidato": {
+        "type": "object",
+        "required": ["identificador", "licenca"],
+        "properties": {
+          "identificador": {"type": "string"},
+          "titulo": {"type": "string"},
+          "licenca": {"type": "string"},
+          "pontos": {"type": "integer"},
+          "url_item": {"type": "string"}
+        }
+      },
+      "Episodio": {
+        "type": "object",
+        "required": ["chave", "serie", "quando", "video", "legenda", "tema", "filme", "conferencia"],
+        "properties": {
+          "chave": {"type": "string"},
+          "serie": {"type": "string"},
+          "nome": {"type": "string"},
+          "quando": {"type": "string", "format": "date-time"},
+          "tema": {"type": "string"},
+          "video": {"type": "string", "format": "uri"},
+          "capa": {"type": "string", "format": "uri"},
+          "duracao_s": {"type": "number"},
+          "filme": {"type": "string"},
+          "licenca_filme": {"type": "string"},
+          "legenda": {"type": "string"},
+          "conferencia": {"type": "object"},
+          "clipes": {"type": "array", "items": {"type": "integer"}},
+          "origem": {"type": "string"}
+        }
+      },
+      "TrabalhoCriado": {
+        "type": "object",
+        "properties": {
+          "ok": {"type": "boolean"},
+          "trabalho": {"type": "string"},
+          "consulta": {"type": "string"}
+        }
+      },
+      "Trabalho": {
+        "type": "object",
+        "properties": {
+          "ok": {"type": "boolean"},
+          "id": {"type": "string"},
+          "ferramenta": {"type": "string"},
+          "estado": {"type": "string", "enum": ["rodando", "pronto", "erro"]},
+          "resultado": {"type": ["object", "null"]},
+          "erro": {"type": "string"},
+          "criado_em": {"type": "string"},
+          "terminado_em": {"type": "string"}
+        }
+      },
+      "Estado": {
+        "type": "object",
+        "properties": {
+          "ok": {"type": "boolean"},
+          "fila": {"type": "array", "items": {"type": "object"}},
+          "publicados": {"type": "array", "items": {"type": "object"}},
+          "proximas_vagas": {"type": "array", "items": {"type": "object"}},
+          "motor": {"type": "object"},
+          "trabalhos": {"type": "array", "items": {"$ref": "#/components/schemas/Trabalho"}},
+          "ultimo_erro": {"type": "string"},
+          "ultima_volta": {"type": "string"}
+        }
+      }
+    }
+  }
+}

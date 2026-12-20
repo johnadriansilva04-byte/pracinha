@@ -40,6 +40,10 @@ você entrega, onde você trava?
   palavra do CTA. Declaração de IA só pelo botão da plataforma.
 - **Painel**: onde o dono vê produção e obrigações sem caçar nada.
   Simples e limpo, poucos botões, celular mínimo.
+- **Extensão do Muse** (`EXTENSAO-MUSE.md`): a porta `/muse/*` que você
+  chama para operar sem gastar token. Pesquisar, baixar, cortar em
+  clipes de 3–5s, editar, enfileirar e publicar. O painel é leitura;
+  quem opera é você, por requisição, com `X-Muse-Chave`.
 - **Voz e mídia**: Piper frase a frase, fala normalizada (sigla vira
   nome, número vira palavra), música audível sob a voz, uma trilha só.
 

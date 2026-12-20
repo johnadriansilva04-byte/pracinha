@@ -41,6 +41,9 @@ rede, ele está errado. Um teste novo entra no arquivo do módulo que ele cobre
 - `brain.py`, `inspecao.py`, `palavras.py`: resposta do bot e defesa contra prompt.
 - `metodo.py`, `pagamento.py`, `vendas.py`: produto, checkout e entrega.
 - `emergencia.py`, `presenca.py`, `ausencia.py`, `autonomia.py`: freios e limites.
+- `novo/extensao.py`: API `/muse/*` da extensão do Muse (pesquisa, baixa,
+  corta, edita, enfileira, publica). Contrato em `EXTENSAO-MUSE.md` e
+  schema em `extensao-muse.openapi.json`; o painel continua leitura.
 
 ## Convenções
 
@@ -57,7 +60,10 @@ rede, ele está errado. Um teste novo entra no arquivo do módulo que ele cobre
 
 ## Deploy
 
-`render.yaml` descreve os dois serviços (`pracinha-bot` e `pracinha-cortes`).
-O bot roda `Dockerfile`; o motor roda `Dockerfile.cortes`. Variáveis em
-`.env.example`. O plano free dorme: o `/healthz` do bot e o `/saude` do motor
-existem para o Render acordar o serviço.
+`render.yaml` sobe só o bot (`Dockerfile`, `python -m novo servidor`).
+O motor é o outro repo, `pracinha-cortes`: lá o `render.yaml` usa o
+`Dockerfile` da raiz (`python -m novo servidor-motor`). O
+`Dockerfile.cortes` é o worker antigo e não tem `/pesquisar`,
+`/baixar`, `/cortar` nem `/editar`. Variáveis em `.env.example`.
+O plano free dorme: o `/healthz` do bot e o `/saude` do motor existem
+para o Render acordar o serviço.

@@ -712,3 +712,45 @@ qualquer agente que chegar.
   conferido ou problema real ao dono. Não pendurar isso no Telegram.
 - Resumo para não misturar de novo: **publicação é fila/API nas redes;
   Telegram é venda.**
+
+## 20/12/2026 — extensão do Muse: contrato, API local e três motores
+
+- Ordem do dono: criar a extensão para o Muse nunca gastar token no
+  trabalho pesado. O cliente passa o GitHub; o Muse lê o contrato,
+  loga na extensão na máquina do cliente e opera os motores por
+  requisição. O painel continua leitura/estado.
+- Contrato para o Muse: `EXTENSAO-MUSE.md` (fluxo de sete passos,
+  exemplos, regras de token, erros) e `extensao-muse.openapi.json`
+  (schema das ferramentas para importar). O manifesto vivo sai em
+  `GET /muse/ferramentas`.
+- Bot (`novo/extensao.py` + rotas no `novo/servidor.py`):
+  `GET /muse/ferramentas`, `GET /muse/estado`,
+  `POST /muse/pesquisar`, `POST /muse/baixar`,
+  `POST /muse/cortar`, `POST /muse/editar`,
+  `GET /muse/trabalho/{id}`, `POST /muse/enfileirar`,
+  `POST /muse/publicar`, `POST /muse/reprovar`.
+  Chave `X-Muse-Chave` (fallback `CORTES_CHAVE`/`PAINEL_SENHA`);
+  sem chave configurada, ação responde 503. Publicar exige
+  `"aprovar": true`; sem isso, 422.
+- Motor (`novo/clipes.py`, métodos novos em `novo/produzir.py` e
+  rotas no `novo/servidor.py`): `GET /ferramentas`,
+  `POST /pesquisar` (não baixa), `POST /baixar`,
+  `POST /cortar` (clipes de 3–5s, não o filme inteiro),
+  `POST /editar` (narra, legenda, monta, capa, confere). Um render
+  por vez; ocupado responde 409.
+- O caminho do Muse não renderiza o corte de 44s antes: `midia.selecionar`
+  escolhe as janelas e `clipes.cortar` corta só os pedaços.
+- Provas locais: bot `tests/test_extensao_muse.py` 10/10 (fluxo
+  completo com motor falso) e `tests/test_novo_bot.py` com reserva
+  reprovada que não volta; motor `tests/test_extensao_motor.py` 7/7;
+  smoke HTTP do bot
+  (`/muse/ferramentas` público, `/muse/estado` 403 sem chave e 200
+  com chave) e do motor (`/ferramentas`, `/saude`, 403 sem chave).
+- Ainda não provado: render real pelo fluxo do Muse na máquina do
+  dono, upload dos clipes no cofre para o celular ver, publicação
+  por esse caminho e instalação por comprador de fora. Merge não é
+  pronto; pronto é vídeo nascendo e sendo aprovado pelo Muse no
+  caminho normal.
+- Fica valendo o reset de 20/12: o motor não cria nada sozinho; sem
+  requisição e conferência do Muse, não produz. Com a extensão, o
+  bot roda `PRODUCAO_AUTO=0`: a fila só recebe o que o Muse enfileirar.

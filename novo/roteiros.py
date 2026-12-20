@@ -126,8 +126,45 @@ def _do_modelo(cfg, serie, temas_usados, registro):
     return dados
 
 
+def _marcar_usado(serie, dados):
+    """Grava `usado` no arquivo da reserva; sem escrita, o laço local
+    ainda pula o tema nesta chamada."""
+    pasta = RAIZ / "series" / serie / "roteiros"
+    alvo = (dados.get("tema") or "", dados.get("roteiro") or "")
+    for arquivo in sorted(pasta.glob("*.json")):
+        try:
+            atual = json.loads(arquivo.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if (atual.get("tema") or "", atual.get("roteiro") or "") == alvo:
+            atual["usado"] = True
+            try:
+                arquivo.write_text(
+                    json.dumps(atual, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8")
+            except OSError:
+                pass
+            return
+
+
 def escolher(cfg, serie, temas_usados, registro):
-    dados = _da_reserva(serie, temas_usados)
-    if dados is None:
-        dados = _do_modelo(cfg, serie, temas_usados, registro)
-    return aprovar(dados)
+    usados = set(temas_usados or ())
+    for _ in range(3):
+        dados = _da_reserva(serie, usados)
+        da_reserva = dados is not None
+        if dados is None:
+            dados = _do_modelo(cfg, serie, usados, registro)
+        try:
+            return aprovar(dados)
+        except RuntimeError as exc:
+            tema = (dados.get("tema") or "").strip()
+            registro.gravar("roteiro", "REPROVADO",
+                            f"{serie}: {tema}: {exc}")
+            if not tema:
+                raise
+            # Reserva reprovada não pode voltar para sempre: marca usada
+            # e pula o tema; o modelo seguinte recebe o tema na lista negra.
+            usados.add(tema)
+            if da_reserva:
+                _marcar_usado(serie, dados)
+    raise RuntimeError(f"{serie}: 3 roteiros reprovados seguidos")

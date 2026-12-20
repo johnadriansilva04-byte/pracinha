@@ -1,0 +1,254 @@
+# Extensão do Muse — Pracinha
+
+Você é o Muse. Este repositório é a sua extensão no computador do cliente.
+Você pensa, escolhe, confere e aprova. O trabalho pesado — pesquisar,
+baixar, cortar, narrar, montar e publicar — roda aqui, na máquina do
+cliente, por requisição sua. Você não gera vídeo dentro da conversa nem
+baixa o filme inteiro para ler.
+
+A frase que manda:
+
+> **Muse orquestra pelo celular; o motor é a extensão dele no computador
+> do cliente — pesquisa, baixa, corta em pedaços, edita no audiovisual e
+> publica pela fila, tudo por requisição do Muse, sem gastar token dele
+> no trabalho pesado e sem o cliente apertar botão.**
+
+## O que roda onde
+
+| Peça | Onde | O que faz |
+|---|---|---|
+| Muse | celular/conta do cliente | pensa, roteiriza, escolhe clipe, confere, aprova, manda publicar |
+| Bot (`pracinha`) | máquina do cliente | API `/muse/*`, fila no cofre, publicação nas redes, painel de leitura |
+| Motor (`pracinha-cortes`) | máquina do cliente | pesquisa, baixa, corta em clipes de 3–5s, narra, legenda, monta, confere |
+
+O bot é a porta única. O Muse fala com o bot; o bot fala com o motor.
+O painel (`/painel`) é leitura/estado. Quem opera é você, por requisição.
+
+## Instalação (o cliente faz uma vez; você pode instruir)
+
+```bash
+# 1. os dois repos, na máquina do cliente
+git clone https://github.com/johnadriansilva04-byte/pracinha
+git clone https://github.com/johnadriansilva04-byte/pracinha-cortes
+
+# 2. dependências
+cd pracinha && pip install -r requirements.txt
+cd ../pracinha-cortes && pip install -r requirements.txt   # precisa de ffmpeg
+
+# 3. variáveis (as mesmas de sempre; segredo fica na máquina)
+#    bot:   SUPABASE_URL, SUPABASE_KEY, CORTES_URL, CORTES_CHAVE,
+#           MUSE_CHAVE, IG_ID, IG_ACCESS_TOKEN, FB_PAGE_ID, PAGE_ACCESS_TOKEN
+#    motor: SUPABASE_URL, SUPABASE_KEY, CORTES_CHAVE, DATA_DIR
+#    MUSE_CHAVE e CORTES_CHAVE podem ser a mesma chave.
+#    PRODUCAO_AUTO=0: o Muse é o operador; o bot não inventa tema/roteiro
+#    sozinho, só enfileira o que o Muse mandar.
+
+# 4. subir os dois (na mesma máquina, o motor em outra porta)
+cd pracinha && python -m novo servidor          # porta 8000
+cd pracinha-cortes && PORT=8001 python -m novo servidor-motor
+# no bot: CORTES_URL=http://127.0.0.1:8001
+```
+
+Se um dia for Render, o bot roda `python -m novo servidor` e o motor
+precisa rodar o `Dockerfile` da raiz (motor novo), não o
+`Dockerfile.cortes` (worker antigo). No local, o que manda é o processo
+que você sobe e o `CORTES_URL`: se o `/saude` do motor vier com
+`"filmes"` e `"rotas"`, é o motor antigo; a extensão não funciona.
+
+## Chave
+
+Toda ação leva o cabeçalho:
+
+```
+X-Muse-Chave: <MUSE_CHAVE>
+```
+
+Também aceita `Authorization: Bearer <MUSE_CHAVE>`.
+Sem `MUSE_CHAVE` na máquina, as ações respondem **503**. Chave errada
+responde **403**. O manifesto `/muse/ferramentas` é público (não tem
+segredo) para você saber o que existe antes de logar.
+
+### Endereço
+
+O Muse no celular não alcança `127.0.0.1` da máquina do cliente. Use
+o mesmo endereço público do bot (`PUBLIC_URL` no Render) ou um túnel
+(`cloudflared`, `ngrok`) apontando para a porta do bot. `127.0.0.1`
+só vale quando o Muse roda na própria máquina. O motor não precisa de
+endereço público: o bot fala com ele por `CORTES_URL` na rede local.
+
+## O fluxo, em sete passos
+
+1. **Estado** — `GET /muse/estado`: fila pronta, próximas vagas, saúde do motor.
+2. **Pesquisa** — `POST /muse/pesquisar`: você manda o roteiro; volta
+   candidato com licença, título e id. Nada é baixado ainda.
+3. **Baixa** — `POST /muse/baixar`: escolhe um candidato; volta um
+   `trabalho`. Você consulta `GET /muse/trabalho/{id}` até `pronto`.
+4. **Corta** — `POST /muse/cortar`: o motor corta o filme em clipes de
+   3–5s de partes diferentes. Volta `clipes` com URL, início e duração.
+5. **Confere os clipes** — você olha os clipes (URLs) e escolhe os
+   índices. Clipe errado, fora do tema ou feio: peça outro corte/filme
+   em vez de aceitar.
+6. **Edita** — `POST /muse/editar` com os índices escolhidos: o motor
+   narra, legenda, monta, põe música, tira capa e confere item a item.
+   Volta `video`, `capa`, `conferencia` e `legenda`.
+7. **Enfileira e publica** — `POST /muse/enfileirar` com o episódio;
+   depois `POST /muse/publicar` com `"aprovar": true`. Se o vídeo final
+   não prestar, `POST /muse/reprovar` com os motivos.
+
+Vídeo só é "pronto" depois da sua conferência. Render, merge ou arquivo
+gerado não são "pronto" por si sós.
+
+## Exemplos
+
+### Estado
+
+```bash
+curl -s -H "X-Muse-Chave: $MUSE_CHAVE" http://127.0.0.1:8000/muse/estado
+```
+
+### Pesquisar
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/muse/pesquisar \
+  -H "X-Muse-Chave: $MUSE_CHAVE" -H "Content-Type: application/json" \
+  -d '{"roteiro": {
+    "tema": "Brasil filmado em 1930",
+    "roteiro": "O Brasil guarda historias que o cinema registrou. ... Voce ja viu esse filme? Comenta a palavra HISTORIA que eu te mando o resto.",
+    "busca": ["Ford Brazil 1930", "Brazil scenes 1930"],
+    "termos": ["brazil", "brasil", "ford"],
+    "termos_obrigatorios": ["brazil"],
+    "termos_proibidos": [],
+    "cenas": [{"visual": "paisagem", "descricao": "morro e mata"}],
+    "cta": "HISTORIA"
+  }}'
+```
+
+### Baixar (trabalho)
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/muse/baixar \
+  -H "X-Muse-Chave: $MUSE_CHAVE" -H "Content-Type: application/json" \
+  -d '{"candidato": {"identificador": "ford-brazil-1930", "titulo": "Ford Brazil", "licenca": "dominio_publico", "pontos": 15},
+       "roteiro": { ... o mesmo roteiro ... }}'
+# devolve {"ok": true, "trabalho": "abc123", "consulta": "/muse/trabalho/abc123"}
+```
+
+### Consultar trabalho
+
+```bash
+curl -s -H "X-Muse-Chave: $MUSE_CHAVE" http://127.0.0.1:8000/muse/trabalho/abc123
+# estado: rodando | pronto | erro
+# pronto: resultado com o que a ferramenta devolveu
+# erro: erro com o motivo
+```
+
+### Cortar
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/muse/cortar \
+  -H "X-Muse-Chave: $MUSE_CHAVE" -H "Content-Type: application/json" \
+  -d '{"identificador": "ford-brazil-1930",
+       "roteiro": { ... },
+       "segundos": 50, "tamanho": 4, "maximo": 16}'
+# resultado.clipes: [{indice, url, inicio_s, duracao_s, visual, nota}]
+```
+
+### Editar
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/muse/editar \
+  -H "X-Muse-Chave: $MUSE_CHAVE" -H "Content-Type: application/json" \
+  -d '{"identificador": "ford-brazil-1930",
+       "roteiro": { ... },
+       "clipes": [1, 3, 4, 7, 9, 10],
+       "serie": "brasil",
+       "quando": "2026-12-21T07:00:00-03:00",
+       "chave": "brasil-2026-12-21-0700",
+       "nome": "Brasil"}'
+# resultado: {video, capa, conferencia, duracao_s, legenda, filme, licenca_filme, ...}
+```
+
+### Enfileirar e publicar
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/muse/enfileirar \
+  -H "X-Muse-Chave: $MUSE_CHAVE" -H "Content-Type: application/json" \
+  -d '{"episodio": { ... o resultado do /muse/editar ... }}'
+
+curl -s -X POST http://127.0.0.1:8000/muse/publicar \
+  -H "X-Muse-Chave: $MUSE_CHAVE" -H "Content-Type: application/json" \
+  -d '{"id": "brasil-2026-12-21-0700", "aprovar": true}'
+```
+
+### Reprovar
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/muse/reprovar \
+  -H "X-Muse-Chave: $MUSE_CHAVE" -H "Content-Type: application/json" \
+  -d '{"id": "brasil-2026-12-21-0700",
+       "motivos": ["clipe 7 fora do tema", "legenda cortada"]}'
+```
+
+## Regras para não gastar token
+
+- **Não gere vídeo dentro da conversa.** Quem renderiza é o motor, na
+  máquina do cliente.
+- **Não baixe o filme inteiro para o chat.** Use `identificador` e as
+  URLs dos clipes.
+- **Não assista ao filme inteiro.** Confira os clipes de 3–5s e o
+  `conferencia` do `/muse/editar`.
+- **Não repita uma requisição que já tem trabalho.** Guarde o `id` e
+  consulte `/muse/trabalho/{id}`.
+- **Não publique sem conferir.** `conferencia.aprovado` precisa ser
+  `true` e você precisa ter visto os clipes; depois `aprovar: true`.
+- **Não ponha segredo no chat.** Chaves e contas ficam na máquina do
+  cliente; o GitHub é só o código e este contrato.
+- **Não invente tema, data ou fonte.** O roteiro tem fonte; o filme tem
+  licença; a conferência tem prova.
+- **Com a extensão, `PRODUCAO_AUTO=0`.** O bot não produz sozinho: ele
+  só enfileira o que você mandar. Sem isso, o laço antigo volta a
+  inventar roteiro e pode travar a fila em roteiro reprovado.
+
+## Erros e o que fazer
+
+| Resposta | Significado | O que fazer |
+|---|---|---|
+| `202` | trabalho criado | consultar `/muse/trabalho/{id}` até `pronto` |
+| `409` | motor ocupado (um render por vez) | esperar e repetir a requisição |
+| `422` | trava barrou ou falta campo | ler `motivos`/`campos`; corrigir ou reprovar |
+| `500` | erro alto no motor ou no bot | ler `erro`; o trabalho guarda o motivo |
+| `502` | motor não respondeu | conferir `CORTES_URL` e `/saude` |
+| `503` | `MUSE_CHAVE` ausente | pedir ao cliente para configurar |
+| `403` | chave errada | conferir `X-Muse-Chave` |
+
+## Os três motores
+
+1. **Pesquisa** — `/muse/pesquisar` (motor `/pesquisar`): busca filme
+   livre, com licença e tema conferido. Devolve candidato, não baixa.
+2. **Download e corte** — `/muse/baixar` e `/muse/cortar` (motor
+   `/baixar` e `/cortar`): baixa o escolhido e corta em clipes curtos.
+3. **Audiovisual** — `/muse/editar` (motor `/editar`): narra, legenda,
+   monta, música, capa e conferência item a item.
+
+A fila e a publicação são do bot: `/muse/enfileirar`, `/muse/publicar`,
+`/muse/reprovar`, `/muse/estado`.
+
+## O que o cliente vê
+
+- `GET /painel` — painel de leitura: fila pronta, próximo vídeo, grade,
+  último erro. O cliente não precisa apertar botão para a produção andar.
+- `GET /healthz` — o bot está de pé (`"novo": true`).
+- `GET /saude` no motor — o motor está de pé e não está ocupado.
+
+## Verificação rápida
+
+```bash
+curl -s http://127.0.0.1:8000/muse/ferramentas          # manifesto, sem chave
+curl -s -H "X-Muse-Chave: $MUSE_CHAVE" http://127.0.0.1:8000/muse/estado
+curl -s http://127.0.0.1:8000/healthz
+curl -s http://127.0.0.1:8001/saude
+```
+
+Se o manifesto não aparecer, a extensão não está no ar. Se o motor
+responder com `"filmes"`/`"rotas"`, é o motor antigo: suba o
+`Dockerfile` da raiz do `pracinha-cortes`.

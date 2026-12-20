@@ -1,7 +1,10 @@
 """Pracinha novo (bot): grade, chave única, fila sem duplicar."""
+import json
 import os
 import sys
 from datetime import datetime
+
+import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -43,3 +46,21 @@ def test_roteiros_da_reserva_aprovam():
         dados = roteiros._da_reserva(serie, set())
         assert dados is not None, serie
         assert roteiros.aprovar(dados)["aprovado"]
+
+
+def test_reserva_reprovada_nao_volta(tmp_path, monkeypatch):
+    pasta = tmp_path / "series" / "brasil" / "roteiros"
+    pasta.mkdir(parents=True)
+    ruim = {
+        "serie": "brasil", "tema": "Tema ruim", "roteiro": "curto demais",
+        "busca": ["x"], "termos": ["x"],
+        "cenas": [{"visual": "acao", "descricao": "x"}],
+    }
+    arquivo = pasta / "01.json"
+    arquivo.write_text(json.dumps(ruim), encoding="utf-8")
+    monkeypatch.setattr(roteiros, "RAIZ", tmp_path)
+    cfg = Config()
+    cfg.modelo_chave = ""
+    with pytest.raises(RuntimeError, match="reserva acabou"):
+        roteiros.escolher(cfg, "brasil", set(), Registro(tmp_path))
+    assert json.loads(arquivo.read_text(encoding="utf-8"))["usado"] is True

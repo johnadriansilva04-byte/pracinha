@@ -1,6 +1,7 @@
 # Plano free do Render: sem cartão, sem pré-pagamento. HTTPS grátis.
 # Limites do free: o serviço dorme após 15 min sem uso e o disco é temporário.
-# São dois serviços: o bot (leve) e o motor de cortes (ffmpeg, precisa de memória).
+# Este repo sobe o bot. O motor (ffmpeg) é o outro repo, `pracinha-cortes`,
+# com o `render.yaml` dele e o `Dockerfile` da raiz (motor novo).
 services:
   - type: web
     name: pracinha-bot
@@ -58,23 +59,8 @@ services:
         sync: false
       - key: CORTES_CHAVE
         sync: false
-
-  - type: web
-    name: pracinha-cortes
-    runtime: docker
-    dockerfilePath: ./Dockerfile.cortes
-    plan: free
-    healthCheckPath: /saude
-    envVars:
-      - key: SUPABASE_URL
+      - key: MUSE_CHAVE
         sync: false
-      - key: SUPABASE_KEY
-        sync: false
-      - key: CORTES_CHAVE
-        sync: false
-      - key: VOZ_RATE
-        value: "+12%"
-      - key: VOZ_PITCH
-        value: "-8Hz"
-      - key: LEGENDAS_NO_VIDEO
-        value: "1"
+      # Com a extensão do Muse, o bot não inventa tema/roteiro sozinho.
+      - key: PRODUCAO_AUTO
+        value: "0"

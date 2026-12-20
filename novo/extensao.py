@@ -1,0 +1,368 @@
+"""Extensão do Muse: a porta única que ele chama para operar o Pracinha.
+
+O Muse não baixa filme, não corta e não renderiza: ele manda a
+requisição para cá. O pesado roda no motor, na máquina do cliente; a
+fila e a publicação ficam no bot. Toda ação exige a chave do Muse, e
+publicar exige aprovação explícita (`"aprovar": true`).
+
+Contrato legível em `EXTENSAO-MUSE.md`; o manifesto vivo sai em
+`GET /muse/ferramentas`.
+"""
+import json
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+from . import grade, trava
+
+TETOS = {"pesquisar": 240, "baixar": 420, "cortar": 1800, "editar": 1800}
+CAMPOS_EPISODIO = ("chave", "serie", "quando", "video", "legenda")
+
+
+class Extensao:
+    def __init__(self, cfg, cerebro, publicador, estado=None):
+        self.cfg = cfg
+        self.cerebro = cerebro
+        self.publicador = publicador
+        self.estado_servidor = estado if estado is not None else {}
+        self._trava = threading.Lock()
+        self._arquivo = cfg.data_dir / "extensao-trabalhos.json"
+        self._trabalhos: dict[str, dict] = {}
+        self._carregar_trabalhos()
+
+    # --- chave e manifesto ---
+    def chave(self) -> str:
+        return self.cfg.muse_chave
+
+    def autorizado(self, pedida: str) -> bool:
+        if not self.chave():
+            return False
+        return (pedida or "").strip() == self.chave()
+
+    def ferramentas(self) -> dict:
+        return {
+            "nome": "pracinha-muse",
+            "versao": "1",
+            "descricao": (
+                "Extensão local do Pracinha. O Muse pensa, escolhe e aprova; "
+                "esta API baixa, corta, edita, enfileira e publica na máquina "
+                "do cliente, sem gerar vídeo dentro da conversa."
+            ),
+            "chave": "X-Muse-Chave",
+            "fluxo": [
+                "pesquisar", "baixar", "cortar", "editar",
+                "enfileirar", "publicar",
+            ],
+            "regras": [
+                "Não baixe o filme inteiro no chat: use /muse/baixar e /muse/cortar.",
+                "Confira os clipes antes de /muse/editar; clipe errado volta requisição.",
+                "Confira a conferencia do /muse/editar antes de enfileirar.",
+                "Publicar só com \"aprovar\": true depois da sua conferência.",
+                "Chave e contas ficam na máquina do cliente; nunca no chat.",
+            ],
+            "ferramentas": [
+                {"nome": "estado", "metodo": "GET", "rota": "/muse/estado",
+                 "entrada": {}, "saida": {"fila": "lista", "proximas_vagas": "lista",
+                                          "motor": "objeto"}},
+                {"nome": "pesquisar", "metodo": "POST", "rota": "/muse/pesquisar",
+                 "entrada": {"roteiro": "objeto aprovado"},
+                 "saida": {"candidatos": "lista"}},
+                {"nome": "baixar", "metodo": "POST", "rota": "/muse/baixar",
+                 "entrada": {"candidato": "item de /muse/pesquisar", "roteiro": "objeto"},
+                 "saida": {"trabalho": "id para /muse/trabalho/{id}"}},
+                {"nome": "cortar", "metodo": "POST", "rota": "/muse/cortar",
+                 "entrada": {"identificador": "id", "roteiro": "objeto",
+                             "segundos": "50", "tamanho": "4", "maximo": "16"},
+                 "saida": {"trabalho": "id"}},
+                {"nome": "editar", "metodo": "POST", "rota": "/muse/editar",
+                 "entrada": {"identificador": "id", "roteiro": "objeto",
+                             "clipes": "índices escolhidos", "serie": "texto",
+                             "quando": "ISO", "chave": "id do episódio", "nome": "texto"},
+                 "saida": {"trabalho": "id"}},
+                {"nome": "trabalho", "metodo": "GET", "rota": "/muse/trabalho/{id}",
+                 "entrada": {"id": "id devolvido"}, "saida": {"estado": "rodando|pronto|erro"}},
+                {"nome": "enfileirar", "metodo": "POST", "rota": "/muse/enfileirar",
+                 "entrada": {"episodio": "saida de /muse/editar"},
+                 "saida": {"ok": "bool", "id": "chave"}},
+                {"nome": "publicar", "metodo": "POST", "rota": "/muse/publicar",
+                 "entrada": {"id": "chave", "aprovar": True},
+                 "saida": {"ok": "bool", "id": "chave"}},
+                {"nome": "reprovar", "metodo": "POST", "rota": "/muse/reprovar",
+                 "entrada": {"id": "chave", "motivos": "lista"},
+                 "saida": {"ok": "bool"}},
+            ],
+        }
+
+    # --- trabalhos longos: baixar/cortar/editar não seguram a conversa ---
+    def _carregar_trabalhos(self):
+        try:
+            if self._arquivo.exists():
+                dados = json.loads(self._arquivo.read_text(encoding="utf-8"))
+                if isinstance(dados, list):
+                    self._trabalhos = {
+                        str(t["id"]): t for t in dados if t.get("id")
+                    }
+        except Exception:
+            self._trabalhos = {}
+
+    def _gravar_trabalhos(self):
+        with self._trava:
+            recentes = sorted(
+                self._trabalhos.values(),
+                key=lambda t: t.get("criado_em") or "",
+            )[-100:]
+            try:
+                self._arquivo.parent.mkdir(parents=True, exist_ok=True)
+                self._arquivo.write_text(
+                    json.dumps(recentes, ensure_ascii=False), encoding="utf-8"
+                )
+            except OSError as exc:
+                print(f"[muse] ERRO_ALTO gravando trabalhos: {exc}", flush=True)
+
+    def _atualizar_trabalho(self, trabalho_id: str, **campos):
+        with self._trava:
+            trabalho = self._trabalhos.get(trabalho_id) or {"id": trabalho_id}
+            trabalho.update(campos)
+            self._trabalhos[trabalho_id] = trabalho
+        self._gravar_trabalhos()
+        return trabalho
+
+    def _motor(self, ferramenta: str, dados: dict) -> dict:
+        url = f"{self.cfg.cortes_url}/{ferramenta}"
+        corpo = json.dumps(dados, ensure_ascii=False).encode("utf-8")
+        cabecalhos = {"Content-Type": "application/json"}
+        if self.cfg.cortes_chave:
+            cabecalhos["X-Cortes-Chave"] = self.cfg.cortes_chave
+        req = urllib.request.Request(
+            url, data=corpo, method="POST", headers=cabecalhos
+        )
+        try:
+            with urllib.request.urlopen(
+                req, timeout=TETOS.get(ferramenta, 600)
+            ) as resposta:
+                texto = resposta.read().decode("utf-8")
+                status = resposta.status
+        except urllib.error.HTTPError as exc:
+            detalhe = exc.read().decode("utf-8", errors="replace")[:500]
+            raise RuntimeError(f"motor {ferramenta} HTTP {exc.code}: {detalhe}") from exc
+        except Exception as exc:
+            raise RuntimeError(f"motor {ferramenta} não respondeu: {exc}") from exc
+        if status >= 300:
+            raise RuntimeError(f"motor {ferramenta} HTTP {status}: {texto[:500]}")
+        try:
+            return json.loads(texto or "{}")
+        except ValueError as exc:
+            raise RuntimeError(f"motor {ferramenta} devolveu json inválido") from exc
+
+    def _criar_trabalho(self, ferramenta: str, dados: dict) -> dict:
+        trabalho_id = uuid.uuid4().hex[:12]
+        trabalho = {
+            "id": trabalho_id,
+            "ferramenta": ferramenta,
+            "estado": "rodando",
+            "criado_em": datetime.now(grade.FUSO).isoformat(timespec="seconds"),
+            "resultado": None,
+            "erro": "",
+        }
+        with self._trava:
+            self._trabalhos[trabalho_id] = trabalho
+        self._gravar_trabalhos()
+
+        def rodar():
+            try:
+                resultado = self._motor(ferramenta, dados)
+                self._atualizar_trabalho(
+                    trabalho_id, estado="pronto", resultado=resultado,
+                    terminado_em=datetime.now(grade.FUSO).isoformat(timespec="seconds"),
+                )
+            except Exception as exc:
+                self._atualizar_trabalho(
+                    trabalho_id, estado="erro", erro=str(exc)[:500],
+                    terminado_em=datetime.now(grade.FUSO).isoformat(timespec="seconds"),
+                )
+
+        threading.Thread(target=rodar, daemon=True).start()
+        return {"ok": True, "trabalho": trabalho_id,
+                "consulta": f"/muse/trabalho/{trabalho_id}"}
+
+    def trabalho(self, trabalho_id: str) -> tuple[int, dict]:
+        with self._trava:
+            trabalho = self._trabalhos.get(trabalho_id)
+        if not trabalho:
+            return 404, {"ok": False, "erro": "trabalho não existe"}
+        return 200, {"ok": True, **trabalho}
+
+    # --- fila e publicação ---
+    def _item(self, item_id: str) -> dict | None:
+        for item in self.cerebro.fila.prontos():
+            if item.get("id") == item_id:
+                return item
+        return None
+
+    def enfileirar(self, dados: dict) -> tuple[int, dict]:
+        episodio = dados.get("episodio") or dados
+        faltando = [c for c in CAMPOS_EPISODIO if not episodio.get(c)]
+        if faltando:
+            return 422, {"ok": False, "erro": "campos faltando",
+                         "campos": faltando}
+        item = {
+            "id": episodio["chave"],
+            "chave_idempotencia": episodio["chave"],
+            "imagem": episodio["video"],
+            "legenda": episodio["legenda"],
+            "serie": episodio["serie"],
+            "quando": episodio["quando"],
+            "tema": episodio.get("tema") or "",
+            "filme": episodio.get("filme") or "",
+            "conferencia": episodio.get("conferencia") or {},
+        }
+        try:
+            motivos = trava.conferir(
+                item, self.cerebro.fila.publicados(), self.cerebro.fila.banidos()
+            )
+        except Exception as exc:
+            motivos = [f"trava não conseguiu conferir: {exc}"]
+        if motivos:
+            return 422, {"ok": False, "erro": "trava barrou", "motivos": motivos}
+        entrou = self.cerebro.fila.enfileirar(episodio)
+        return 200, {
+            "ok": True, "id": episodio["chave"], "entrou": entrou,
+            "ja_existe": not entrou,
+        }
+
+    def publicar(self, dados: dict) -> tuple[int, dict]:
+        if dados.get("aprovar") is not True:
+            return 422, {"ok": False,
+                         "erro": "publicar exige aprovação explícita do Muse (aprovar: true)"}
+        item_id = str(dados.get("id") or dados.get("chave") or "")
+        item = self._item(item_id)
+        if not item:
+            return 404, {"ok": False, "erro": "item não está na fila pronta"}
+        publicado = self.publicador.publicar_item(item)
+        return 200, {
+            "ok": publicado, "id": item_id,
+            "canais": item.get("canais_ok") or [],
+            "erro": "" if publicado else item.get("erro") or "",
+        }
+
+    def reprovar(self, dados: dict) -> tuple[int, dict]:
+        item_id = str(dados.get("id") or dados.get("chave") or "")
+        item = self._item(item_id)
+        if not item:
+            return 404, {"ok": False, "erro": "item não está na fila pronta"}
+        motivos = [str(m) for m in (dados.get("motivos") or []) if str(m).strip()]
+        if not motivos:
+            motivos = ["reprovado pelo Muse"]
+        _, vezes = self.cerebro.fila.registrar_bloqueio(item, motivos)
+        self.cerebro.fila.marcar_barrado(item, motivos)
+        return 200, {"ok": True, "id": item_id, "vezes": vezes,
+                     "motivos": motivos}
+
+    # --- estado ---
+    def _saude_motor(self) -> dict:
+        try:
+            req = urllib.request.Request(
+                f"{self.cfg.cortes_url}/saude",
+                headers={"X-Cortes-Chave": self.cfg.cortes_chave}
+                if self.cfg.cortes_chave else {},
+            )
+            with urllib.request.urlopen(req, timeout=8) as resposta:
+                return json.loads(resposta.read().decode("utf-8") or "{}")
+        except Exception as exc:
+            return {"ok": False, "erro": str(exc)[:200]}
+
+    def estado(self) -> dict:
+        fila = self.cerebro.fila.prontos()
+        return {
+            "ok": True,
+            "fila": fila,
+            "publicados": self.cerebro.fila.publicados()[-20:],
+            "proximas_vagas": grade.vagas(datetime.now(grade.FUSO))[:7],
+            "motor": self._saude_motor(),
+            "trabalhos": sorted(
+                self._trabalhos.values(),
+                key=lambda t: t.get("criado_em") or "",
+            )[-10:],
+            "ultimo_erro": self.estado_servidor.get("ultimo_erro") or "",
+            "ultima_volta": self.estado_servidor.get("ultima_volta") or "",
+        }
+
+    # --- roteador ---
+    def responder(self, metodo: str, caminho: str, corpo: dict,
+                  chave: str = "") -> tuple[int, dict]:
+        try:
+            return self._despachar(metodo, caminho, corpo, chave)
+        except Exception as exc:
+            print(f"[muse] ERRO_ALTO {metodo} {caminho}: {exc}", flush=True)
+            return 500, {"ok": False, "erro": str(exc)[:500]}
+
+    def _despachar(self, metodo: str, caminho: str, corpo: dict,
+                   chave: str = "") -> tuple[int, dict]:
+        metodo = (metodo or "GET").upper()
+        caminho = (caminho or "/").rstrip("/") or "/"
+        if caminho == "/muse/ferramentas" and metodo == "GET":
+            return 200, self.ferramentas()
+        if caminho == "/muse" and metodo == "GET":
+            return 200, self.ferramentas()
+        if not self.chave():
+            return 503, {"ok": False,
+                         "erro": "MUSE_CHAVE ausente na máquina do cliente"}
+        if not self.autorizado(chave):
+            return 403, {"ok": False, "erro": "chave do Muse não confere"}
+
+        if caminho == "/muse/estado" and metodo == "GET":
+            return 200, self.estado()
+        if caminho.startswith("/muse/trabalho/") and metodo == "GET":
+            return self.trabalho(caminho.rsplit("/", 1)[-1])
+        if metodo != "POST":
+            return 405, {"ok": False, "erro": "método não permitido"}
+
+        if caminho == "/muse/pesquisar":
+            try:
+                return 200, {"ok": True, "resultado": self._motor(
+                    "pesquisar", {"roteiro": corpo.get("roteiro") or corpo})}
+            except Exception as exc:
+                return 502, {"ok": False, "erro": str(exc)[:500]}
+        if caminho == "/muse/baixar":
+            dados = {
+                "candidato": corpo.get("candidato") or {},
+                "roteiro": corpo.get("roteiro") or {},
+            }
+            if not dados["candidato"].get("identificador") and not dados["candidato"].get("identifier"):
+                return 422, {"ok": False, "erro": "candidato sem identificador"}
+            return 202, self._criar_trabalho("baixar", dados)
+        if caminho == "/muse/cortar":
+            dados = {
+                "identificador": str(corpo.get("identificador") or ""),
+                "roteiro": corpo.get("roteiro") or {},
+                "segundos": int(corpo.get("segundos") or 50),
+                "tamanho": float(corpo.get("tamanho") or 4.0),
+                "maximo": int(corpo.get("maximo") or 16),
+            }
+            if not dados["identificador"]:
+                return 422, {"ok": False, "erro": "identificador vazio"}
+            return 202, self._criar_trabalho("cortar", dados)
+        if caminho == "/muse/editar":
+            dados = {
+                "identificador": str(corpo.get("identificador") or ""),
+                "roteiro": corpo.get("roteiro") or {},
+                "clipes": corpo.get("clipes") or [],
+                "serie": str(corpo.get("serie") or ""),
+                "quando": str(corpo.get("quando") or ""),
+                "chave": str(corpo.get("chave") or ""),
+                "nome": str(corpo.get("nome") or ""),
+            }
+            if not dados["identificador"]:
+                return 422, {"ok": False, "erro": "identificador vazio"}
+            return 202, self._criar_trabalho("editar", dados)
+        if caminho == "/muse/enfileirar":
+            return self.enfileirar(corpo)
+        if caminho == "/muse/publicar":
+            return self.publicar(corpo)
+        if caminho == "/muse/reprovar":
+            return self.reprovar(corpo)
+        return 404, {"ok": False, "erro": "rota do Muse não existe"}

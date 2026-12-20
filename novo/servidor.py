@@ -27,6 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from . import grade, painel, webhook
 from .cerebro import Cerebro
 from .config import RAIZ, Config
+from .extensao import Extensao
 from .publicador import Publicador
 
 ESTADO = {"ok": True, "ultima_volta": "", "ultimo_erro": "", "fila": 0}
@@ -95,9 +96,12 @@ def _loop_produzir(cerebro, espera=60, voltas=None, dormir=time.sleep):
 
 def servir():
     cfg = Config()
+    ESTADO.update(cortes_url=cfg.cortes_url,
+                  producao_auto=cfg.producao_auto)
     cerebro = Cerebro(cfg)
     publicador = Publicador(cfg, cerebro.fila, cerebro.registro)
     atendente = webhook.Atendente(cfg, cerebro.fila, cerebro.registro)
+    extensao = Extensao(cfg, cerebro, publicador, ESTADO)
     threading.Thread(target=_loop_publicar, args=(cerebro, publicador),
                      daemon=True).start()
     threading.Thread(target=_loop_produzir, args=(cerebro,),
@@ -125,8 +129,22 @@ def servir():
             self._sem_corpo = True
             self.do_GET()
 
+        def _chave_muse(self) -> str:
+            chave = (self.headers.get("X-Muse-Chave") or "").strip()
+            if chave:
+                return chave
+            autorizacao = (self.headers.get("Authorization") or "").strip()
+            if autorizacao.lower().startswith("bearer "):
+                return autorizacao[7:].strip()
+            return ""
+
         def do_GET(self):
             caminho, _, query = self.path.partition("?")
+            if caminho == "/muse" or caminho.startswith("/muse/"):
+                status, dados = extensao.responder(
+                    "GET", caminho, {}, self._chave_muse())
+                self._responder(status, dados)
+                return
             rota = painel.rota(caminho)
             if rota == "webhook":
                 params = {k: v[0] for k, v in
@@ -166,6 +184,7 @@ def servir():
                 self._responder(200, {
                     "ok": True, **ESTADO,
                     "fila": cerebro.fila.prontos(),
+                    "publicados": cerebro.fila.publicados()[-20:],
                     "proximas_vagas": grade.vagas(
                         datetime.now(grade.FUSO))[:7]})
             else:
@@ -175,6 +194,18 @@ def servir():
 
         def do_POST(self):
             caminho = self.path.partition("?")[0].rstrip("/")
+            if caminho == "/muse" or caminho.startswith("/muse/"):
+                tamanho = int(self.headers.get("Content-Length") or 0)
+                corpo = self.rfile.read(tamanho) if tamanho else b"{}"
+                try:
+                    dados = json.loads(corpo or b"{}")
+                except Exception:
+                    self._responder(400, {"ok": False, "erro": "json"})
+                    return
+                status, resposta = extensao.responder(
+                    "POST", caminho, dados, self._chave_muse())
+                self._responder(status, resposta)
+                return
             if caminho != "/webhook":
                 self._responder(404, {"ok": False, "erro": "rota"})
                 return
