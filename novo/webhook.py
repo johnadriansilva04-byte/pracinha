@@ -13,6 +13,16 @@ gancho chamando pro direct. Recibo por comment_id e etapa no cofre
 (Lei 1: chave única, nunca responder duas vezes nem virar spam).
 Mesmas variáveis de antes: META_VERIFY_TOKEN, APP_SECRET, IG_ID,
 IG_ACCESS_TOKEN. Nada novo pro dono configurar.
+
+20/12/2026 16:06, cobrança do dono: merge não provou automático.
+Dois furos fechados aqui: (1) se a Meta não entregar o webhook
+(assinatura do app/conta fora do nosso alcance), era silêncio —
+agora varrer() lê os comentários dos publicados recentes pela
+Graph API a cada volta do servidor, mesmo recibo, sem manual;
+(2) recibo era gravado ANTES do envio: erro da Meta queimava a
+etapa pra sempre. Agora recibo de etapa feita só depois do HTTP
+ok; erro grava tentativa e a próxima varredura tenta de novo,
+com teto de tentativas pra não virar spam.
 """
 import hashlib
 import hmac
@@ -167,32 +177,62 @@ def casou_cta(texto_comentario, legenda):
 class Atendente:
     """Responde comentário de CTA uma vez só, com recibo no cofre."""
 
+    TETO_TENTATIVAS = 10
+
     def __init__(self, cfg, fila, registro):
         self.cfg = cfg
         self.fila = fila
         self.registro = registro
         self.arquivo_vistos = cfg.data_dir / OBJETO_VISTOS
+        self.ultima_varredura = {}
 
     def _vistos(self):
         return self.fila._ler_objeto(OBJETO_VISTOS, self.arquivo_vistos)
 
-    def _marcar_etapa(self, comment_id, palavra, etapa):
-        """Recibo antes do envio da etapa: nunca repetir às cegas."""
-        vistos = self._vistos()
+    def _entrada(self, vistos, comment_id, palavra):
         for visto in vistos:
             if visto.get("id") == comment_id:
-                etapas = visto.setdefault(
-                    "etapas", ["direct", "publico"])
-                if etapa in etapas:
-                    return False
-                etapas.append(etapa)
-                break
-        else:
-            vistos.append({"id": comment_id, "palavra": palavra,
-                           "etapas": [etapa]})
+                visto.setdefault("etapas", [])
+                visto.setdefault("tentativas", {})
+                return visto
+        visto = {"id": comment_id, "palavra": palavra,
+                 "etapas": [], "tentativas": {}}
+        vistos.append(visto)
+        return visto
+
+    def _gravar_vistos(self, vistos):
         self.fila._gravar_objeto(OBJETO_VISTOS, self.arquivo_vistos,
                                  vistos[-800:])
-        return True
+
+    def _etapa_feita(self, comment_id, etapa):
+        for visto in self._vistos():
+            if visto.get("id") == comment_id:
+                return etapa in (visto.get("etapas") or [])
+        return False
+
+    def _marcar_feita(self, comment_id, palavra, etapa):
+        """Recibo só depois do envio confirmado (Lei 1 pela chave)."""
+        vistos = self._vistos()
+        visto = self._entrada(vistos, comment_id, palavra)
+        if etapa not in visto["etapas"]:
+            visto["etapas"].append(etapa)
+        self._gravar_vistos(vistos)
+
+    def _marcar_erro(self, comment_id, palavra, etapa, exc):
+        vistos = self._vistos()
+        visto = self._entrada(vistos, comment_id, palavra)
+        visto["tentativas"][etapa] = \
+            int(visto["tentativas"].get(etapa) or 0) + 1
+        visto["ultimo_erro"] = f"{etapa}: {exc}"[:300]
+        self._gravar_vistos(vistos)
+        return visto["tentativas"][etapa]
+
+    def _tentativas(self, comment_id, etapa):
+        for visto in self._vistos():
+            if visto.get("id") == comment_id:
+                return int((visto.get("tentativas") or {})
+                           .get(etapa) or 0)
+        return 0
 
     def _legenda_da_media(self, media_id):
         for item in self.fila.publicados():
@@ -226,10 +266,16 @@ class Atendente:
             return r.status, json.loads(r.read().decode("utf-8") or "{}")
 
     def atender(self, body):
+        return self.atender_comentarios(extrair_comentarios(body))
+
+    def atender_comentarios(self, comentarios):
         feitos = []
-        for comentario in extrair_comentarios(body):
+        for comentario in comentarios:
             if comentario["autor_id"] and \
                     comentario["autor_id"] == str(self.cfg.ig_id):
+                continue
+            # Nossa própria resposta pública nunca vira gatilho.
+            if "te chamei no direct" in comentario["texto"].lower():
                 continue
             legenda = self._legenda_da_media(comentario["media_id"])
             palavra = casou_cta(comentario["texto"], legenda)
@@ -237,26 +283,92 @@ class Atendente:
                 continue
             publico, direct = montar_funil(comentario, palavra, legenda)
             # Direct primeiro: o gancho público só diz "te chamei"
-            # depois que a chamada saiu. Cada etapa com recibo antes
-            # do envio (Lei 1); etapa já feita nunca repete.
+            # depois que a chamada saiu. Etapa feita nunca repete;
+            # etapa que errou tenta de novo na próxima varredura.
+            completo = True
             for etapa, texto, enviar in (
                     ("direct", direct, self._responder_privado),
                     ("publico", publico, self._responder_publico)):
                 with _TRAVA:
-                    if not self._marcar_etapa(
-                            comentario["id"], palavra, etapa):
+                    if self._etapa_feita(comentario["id"], etapa):
+                        continue
+                    if self._tentativas(comentario["id"], etapa) \
+                            >= self.TETO_TENTATIVAS:
+                        completo = False
                         continue
                 try:
                     status = 200 if self.cfg.dry_run else enviar(
                         comentario["id"], texto)[0]
-                    self.registro.gravar(
-                        "webhook", "FUNIL_" + etapa.upper(),
-                        f"{palavra} HTTP {status}", comentario["id"])
-                    if etapa == "publico":
-                        feitos.append(comentario["id"])
                 except Exception as exc:
+                    with _TRAVA:
+                        vezes = self._marcar_erro(
+                            comentario["id"], palavra, etapa, exc)
                     self.registro.gravar(
                         "webhook", "ERRO_ALTO",
-                        f"{palavra} {etapa}: {exc}", comentario["id"])
+                        f"{palavra} {etapa} tentativa {vezes}: {exc}",
+                        comentario["id"])
+                    completo = False
                     break
+                with _TRAVA:
+                    self._marcar_feita(comentario["id"], palavra, etapa)
+                self.registro.gravar(
+                    "webhook", "FUNIL_" + etapa.upper(),
+                    f"{palavra} HTTP {status}", comentario["id"])
+            if completo:
+                feitos.append(comentario["id"])
         return feitos
+
+    def _comentarios_da_media(self, media_id):
+        query = urllib.parse.urlencode({
+            "fields": "id,text,username,timestamp,from{id,username}",
+            "limit": 50})
+        req = urllib.request.Request(
+            f"{self.cfg.graph_url}/{media_id}/comments?{query}",
+            headers={"Authorization": f"Bearer {self.cfg.ig_token}"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            dados = json.loads(r.read().decode("utf-8") or "{}")
+        saida = []
+        for valor in dados.get("data") or []:
+            if not valor.get("id") or not valor.get("text"):
+                continue
+            autor = valor.get("from") or {}
+            saida.append({
+                "id": str(valor["id"]),
+                "texto": valor["text"],
+                "autor": str(autor.get("username")
+                             or valor.get("username") or ""),
+                "autor_id": str(autor.get("id") or ""),
+                "media_id": str(media_id),
+            })
+        return saida
+
+    def varrer(self, limite_medias=10):
+        """Plano B do webhook: lê comentários e atende sem manual.
+
+        Webhook continua o caminho rápido; a varredura garante que
+        assinatura quebrada na Meta não vire silêncio (caso Manoel).
+        Mesmo recibo por comment_id: quem o webhook já atendeu, a
+        varredura não repete.
+        """
+        resumo = {"medias": 0, "comentarios": 0, "atendidos": 0,
+                  "erro": ""}
+        try:
+            if not self.cfg.ig_id or not self.cfg.ig_token:
+                raise RuntimeError("IG_ID/IG_ACCESS_TOKEN ausente")
+            comentarios = []
+            for item in self.fila.publicados()[-limite_medias:]:
+                media_id = str((item.get("recibos") or {})
+                               .get("instagram") or "")
+                if not media_id:
+                    continue
+                resumo["medias"] += 1
+                comentarios.extend(self._comentarios_da_media(media_id))
+            resumo["comentarios"] = len(comentarios)
+            resumo["atendidos"] = len(
+                self.atender_comentarios(comentarios))
+        except Exception as exc:
+            resumo["erro"] = str(exc)[:300]
+            self.registro.gravar("webhook", "ERRO_ALTO",
+                                 f"varredura: {exc}")
+        self.ultima_varredura = resumo
+        return resumo
