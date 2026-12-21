@@ -30,7 +30,7 @@ class Fila:
         return {"apikey": self.cfg.supabase_key,
                 "Authorization": f"Bearer {self.cfg.supabase_key}"}
 
-    def _ler_objeto(self, objeto, arquivo):
+    def _ler_objeto(self, objeto, arquivo, opcional=False):
         if self.cfg.cofre_ligado:
             try:
                 url = (f"{self.cfg.supabase_url}/storage/v1/object/"
@@ -41,6 +41,12 @@ class Fila:
                 if isinstance(dados, list):
                     return [i for i in dados if isinstance(i, dict)]
             except Exception as exc:
+                if opcional and ("400" in str(exc) or "404" in str(exc)):
+                    # Registro opcional que ainda nao existe no cofre
+                    # (trava-bloqueios.json nunca gravado): vazio, nao
+                    # erro. Derrubar a volta por historico ausente
+                    # segurava a fila inteira (21/12/2026).
+                    return []
                 # Cofre ligado e leitura falhou: NUNCA cair no arquivo
                 # local velho. Em 20/12/2026 isso ressuscitou um item
                 # cancelado (comercial torto de 19/12) por cima da fila
@@ -114,7 +120,7 @@ class Fila:
 
     def bloqueios(self):
         return self._ler_objeto("trava-bloqueios.json",
-                                self.bloqueios_arquivo)
+                                self.bloqueios_arquivo, opcional=True)
 
     def registrar_bloqueio(self, item, motivos):
         """Historico persistente: mesmo material reconhecido depois."""

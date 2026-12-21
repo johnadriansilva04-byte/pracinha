@@ -36,6 +36,31 @@ def _hash(texto):
     return hashlib.sha256(str(texto or "").strip().encode()).hexdigest()
 
 
+_PARADAS = {"de", "do", "da", "dos", "das", "em", "no", "na", "e",
+            "o", "a", "os", "as", "um", "uma", "para", "pra", "com",
+            "r", "parte"}
+
+
+def _tema_na_legenda(tema, legenda):
+    """Tema casa por palavras significativas, nao literal.
+
+    Legenda valida do dono reescreve o tema ("Ebook Metodo Pracinha
+    - R$ 49,99 - Dr. John A." vira texto corrido com as mesmas
+    palavras fora de ordem); exigir a frase literal barrava episodio
+    limpo (comercial 21/12/2026 15h). Descricao trocada de verdade
+    (Cinema 19/12) nao compartilha as palavras do tema.
+    """
+    if _norm(tema) in _norm(legenda):
+        return True
+    palavras = [w for w in _norm(tema).split("-")
+                if (len(w) >= 3 or w.isdigit()) and w not in _PARADAS]
+    if not palavras:
+        return True
+    na_legenda = set(_norm(legenda).split("-"))
+    achadas = sum(1 for w in palavras if w in na_legenda)
+    return achadas / len(palavras) >= 0.6
+
+
 def material_id(item):
     return (item.get("filme") or item.get("material_id")
             or item.get("identificador") or "")
@@ -48,7 +73,7 @@ def conferir(item, publicados=(), banidos=()):
     tema = (item.get("tema") or "").strip()
     if not legenda:
         motivos.append("descricao vazia: legenda do episodio ausente")
-    elif tema and _norm(tema) not in _norm(legenda):
+    elif tema and not _tema_na_legenda(tema, legenda):
         motivos.append(
             f"descricao trocada: tema '{tema}' nao esta na legenda "
             f"(comeca com '{legenda.splitlines()[0][:80]}')")

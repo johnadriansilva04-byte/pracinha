@@ -55,8 +55,14 @@ class Publicador:
         agora = agora or datetime.now(grade.FUSO)
         feitos = []
         for item in self.fila.devidos(agora):
-            if self.publicar_item(item):
-                feitos.append(item["id"])
+            try:
+                if self.publicar_item(item):
+                    feitos.append(item["id"])
+            except Exception as exc:
+                # Um item quebrado nao segura os proximos da fila.
+                self.registro.gravar("publicar", "ERRO_ALTO",
+                                     f"item {item.get('id')}: {exc}",
+                                     item.get("id"))
         return feitos
 
     def publicar_item(self, item):
@@ -69,8 +75,19 @@ class Publicador:
         except Exception as exc:
             motivos = [f"trava nao conseguiu conferir: {exc}"]
         if motivos:
-            _, vezes = self.fila.registrar_bloqueio(item, motivos)
-            self.fila.marcar_barrado(item, motivos)
+            vezes = 1
+            try:
+                _, vezes = self.fila.registrar_bloqueio(item, motivos)
+            except Exception as exc:
+                # Historico de bloqueio falhando nao derruba a
+                # publicacao dos outros nem publica o torto.
+                self.registro.gravar("trava", "ERRO_REGISTRO",
+                                     str(exc)[:300], item["id"])
+            try:
+                self.fila.marcar_barrado(item, motivos)
+            except Exception as exc:
+                self.registro.gravar("trava", "ERRO_REGISTRO",
+                                     str(exc)[:300], item["id"])
             self.registro.gravar("trava", "BARROU",
                                  "; ".join(motivos)[:300], item["id"])
             _, erro_aviso = aviso.avisar_barrado(item, motivos, vezes)

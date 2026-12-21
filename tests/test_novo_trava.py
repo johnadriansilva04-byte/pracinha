@@ -115,3 +115,36 @@ def test_publicador_barra_sem_publicar_e_registra(tmp_path, monkeypatch):
     assert fila.enfileirar(episodio)
     assert [i["id"] for i in fila.itens()] == [episodio["chave"]]
     assert pub.publicar_item(fila.prontos()[0]) is True  # dry-run limpo
+
+
+def test_legenda_valida_reescrita_passa():
+    # Comercial ebook 21/12/2026: tema nao literal, legenda do dono
+    # com as mesmas palavras fora de ordem. Nao pode barrar.
+    ep = item(serie="comercial", filme="",
+              tema="Ebook Método Pracinha — R$ 49,99 — Dr. John A.",
+              legenda=("Um papel pode te calar... É isso que o Método "
+                       "Pracinha, ebook do Dr. John A., ensina. "
+                       "R$ 49,99. Comenta MÉTODO."))
+    assert trava.conferir(ep, [], []) == []
+
+
+def test_bloqueio_sem_registro_no_cofre_nao_derruba(tmp_path, monkeypatch):
+    # trava-bloqueios.json ausente no cofre dava HTTP 400 e derrubava
+    # a volta inteira, segurando 15h/18h/20h (21/12/2026).
+    cfg, fila = _fila(tmp_path, monkeypatch)
+    episodio = {"chave": "cinema-2026-12-19-1500", "serie": "cinema",
+                "quando": "2026-12-19T15:00:00-03:00",
+                "video": "https://exemplo/motor-aranha.mp4", "capa": "",
+                "legenda": "Episodio 10. Brazil: South American Medley",
+                "tema": "Aranhas do INCE", "duracao_s": 31,
+                "filme": "BrazilSo1948", "conferencia": CONF_OK}
+    assert fila.enfileirar(episodio)
+
+    def explode(item_, motivos):
+        raise RuntimeError("cofre ilegivel (trava-bloqueios.json): 400")
+    monkeypatch.setattr(fila, "registrar_bloqueio", explode)
+    pub = Publicador(cfg, fila, Registro(cfg.data_dir))
+    # Nao levanta, nao publica o torto, vaga segurada como barrado.
+    assert pub.publicar_item(fila.prontos()[0]) is False
+    assert fila.publicados() == []
+    assert fila.prontos() == []
