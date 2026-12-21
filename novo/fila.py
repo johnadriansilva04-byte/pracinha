@@ -226,13 +226,25 @@ class Fila:
     def atualizar(self, item_id, **campos):
         with _TRAVA:
             itens = self.itens()
+            # Mesmo id pode existir barrado + vivo (refeito). Atualizar
+            # o primeiro da lista mexia no barrado e o vivo seguia com
+            # o video velho (brasil-2026-12-22-0700, 21/12/2026).
+            alvo = None
             for item in itens:
-                if item.get("id") == item_id:
-                    item.update(campos)
-                    self._gravar_objeto(self.cfg.posts_objeto,
-                                        self.arquivo, itens)
-                    return item
-            return None
+                if item.get("id") == item_id and item.get("status") == "fila":
+                    alvo = item
+                    break
+            if alvo is None:
+                for item in itens:
+                    if item.get("id") == item_id:
+                        alvo = item
+                        break
+            if alvo is None:
+                return None
+            alvo.update(campos)
+            self._gravar_objeto(self.cfg.posts_objeto,
+                                self.arquivo, itens)
+            return alvo
 
     def marcar_publicado(self, item):
         with _TRAVA:
