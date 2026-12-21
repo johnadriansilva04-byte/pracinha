@@ -105,6 +105,10 @@ class Extensao:
                 {"nome": "reprovar", "metodo": "POST", "rota": "/muse/reprovar",
                  "entrada": {"id": "chave", "motivos": "lista"},
                  "saida": {"ok": "bool"}},
+                {"nome": "trocar", "metodo": "POST", "rota": "/muse/trocar",
+                 "entrada": {"id": "chave", "video": "url nova conferida",
+                             "duracao_s": "numero", "conferencia": "objeto"},
+                 "saida": {"ok": "bool", "id": "chave"}},
             ],
         }
 
@@ -260,6 +264,37 @@ class Extensao:
             "erro": "" if publicado else item.get("erro") or "",
         }
 
+    def trocar(self, dados: dict) -> tuple[int, dict]:
+        """Substitui o video de um item da fila na mesma chave.
+
+        Redublagem/refacao conferida entra sem duplicar vaga e sem
+        mexer em legenda, capa, serie ou quando. A escrita e da
+        maquina (trava da fila), nao um POST externo no cofre que
+        os loops daqui sobrescrevem com leitura velha.
+        """
+        item_id = str(dados.get("id") or dados.get("chave") or "")
+        item = self._item(item_id)
+        if not item:
+            return 404, {"ok": False, "erro": "item não está na fila pronta"}
+        video = str(dados.get("video") or dados.get("imagem") or "")
+        if not video.startswith("https://"):
+            return 422, {"ok": False, "erro": "video precisa ser URL https"}
+        if item.get("imagem") == video:
+            return 200, {"ok": True, "id": item_id, "ja_trocado": True}
+        campos = {"imagem": video, "erro": ""}
+        if dados.get("duracao_s"):
+            campos["duracao_s"] = dados["duracao_s"]
+        if isinstance(dados.get("conferencia"), dict):
+            campos["conferencia"] = {**item.get("conferencia", {}),
+                                     **dados["conferencia"]}
+        if dados.get("origem"):
+            campos["origem"] = dados["origem"]
+        atualizado = self.cerebro.fila.atualizar(item_id, **campos)
+        if not atualizado:
+            return 404, {"ok": False, "erro": "item sumiu da fila"}
+        return 200, {"ok": True, "id": item_id,
+                     "imagem": atualizado.get("imagem")}
+
     def reprovar(self, dados: dict) -> tuple[int, dict]:
         item_id = str(dados.get("id") or dados.get("chave") or "")
         item = self._item(item_id)
@@ -386,4 +421,6 @@ class Extensao:
             return self.publicar(corpo)
         if caminho == "/muse/reprovar":
             return self.reprovar(corpo)
+        if caminho == "/muse/trocar":
+            return self.trocar(corpo)
         return 404, {"ok": False, "erro": "rota do Muse não existe"}
