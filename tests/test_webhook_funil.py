@@ -64,3 +64,39 @@ def test_gancho_varia_sem_frase_pronta():
         webhook.montar_funil({"id": f"c{i}", "autor": "a"}, "FORMA")[0]
         for i in range(12)}
     assert len(ganchos) > 1
+
+
+LEGENDA_METODO = "Tu já ficou sem resposta com a prova na mão? Comenta MÉTODO que eu te conto como funciona."
+
+
+def test_metodo_reconhece_com_e_sem_acento_e_caixa():
+    for texto in ("MÉTODO", "metodo", "Método!", "quero o MÉTODO"):
+        assert webhook.casou_cta(texto, LEGENDA_METODO) == "METODO", texto
+    assert webhook.palavra_do_cta(LEGENDA_METODO) == "METODO"
+
+
+def test_metodo_publico_instiga_e_direct_leva_link_sem_adocao():
+    publico, direct = webhook.montar_funil(
+        {"id": "c9", "autor": "fulana"}, "METODO", LEGENDA_METODO)
+    assert "direct" in publico
+    assert "https://pay.hotmart.com/G109100346H" in direct
+    assert "R$ 49,99" in direct and "ADOTA" not in direct
+
+
+def test_palavras_fixas_das_series():
+    assert webhook.PALAVRAS_SERIE == {
+        "personagens": "PERSONAGENS", "maquinas": "MAQUINAS",
+        "brasil": "BRASIL", "guerra": "GUERRA",
+        "comercial": "METODO", "memes": "MEME", "leis": "LEI"}
+    for palavra in webhook.PALAVRAS_SERIE.values():
+        assert palavra in webhook.FUNIL
+        publico, direct = webhook.montar_funil(
+            {"id": "cx", "autor": "a"}, palavra)
+        assert "direct" in publico and "?" in direct
+    assert "ADOTA" in webhook.FUNIL  # adoção mantém palavra própria
+
+
+def test_palavra_comum_em_frase_nao_dispara_sozinha():
+    assert webhook.casou_cta("amo o brasil", "") == ""
+    assert webhook.casou_cta("BRASIL", "") == "BRASIL"
+    assert webhook.casou_cta("guerra é triste", "") == ""

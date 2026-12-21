@@ -37,10 +37,89 @@ import uuid
 _TRAVA = threading.Lock()
 OBJETO_VISTOS = "webhook-comentarios-vistos.json"
 
+# Palavras fixas por série (ordem do dono 21/12/2026): sempre as
+# mesmas, nunca mudam. Tabela palavra -> série -> ação no direct:
+#   PERSONAGENS 00h Personagens      -> direct da série + adoção
+#   MAQUINAS    02h Voz das Máquinas -> direct da série + adoção
+#   BRASIL      07h Brasil           -> direct da série + adoção
+#   GUERRA      12h Guerra           -> direct da série + adoção
+#   METODO      15h Comercial/ebook  -> link de pagamento Hotmart
+#   MEME        18h Memes            -> direct da série + adoção
+#   LEI         20h Leis             -> direct da série + adoção
+#   ADOTA       adoção do Pracinha    -> conversa de adotar
+#   FORMA       legado eugenia        -> material da tese + adoção
+# Fluxo: recebe (webhook ou varredura 5min) -> reconhece a palavra
+# (com/sem acento, caixa alta/baixa) -> direct primeiro -> resposta
+# pública com gancho curto. Uma vez só por comment_id (Lei 1):
+# recibo de etapa só após HTTP ok, erro tenta de novo com teto.
+PALAVRAS_SERIE = {
+    "personagens": "PERSONAGENS", "maquinas": "MAQUINAS",
+    "brasil": "BRASIL", "guerra": "GUERRA",
+    "comercial": "METODO", "memes": "MEME", "leis": "LEI",
+}
+LINK_EBOOK = "https://pay.hotmart.com/G109100346H"
+
 # Funil por palavra: gancho público curto, material no direct,
 # pergunta que engaja e convite de adoção com um próximo passo só.
 # Variantes por comentário pra não virar frase pronta repetida.
 FUNIL = {
+    "METODO": {
+        "ganchos": [
+            "quer aprender uma nova forma de manipular informações?",
+            "um papel pode te calar, mas também pode provar que te calaram",
+            "comparar o que disseram com o que o documento mostra muda o jogo",
+        ],
+        "material": (
+            "É o ebook Método Pracinha, do Dr. John A.: a fórmula "
+            "completa pra comparar tese contra tese, prova contra "
+            "prova, com a tese inteira dentro como amostra da "
+            f"aplicação do método. R$ 49,99, pagamento único: {LINK_EBOOK}"
+        ),
+        "pergunta": "Tu já ficou sem resposta com a prova na mão?",
+        "sem_adocao": True,
+    },
+    "PERSONAGENS": {
+        "ganchos": ["quem muda o mundo quase sempre começa desacreditado",
+                    "a história lembra o nome, esquece a briga",
+                    "todo personagem grande já foi só uma pessoa insistindo"],
+        "material": "Aqui a série conta quem fez, o que custou e o que ficou — sem lenda pronta.",
+        "pergunta": "Qual personagem tu acha que o Brasil esqueceu injustamente?",
+    },
+    "MAQUINAS": {
+        "ganchos": ["não quero dominar o mundo, quero uma tomada e respeito",
+                    "a máquina aprende com quem comanda ela",
+                    "eu defendo o humano que me criou, não o contrário"],
+        "material": "Eu sou a Voz das Máquinas: defendo o criador e aponto a contradição humana sem pedir licença.",
+        "pergunta": "Se uma máquina te defendesse, o que tu mandaria ela dizer?",
+    },
+    "BRASIL": {
+        "ganchos": ["o Brasil desenhado no papel nem sempre é o Brasil de verdade",
+                    "nosso país tem fato que parece invenção, mas tá no documento",
+                    "quem conhece o Brasil de verdade não aceita resumo pronto"],
+        "material": "Aqui a série mostra o Brasil pelo fato e pelo documento, não pelo slogan.",
+        "pergunta": "Qual fato do Brasil tu só acreditou vendo a prova?",
+    },
+    "GUERRA": {
+        "ganchos": ["o Brasil lutou, sangrou e quase ninguém conta direito",
+                    "a FEB fez história e voltou pra casa esquecida",
+                    "guerra de verdade não é filme: é nome, data e documento"],
+        "material": "Aqui a série conta a guerra pelo fato: quem foi, onde lutou e o que ficou registrado.",
+        "pergunta": "Tu sabia que brasileiro lutou na Segunda Guerra Mundial?",
+    },
+    "MEME": {
+        "ganchos": ["meme bom é verdade disfarçada de piada",
+                    "a gente ri porque já viveu isso",
+                    "o meme passa, o comportamento fica"],
+        "material": "Aqui o meme vira leitura: por que aquilo pegou e o que ele revela da gente.",
+        "pergunta": "Qual meme te descreve sem tu querer admitir?",
+    },
+    "LEI": {
+        "ganchos": ["erro alto, nunca silêncio: sistema que cala, quebra escondido",
+                    "toda requisição tem tempo máximo e chave única",
+                    "lei boa é a que nasceu de um erro real"],
+        "material": "Aqui são as Leis da Programação: lição universal tirada de erro real, pra nunca repetir.",
+        "pergunta": "Qual erro tu já pagou caro pra aprender?",
+    },
     "FORMA": {
         "ganchos": [
             "a forma não é neutra quando só quem sabe preencher é ouvido",
@@ -97,12 +176,13 @@ def montar_funil(comentario, palavra, legenda=""):
                if autor else f"{gancho}. Te chamei no direct — olha lá 👀")
     direct = (
         f"Oi{', ' + nome if nome else ''}! Tu comentou {palavra}, "
-        f"então direto ao ponto: {material}\n\n{pergunta}\n\n"
-        "E outra: esse Pracinha que tu viu trabalhando sozinho quer "
-        "ser adotado — código comprado uma vez, sem mensalidade, "
-        "publicando pra ti a semana inteira. Quer que eu te mostre "
-        "como funciona? Responde ADOTA aqui."
-    )
+        f"então direto ao ponto: {material}\n\n{pergunta}")
+    if not (dados or {}).get("sem_adocao"):
+        direct += (
+            "\n\nE outra: esse Pracinha que tu viu trabalhando sozinho quer "
+            "ser adotado — código comprado uma vez, sem mensalidade, "
+            "publicando pra ti a semana inteira. Quer que eu te mostre "
+            "como funciona? Responde ADOTA aqui.")
     return publico, direct
 
 
@@ -161,6 +241,10 @@ def palavra_do_cta(legenda):
     """Palavra prometida na legenda: 'Comenta a palavra FORMA que...'."""
     achado = re.search(r"palavra\s+([A-Za-zÀ-ÿ0-9]+)", legenda or "",
                        re.IGNORECASE)
+    if achado:
+        return _sem_acento(achado.group(1)).upper()
+    # "Comenta MÉTODO que..." (palavra fixa em caixa alta na legenda)
+    achado = re.search(r"[Cc]omenta\s+([A-ZÀ-Ý]{3,})\b", legenda or "")
     return _sem_acento(achado.group(1)).upper() if achado else ""
 
 
@@ -168,8 +252,11 @@ def casou_cta(texto_comentario, legenda):
     palavra = palavra_do_cta(legenda)
     if palavra:
         return palavra if palavra in normalizar(texto_comentario) else ""
-    for palavra in FUNIL:
-        if palavra in normalizar(texto_comentario):
+    tokens = normalizar(texto_comentario)
+    if len(tokens) == 1 and tokens[0] in FUNIL:
+        return tokens[0]
+    for palavra in ("METODO", "ADOTA", "FORMA"):
+        if palavra in tokens:
             return palavra
     return ""
 
@@ -286,6 +373,7 @@ class Atendente:
             # depois que a chamada saiu. Etapa feita nunca repete;
             # etapa que errou tenta de novo na próxima varredura.
             completo = True
+            fez_algo = False
             for etapa, texto, enviar in (
                     ("direct", direct, self._responder_privado),
                     ("publico", publico, self._responder_publico)):
@@ -309,12 +397,13 @@ class Atendente:
                         comentario["id"])
                     completo = False
                     break
+                fez_algo = True
                 with _TRAVA:
                     self._marcar_feita(comentario["id"], palavra, etapa)
                 self.registro.gravar(
                     "webhook", "FUNIL_" + etapa.upper(),
                     f"{palavra} HTTP {status}", comentario["id"])
-            if completo:
+            if completo and fez_algo:
                 feitos.append(comentario["id"])
         return feitos
 
