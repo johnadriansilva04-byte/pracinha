@@ -66,6 +66,6 @@ def test_painel_chave_vale_como_nome_antigo_da_senha(monkeypatch):
 
 
 def test_url_de_cortes_sem_chave_avisa(monkeypatch):
-    monkeypatch.setenv("CORTES_URL", "https://pracinha-cortes.onrender.com")
+    monkeypatch.setenv("CORTES_URL", "http://motor:8000")
     monkeypatch.delenv("CORTES_CHAVE", raising=False)
     assert any("CORTES_CHAVE" in p for p in guarda.problemas())

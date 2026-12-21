@@ -409,7 +409,7 @@ def _link_do_guia(serie: str) -> str:
     if not guia.caminho(serie):
         return ""
     base = (os.environ.get("PUBLIC_URL") or os.environ.get("SITE_URL") or "").strip().rstrip("/")
-    base = base or "https://pracinha.onrender.com"
+    base = base or "https://app.pracinha.online"
     return f"{base}/guia/{serie}.pdf"
 
 

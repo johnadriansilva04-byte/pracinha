@@ -47,15 +47,15 @@ PASSOS = [
     {
         "id": "motor",
         "titulo": "Motor de vídeo — o segundo serviço",
-        "link": "https://dashboard.render.com",
-        "pegar": "Suba o pracinha-cortes no Render e ponha nele a MESMA CORTES_CHAVE do bot. Chave diferente = 403.",
+        "link": "",
+        "pegar": "Rode ./atualizar.sh: ele clona o pracinha-cortes ao lado e sobe o motor na porta 8001. Ponha a MESMA CORTES_CHAVE nos dois .env. Chave diferente = 403.",
         "variaveis": ["CORTES_URL"],
     },
     {
         "id": "cron",
-        "titulo": "Cron — o despertador da grade",
-        "link": "https://cron-job.org",
-        "pegar": "Job a cada 5 minutos batendo em /tique/posts?chave=SUA_POSTS_SEGREDO.",
+        "titulo": "Grade — o relógio interno",
+        "link": "",
+        "pegar": "Não precisa de cron externo: o bot dispara a grade sozinho a cada minuto enquanto o container estiver de pé. O /tique/posts?chave=POSTS_SEGREDO existe, mas é opcional.",
         "variaveis": [],
     },
 ]

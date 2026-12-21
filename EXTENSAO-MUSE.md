@@ -53,11 +53,10 @@ cd pracinha-cortes && PORT=8001 python -m novo servidor-motor
 # no bot: CORTES_URL=http://127.0.0.1:8001
 ```
 
-Se um dia for Render, o bot roda `python -m novo servidor` e o motor
-precisa rodar o `Dockerfile` da raiz (motor novo), não o
-`Dockerfile.cortes` (worker antigo). No local, o que manda é o processo
-que você sobe e o `CORTES_URL`: se o `/saude` do motor vier com
-`"filmes"` e `"rotas"`, é o motor antigo; a extensão não funciona.
+O motor roda o `Dockerfile` da raiz do `pracinha-cortes` (motor novo),
+nunca o `Dockerfile.cortes` (worker antigo). O que manda é o processo que
+você sobe e o `CORTES_URL`: se o `/saude` do motor vier com `"filmes"` e
+`"rotas"`, é o motor antigo; a extensão não funciona.
 
 ## Chave
 
@@ -74,11 +73,12 @@ segredo) para você saber o que existe antes de logar.
 
 ### Endereço
 
-O Muse no celular não alcança `127.0.0.1` da máquina do cliente. Use
-o mesmo endereço público do bot (`PUBLIC_URL` no Render) ou um túnel
-(`cloudflared`, `ngrok`) apontando para a porta do bot. `127.0.0.1`
-só vale quando o Muse roda na própria máquina. O motor não precisa de
-endereço público: o bot fala com ele por `CORTES_URL` na rede local.
+O Muse no celular não alcança `127.0.0.1` da máquina do cliente. Use o
+endereço público do bot: `https://app.pracinha.online`, servido pelo
+túnel Cloudflare do compose (perfil `tunel`). `127.0.0.1` só vale
+quando o Muse roda na própria máquina. O motor não precisa de endereço
+público: o bot fala com ele por `CORTES_URL=http://motor:8000`, na rede
+do compose.
 
 ## O fluxo, em sete passos
 
@@ -99,8 +99,8 @@ endereço público: o bot fala com ele por `CORTES_URL` na rede local.
    depois `POST /muse/publicar` com `"aprovar": true`. Se o vídeo final
    não prestar, `POST /muse/reprovar` com os motivos.
 
-Vídeo só é "pronto" depois da sua conferência. Render, merge ou arquivo
-gerado não são "pronto" por si sós.
+Vídeo só é "pronto" depois da sua conferência. Um render terminado, um
+merge ou um arquivo gerado não são "pronto" por si sós.
 
 ## Exemplos
 

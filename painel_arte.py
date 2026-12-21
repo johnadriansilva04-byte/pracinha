@@ -617,7 +617,7 @@ async function telaResumo() {
       (s.alerta ? 'aviso no WhatsApp ligado' : 'aviso no WhatsApp desligado') + '</b>' +
       '<small>' + (s.alerta
         ? 'se o bot falhar, você recebe a mensagem com o erro'
-        : 'sem canal configurado: as falhas ficam só no log do Render') +
+        : 'sem canal configurado: as falhas ficam só no log do bot') +
       '</small></div><button id="testar-aviso" type="button">mandar teste</button></div>' +
     '<h2>Manual do Método</h2>' +
     '<div class="cartao aviso-cartao"><div><b>' +
@@ -1205,7 +1205,7 @@ async function telaGuarda() {
     ? g.problemas.map(function (p) { return '<div class="item"><span class="corpo"><span class="previa">' + esc(p) + '</span></span></div>'; }).join('')
     : '<p class="previa">Nada aberto. Toda porta tem segredo.</p>';
   const avisos = (g.avisos || []).map(function (a) { return '<div class="item"><span class="corpo"><span class="previa">' + esc(a) + '</span></span></div>'; }).join('');
-  const onde = g.ambiente === 'render' ? 'no Render' : 'nesta máquina (as variáveis são as daqui, não as do Render)';
+  const onde = 'nesta máquina (as variáveis são as daqui)';
   tela.innerHTML = '<h2>Guarda</h2>' +
     '<div class="cartao" style="margin-bottom:14px"><p class="previa" style="margin:0">' +
     (g.ok ? 'Tudo fechado.' : 'Tem porta aberta.') + ' Lendo ' + onde + '.</p></div>' +

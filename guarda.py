@@ -57,7 +57,7 @@ def problemas() -> list[str]:
     if _valor("CORTES_URL") and not _valor("CORTES_CHAVE"):
         achados.append(
             "CORTES_URL definida sem CORTES_CHAVE: o motor de cortes recusa a chamada se a senha do painel "
-            "for diferente — copie o CORTES_CHAVE do Render de cortes"
+            "for diferente — copie o CORTES_CHAVE do .env do motor"
         )
     return achados
 
@@ -82,7 +82,7 @@ def avisos() -> list[str]:
 
 
 def ambiente() -> str:
-    """Onde este processo está rodando: o Render ou uma máquina local."""
+    """Onde este processo está rodando: a máquina local ou um ambiente com RENDER definido."""
     if os.environ.get("RENDER") or os.environ.get("RENDER_SERVICE_ID"):
         return "render"
     return "local"

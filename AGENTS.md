@@ -1,22 +1,23 @@
 # Pracinha
 
 Bot de Instagram/Facebook que atende no direct, vende o Método Pracinha pelo
-Mercado Pago e publica vídeos sozinho. O painel do dono é a mesma aplicação
-FastAPI: uma página só, servida em `/painel`.
+Mercado Pago e publica vídeos sozinho. O painel do dono é a mesma aplicação:
+uma página só, servida em `/painel`.
 
 ## Como rodar
 
-```bash
-pip install -r requirements.txt
-uvicorn app:app --reload          # bot + painel
-python configurar.py https://seu-dominio   # valida o token e assina o webhook
-```
-
-O motor de cortes é um serviço separado (precisa de ffmpeg):
+Roda na máquina do dono (Windows → WSL → Docker Compose), com endereço público
+`https://app.pracinha.online` pelo túnel Cloudflare. Fonte da verdade do deploy:
+[`docs/OPERACAO-LOCAL.md`](docs/OPERACAO-LOCAL.md).
 
 ```bash
-uvicorn worker_cortes:app --reload
+./atualizar.sh          # Windows: .\atualizar.ps1
 ```
+
+Sobe bot (porta 8000), motor (`pracinha-cortes`, porta 8001), o vigia de auto
+deploy e, com `TUNNEL_TOKEN` no `.env`, o túnel. O container do bot roda
+`python -m novo servidor` (veja o `Dockerfile`); o `app.py` é a geração antiga e
+não é o que está no ar.
 
 ## Como testar
 
@@ -60,10 +61,20 @@ rede, ele está errado. Um teste novo entra no arquivo do módulo que ele cobre
 
 ## Deploy
 
-`render.yaml` sobe só o bot (`Dockerfile`, `python -m novo servidor`).
-O motor é o outro repo, `pracinha-cortes`: lá o `render.yaml` usa o
-`Dockerfile` da raiz (`python -m novo servidor-motor`). O
-`Dockerfile.cortes` é o worker antigo e não tem `/pesquisar`,
-`/baixar`, `/cortar` nem `/editar`. Variáveis em `.env.example`.
-O plano free dorme: o `/healthz` do bot e o `/saude` do motor existem
-para o Render acordar o serviço.
+Local, sem serviço de nuvem. Não existe `render.yaml`, não existe plano free,
+não existe hibernação. O que manda:
+
+- `docker-compose.local.yml` — bot, motor, vigia e (opcional) túnel.
+- `Dockerfile` deste repo — bot novo (`python -m novo servidor`).
+- `Dockerfile` do `pracinha-cortes` — motor novo (`python -m novo servidor-motor`).
+  O `Dockerfile.cortes` é o worker antigo e não tem `/pesquisar`, `/baixar`,
+  `/cortar` nem `/editar`.
+- `vigia.sh` — a cada 5 min confere a main dos dois repos e troca só o serviço
+  que mudou, com o serviço velho no ar até o novo buildar.
+- Endereço público: `https://app.pracinha.online` (túnel Cloudflare, perfil
+  `tunel`). O motor não precisa de endereço público: o bot fala com ele por
+  `CORTES_URL=http://motor:8000`, na rede do compose.
+- `/healthz` (bot) e `/saude` (motor) são para o healthcheck do compose e para
+  o vigia — não para acordar nuvem.
+
+Variáveis em `.env.example`, uma cópia em cada repo.

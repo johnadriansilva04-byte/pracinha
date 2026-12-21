@@ -30,7 +30,7 @@ PALAVRA = "EUGENIA"
 HORARIO = "00:00"  # fecha o dia: fica no ar até a abertura das 7
 HORARIOS_DE_AUSENCIA = ("07:00", "10:00", "13:00", "16:00", "19:00")
 ARQUIVO = Path(os.environ.get("EUGENIA_ESTADO") or "eugenia.json")
-COFRE, OBJETO = "docs", "eugenia.json"  # o disco do Render é temporário: a memória mora no Supabase
+COFRE, OBJETO = "docs", "eugenia.json"  # o disco do container é temporário: a memória mora no Supabase
 LIMITE_DO_TEXTO = 1100
 
 TEMPORADAS = {

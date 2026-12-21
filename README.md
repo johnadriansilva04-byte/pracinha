@@ -1,5 +1,10 @@
 # Pracinha
 
+> **Onde roda:** na máquina do dono (Windows → WSL → Docker Compose), sem nuvem e
+> sem mensalidade. Endereço público: **https://app.pracinha.online**, pelo túnel
+> Cloudflare do compose. Fonte da verdade: [`docs/OPERACAO-LOCAL.md`](docs/OPERACAO-LOCAL.md).
+> Não existe Render, não existe plano free, não existe hibernação.
+
 > **Fila nova + extensão do Muse (local):** rode o bot com
 > `python -m novo servidor` e o motor com
 > `PORT=8001 python -m novo servidor-motor`. O `uvicorn app:app` abaixo
@@ -45,22 +50,23 @@ externo; sem ela vale `PAINEL_SENHA`).
 
 ## Publicação agendada no Instagram
 
-O Render gratuito hiberna sem tráfego, então o relógio dos posts não pode ser só o loop
-interno. Solução: um cron externo grátis (cron-job.org) chama o tique a cada 5 minutos:
+O relógio dos posts é o laço interno (`_loop_agenda`), que roda a cada 60 s
+enquanto o container estiver de pé. Como o compose usa `restart: unless-stopped`,
+não precisa de cron externo nem de despertador: o bot está sempre acordado.
 
-```
-GET https://SEU-SITE/tique/posts
-```
+O endpoint `GET /tique/posts` continua existindo para quem quiser disparar a
+grade de fora (por exemplo, depois de um deploy). Ele responde na hora e roda em
+segundo plano — a resposta é `{"ok": true, "rodando": true}`, e não a contagem de
+pendentes.
 
-O endpoint acorda o serviço, publica o que venceu e devolve `{"ok": true, "pendentes": N}`.
-Sem `POSTS_SEGREDO` o tique é aberto — ele só publica post cuja hora já passou, então não
-dá para adiantar publicação por ele. Definindo `POSTS_SEGREDO`, o tique passa a exigir
-`?chave=...`. O loop interno (`_loop_agenda`) e o webhook também processam a fila quando o
-serviço está acordado — o tique é só a garantia de que ele acorde.
+Sem `POSTS_SEGREDO` o tique é aberto — ele só publica post cuja hora já passou,
+então não dá para adiantar publicação por ele. Definindo `POSTS_SEGREDO`, o tique
+passa a exigir `?chave=...`.
 
-A fila fica no bucket `docs` do Supabase (`fila-posts.json`), porque o disco do Render é
-apagado a cada publicação. Antes de publicar, o post é reservado (`status=publicando`),
-para que dois pedidos simultâneos não publiquem o mesmo post duas vezes.
+A fila fica no bucket `docs` do Supabase (`fila-posts.json`), porque o container
+é recriado a cada deploy do vigia e o disco vai junto. Antes de publicar, o post é
+reservado (`status=publicando`), para que dois pedidos simultâneos não publiquem
+o mesmo post duas vezes.
 
 O token do Instagram precisa da permissão `instagram_content_publish` e o `IG_ID` deve
 ser o ID numérico do usuário profissional (não `me`) para a publicação funcionar.
@@ -83,7 +89,7 @@ O mesmo aviso não repete por 5 minutos, para não virar enxurrada quando a Meta
 - Roda em **uma instância só**: dedup de mensagem, histórico curto, limite de ritmo e mute
   ficam em memória. O estado do WhatsApp e a fila de lembretes vão para arquivo.
 - Áudio não é transcrito: o modelo usado só entende texto.
-- O arquivo de estado vive no disco do Render, que é recriado a cada deploy.
+- O arquivo de estado vive no disco do container, que é recriado a cada deploy do vigia.
 
 ## Testes
 

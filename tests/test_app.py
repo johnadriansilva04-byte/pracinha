@@ -567,7 +567,7 @@ def test_painel_mostra_a_vitrine_e_recusa_link_vazio(client):
 
 
 def test_vitrine_exige_serie_e_devolve_onde_vai_entrar(client, monkeypatch):
-    monkeypatch.setenv("CORTES_URL", "https://pracinha-cortes.onrender.com")
+    monkeypatch.setenv("CORTES_URL", "http://motor:8000")
     resposta = client.post(
         "/painel/vitrine",
         json={"link": "https://youtu.be/abc", "serie": "1"},
@@ -612,7 +612,7 @@ def test_painel_avisa_quando_o_motor_nao_esta_configurado(client, monkeypatch):
     monkeypatch.delenv("CORTES_URL", raising=False)
     dados = client.get("/painel/dados?tipo=videos&chave=tok").json()
     assert dados["vitrine"]["motor"] is False
-    monkeypatch.setenv("CORTES_URL", "https://pracinha-cortes.onrender.com")
+    monkeypatch.setenv("CORTES_URL", "http://motor:8000")
     dados = client.get("/painel/dados?tipo=videos&chave=tok").json()
     assert dados["vitrine"]["motor"] is True
 

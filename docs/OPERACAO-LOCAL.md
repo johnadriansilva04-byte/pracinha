@@ -40,9 +40,10 @@ em vídeo, sem card de imagem.
 - Deploy lento = instância velha esperando requisição: `--timeout-graceful-shutdown 20`.
 - Marca `ultimo_dia` em `questoes.json` bloqueia produção do dia; se piloto cancelado,
   limpar a marca e liberar `esteira.json`.
-- Encode pesado (CRF 18/preset medium) mata instância gratuita por memória.
-- Workflow `despertar` do GitHub fica desligado; quem acorda é cron-job.org (ou relógio
-  interno de 300s quando rodando local).
+- Encode pesado (CRF 18/preset medium) estoura o `mem_limit` do container (1g no bot,
+  3g no motor) e o Docker mata o processo.
+- Sem despertador externo: o relógio interno do bot dispara a grade a cada 60s enquanto
+  o container estiver de pé. O `/tique/posts` existe, mas é opcional.
 
 ## Rodando local (PC do dono) — UM GIT SÓ
 O agente local pega SÓ este repo (`pracinha`). O motor chega junto pelo script:
@@ -59,8 +60,8 @@ O agente local pega SÓ este repo (`pracinha`). O motor chega junto pelo script:
    motor no meio de trabalho (se ele não responde saúde, espera o próximo
    ciclo). Log: `docker compose -f docker-compose.local.yml logs -f vigia`.
    Repo com alteração local não commitada o vigia não toca.
-3. Variáveis: `.env` neste repo e em `../pracinha-cortes/.env` (mesmas do Render:
-   Supabase, Meta, Telegram, modelo; `CORTES_CHAVE` IGUAL nos dois).
+3. Variáveis: `.env` neste repo e em `../pracinha-cortes/.env` (Supabase, Meta,
+   Telegram, modelo; `CORTES_CHAVE` IGUAL nos dois).
    No compose, `CORTES_URL=http://motor:8000` já vem pronto.
 4. Bot na 8000 (painel em localhost:8000/painel), motor na 8001.
 5. Sem cron externo: relógio interno do bot dispara a grade.
@@ -81,16 +82,17 @@ Pacote único bot + motor + manual pro agente do comprador instalar com as próp
 chaves. Liberação só em 04/05/2027, fila de espera até lá; comercial das 12h mescla
 fila do código com vitrine Shopee até o lançamento e some sozinho depois.
 
-## Estado em 18/12/2026
-Fila zerada e primeiro vídeo novo ainda não nasceu: Render gratuito em ciclo de troca
-de instância (502 revezando bot/motor). Consertos já na main: chave casada, reel
-assíncrono, tique respondendo na hora, encode leve, desligamento gracioso.
-Plano: rodar no PC do dono. Oracle Always Free (tenancy varianttech) é plano B,
-travado no autenticador MFA perdido.
+## Estado em 21/12/2026
+Roda na máquina do dono, sem nuvem. Bot, motor e vigia no `docker-compose.local.yml`;
+endereço público `https://app.pracinha.online` pelo túnel Cloudflare. Consertos já na
+main: chave casada, reel assíncrono, tique respondendo na hora, encode leve,
+desligamento gracioso. O ciclo antigo de 502 por troca de instância em serviço
+gratuito ficou para trás junto com a nuvem.
 
 ## Domínio do dono
-`pracinha.online` é do dono. Painel acessível de fora via Cloudflare Tunnel
-(gratuito, sem abrir porta) apontando o domínio pro PC local, bot na porta 8000.
+`pracinha.online` é do dono. O endereço público é **`app.pracinha.online`**, por
+Cloudflare Tunnel (gratuito, sem abrir porta no roteador) apontando para o bot na
+porta 8000. É o único endereço de fora: o motor fica na rede do compose.
 
 ## Vigia de auto deploy (conserto 19/12/2026)
 - Build pesado a cada merge derrubava a maquina: pip install completo +

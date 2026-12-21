@@ -1,6 +1,6 @@
 """Espaço no Supabase: mede o uso, apaga o que já foi publicado e segura o limite do plano.
 
-O plano free dá 1 GB de arquivos. A regra da casa: o que já foi ao ar e já foi avisado no
+O Supabase gratuito dá 1 GB de arquivos. A regra da casa: o que já foi ao ar e já foi avisado no
 zap sai do servidor, e antes de subir arquivo novo a limpeza abre espaço.
 """
 
@@ -126,7 +126,7 @@ PEDACO_MB = 6  # o Supabase resumível pede múltiplos de 6 MB
 
 
 def subir_grande(caminho, cofre: str = "autor", nome: str = "") -> str:
-    """Sobe arquivo grande em pedaços, sem carregar tudo na memória do Render.
+    """Sobe arquivo grande em pedaços, sem carregar tudo na memória da máquina.
 
     O upload comum lê o vídeo inteiro de uma vez; com 512 MB de RAM isso derruba o
     serviço. Aqui o arquivo vai em blocos e a memória fica em poucos MB.

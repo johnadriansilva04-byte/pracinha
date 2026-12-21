@@ -810,7 +810,7 @@ async def _processar_agenda() -> None:
 
 
 async def _loop_agenda() -> None:
-    """O servidor hiberna quando ninguém escreve, então o webhook também chama a fila."""
+    """O relógio do dia: processa agenda e fila de posts a cada minuto, sem depender de nuvem."""
     while True:
         await asyncio.sleep(60)
         try:
@@ -1150,7 +1150,7 @@ def _link_do_guia(serie: str) -> str:
 
     if not guia.caminho(serie):
         return ""
-    base = (os.environ.get("SITE_URL") or "https://pracinha.onrender.com").strip().rstrip("/")
+    base = (os.environ.get("SITE_URL") or "https://app.pracinha.online").strip().rstrip("/")
     return f"{base}/guia/{serie}.pdf"
 
 
@@ -1454,7 +1454,7 @@ async def erro_inesperado(request: Request, exc: Exception) -> JSONResponse:
         "Levei um tombo no meio do serviço.",
         f"{request.method} {request.url.path}\n{type(exc).__name__}: {exc}",
         chave=f"erro:{request.url.path}",
-        dica="Se o senhor receber isso muitas vezes seguidas, me dê uma olhada no Render.",
+        dica="Se o senhor receber isso muitas vezes seguidas, me dê uma olhada no log do bot.",
     )
     return JSONResponse({"ok": False, "erro": "falha interna"}, status_code=500)
 
@@ -1469,7 +1469,7 @@ async def healthz() -> dict:
         "instagram": bool(os.environ.get("IG_ID")),
         "cortes": bool(os.environ.get("CORTES_URL")),
         "campanha": campanha.ativa(),
-        "commit": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7],
+        "commit": (os.environ.get("GIT_COMMIT") or "")[:7],
     }
 
 
@@ -1779,7 +1779,7 @@ async def painel_atender(request: Request) -> dict:
 
 @app.get("/tique/posts")
 async def tique_posts(request: Request) -> dict:
-    """Despertador externo (cron-job.org): acorda o Render e publica o que venceu."""
+    """Despertador externo: dispara a grade de fora e publica o que venceu."""
     autorizacao = (request.headers.get("Authorization") or "").strip()
     if autorizacao.lower().startswith("bearer "):
         autorizacao = autorizacao[7:]
@@ -1826,7 +1826,7 @@ async def tique_entrada(request: Request) -> dict:
 def _hora_de_montar(hora: str, agora=None) -> bool:
     """Monta o slot adiantado (até 6h) ou com atraso curto (até 3h).
 
-    O cron de fora falha e o Render dorme; montar só na janela de 30 minutos
+    O despertador de fora falha e o relógio atrasa; montar só na janela de 30 minutos
     deixava o dia inteiro vazio quando o despertador atrasava. O post só sai
     quando chega a hora, então adiantar não publica nada antes do tempo.
     """
@@ -2458,7 +2458,7 @@ async def painel_videos(request: Request) -> dict:
         pasta = Path("videos_entrada")
         pasta.mkdir(exist_ok=True)
         destino = pasta / nome
-        # o arquivo vai para o disco em blocos: ler 200 MB de uma vez derruba o Render
+        # o arquivo vai para o disco em blocos: ler 200 MB de uma vez derruba a máquina
         with destino.open("wb") as saida:
             while True:
                 bloco = await arquivo.read(1024 * 1024)
