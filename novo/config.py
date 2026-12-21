@@ -16,9 +16,11 @@ o que falta é ler os `os.environ.get` daqui de cima para baixo.
   ser a mesma do PAINEL_SENHA.
 - MUSE_CHAVE: senha da extensão do Muse. Se vazia, cai em
   CORTES_CHAVE/PAINEL_SENHA — não precisa inventar variável nova.
-- PRODUCAO_AUTO: "0" desliga a esteira automática — é o modo Muse:
-  o bot não escolhe tema nem roteiro sozinho, só enfileira o que o
-  Muse mandar por /muse/*.
+- PRODUCAO_AUTO: "1" liga a esteira automática (o bot escolhe tema e
+  roteiro sozinho). O padrão é "0" — modo Muse: o bot não produz, só
+  enfileira o que o Muse mandar por /muse/* e cuida da postagem. Ligue
+  só se quiser o bot produzindo sem Muse; com os dois ligados, o token
+  é gasto duas vezes e os dois brigam pela trava do motor.
 - IG_ID / IG_ACCESS_TOKEN / FB_PAGE_ID / PAGE_ACCESS_TOKEN: contas
   das redes (Meta for Developers > app > Graph API).
 - MODEL_API_KEY / OPENAI_API_KEY + LLM_BASE_URL / LLM_MODEL: modelo
@@ -73,8 +75,10 @@ def _bool(nome, padrao=False):
 class Config:
     def __init__(self):
         self.data_dir = Path(os.environ.get("DATA_DIR") or RAIZ / "dados")
-        # PRODUCAO_AUTO: no código anterior, só "0" desliga.
-        self.producao_auto = (os.environ.get("PRODUCAO_AUTO") or "1").strip() != "0"
+        # PRODUCAO_AUTO: o bot é dono da POSTAGEM, não da produção. Ligado só
+        # quando o dono quer a esteira autônoma; com o Muse no comando, dois
+        # produtores gastam token duas vezes e brigam pela trava do motor.
+        self.producao_auto = (os.environ.get("PRODUCAO_AUTO") or "0").strip() != "0"
         self.estoque_total = _int("ESTOQUE_TOTAL", 25)
         self.estoque_minimo = _int("ESTOQUE_MINIMO", 8)
         self.dry_run = _bool("DRY_RUN", False)

@@ -24,6 +24,22 @@ TETOS = {"pesquisar": 240, "baixar": 420, "cortar": 1800, "editar": 1800,
 CAMPOS_EPISODIO = ("chave", "serie", "quando", "video", "legenda")
 
 
+class MotorRecusou(Exception):
+    """O motor disse 422: o pedido está errado, a IA corrige e repete.
+
+    Sem isso o Muse só veria "HTTP 422" dentro de um 500 e repetiria o
+    mesmo payload, queimando token à toa.
+    """
+
+    def __init__(self, ferramenta: str, corpo: dict):
+        self.ferramenta = ferramenta
+        self.corpo = corpo if isinstance(corpo, dict) else {}
+        super().__init__(str(self.corpo.get("erro") or f"motor {ferramenta} recusou"))
+
+    def resposta(self) -> dict:
+        return {"ok": False, "ferramenta": self.ferramenta, **self.corpo}
+
+
 class Extensao:
     def __init__(self, cfg, cerebro, publicador, estado=None):
         self.cfg = cfg
@@ -162,8 +178,14 @@ class Extensao:
                 texto = resposta.read().decode("utf-8")
                 status = resposta.status
         except urllib.error.HTTPError as exc:
-            detalhe = exc.read().decode("utf-8", errors="replace")[:500]
-            raise RuntimeError(f"motor {ferramenta} HTTP {exc.code}: {detalhe}") from exc
+            detalhe = exc.read().decode("utf-8", errors="replace")[:2000]
+            if exc.code == 422:
+                try:
+                    recusa = json.loads(detalhe)
+                except ValueError:
+                    recusa = {"erro": detalhe[:500]}
+                raise MotorRecusou(ferramenta, recusa) from exc
+            raise RuntimeError(f"motor {ferramenta} HTTP {exc.code}: {detalhe[:500]}") from exc
         except Exception as exc:
             raise RuntimeError(f"motor {ferramenta} não respondeu: {exc}") from exc
         if status >= 300:
@@ -192,6 +214,12 @@ class Extensao:
                 resultado = self._motor(ferramenta, dados)
                 self._atualizar_trabalho(
                     trabalho_id, estado="pronto", resultado=resultado,
+                    terminado_em=datetime.now(grade.FUSO).isoformat(timespec="seconds"),
+                )
+            except MotorRecusou as exc:
+                self._atualizar_trabalho(
+                    trabalho_id, estado="erro", erro=str(exc)[:500],
+                    recusa=exc.resposta(),
                     terminado_em=datetime.now(grade.FUSO).isoformat(timespec="seconds"),
                 )
             except Exception as exc:
@@ -323,12 +351,21 @@ class Extensao:
 
     def estado(self) -> dict:
         fila = self.cerebro.fila.prontos()
+        auto = bool(self.cfg.producao_auto)
         return {
             "ok": True,
             "fila": fila,
             "publicados": self.cerebro.fila.publicados()[-20:],
             "proximas_vagas": grade.vagas(datetime.now(grade.FUSO))[:7],
             "motor": self._saude_motor(),
+            "comandantes": {
+                "producao_auto": auto,
+                "aviso": (
+                    "o bot está produzindo sozinho (PRODUCAO_AUTO=1) e o Muse "
+                    "também: dois comandantes gastam token duas vezes e brigam "
+                    "pela trava do motor"
+                ) if auto else "",
+            },
             "trabalhos": sorted(
                 self._trabalhos.values(),
                 key=lambda t: t.get("criado_em") or "",
@@ -342,6 +379,9 @@ class Extensao:
                   chave: str = "") -> tuple[int, dict]:
         try:
             return self._despachar(metodo, caminho, corpo, chave)
+        except MotorRecusou as exc:
+            print(f"[muse] PEDIDO_RECUSADO {metodo} {caminho}: {exc}", flush=True)
+            return 422, exc.resposta()
         except Exception as exc:
             print(f"[muse] ERRO_ALTO {metodo} {caminho}: {exc}", flush=True)
             return 500, {"ok": False, "erro": str(exc)[:500]}
@@ -371,6 +411,8 @@ class Extensao:
             try:
                 return 200, {"ok": True, "resultado": self._motor(
                     "pesquisar", {"roteiro": corpo.get("roteiro") or corpo})}
+            except MotorRecusou:
+                raise
             except Exception as exc:
                 return 502, {"ok": False, "erro": str(exc)[:500]}
         if caminho == "/muse/baixar":

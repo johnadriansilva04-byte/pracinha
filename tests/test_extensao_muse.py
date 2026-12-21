@@ -82,6 +82,36 @@ def test_acao_sem_chave_ou_com_chave_errada_fecha(ext):
     assert ext.responder("GET", "/muse/estado", {}, "segredo")[0] == 200
 
 
+def test_estado_mostra_que_o_bot_nao_esta_produzindo(ext):
+    status, corpo = ext.responder("GET", "/muse/estado", {}, "segredo")
+
+    assert status == 200
+    assert corpo["comandantes"]["producao_auto"] is False
+    assert corpo["comandantes"]["aviso"] == ""
+
+
+def test_estado_acusa_dois_comandantes_gastando_token(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("MUSE_CHAVE", "segredo")
+    monkeypatch.setenv("DRY_RUN", "1")
+    monkeypatch.setenv("CORTES_URL", "http://127.0.0.1:1")
+    monkeypatch.setenv("PRODUCAO_AUTO", "1")
+    from novo.cerebro import Cerebro
+    from novo.config import Config
+    from novo.extensao import Extensao
+    from novo.publicador import Publicador
+
+    cfg = Config()
+    cerebro = Cerebro(cfg)
+    ext = Extensao(cfg, cerebro, Publicador(cfg, cerebro.fila, cerebro.registro), {})
+
+    status, corpo = ext.responder("GET", "/muse/estado", {}, "segredo")
+
+    assert status == 200
+    assert corpo["comandantes"]["producao_auto"] is True
+    assert "token duas vezes" in corpo["comandantes"]["aviso"]
+
+
 def test_sem_chave_configurada_responde_503(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     for nome in ("MUSE_CHAVE", "CORTES_CHAVE", "PAINEL_SENHA"):
@@ -290,3 +320,60 @@ def test_fluxo_completo_com_motor_falso(tmp_path, monkeypatch):
     finally:
         servidor.shutdown()
 
+
+
+def test_motor_recusando_pedido_volta_422_com_codigo(tmp_path, monkeypatch):
+    recusa = {
+        "ok": False, "codigo": "CLIPES_CURTOS", "erro": "faltam 18.5s",
+        "campo": "clipes", "acao": "escolha mais 18.5s de clipe",
+        "detalhes": ["faltam 18.5s"],
+    }
+
+    class MotorTeimoso(BaseHTTPRequestHandler):
+        def do_POST(self):
+            bruto = json.dumps(recusa).encode()
+            self.send_response(422)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(bruto)))
+            self.end_headers()
+            self.wfile.write(bruto)
+
+        def log_message(self, *argumentos):
+            pass
+
+    servidor = ThreadingHTTPServer(("127.0.0.1", 0), MotorTeimoso)
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv("DATA_DIR", str(tmp_path))
+        monkeypatch.setenv("MUSE_CHAVE", "segredo")
+        monkeypatch.setenv("CORTES_CHAVE", "motor")
+        monkeypatch.setenv("CORTES_URL", f"http://127.0.0.1:{servidor.server_port}")
+        monkeypatch.setenv("DRY_RUN", "1")
+        from novo.cerebro import Cerebro
+        from novo.config import Config
+        from novo.extensao import Extensao
+        from novo.publicador import Publicador
+
+        cfg = Config()
+        cerebro = Cerebro(cfg)
+        publicador = Publicador(cfg, cerebro.fila, cerebro.registro)
+        ext = Extensao(cfg, cerebro, publicador, {})
+
+        status, resposta = ext.responder(
+            "POST", "/muse/pesquisar", {"roteiro": {"tema": "t"}}, "segredo")
+        assert status == 422
+        assert resposta["codigo"] == "CLIPES_CURTOS"
+        assert resposta["campo"] == "clipes"
+        assert resposta["acao"] == "escolha mais 18.5s de clipe"
+        assert resposta["ferramenta"] == "pesquisar"
+
+        status, resposta = ext.responder(
+            "POST", "/muse/cortar",
+            {"identificador": "filme-x", "roteiro": {"tema": "t"}}, "segredo")
+        assert status == 202
+        trabalho = _esperar(ext, resposta["consulta"])
+        assert trabalho["estado"] == "erro"
+        assert trabalho["recusa"]["codigo"] == "CLIPES_CURTOS"
+        assert trabalho["recusa"]["acao"] == "escolha mais 18.5s de clipe"
+    finally:
+        servidor.shutdown()
