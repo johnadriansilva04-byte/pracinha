@@ -79,7 +79,7 @@ def test_metodo_publico_instiga_e_direct_leva_link_sem_adocao():
     publico, direct = webhook.montar_funil(
         {"id": "c9", "autor": "fulana"}, "METODO", LEGENDA_METODO)
     assert "direct" in publico
-    assert "https://pay.hotmart.com/G109100346H" in direct
+    assert "https://pracinha.online/metodo" in direct
     assert "R$ 49,99" in direct and "ADOTA" not in direct
 
 

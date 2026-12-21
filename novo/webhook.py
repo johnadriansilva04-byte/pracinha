@@ -43,7 +43,7 @@ OBJETO_VISTOS = "webhook-comentarios-vistos.json"
 #   MAQUINAS    02h Voz das Máquinas -> direct da série + adoção
 #   BRASIL      07h Brasil           -> direct da série + adoção
 #   GUERRA      12h Guerra           -> direct da série + adoção
-#   METODO      15h Comercial/ebook  -> link de pagamento Hotmart
+#   METODO      15h Comercial/ebook  -> pagina do metodo (card leva ao pagamento)
 #   MEME        18h Memes            -> direct da série + adoção
 #   LEI         20h Leis             -> direct da série + adoção
 #   ADOTA       adoção do Pracinha    -> conversa de adotar
@@ -57,7 +57,7 @@ PALAVRAS_SERIE = {
     "brasil": "BRASIL", "guerra": "GUERRA",
     "comercial": "METODO", "memes": "MEME", "leis": "LEI",
 }
-LINK_EBOOK = "https://pay.hotmart.com/G109100346H"
+LINK_EBOOK = "https://pracinha.online/metodo"
 
 # Funil por palavra: gancho público curto, material no direct,
 # pergunta que engaja e convite de adoção com um próximo passo só.
@@ -73,7 +73,8 @@ FUNIL = {
             "É o ebook Método Pracinha, do Dr. John A.: a fórmula "
             "completa pra comparar tese contra tese, prova contra "
             "prova, com a tese inteira dentro como amostra da "
-            f"aplicação do método. R$ 49,99, pagamento único: {LINK_EBOOK}"
+            f"aplicação do método. R$ 49,99, pagamento único. "
+            f"Olha a página e adquire por lá: {LINK_EBOOK}"
         ),
         "pergunta": "Tu já ficou sem resposta com a prova na mão?",
         "sem_adocao": True,
