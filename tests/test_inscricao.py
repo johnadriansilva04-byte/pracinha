@@ -1,6 +1,7 @@
 import json
 
 import inscricao
+import pagamento
 import vendas
 
 
@@ -47,6 +48,8 @@ def test_telefone_com_parenteses_e_espacos_tambem_entra(tmp_path, monkeypatch):
 def test_o_preco_do_kit_vem_da_variavel_que_ja_existe(monkeypatch):
     monkeypatch.setenv("KIT_PRECO_VALOR", "49,99")
     monkeypatch.setenv("MANUAL_LINK", "https://exemplo.test/manual")
+    # só o kit tem preço aqui: o código-fonte também lê o valor cheio do beta
+    monkeypatch.setattr(pagamento, "preco_cheio", lambda: 0.0)
     texto = vendas.ofertas()
     assert "R$ 49,99" in texto
     assert "https://exemplo.test/manual" in texto
@@ -55,5 +58,6 @@ def test_o_preco_do_kit_vem_da_variavel_que_ja_existe(monkeypatch):
 
 def test_sem_preco_configurado_o_chat_nao_inventa_valor(monkeypatch):
     monkeypatch.setenv("KIT_PRECO_VALOR", "0")
+    monkeypatch.setattr(pagamento, "preco_cheio", lambda: 0.0)
     assert vendas.ofertas() == ""
     assert "não tem preço autorizado" in vendas.bloco_oferta()

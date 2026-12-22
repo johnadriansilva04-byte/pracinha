@@ -43,6 +43,8 @@ def test_auditoria_nao_ganha_link_de_pagamento_do_kit():
 
 def test_item_sem_preco_nao_entra_na_lista(monkeypatch):
     monkeypatch.setattr(pagamento, "preco", lambda: 0.0)
+    # o código-fonte lê o valor cheio do beta: sem ele, esse item também não entra
+    monkeypatch.setattr(pagamento, "preco_cheio", lambda: 0.0)
     for chave in ("OFFER_KIT_PRECO", "OFFER_AUDITORIA_PRECO", "OFFER_BOT_PRECO", "MANUAL_LINK", "OFFER_KIT_LINK"):
         monkeypatch.delenv(chave, raising=False)
     assert vendas.ofertas() == ""

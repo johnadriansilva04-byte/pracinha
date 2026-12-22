@@ -226,12 +226,26 @@ def test_tique_posts_exige_chave_quando_configurada(client_posts, monkeypatch):
     assert client_posts.get("/tique/posts?chave=tique-segredo").status_code == 200
 
 
-def test_tique_posts_com_segredo_so_publica_o_que_venceu(client_posts, monkeypatch):
-    """Com segredo certo, o tique só publica post cuja hora já passou."""
+def test_tique_posts_com_segredo_dispara_a_grade_em_segundo_plano(client_posts, monkeypatch):
+    """Com segredo certo, a rota responde na hora e a grade roda atrás.
+
+    O cron de fora desiste em 30s e o cancelamento matava o tique no meio,
+    por isso a rota devolve antes de publicar. Quem publica só o que venceu
+    é o processar_posts (test_processar_posts_publica_vencidos).
+    """
+    import threading
+
+    rodou = threading.Event()
+
+    async def falso():
+        rodou.set()
+
+    monkeypatch.setattr(app_module, "_tique_seguro", falso)
     monkeypatch.setenv("POSTS_SEGREDO", "s" * 24)
     resposta = client_posts.get("/tique/posts?chave=" + "s" * 24)
     assert resposta.status_code == 200
-    assert resposta.json()["pendentes"] == 0
+    assert resposta.json() == {"ok": True, "rodando": True}
+    assert rodou.wait(2), "o tique não chegou a rodar"
 
 
 def test_dados_posts_na_painel(client_posts):

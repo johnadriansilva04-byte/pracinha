@@ -293,7 +293,9 @@ def test_fluxo_da_serie_responde_e_anota_o_lead(client, monkeypatch):
 
 def test_legenda_do_post_chama_a_palavra_da_serie(monkeypatch, fila_limpa):
     async def falso_formular(noticia, serie="questao", hora=""):
-        return {"pergunta": "vale?", "legenda": "linha um\nlinha dois", "fato": "", "dica": ""}
+        # roteiro sem história e sem fato+dica é recusado antes de montar
+        return {"pergunta": "vale?", "legenda": "linha um\nlinha dois",
+                "historia": "o caso do dia", "fato": "", "dica": ""}
 
     monkeypatch.setattr(questao, "_escolher_noticia", lambda: {"fonte": "X", "titulo": "t", "link": "https://x.test/n", "resumo": "r"})
     monkeypatch.setattr(questao, "_formular", falso_formular)
@@ -425,7 +427,7 @@ def test_sem_video_nao_publica_card_no_lugar(monkeypatch):
     )
 
     async def formular(*args, **kwargs):
-        return {"pergunta": "O que foi?", "legenda": "texto"}
+        return {"pergunta": "O que foi?", "legenda": "texto", "historia": "o caso do acervo"}
 
     monkeypatch.setattr(questao, "_formular", formular)
     try:
@@ -503,7 +505,7 @@ def test_cota_estourada_cai_para_a_conta_de_reserva(monkeypatch):
     dormir = asyncio.sleep
     monkeypatch.setattr(questao.asyncio, "sleep", lambda *_: dormir(0))
     reserva = Conta(conteudo='{"pergunta": "da reserva?"}')
-    monkeypatch.setattr(questao.brain, "reserva", lambda: (reserva, "modelo-de-reserva"))
+    monkeypatch.setattr(questao.brain, "reservas", lambda: [(reserva, "modelo-de-reserva")])
     principal = Conta(erro=Exception("RateLimitError: Error code: 429"))
 
     dados = asyncio.run(questao._pedir(principal, "modelo-principal", [{"role": "user", "content": "oi"}]))

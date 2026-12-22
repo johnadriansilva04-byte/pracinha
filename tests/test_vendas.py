@@ -17,6 +17,7 @@ def test_sem_preco_configurado_nao_inventa_valor(monkeypatch):
     for chave in ("OFFER_KIT_PRECO", "OFFER_AUDITORIA_PRECO", "OFFER_BOT_PRECO"):
         monkeypatch.delenv(chave, raising=False)
     monkeypatch.setattr(pagamento, "preco", lambda: 0.0)
+    monkeypatch.setattr(pagamento, "preco_cheio", lambda: 0.0)
     bloco = vendas.bloco_oferta()
     assert "não invente preço" in bloco.lower()
 
