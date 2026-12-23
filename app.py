@@ -41,6 +41,7 @@ import guarda
 import inspecao
 import lotes
 import mascote
+from novo.aviso import NOMES_CANAL
 import autor
 import musica
 import tese
@@ -630,9 +631,10 @@ async def _avisar_publicado(item: dict, canais: list[str]) -> str:
     legenda = (item.get("legenda") or "").strip()
     link = item.get("imagem") or ""
     serie = series.dados(item.get("serie") or "questao")["kicker"]
+    onde = ", ".join(NOMES_CANAL.get(c, c) for c in canais) or "?"
     canal = await alerta.mandar(
         "Saiu na rua.",
-        f"Onde: {', '.join(canais)}\nSérie: {serie}\n\n{legenda[:600]}",
+        f"Onde: {onde}\nSérie: {serie}\n\n{legenda[:600]}",
         chave=f"publicado:{item.get('id')}",
         dica=f"O arquivo está aqui: {link}",
     )

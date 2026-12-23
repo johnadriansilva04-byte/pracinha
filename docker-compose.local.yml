@@ -9,6 +9,11 @@ services:
     ports:
       - "8001:8000"
     restart: unless-stopped
+    # /data guarda os filmes baixados e a história em produção (o mp4
+    # nunca passa pelo Supabase). Sem volume, cada rebuild do vigia
+    # apagava tudo e a produção de 3h recomeçava do zero.
+    volumes:
+      - dados-motor:/data
     # teto pra render nao comer a maquina inteira e derrubar bot+tunel
     mem_limit: 3g
     cpus: 2.0
@@ -68,3 +73,6 @@ services:
       - bot
     restart: unless-stopped
     mem_limit: 128m
+
+volumes:
+  dados-motor:

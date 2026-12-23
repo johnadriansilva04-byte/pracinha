@@ -57,3 +57,30 @@ def test_adicionar_idempotente(monkeypatch):
     _, novo1 = mgr.adicionar(_roteiro(), "historia-1")
     _, novo2 = mgr.adicionar(_roteiro(), "historia-1")
     assert novo1 and not novo2
+
+
+def test_dois_disparos_juntos_levam_um_roteiro_so(monkeypatch):
+    """Tick do relógio e Muse clicando junto não produzem duas vezes."""
+    itens = [{"id": "historia-1", "titulo": "A batalha", "status": "pronto",
+              "tentativas": 0, "ultimo_disparo": "", "roteiro": _roteiro()}]
+    monkeypatch.setattr(nl.cofre, "ler", lambda *a, **k: [dict(i) for i in itens])
+    monkeypatch.setattr(nl.cofre, "gravar",
+                        lambda c, o, d: itens.clear() or itens.extend(d) or True)
+    monkeypatch.setattr(nl.youtube, "autorizado", lambda: True)
+    subiram = []
+    class ThreadFalsa:
+        def __init__(self, target=None, args=(), daemon=False):
+            subiram.append(args[0])
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(nl.threading, "Thread", ThreadFalsa)
+    mgr = nl.Longo(_Cfg(), _Reg())
+
+    primeiro = mgr.disparar_agora()
+    segundo = mgr.disparar_agora()
+
+    assert primeiro["ok"] and not segundo["ok"]
+    assert len(subiram) == 1
+    assert itens[0]["status"] == "producao"

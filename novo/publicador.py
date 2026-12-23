@@ -133,6 +133,18 @@ class Publicador:
                                      f"{canal}: {exc}", item["id"])
         if erros:
             self.fila.atualizar(item["id"], erro="; ".join(erros)[:300])
+            # Saiu em algum canal e outro falhou: o dono precisa saber
+            # agora, com o que faltou nomeado. O silêncio de antes (nada
+            # no Telegram até tudo dar certo) escondia o Facebook no ar.
+            if feitos:
+                recibo, erro_aviso = aviso.avisar_parcial(
+                    dict(item, canais_ok=sorted(feitos)),
+                    [str(e).split(":")[0] for e in erros])
+                if recibo:
+                    self.fila.atualizar(item["id"], aviso_parcial=recibo)
+                if erro_aviso:
+                    self.registro.gravar("publicar", "ERRO_ALTO",
+                                         erro_aviso, item["id"])
             return False
         item["status"] = "publicado"
         item["publicado_em"] = datetime.now(grade.FUSO).isoformat(timespec="seconds")

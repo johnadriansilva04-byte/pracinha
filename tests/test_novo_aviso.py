@@ -47,3 +47,28 @@ def test_falha_de_rede_nao_levanta(monkeypatch):
 
     recibo, erro = aviso.avisar_publicado(dict(ITEM), enviar=quebra)
     assert recibo == "" and "falhou" in erro
+
+
+def test_publicado_escreve_o_nome_do_facebook(monkeypatch):
+    """`pagina` é chave de código: na mensagem o dono lê Facebook."""
+    _configurar(monkeypatch)
+    enviados = []
+    aviso.avisar_publicado(dict(ITEM),
+                           enviar=lambda t: enviados.append(t) or "7")
+    assert "Instagram" in enviados[0] and "Facebook" in enviados[0]
+    assert "pagina" not in enviados[0]
+
+
+def test_parcial_nomeia_o_que_faltou_uma_vez(monkeypatch):
+    _configurar(monkeypatch)
+    enviados = []
+    item = {"id": "x", "serie": "brasil", "canais_ok": ["instagram", "pagina"]}
+    recibo, erro = aviso.avisar_parcial(
+        item, ["youtube"], enviar=lambda t: enviados.append(t) or "9")
+    assert (recibo, erro) == ("9", "")
+    assert "Instagram" in enviados[0] and "Facebook" in enviados[0]
+    assert "YouTube" in enviados[0]
+    recibo2, _ = aviso.avisar_parcial(
+        {**item, "aviso_parcial": "9"}, ["youtube"],
+        enviar=lambda t: enviados.append(t) or "10")
+    assert recibo2 == "9" and len(enviados) == 1

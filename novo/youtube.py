@@ -175,10 +175,42 @@ def _sessao_resumivel(token: str, tamanho: int, metadados: dict) -> str:
         raise RuntimeError(f"youtube sessão HTTP {exc.code}: {detalhe}")
 
 
-def _enviar_blocos(uri: str, video: bytes, token: str) -> dict:
-    """PUT em blocos com Content-Range; o último devolve o vídeo."""
+def _retomar_em(uri: str, token: str, tamanho: int):
+    """Até onde o YouTube recebeu: (próximo byte, resposta final ou None).
+
+    A resposta final vem preenchida quando o servidor já tem o arquivo
+    inteiro — o PUT chegou e só a resposta se perdeu no caminho.
+    """
+    req = urllib.request.Request(
+        uri, data=b"", method="PUT",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Length": "0",
+            "Content-Range": f"bytes */{tamanho}",
+        })
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return tamanho, json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 308:
+            faixa = (exc.headers.get("Range") or "").strip()
+            if faixa.startswith("bytes=0-"):
+                return int(faixa.split("-")[-1]) + 1, None
+            return 0, None
+        raise
+
+
+def _enviar_blocos(uri: str, video: bytes, token: str,
+                   quedas: int = 5) -> dict:
+    """PUT em blocos com Content-Range; o último devolve o vídeo.
+
+    Broken pipe no meio do envio não perde o upload: pergunta ao
+    servidor quanto ele tem e continua dali. Sem isso um reel grande
+    falhava inteiro no primeiro tranco da conexão.
+    """
     tamanho = len(video)
     inicio = 0
+    falhas = 0
     while inicio < tamanho:
         bloco = video[inicio:inicio + BLOCO_UPLOAD]
         fim = inicio + len(bloco) - 1
@@ -195,14 +227,26 @@ def _enviar_blocos(uri: str, video: bytes, token: str) -> dict:
                 if fim == tamanho - 1:
                     return json.loads(r.read().decode() or "{}")
                 inicio = fim + 1
+                falhas = 0
         except urllib.error.HTTPError as exc:
             if exc.code == 308:
                 faixa = (exc.headers.get("Range") or "").strip()
                 if faixa.startswith("bytes=0-"):
                     inicio = int(faixa.split("-")[-1]) + 1
                     continue
+                inicio = 0
+                continue
             detalhe = exc.read().decode("utf-8", "replace")[:400]
             raise RuntimeError(f"youtube upload HTTP {exc.code}: {detalhe}")
+        except Exception as exc:
+            falhas += 1
+            if falhas > quedas:
+                raise RuntimeError(
+                    f"youtube upload caiu {falhas}x no mesmo envio: {exc}")
+            time.sleep(min(2 ** falhas, 20))
+            inicio, pronto = _retomar_em(uri, token, tamanho)
+            if pronto is not None:
+                return pronto
     raise RuntimeError("youtube upload: arquivo vazio")
 
 

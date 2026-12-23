@@ -126,13 +126,27 @@ class Longo:
             if mudou:
                 self._gravar(itens)
 
-    def _candidato(self, hoje: str):
-        for item in self.listar():
-            if item.get("status") != "pronto":
-                continue
-            if (item.get("ultimo_disparo") or "")[:10] == hoje:
-                continue
-            return item
+    def _reservar(self, agora: datetime):
+        """Pega o próximo pronto e já marca produção, na mesma trava.
+
+        Tick do relógio e disparo do Muse podem chegar juntos: conferir
+        e marcar em dois passos deixava os dois levarem o mesmo roteiro
+        e duas produções escreverem na mesma pasta.
+        """
+        hoje = agora.date().isoformat()
+        with self._trava:
+            itens = self._ler()
+            for item in itens:
+                if item.get("status") != "pronto":
+                    continue
+                if (item.get("ultimo_disparo") or "")[:10] == hoje:
+                    continue
+                item.update(status="producao",
+                            disparado_em=agora.isoformat(timespec="seconds"),
+                            ultimo_disparo=agora.isoformat(timespec="seconds"),
+                            erro="")
+                self._gravar(itens)
+                return dict(item)
         return None
 
     def tick(self, agora: datetime | None = None) -> dict:
@@ -141,7 +155,7 @@ class Longo:
         estado = {"disparou": "", "motivo": ""}
         self.ultimo_estado = estado
         if not getattr(self.cfg, "longo_ativo", True):
-            estado["motivo"] = "LONG_O_ATIVO=0"
+            estado["motivo"] = "LONGO_ATIVO=0"
             return estado
         try:
             if not youtube.autorizado():
@@ -161,11 +175,11 @@ class Longo:
         if rodando:
             estado["motivo"] = "produção em andamento"
             return estado
-        item = self._candidato(agora.date().isoformat())
+        item = self._reservar(agora)
         if not item:
             estado["motivo"] = "sem roteiro pronto"
             return estado
-        self._disparar(item, agora)
+        self._disparar(item)
         estado.update(disparou=item["id"], motivo="disparado")
         return estado
 
@@ -180,19 +194,16 @@ class Longo:
                        or i.get("id") in self._vivos]
         if rodando:
             return {"ok": False, "erro": "produção em andamento"}
-        item = self._candidato(agora.date().isoformat())
+        item = self._reservar(agora)
         if not item:
             return {"ok": False, "erro": "sem roteiro pronto"}
-        self._disparar(item, agora)
+        self._disparar(item)
         return {"ok": True, "id": item["id"],
                 "titulo": item.get("titulo")}
 
-    def _disparar(self, item: dict, agora: datetime) -> None:
+    def _disparar(self, item: dict) -> None:
+        """Só sobe a thread: o item já vem reservado por `_reservar`."""
         rid = item["id"]
-        self._marcar(rid, status="producao",
-                     disparado_em=agora.isoformat(timespec="seconds"),
-                     ultimo_disparo=agora.isoformat(timespec="seconds"),
-                     erro="")
         self._vivos.add(rid)
         threading.Thread(target=self._produzir, args=(item,),
                          daemon=True).start()

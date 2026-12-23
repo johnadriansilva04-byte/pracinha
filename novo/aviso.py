@@ -84,6 +84,35 @@ def avisar_publicado(item, enviar=None):
     return recibo, ""
 
 
+def texto_parcial(item, falhos):
+    """Saiu em parte: o que foi ao ar e o que faltou, com nome de gente."""
+    canais = ", ".join(NOMES_CANAL.get(c, c)
+                       for c in (item.get("canais_ok") or [])) or "?"
+    faltou = ", ".join(NOMES_CANAL.get(c, c) for c in falhos) or "?"
+    linhas = ["⚠️ <b>Saiu em parte</b>", "",
+              f"✅ <b>Foi ao ar:</b> {_esc(canais)}",
+              f"⏳ <b>Faltou:</b> {_esc(faltou)}",
+              f"📺 <b>Série:</b> {_esc(item.get('serie') or '?')}"]
+    if item.get("tema"):
+        linhas.append(f"🗂 <b>Tema:</b> {_esc(item['tema'])}")
+    linhas.append("")
+    linhas.append("Tento de novo sozinho no próximo ciclo.")
+    return "\n".join(linhas)
+
+
+def avisar_parcial(item, falhos, enviar=None):
+    """Aviso de publicação parcial, uma vez só (recibo, erro)."""
+    if item.get("aviso_parcial"):
+        return item["aviso_parcial"], ""
+    if not configurado():
+        return "", "TELEGRAM_TOKEN/TELEGRAM_DONO ausente no .env do bot"
+    try:
+        recibo = (enviar or _enviar)(texto_parcial(item, falhos))
+    except Exception as exc:
+        return "", f"aviso parcial falhou: {exc}"[:300]
+    return recibo, ""
+
+
 def texto_barrado(item, motivos, vezes=1):
     linhas = ["⛔ <b>A trava barrou um episódio</b>", "",
               f"📺 <b>Série:</b> {_esc(item.get('serie') or '?')}",
