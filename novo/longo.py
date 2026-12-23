@@ -154,12 +154,15 @@ class Longo:
             if mudou:
                 self._gravar(itens)
 
-    def _reservar(self, agora: datetime):
+    def _reservar(self, agora: datetime, manual: bool = False):
         """Pega o próximo pronto e já marca produção, na mesma trava.
 
         Tick do relógio e disparo do Muse podem chegar juntos: conferir
         e marcar em dois passos deixava os dois levarem o mesmo roteiro
         e duas produções escreverem na mesma pasta.
+
+        `manual` ignora a regra de um por dia: o dono clicando é para
+        tentar de novo agora, não amanhã.
         """
         hoje = agora.date().isoformat()
         with self._trava:
@@ -167,7 +170,8 @@ class Longo:
             for item in itens:
                 if item.get("status") != "pronto":
                     continue
-                if (item.get("ultimo_disparo") or "")[:10] == hoje:
+                if not manual and \
+                        (item.get("ultimo_disparo") or "")[:10] == hoje:
                     continue
                 item.update(status="producao",
                             disparado_em=agora.isoformat(timespec="seconds"),
@@ -222,7 +226,7 @@ class Longo:
                        or i.get("id") in self._vivos]
         if rodando:
             return {"ok": False, "erro": "produção em andamento"}
-        item = self._reservar(agora)
+        item = self._reservar(agora, manual=True)
         if not item:
             return {"ok": False, "erro": "sem roteiro pronto"}
         self._disparar(item)

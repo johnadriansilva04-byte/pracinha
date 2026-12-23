@@ -138,3 +138,32 @@ def test_motor_livre_devolve_a_orfao(monkeypatch):
     assert "órfã" in itens[0]["erro"]
     # volta para a fila hoje: o motor devolve o vídeo que já subiu
     assert itens[0]["ultimo_disparo"] == ""
+
+
+def test_disparo_manual_tenta_de_novo_no_mesmo_dia(monkeypatch):
+    """Falhou hoje? O dono clicando quer tentar agora, não amanhã."""
+    hoje = nl.datetime.now(nl.grade.FUSO)
+    itens = [{"id": "historia-1", "titulo": "A batalha", "status": "pronto",
+              "tentativas": 1, "roteiro": _roteiro(), "erro": "montagem",
+              "ultimo_disparo": hoje.isoformat(timespec="seconds")}]
+    monkeypatch.setattr(nl.cofre, "ler",
+                        lambda *a, **k: [dict(i) for i in itens])
+    monkeypatch.setattr(nl.cofre, "gravar",
+                        lambda c, o, d: itens.clear() or itens.extend(d) or True)
+    monkeypatch.setattr(nl.youtube, "autorizado", lambda: True)
+
+    class ThreadFalsa:
+        def __init__(self, *a, **k):
+            pass
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(nl.threading, "Thread", ThreadFalsa)
+    mgr = nl.Longo(_Cfg(), _Reg())
+
+    # o relógio respeita o um por dia
+    assert mgr.tick(hoje)["motivo"] == "sem roteiro pronto"
+    # o dono, não
+    assert mgr.disparar_agora()["ok"] is True
+    assert itens[0]["status"] == "producao"
