@@ -152,12 +152,67 @@ def _baixar_video(url: str, teto_mb: int = 400) -> bytes:
     return dados
 
 
+BLOCO_UPLOAD = 8 * 1024 * 1024   # PUT retomável em blocos de 8 MB
+
+
+def _sessao_resumivel(token: str, tamanho: int, metadados: dict) -> str:
+    """Abre a sessão retomável e devolve a URI de upload."""
+    corpo = json.dumps(metadados).encode()
+    req = urllib.request.Request(
+        f"{UPLOAD_URL}?uploadType=resumable&part=snippet,status",
+        data=corpo, method="POST",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Type": "video/mp4",
+            "X-Upload-Content-Length": str(tamanho),
+        })
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.headers.get("Location") or ""
+    except urllib.error.HTTPError as exc:
+        detalhe = exc.read().decode("utf-8", "replace")[:400]
+        raise RuntimeError(f"youtube sessão HTTP {exc.code}: {detalhe}")
+
+
+def _enviar_blocos(uri: str, video: bytes, token: str) -> dict:
+    """PUT em blocos com Content-Range; o último devolve o vídeo."""
+    tamanho = len(video)
+    inicio = 0
+    while inicio < tamanho:
+        bloco = video[inicio:inicio + BLOCO_UPLOAD]
+        fim = inicio + len(bloco) - 1
+        req = urllib.request.Request(
+            uri, data=bloco, method="PUT",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "video/mp4",
+                "Content-Length": str(len(bloco)),
+                "Content-Range": f"bytes {inicio}-{fim}/{tamanho}",
+            })
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                if fim == tamanho - 1:
+                    return json.loads(r.read().decode() or "{}")
+                inicio = fim + 1
+        except urllib.error.HTTPError as exc:
+            if exc.code == 308:
+                faixa = (exc.headers.get("Range") or "").strip()
+                if faixa.startswith("bytes=0-"):
+                    inicio = int(faixa.split("-")[-1]) + 1
+                    continue
+            detalhe = exc.read().decode("utf-8", "replace")[:400]
+            raise RuntimeError(f"youtube upload HTTP {exc.code}: {detalhe}")
+    raise RuntimeError("youtube upload: arquivo vazio")
+
+
 def publicar(video_url: str, titulo: str, descricao: str) -> str:
     """Sobe o vídeo pro canal e devolve o id do YouTube.
 
-    uploadType=multipart: metadados + bytes num POST só — suficiente
-    pros reels de ~10-25 MB da grade. YouTube exige os campos
-    madeForKids e privacyStatus explícitos.
+    Upload retomável em blocos de 8 MB: o multipart inteiro num POST
+    só caía com broken pipe em arquivo de reel; a sessão retomável
+    é o jeito oficial e ainda retoma se a conexão cair no meio.
+    YouTube exige os campos madeForKids e privacyStatus explícitos.
     """
     token = _access_token()
     video = _baixar_video(video_url)
@@ -172,26 +227,10 @@ def publicar(video_url: str, titulo: str, descricao: str) -> str:
             "selfDeclaredMadeForKids": False,
         },
     }
-    limite = "pracinha" + hashlib.sha1(video[:64]).hexdigest()[:12]
-    json_meta = json.dumps(metadados).encode()
-    corpo = (
-        f"--{limite}\r\n"
-        "Content-Type: application/json; charset=UTF-8\r\n\r\n"
-    ).encode() + json_meta + (
-        f"\r\n--{limite}\r\n"
-        "Content-Type: video/mp4\r\n\r\n"
-    ).encode() + video + f"\r\n--{limite}--\r\n".encode()
-    req = urllib.request.Request(
-        f"{UPLOAD_URL}?uploadType=multipart&part=snippet,status",
-        data=corpo, method="POST",
-        headers={"Authorization": f"Bearer {token}",
-                 "Content-Type": f"multipart/related; boundary={limite}"})
-    try:
-        with urllib.request.urlopen(req, timeout=600) as r:
-            dados = json.loads(r.read().decode() or "{}")
-    except urllib.error.HTTPError as exc:
-        detalhe = exc.read().decode("utf-8", "replace")[:400]
-        raise RuntimeError(f"youtube upload HTTP {exc.code}: {detalhe}")
+    uri = _sessao_resumivel(token, len(video), metadados)
+    if not uri:
+        raise RuntimeError("youtube: sessão retomável sem URI")
+    dados = _enviar_blocos(uri, video, token)
     vid = dados.get("id")
     if not vid:
         raise RuntimeError(f"youtube upload sem id: {str(dados)[:300]}")
