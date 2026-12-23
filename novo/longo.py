@@ -20,7 +20,7 @@ import cofre
 from . import aviso, grade, youtube
 
 OBJETO = "longo-roteiros.json"
-TETO_LONGO_SEG = 3900          # motor pode levar ~1h por história
+TETO_LONGO_SEG = 10800         # história real passa de 1h com downloads
 MAX_TENTATIVAS = 5
 TRAVA_PRODUCAO_H = 6           # producao mais velha que isso = travada
 TRAVA_ORFA_MIN = 15            # producao sem thread viva = órfã de deploy
