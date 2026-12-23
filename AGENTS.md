@@ -43,8 +43,14 @@ rede, ele está errado. Um teste novo entra no arquivo do módulo que ele cobre
 - `metodo.py`, `pagamento.py`, `vendas.py`: produto, checkout e entrega.
 - `emergencia.py`, `presenca.py`, `ausencia.py`, `autonomia.py`: freios e limites.
 - `novo/extensao.py`: API `/muse/*` da extensão do Muse (pesquisa, baixa,
-  corta, edita, enfileira, publica). Contrato em `EXTENSAO-MUSE.md` e
-  schema em `extensao-muse.openapi.json`; o painel continua leitura.
+  corta, edita, enfileira, publica, longo, sentinela). Contrato em
+  `EXTENSAO-MUSE.md` e schema em `extensao-muse.openapi.json`; o
+  painel continua leitura.
+- `novo/presenca.py`, `novo/emergencia.py`: protocolo de presença
+  semanal no Telegram (botões SIM/NÃO, 24h) e a sentinela que publica
+  os vídeos de `emergencia/` do bucket público quando o dono some.
+  `presenca.py`/`ausencia.py`/`emergencia.py`/`app.py` da raiz são a
+  geração antiga — não rodam no ar.
 
 ## Convenções
 

@@ -308,6 +308,29 @@ por comentário no cofre; teto de 60 respostas/dia.
 `youtube.force-ssl`. Quem autorizou antes precisa refazer
 `/youtube/auth` pra ganhar o escopo de comentários.
 
+## Sentinela: presença, ausência e emergência
+
+Protocolo do dono simplificado, rodando no bot novo:
+
+- **Presença** (`novo/presenca.py`): uma conferência por semana no
+  Telegram do parceiro (`PRESENCA_CHAT`, cai no `TELEGRAM_DONO`),
+  mensagem com botões **SIM/NÃO**. 24h sem resposta = lembrete;
+  estourado o segundo prazo = `ausente`. Estados no cofre
+  (`presenca.json`): pendente → presente/atencao/ausente/encerrado.
+- **Emergência** (`novo/emergencia.py`): ativa quando a presença
+  declara ausência **ou** quando ligada na mão. Enquanto ativa,
+  publica **um vídeo por dia** (19h, `EMERGENCIA_HORA`) vindo da
+  pasta `emergencia/` do bucket público de posts
+  (`POSTS_BUCKET_PUBLICO`, prefixo `EMERGENCIA_PREFIX`). O dono sobe
+  os mp4 gravados lá quando quiser — a sentinela dispara sozinha.
+  Sem vídeo na pasta, avisa o dono 1x/dia e não publica.
+- **Rotas do Muse**: `GET /muse/sentinela` (estado dos dois);
+  `POST /muse/emergencia` com `acao`: `ligar`, `desligar`,
+  `retomar`, `encerrar`, `verificar`, `configurar` (+ motivo).
+- **Webhook `/telegram`**: o servidor novo atende
+  `callback_query` (botões) e texto de detalhe. Update repetido não
+  responde duas vezes.
+
 ## O que o cliente vê
 
 - `GET /painel` — painel de leitura: fila pronta, próximo vídeo, grade,

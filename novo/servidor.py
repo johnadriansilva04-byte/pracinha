@@ -27,7 +27,8 @@ import urllib.parse
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import funil_youtube, grade, loja, longo, painel, webhook, youtube
+from . import (emergencia, funil_youtube, grade, loja, longo, painel,
+               presenca, webhook, youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -144,6 +145,56 @@ def _loop_funil_youtube(funil, espera=300, voltas=None,
         dormir(espera)
 
 
+def _loop_sentinela(cfg, fila, registro, espera=300, voltas=None,
+                    dormir=time.sleep):
+    """Presença semanal + sentinela de emergência, uma volta por vez."""
+    feitas = 0
+    while voltas is None or feitas < voltas:
+        feitas += 1
+        try:
+            presenca_tick = presenca.tick()
+            emergencia_tick = emergencia.tick(cfg, fila, registro)
+            ESTADO["sentinela"] = {
+                "presenca": presenca_tick,
+                "emergencia": emergencia_tick,
+                "estado": presenca.estado(),
+                "quando": datetime.now(grade.FUSO)
+                .isoformat(timespec="seconds")}
+        except Exception as exc:
+            print(f"[sentinela] ERRO_ALTO: {exc}", flush=True)
+            traceback.print_exc()
+        dormir(espera)
+
+
+_TELEGRAM_VISTOS = set()
+_TELEGRAM_VISTOS_MAX = 400
+
+
+def _atender_telegram(dados: dict) -> None:
+    """Update do Telegram: botão da presença ou texto de detalhe.
+
+    O Telegram repete update quando a resposta demora — o mesmo
+    update_id nunca é atendido duas vezes (Lei 1).
+    """
+    update_id = str(dados.get("update_id") or "")
+    if update_id:
+        if update_id in _TELEGRAM_VISTOS:
+            return
+        _TELEGRAM_VISTOS.add(update_id)
+        if len(_TELEGRAM_VISTOS) > _TELEGRAM_VISTOS_MAX:
+            _TELEGRAM_VISTOS.clear()
+            _TELEGRAM_VISTOS.add(update_id)
+    try:
+        if dados.get("callback_query"):
+            presenca.responder(dados["callback_query"])
+            return
+        mensagem = dados.get("message") or {}
+        if mensagem:
+            presenca.mensagem_texto(mensagem)
+    except Exception as exc:
+        print(f"[telegram] ERRO_ALTO: {exc}", flush=True)
+
+
 def servir():
     cfg = Config()
     ESTADO.update(cortes_url=cfg.cortes_url,
@@ -164,6 +215,9 @@ def servir():
     threading.Thread(target=_loop_longo, args=(longo_mgr,),
                      daemon=True).start()
     threading.Thread(target=_loop_funil_youtube, args=(funil_yt,),
+                     daemon=True).start()
+    threading.Thread(target=_loop_sentinela,
+                     args=(cfg, cerebro.fila, cerebro.registro),
                      daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):
@@ -359,6 +413,23 @@ def servir():
                 status, resposta = extensao.responder(
                     "POST", caminho, dados, self._chave_muse())
                 self._responder(status, resposta)
+                return
+            if caminho == "/telegram":
+                tamanho = int(self.headers.get("Content-Length") or 0)
+                corpo = self.rfile.read(tamanho) if tamanho else b"{}"
+                try:
+                    dados = json.loads(corpo or b"{}")
+                except Exception:
+                    self._responder(400, {"ok": False, "erro": "json"})
+                    return
+                esperado = (os.environ.get("TELEGRAM_SECRET") or "").strip()
+                if esperado and self.headers.get(
+                        "X-Telegram-Bot-Api-Secret-Token") != esperado:
+                    self._responder(403, {"ok": False, "erro": "segredo"})
+                    return
+                threading.Thread(target=_atender_telegram,
+                                 args=(dados,), daemon=True).start()
+                self._responder(200, {"ok": True})
                 return
             if caminho == "/mp/webhook":
                 tamanho = int(self.headers.get("Content-Length") or 0)

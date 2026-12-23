@@ -17,7 +17,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from . import grade, trava
+from . import emergencia, grade, presenca, trava
 
 TETOS = {"pesquisar": 240, "baixar": 420, "cortar": 1800, "editar": 1800,
          "imagem": 300}
@@ -421,6 +421,10 @@ class Extensao:
             return 200, {"ok": True,
                          "roteiros": self.longo.listar(),
                          "resumo": self.longo.resumo()}
+        if caminho == "/muse/sentinela" and metodo == "GET":
+            return 200, {"ok": True,
+                         "presenca": presenca.estado(),
+                         "emergencia": emergencia.estado()}
         if caminho.startswith("/muse/trabalho/") and metodo == "GET":
             return self.trabalho(caminho.rsplit("/", 1)[-1])
         if metodo != "POST":
@@ -505,6 +509,32 @@ class Extensao:
             if self.longo is None:
                 return 503, {"ok": False, "erro": "formato longo desligado"}
             return 200, self.longo.disparar_agora()
+        if caminho == "/muse/emergencia":
+            acao = str(corpo.get("acao") or "").strip().lower()
+            motivo = str(corpo.get("motivo") or "")
+            if acao == "ligar":
+                return 200, {"ok": True,
+                             "estado": emergencia.ligar(motivo, "muse")}
+            if acao == "desligar":
+                return 200, {"ok": True,
+                             "estado": emergencia.desligar()}
+            if acao == "retomar":
+                return 200, {"ok": True,
+                             "estado": presenca.retomar()}
+            if acao == "encerrar":
+                return 200, {"ok": True,
+                             "estado": presenca.encerrar(motivo)}
+            if acao == "verificar":
+                return 200, {"ok": True,
+                             "estado": presenca.verificar()}
+            if acao == "configurar":
+                return 200, {"ok": True,
+                             "config": presenca.configurar(
+                                 **{k: v for k, v in corpo.items()
+                                    if k != "acao"})}
+            return 422, {"ok": False,
+                         "erro": "acao: ligar|desligar|retomar|"
+                                 "encerrar|verificar|configurar"}
         if caminho == "/muse/enfileirar":
             return self.enfileirar(corpo)
         if caminho == "/muse/publicar":
