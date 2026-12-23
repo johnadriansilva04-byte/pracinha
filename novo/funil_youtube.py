@@ -39,6 +39,12 @@ _RESPOSTAS_CURSOS = (
     "Curso grátis dos hackers do bem: {link}\nQuem quiser ir além, "
     "o Instagram @{ig} tem o resto.",
 )
+_RESPOSTAS_EBOOK = (
+    "Ebook na mão: {link}\nO Método Pracinha — análise, conformidade "
+    "e leitura de disputas. No Instagram @{ig} tem o bastidor.",
+    "Tá aqui o ebook: {link}\nMétodo Pracinha completo. E no "
+    "Instagram @{ig} rola conteúdo todo dia.",
+)
 _RESPOSTAS_PRODUTO = (
     "Boa! O checkout fecha no direct do Instagram — segue "
     "@{ig}, me chama lá e eu te mando o link de pagamento na hora.",
@@ -69,7 +75,21 @@ def _links_estaticos() -> dict:
         saida["hackers"] = hackers
         saida["curso gratis"] = hackers
         saida["curso gratuito"] = hackers
+    # ebook tem página pública de venda: o link pode sair no comentário
+    metodo = (os.environ.get("METODO_LINK")
+              or "https://pracinha.online/metodo").strip()
+    if metodo:
+        for gatilho in ("metodo", "ebook", "manual", "apostila"):
+            saida[gatilho] = metodo
     return saida
+
+
+# Gatilhos que não têm link público: o funil responde direcionando
+# pro direct do Instagram, onde a fila do beta e o checkout fecham.
+_GATILHOS_DM = (
+    "adota", "adocao", "adoção", "beta", "fila",
+    "lista de espera", "inscricao", "inscrição", "codigo fonte",
+)
 
 
 def classificar(texto: str) -> tuple[str, str]:
@@ -86,8 +106,14 @@ def classificar(texto: str) -> tuple[str, str]:
             return "vitrine", item["link"]
     for gatilho, link in _links_estaticos().items():
         if re.search(rf"\b{re.escape(gatilho)}\b", baixo):
-            return ("curso" if "hackers" in gatilho
-                    or "curso" in gatilho else "vitrine"), link
+            if "hackers" in gatilho or "curso" in gatilho:
+                return "curso", link
+            if gatilho in ("metodo", "ebook", "manual", "apostila"):
+                return "ebook", link
+            return "vitrine", link
+    for gatilho in _GATILHOS_DM:
+        if re.search(rf"\b{re.escape(gatilho)}\b", baixo):
+            return "produto", ""
     # intenção de compra do catálogo (mesmas regras do direct)
     if vendas.detecta_intencao(texto):
         return "produto", ""
@@ -101,6 +127,8 @@ def resposta_para(tipo: str, link: str = "") -> str:
             link=link, ig=ig)
     if tipo == "curso":
         return random.choice(_RESPOSTAS_CURSOS).format(link=link, ig=ig)
+    if tipo == "ebook":
+        return random.choice(_RESPOSTAS_EBOOK).format(link=link, ig=ig)
     if tipo == "produto":
         return random.choice(_RESPOSTAS_PRODUTO).format(ig=ig)
     return random.choice(_RESPOSTAS_GENERICO).format(ig=ig)
