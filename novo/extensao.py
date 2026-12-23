@@ -41,10 +41,11 @@ class MotorRecusou(Exception):
 
 
 class Extensao:
-    def __init__(self, cfg, cerebro, publicador, estado=None):
+    def __init__(self, cfg, cerebro, publicador, estado=None, longo=None):
         self.cfg = cfg
         self.cerebro = cerebro
         self.publicador = publicador
+        self.longo = longo
         self.estado_servidor = estado if estado is not None else {}
         self._trava = threading.Lock()
         self._arquivo = cfg.data_dir / "extensao-trabalhos.json"
@@ -118,6 +119,18 @@ class Extensao:
                 {"nome": "publicar", "metodo": "POST", "rota": "/muse/publicar",
                  "entrada": {"id": "chave", "aprovar": True},
                  "saida": {"ok": "bool", "id": "chave"}},
+                {"nome": "longo", "metodo": "POST", "rota": "/muse/longo",
+                 "entrada": {"roteiro": "{titulo, tema?, descricao?, "
+                             "cenas:[{fala, busca, termos?, visual?}]} "
+                             "ou roteiros:[...] para lote",
+                             "id": "chave estável opcional"},
+                 "saida": {"ok": "bool", "ids": "lista de roteiros "
+                           "guardados pra fila diária do YouTube"}},
+                {"nome": "longo-lista", "metodo": "GET",
+                 "rota": "/muse/longo",
+                 "entrada": {},
+                 "saida": {"roteiros": "lista com status "
+                           "pronto|producao|publicado|erro"}},
                 {"nome": "reprovar", "metodo": "POST", "rota": "/muse/reprovar",
                  "entrada": {"id": "chave", "motivos": "lista"},
                  "saida": {"ok": "bool"}},
@@ -402,6 +415,12 @@ class Extensao:
 
         if caminho == "/muse/estado" and metodo == "GET":
             return 200, self.estado()
+        if caminho == "/muse/longo" and metodo == "GET":
+            if self.longo is None:
+                return 503, {"ok": False, "erro": "formato longo desligado"}
+            return 200, {"ok": True,
+                         "roteiros": self.longo.listar(),
+                         "resumo": self.longo.resumo()}
         if caminho.startswith("/muse/trabalho/") and metodo == "GET":
             return self.trabalho(caminho.rsplit("/", 1)[-1])
         if metodo != "POST":
@@ -457,6 +476,31 @@ class Extensao:
             if corpo.get("seed") is not None:
                 dados["seed"] = int(corpo["seed"])
             return 202, self._criar_trabalho("imagem", dados)
+        if caminho == "/muse/longo":
+            if self.longo is None:
+                return 503, {"ok": False, "erro": "formato longo desligado"}
+            lote = corpo.get("roteiros")
+            if isinstance(lote, list) and lote:
+                entradas = [(r, str(r.get("id") or ""))
+                            for r in lote if isinstance(r, dict)]
+            else:
+                roteiro = corpo.get("roteiro") or corpo
+                entradas = [(roteiro, str(corpo.get("id") or ""))]
+            if not entradas:
+                return 422, {"ok": False,
+                             "erro": "mande roteiro ou roteiros"}
+            ids, erros_roteiro = [], []
+            for roteiro, rid in entradas:
+                try:
+                    item, novo = self.longo.adicionar(roteiro, rid)
+                    ids.append({"id": item["id"], "novo": novo,
+                                "titulo": item.get("titulo")})
+                except Exception as exc:
+                    erros_roteiro.append(str(exc)[:200])
+            if not ids:
+                return 422, {"ok": False, "erros": erros_roteiro}
+            return 200, {"ok": True, "ids": ids,
+                         "erros": erros_roteiro}
         if caminho == "/muse/enfileirar":
             return self.enfileirar(corpo)
         if caminho == "/muse/publicar":

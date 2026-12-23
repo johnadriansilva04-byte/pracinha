@@ -237,6 +237,74 @@ curl -s -X POST http://127.0.0.1:8000/muse/reprovar \
 A fila e a publicação são do bot: `/muse/enfileirar`, `/muse/publicar`,
 `/muse/reprovar`, `/muse/estado`.
 
+## Formato longo: histórias de 4-7 min no YouTube
+
+O YouTube ganhou um segundo formato, fora da grade de reels. O fluxo
+é outro: **você programa os roteiros em lote, o bot dispara um por
+dia sozinho** — sem você precisar chamar API todo dia.
+
+### Como programar um roteiro
+
+`POST /muse/longo` com um roteiro (ou `roteiros: [...]` para lote):
+
+```json
+{
+  "titulo": "O soldado que não saiu do papel",
+  "tema": "guerra e memória",
+  "descricao": "opcional — vai na descrição do YouTube",
+  "cenas": [
+    {
+      "fala": "texto narrado desta cena (o que o espectador ouve)",
+      "busca": ["ww2", "soldados", "guerra"],
+      "termos": ["guerra", "soldado"],
+      "visual": "acao",
+      "termos_obrigatorios": [],
+      "termos_proibidos": []
+    }
+  ]
+}
+```
+
+Regras do roteiro:
+
+- **3 a 14 cenas**; cada cena precisa de `fala` (o texto narrado) e
+  `busca` (termos que acham a fonte no archive.org/YouTube/stock).
+- **550 a 1700 palavras de fala no total** — é o que dá 4-7 min.
+- `termos`/`termos_obrigatorios`/`termos_proibidos` filtram o acervo:
+  a fonte só entra se casar com o tema da cena.
+- `visual` por cena: `acao`, `rosto`, `paisagem` ou `detalhe` —
+  ajuda o motor a escolher o trecho certo do filme.
+- `id` opcional: chave estável; reenviar o mesmo id não duplica.
+
+O motor (`POST /longo` no `pracinha-cortes`) faz o resto: narra cada
+cena, escolhe a fonte que cobre a fala, corta tomadas de ~15s em
+16:9, monta com trilha e sobe **direto pro YouTube** — o mp4 não passa
+pelo Supabase. Uma fonte ruim por cena não derruba a história: o
+motor tenta até 4 candidatos antes de falhar a cena.
+
+### O que acontece depois
+
+- O roteiro fica `pronto` no estoque (`GET /muse/longo` lista tudo).
+- Todo dia, a partir das **19h30** (`LONGO_HORA`), o bot pega o
+  primeiro `pronto` e dispara a produção — **um por dia**.
+- Produzido, sobe como vídeo normal no canal (não é Short), entra
+  `publicado` com a URL, e o dono recebe aviso no Telegram.
+- Falha volta pra `pronto` e tenta no dia seguinte, até 5 tentativas;
+  depois fica `erro` pra revisão.
+- `LONGO_ATIVO=0` desliga o disparo diário sem apagar os roteiros.
+
+### YouTube como canal de comentários
+
+O funil do YouTube responde comentário público com gatilho (mesmas
+regras do direct: vitrine pela palavra, curso grátis, produto pelo
+catálogo). Produto com checkout Mercado Pago não solta link em
+comentário — a resposta direciona pro direct do Instagram. Recibo
+por comentário no cofre; teto de 60 respostas/dia.
+
+**Autorização:** o escopo agora pede `youtube.upload` +
+`youtube.force-ssl`. Quem autorizou antes precisa refazer
+`/youtube/auth` pra ganhar o escopo de comentários.
+
 ## O que o cliente vê
 
 - `GET /painel` — painel de leitura: fila pronta, próximo vídeo, grade,

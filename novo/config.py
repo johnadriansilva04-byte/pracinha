@@ -98,6 +98,10 @@ class Config:
                            or os.environ.get("CORTES_CHAVE")
                            or os.environ.get("PAINEL_SENHA") or "").strip()
         self.teto_trabalho = _int("PRACINHA_TETO_TRABALHO_SEG", 1800)
+        # Formato longo: um vídeo de história por dia no YouTube,
+        # no horário de maior audiência da noite. LONGO_ATIVO=0 desliga.
+        self.longo_hora = (os.environ.get("LONGO_HORA") or "19:30").strip()
+        self.longo_ativo = _bool("LONGO_ATIVO", True)
         # contas (mesmas variáveis do bot anterior)
         self.ig_id = (os.environ.get("IG_ID") or "").strip()
         self.ig_token = (os.environ.get("IG_ACCESS_TOKEN") or "").strip()

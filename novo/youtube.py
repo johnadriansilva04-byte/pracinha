@@ -17,7 +17,10 @@ import urllib.request
 
 import cofre
 
-ESCOPO = "https://www.googleapis.com/auth/youtube.upload"
+# upload publica; force-ssl lê e responde comentários (o funil do
+# YouTube). O dono autoriza os dois de uma vez em /youtube/auth.
+ESCOPO = ("https://www.googleapis.com/auth/youtube.upload "
+          "https://www.googleapis.com/auth/youtube.force-ssl")
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 UPLOAD_URL = "https://upload.googleapis.com/upload/youtube/v3/videos"
@@ -193,3 +196,81 @@ def publicar(video_url: str, titulo: str, descricao: str) -> str:
     if not vid:
         raise RuntimeError(f"youtube upload sem id: {str(dados)[:300]}")
     return f"https://www.youtube.com/watch?v={vid}"
+
+
+# --- comentários: o funil do YouTube responde público, sem DM ---
+
+API = "https://www.googleapis.com/youtube/v3"
+
+
+def _get_api(caminho: str, params: dict, teto=30) -> dict:
+    url = f"{API}/{caminho}?{urllib.parse.urlencode(params)}"
+    req = urllib.request.Request(
+        url, headers={"Authorization": f"Bearer {_access_token()}"})
+    with urllib.request.urlopen(req, timeout=teto) as r:
+        return json.loads(r.read().decode() or "{}")
+
+
+def _post_api(caminho: str, dados: dict, teto=30) -> dict:
+    corpo = json.dumps(dados).encode()
+    req = urllib.request.Request(
+        f"{API}/{caminho}", data=corpo, method="POST",
+        headers={"Authorization": f"Bearer {_access_token()}",
+                 "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=teto) as r:
+        return json.loads(r.read().decode() or "{}")
+
+
+def canal_id() -> str:
+    """Id do canal da conta autorizada (channels.list?mine=true)."""
+    dados = _get_api("channels", {"part": "id", "mine": "true"})
+    itens = dados.get("items") or []
+    if not itens:
+        raise RuntimeError("youtube: canal não encontrado pra essa conta")
+    return str(itens[0].get("id") or "")
+
+
+def comentarios(video_id: str = "", maximo: int = 30) -> list[dict]:
+    """Comentários dos vídeos do canal (ou de um vídeo só).
+
+    Devolve threads com texto, autor, ids e flag de resposta nossa —
+    o funil decide o que responder sem repetir.
+    """
+    params = {
+        "part": "snippet,replies", "maxResults": maximo,
+        "order": "time", "textFormat": "plainText",
+    }
+    if video_id:
+        params["videoId"] = video_id
+    else:
+        params["allThreadsRelatedToChannelId"] = canal_id()
+    dados = _get_api("commentThreads", params)
+    saida = []
+    for thread in dados.get("items") or []:
+        topo = thread.get("snippet", {}).get("topLevelComment", {})
+        snip = topo.get("snippet") or {}
+        replies = (thread.get("replies") or {}).get("comments") or []
+        saida.append({
+            "thread_id": thread.get("id"),
+            "video_id": ((thread.get("snippet") or {})
+                         .get("videoId") or ""),
+            "comentario_id": topo.get("id"),
+            "autor": snip.get("authorDisplayName") or "",
+            "texto": snip.get("textDisplay") or "",
+            "quando": snip.get("publishedAt") or "",
+            "respondeu": bool(replies),
+        })
+    return saida
+
+
+def responder(thread_id: str, texto: str) -> str:
+    """Resposta pública no comentário. Devolve o id da resposta."""
+    dados = _post_api("comments", {
+        "part": "snippet",
+        "snippet": {
+            "parentId": thread_id,
+            "textOriginal": (texto or "")[:10000],
+        },
+    })
+    return str((dados.get("snippet") or {}).get("parentId")
+               or dados.get("id") or "")

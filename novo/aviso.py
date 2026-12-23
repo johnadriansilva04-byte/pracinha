@@ -24,8 +24,13 @@ def configurado():
                 and (os.environ.get("TELEGRAM_DONO") or "").strip())
 
 
+NOMES_CANAL = {"instagram": "Instagram", "pagina": "Facebook",
+               "youtube": "YouTube"}
+
+
 def texto_publicado(item):
-    canais = ", ".join(item.get("canais_ok") or []) or "?"
+    canais = ", ".join(NOMES_CANAL.get(c, c)
+                       for c in (item.get("canais_ok") or [])) or "?"
     tema = (item.get("tema") or "").strip()
     legenda = (item.get("legenda") or "").strip().split("\n")[0]
     linhas = ["Saiu na rua. ✅",
@@ -86,6 +91,46 @@ def texto_barrado(item, motivos, vezes=1):
     else:
         linhas.append("Vaga segurada pra refazer; nada torto foi ao ar.")
     return "\n".join(linhas)
+
+
+def texto_longo(item):
+    linhas = ["História longa no YouTube. 🎬",
+              f"Título: {item.get('titulo') or '?'}"]
+    if item.get("tema"):
+        linhas.append(f"Tema: {item['tema']}")
+    if item.get("youtube"):
+        linhas.append(item["youtube"])
+    if item.get("duracao_s"):
+        linhas.append(f"Duração: {float(item['duracao_s']) / 60:.1f} min")
+    return "\n".join(linhas)
+
+
+def avisar_longo_publicado(item, enviar=None):
+    """Aviso do formato longo, uma vez só (recibo, erro)."""
+    if item.get("aviso_telegram"):
+        return item["aviso_telegram"], ""
+    if not configurado():
+        return "", "TELEGRAM_TOKEN/TELEGRAM_DONO ausente no .env do bot"
+    try:
+        recibo = (enviar or _enviar)(texto_longo(item))
+    except Exception as exc:
+        return "", f"aviso telegram falhou: {exc}"[:300]
+    return recibo, ""
+
+
+def avisar_longo_erro(item, enviar=None):
+    """Falha definitiva de um roteiro longo (5 tentativas)."""
+    if not configurado():
+        return "", "TELEGRAM_TOKEN/TELEGRAM_DONO ausente no .env do bot"
+    texto = ("História longa falhou de vez. ⛔\n"
+             f"Título: {item.get('titulo') or '?'}\n"
+             f"Erro: {item.get('erro') or '?'}\n"
+             f"Tentativas: {item.get('tentativas') or '?'}")
+    try:
+        recibo = (enviar or _enviar)(texto)
+    except Exception as exc:
+        return "", f"aviso telegram falhou: {exc}"[:300]
+    return recibo, ""
 
 
 def avisar_barrado(item, motivos, vezes=1, enviar=None):

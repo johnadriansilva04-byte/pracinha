@@ -1,0 +1,253 @@
+"""Histórias longas: o Muse programa os roteiros, o bot dispara um
+por dia pro motor e o vídeo sobe direto no YouTube — sem passar
+pelo cofre de arquivos.
+
+O roteiro mora em `longo-roteiros.json` no bucket do cofre (só
+texto, nunca vídeo). Status: pronto -> producao -> publicado/erro.
+Uma produção por vez; falha volta pra `pronto` e tenta no dia
+seguinte, até 5 tentativas — depois fica `erro` pra revisão.
+"""
+import hashlib
+import json
+import re
+import threading
+import urllib.error
+import urllib.request
+from datetime import datetime, time as hora_do_dia
+
+import cofre
+
+from . import aviso, grade, youtube
+
+OBJETO = "longo-roteiros.json"
+TETO_LONGO_SEG = 3900          # motor pode levar ~1h por história
+MAX_TENTATIVAS = 5
+TRAVA_PRODUCAO_H = 6           # producao mais velha que isso = travada
+
+
+class Longo:
+    def __init__(self, cfg, registro):
+        self.cfg = cfg
+        self.registro = registro
+        self._trava = threading.Lock()
+        self._vivos = set()      # ids com thread de produção rodando
+        self.ultimo_estado = {}
+
+    # --- estoque de roteiros (cofre) ---
+    def _ler(self) -> list:
+        dados = cofre.ler(self.cfg.posts_bucket, OBJETO, list,
+                          padrao=[])
+        return dados if isinstance(dados, list) else []
+
+    def _gravar(self, itens: list) -> None:
+        cofre.gravar(self.cfg.posts_bucket, OBJETO, itens)
+
+    def _marcar(self, rid: str, **campos):
+        with self._trava:
+            itens = self._ler()
+            for item in itens:
+                if item.get("id") == rid:
+                    item.update(campos)
+                    self._gravar(itens)
+                    return item
+        return None
+
+    def adicionar(self, roteiro: dict, roteiro_id: str = "") -> tuple[dict, bool]:
+        """Guarda um roteiro pronto pra fila diária. Idempotente por id."""
+        roteiro = dict(roteiro or {})
+        titulo = str(roteiro.get("titulo") or "").strip()
+        cenas = roteiro.get("cenas")
+        if not titulo or not isinstance(cenas, list) or not cenas:
+            raise ValueError("roteiro longo precisa de titulo e cenas")
+        for i, cena in enumerate(cenas):
+            cena = cena if isinstance(cena, dict) else {}
+            if not str(cena.get("fala") or "").strip():
+                raise ValueError(f"cena {i + 1} sem fala")
+            if not (cena.get("busca") or []):
+                raise ValueError(f"cena {i + 1} sem busca")
+        rid = re.sub(r"[^A-Za-z0-9._-]+", "-",
+                     str(roteiro_id or roteiro.get("id") or titulo))
+        rid = (rid[:80].strip("-")
+               or hashlib.sha1(titulo.encode()).hexdigest()[:12])
+        with self._trava:
+            itens = self._ler()
+            for item in itens:
+                if item.get("id") == rid:
+                    return item, False
+            item = {
+                "id": rid,
+                "titulo": titulo,
+                "tema": str(roteiro.get("tema") or ""),
+                "descricao": str(roteiro.get("descricao") or ""),
+                "roteiro": roteiro,
+                "status": "pronto",
+                "tentativas": 0,
+                "erro": "",
+                "criado_em": datetime.now(grade.FUSO)
+                .isoformat(timespec="seconds"),
+            }
+            itens.append(item)
+            self._gravar(itens)
+        return item, True
+
+    def listar(self) -> list:
+        return sorted(self._ler(), key=lambda i: i.get("criado_em") or "")
+
+    # --- disparo diário ---
+    def _hora_limite(self, agora: datetime) -> datetime:
+        try:
+            h, m = (int(x) for x in str(self.cfg.longo_hora).split(":"))
+        except Exception:
+            h, m = 19, 30
+        return agora.replace(hour=h, minute=m, second=0, microsecond=0)
+
+    def _resgatar_travadas(self, agora: datetime) -> None:
+        with self._trava:
+            itens = self._ler()
+            mudou = False
+            for item in itens:
+                if item.get("status") != "producao":
+                    continue
+                try:
+                    disparo = datetime.fromisoformat(
+                        item.get("disparado_em") or "")
+                except Exception:
+                    disparo = agora
+                if (agora - disparo).total_seconds() > TRAVA_PRODUCAO_H * 3600:
+                    item.update(status="pronto",
+                                erro="produção travada há mais de "
+                                    f"{TRAVA_PRODUCAO_H}h")
+                    mudou = True
+            if mudou:
+                self._gravar(itens)
+
+    def _candidato(self, hoje: str):
+        for item in self.listar():
+            if item.get("status") != "pronto":
+                continue
+            if (item.get("ultimo_disparo") or "")[:10] == hoje:
+                continue
+            return item
+        return None
+
+    def tick(self, agora: datetime | None = None) -> dict:
+        """Uma volta do relógio: dispara no máximo um longo por dia."""
+        agora = agora or datetime.now(grade.FUSO)
+        estado = {"disparou": "", "motivo": ""}
+        self.ultimo_estado = estado
+        if not getattr(self.cfg, "longo_ativo", True):
+            estado["motivo"] = "LONG_O_ATIVO=0"
+            return estado
+        try:
+            if not youtube.autorizado():
+                estado["motivo"] = "youtube sem autorização"
+                return estado
+        except Exception as exc:
+            estado["motivo"] = f"youtube: {exc}"[:200]
+            return estado
+        if agora < self._hora_limite(agora):
+            estado["motivo"] = "antes do horário"
+            return estado
+        self._resgatar_travadas(agora)
+        with self._trava:
+            rodando = [i for i in self._ler()
+                       if i.get("status") == "producao"
+                       or i.get("id") in self._vivos]
+        if rodando:
+            estado["motivo"] = "produção em andamento"
+            return estado
+        item = self._candidato(agora.date().isoformat())
+        if not item:
+            estado["motivo"] = "sem roteiro pronto"
+            return estado
+        self._disparar(item, agora)
+        estado.update(disparou=item["id"], motivo="disparado")
+        return estado
+
+    def _disparar(self, item: dict, agora: datetime) -> None:
+        rid = item["id"]
+        self._marcar(rid, status="producao",
+                     disparado_em=agora.isoformat(timespec="seconds"),
+                     ultimo_disparo=agora.isoformat(timespec="seconds"),
+                     erro="")
+        self._vivos.add(rid)
+        threading.Thread(target=self._produzir, args=(item,),
+                         daemon=True).start()
+        self.registro.gravar("longo", "DISPAROU",
+                             f"{rid} {item.get('titulo')}", rid)
+
+    def _motor(self, dados: dict) -> dict:
+        corpo = json.dumps(dados, ensure_ascii=False).encode("utf-8")
+        cabecalhos = {"Content-Type": "application/json"}
+        if self.cfg.cortes_chave:
+            cabecalhos["X-Cortes-Chave"] = self.cfg.cortes_chave
+        req = urllib.request.Request(
+            f"{self.cfg.cortes_url}/longo", data=corpo, method="POST",
+            headers=cabecalhos)
+        try:
+            with urllib.request.urlopen(req, timeout=TETO_LONGO_SEG) as r:
+                return json.loads(r.read().decode("utf-8") or "{}")
+        except urllib.error.HTTPError as exc:
+            detalhe = exc.read().decode("utf-8", "replace")[:800]
+            raise RuntimeError(f"motor /longo HTTP {exc.code}: {detalhe}")
+        except Exception as exc:
+            raise RuntimeError(f"motor /longo não respondeu: {exc}")
+
+    def _produzir(self, item: dict) -> None:
+        rid = item["id"]
+        try:
+            resultado = self._motor({
+                "roteiro": item.get("roteiro") or {},
+                "chave": rid,
+                "serie": "documentario",
+                "titulo": item.get("titulo") or "",
+            })
+            if not resultado.get("ok") and not resultado.get("youtube"):
+                raise RuntimeError(
+                    f"motor devolveu sem youtube: {str(resultado)[:300]}")
+            self._marcar(
+                rid, status="publicado",
+                youtube=resultado.get("youtube") or "",
+                video_id=resultado.get("video_id") or "",
+                duracao_s=resultado.get("duracao_s"),
+                publicado_em=datetime.now(grade.FUSO)
+                .isoformat(timespec="seconds"),
+                erro="")
+            recibo, erro_aviso = aviso.avisar_longo_publicado({
+                "titulo": item.get("titulo") or rid,
+                "tema": item.get("tema") or "",
+                "youtube": resultado.get("youtube") or "",
+                "duracao_s": resultado.get("duracao_s"),
+            })
+            if recibo:
+                self._marcar(rid, aviso_telegram=recibo)
+            if erro_aviso:
+                self.registro.gravar("longo", "ERRO_ALTO",
+                                     erro_aviso, rid)
+            self.registro.gravar("longo", "PUBLICOU",
+                                 resultado.get("youtube") or "", rid)
+        except Exception as exc:
+            tentativas = int(item.get("tentativas") or 0) + 1
+            status = "erro" if tentativas >= MAX_TENTATIVAS else "pronto"
+            self._marcar(rid, status=status, tentativas=tentativas,
+                         erro=str(exc)[:400])
+            self.registro.gravar("longo", "ERRO",
+                                 f"{rid} tentativa {tentativas}: {exc}", rid)
+            if status == "erro":
+                aviso.avisar_longo_erro({
+                    "titulo": item.get("titulo") or rid,
+                    "erro": str(exc)[:300],
+                    "tentativas": tentativas})
+        finally:
+            self._vivos.discard(rid)
+
+    def resumo(self) -> dict:
+        itens = self.listar()
+        por_status = {}
+        for item in itens:
+            por_status[item.get("status") or "?"] = \
+                por_status.get(item.get("status") or "?", 0) + 1
+        return {"total": len(itens), "por_status": por_status,
+                "proximo": next(
+                    (i.get("titulo") for i in itens
+                     if i.get("status") == "pronto"), "")}

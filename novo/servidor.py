@@ -27,7 +27,7 @@ import urllib.parse
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import grade, loja, painel, webhook, youtube
+from . import funil_youtube, grade, loja, longo, painel, webhook, youtube
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -113,6 +113,37 @@ def _loop_funil(atendente, espera=300, voltas=None,
         dormir(espera)
 
 
+def _loop_longo(longo_mgr, espera=60, voltas=None, dormir=time.sleep):
+    """Um vídeo longo por dia no YouTube, no horário nobre."""
+    feitas = 0
+    while voltas is None or feitas < voltas:
+        feitas += 1
+        try:
+            estado = longo_mgr.tick()
+            ESTADO["longo"] = {
+                **estado,
+                "resumo": longo_mgr.resumo(),
+                "quando": datetime.now(grade.FUSO).isoformat()}
+        except Exception as exc:
+            print(f"[longo] ERRO_ALTO: {exc}", flush=True)
+            traceback.print_exc()
+        dormir(espera)
+
+
+def _loop_funil_youtube(funil, espera=300, voltas=None,
+                        dormir=time.sleep):
+    """Comentário do YouTube -> resposta pública com gatilho."""
+    feitas = 0
+    while voltas is None or feitas < voltas:
+        feitas += 1
+        resumo = funil.varrer()
+        ESTADO["ytfunil"] = resumo
+        if resumo.get("erro"):
+            print(f"[ytfunil] ERRO_ALTO varredura: {resumo['erro']}",
+                  flush=True)
+        dormir(espera)
+
+
 def servir():
     cfg = Config()
     ESTADO.update(cortes_url=cfg.cortes_url,
@@ -120,12 +151,19 @@ def servir():
     cerebro = Cerebro(cfg)
     publicador = Publicador(cfg, cerebro.fila, cerebro.registro)
     atendente = webhook.Atendente(cfg, cerebro.fila, cerebro.registro)
-    extensao = Extensao(cfg, cerebro, publicador, ESTADO)
+    longo_mgr = longo.Longo(cfg, cerebro.registro)
+    funil_yt = funil_youtube.FunilYoutube(cfg, cerebro.fila,
+                                          cerebro.registro)
+    extensao = Extensao(cfg, cerebro, publicador, ESTADO, longo=longo_mgr)
     threading.Thread(target=_loop_publicar, args=(cerebro, publicador),
                      daemon=True).start()
     threading.Thread(target=_loop_produzir, args=(cerebro,),
                      daemon=True).start()
     threading.Thread(target=_loop_funil, args=(atendente,),
+                     daemon=True).start()
+    threading.Thread(target=_loop_longo, args=(longo_mgr,),
+                     daemon=True).start()
+    threading.Thread(target=_loop_funil_youtube, args=(funil_yt,),
                      daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):
