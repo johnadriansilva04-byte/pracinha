@@ -56,3 +56,13 @@ def test_publicar_nao_espera_produzir():
     assert servidor.ESTADO["fila"] == 1
     cerebro.travado.set()
     producao.join(5)
+
+
+def test_painel_reaproveita_a_fila_que_o_laco_ja_leu():
+    """Abrir o painel não pode pagar outro download do cofre."""
+    servidor._FILA_PAINEL.update(quando=0.0, fila=[])
+    servidor._loop_publicar(CerebroFake(), PublicadorFake(), voltas=1,
+                            dormir=lambda s: None)
+    assert servidor._FILA_PAINEL["quando"] > 0
+    assert servidor._FILA_PAINEL["fila"] == [
+        {"id": "comercial-2026-12-20-1500"}]

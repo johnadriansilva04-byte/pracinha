@@ -69,9 +69,13 @@ def _loop_publicar(cerebro, publicador, espera=30, voltas=None,
         feitas += 1
         try:
             publicador.publicar_devidos()
+            prontos = cerebro.fila.prontos()
+            # O laço já paga a leitura do cofre: o painel reaproveita,
+            # em vez de pagar de novo os ~18s de download na cara do dono.
+            _FILA_PAINEL.update(quando=time.time(), fila=prontos)
             ESTADO.update(ok=True, ultimo_erro="",
                           ultima_volta=datetime.now(grade.FUSO).isoformat(),
-                          fila=len(cerebro.fila.prontos()))
+                          fila=len(prontos))
         except Exception as exc:
             ESTADO.update(ok=False, ultimo_erro=str(exc)[:300],
                           ultima_volta=datetime.now(grade.FUSO).isoformat())
@@ -380,7 +384,7 @@ def servir():
                 # pode bater no cofre toda vez e derrubar a conexão
                 # na máquina do dono (quedas conferidas em 20/12).
                 fila = _FILA_PAINEL["fila"]
-                if time.time() - _FILA_PAINEL["quando"] > 30:
+                if time.time() - _FILA_PAINEL["quando"] > 120:
                     try:
                         fila = cerebro.fila.prontos()
                         _FILA_PAINEL.update(quando=time.time(), fila=fila)
