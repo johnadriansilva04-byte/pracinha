@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
-from . import aviso, grade, trava
+from . import aviso, grade, trava, youtube
 
 
 def _post(url, dados, cabecalhos=None, teto=180):
@@ -49,6 +49,13 @@ class Publicador:
             canais.append("instagram")
         if self.cfg.fb_page_id:
             canais.append("pagina")
+        # YouTube entra na grade só depois do dono autorizar uma vez
+        # (/youtube/auth): sem refresh token no cofre, não é canal.
+        try:
+            if youtube.autorizado():
+                canais.append("youtube")
+        except Exception:
+            pass
         return canais
 
     def publicar_devidos(self, agora=None):
@@ -109,6 +116,8 @@ class Publicador:
                     marca = "dry-run"
                 elif canal == "instagram":
                     marca = self._instagram(item)
+                elif canal == "youtube":
+                    marca = self._youtube(item)
                 else:
                     marca = self._pagina(item)
                 feitos.add(canal)
@@ -207,6 +216,13 @@ class Publicador:
             raise RuntimeError("sem token da Página")
         self._token_pagina = token
         return token
+
+    def _youtube(self, item):
+        """Mesmo vídeo da grade, upload direto da URL do Supabase."""
+        titulo = (item.get("tema") or item.get("serie")
+                  or "Pracinha").strip()[:100]
+        return youtube.publicar(item["imagem"], titulo,
+                                item.get("legenda") or "")
 
     def _pagina(self, item):
         dados = {

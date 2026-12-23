@@ -27,7 +27,7 @@ import urllib.parse
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import grade, loja, painel, webhook
+from . import grade, loja, painel, webhook, youtube
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -229,6 +229,37 @@ def servir():
                 return
             if caminho == "/privacidade":
                 self._responder(200, loja.privacidade_html(), "text/html; charset=utf-8")
+                return
+            # YouTube OAuth: o dono autoriza uma vez; o callback guarda
+            # o refresh token no cofre e o canal entra na grade.
+            if caminho == "/youtube/auth":
+                if not youtube.configurado():
+                    self._responder(503, {"ok": False,
+                                          "erro": "YOUTUBE_CLIENT_ID/SECRET ausentes"})
+                    return
+                self._redirecionar(youtube.url_de_autorizacao())
+                return
+            if caminho == "/youtube/callback":
+                params = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
+                html_ok = ("<h1>YouTube autorizado</h1><p>Pronto: o canal entra "
+                           "na grade no próximo vídeo. Pode fechar esta aba.</p>")
+                html_erro = ("<h1>Não foi dessa vez</h1><p>Autorização "
+                             "recusada ou expirada. Tenta de novo pelo link "
+                             "/youtube/auth.</p>")
+                if params.get("error") or not params.get("code"):
+                    self._responder(400, html_erro, "text/html; charset=utf-8")
+                    return
+                if not youtube._state_valido(params.get("state") or ""):
+                    self._responder(403, html_erro, "text/html; charset=utf-8")
+                    return
+                try:
+                    ok = youtube.trocar_codigo(params["code"])
+                except Exception as exc:
+                    print(f"[youtube] ERRO_ALTO callback: {exc}", flush=True)
+                    ok = False
+                self._responder(200 if ok else 502,
+                                html_ok if ok else html_erro,
+                                "text/html; charset=utf-8")
                 return
             rota = painel.rota(caminho)
             if rota == "webhook":
