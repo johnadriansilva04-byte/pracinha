@@ -23,7 +23,7 @@ ESCOPO = ("https://www.googleapis.com/auth/youtube.upload "
           "https://www.googleapis.com/auth/youtube.force-ssl")
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
-UPLOAD_URL = "https://upload.googleapis.com/upload/youtube/v3/videos"
+UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
 COFRE, OBJETO = "docs", "youtube-token.json"
 
 
