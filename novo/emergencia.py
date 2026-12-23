@@ -188,9 +188,13 @@ def _avisar_vazio_uma_vez(registro) -> None:
     if chat:
         presenca._api("sendMessage", {
             "chat_id": chat,
-            "text": "Sentinela ativa, mas a pasta emergencia/ "
-                    "do Supabase está vazia. Quando gravar os "
-                    "vídeos, sobe lá que ela dispara sozinha."})
+            "text": "⚠️ <b>Sentinela ativa, sem munição</b>\n\n"
+                    "A pasta <code>emergencia/</code> do Supabase está "
+                    "vazia — não tenho vídeo gravado pra assumir a "
+                    "grade.\n\n"
+                    "Quando gravar os vídeos, sobe lá que eu disparo "
+                    "sozinho.",
+            "parse_mode": "HTML"})
     if registro:
         registro.gravar("emergencia", "VAIO", "pasta de videos vazia")
 

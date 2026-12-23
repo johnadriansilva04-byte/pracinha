@@ -11,6 +11,7 @@ gravado no item publicado; item já avisado não avisa de novo.
 Falha de aviso nunca derruba a publicação: volta como erro alto
 pra quem chamou registrar.
 """
+import html
 import json
 import os
 import urllib.request
@@ -28,20 +29,25 @@ NOMES_CANAL = {"instagram": "Instagram", "pagina": "Facebook",
                "youtube": "YouTube"}
 
 
+def _esc(valor) -> str:
+    """Texto dinâmico não pode quebrar o parse_mode HTML do Telegram."""
+    return html.escape(str(valor or ""))
+
+
 def texto_publicado(item):
     canais = ", ".join(NOMES_CANAL.get(c, c)
                        for c in (item.get("canais_ok") or [])) or "?"
     tema = (item.get("tema") or "").strip()
     legenda = (item.get("legenda") or "").strip().split("\n")[0]
-    linhas = ["Saiu na rua. ✅",
-              f"Série: {item.get('serie') or '?'}",
-              f"Onde: {canais}"]
+    linhas = ["🎬 <b>Saiu na rua!</b>", "",
+              f"📺 <b>Série:</b> {_esc(item.get('serie') or '?')}",
+              f"📍 <b>Onde:</b> {_esc(canais)}"]
     if tema:
-        linhas.append(f"Tema: {tema}")
+        linhas.append(f"🗂 <b>Tema:</b> {_esc(tema)}")
     elif legenda:
-        linhas.append(legenda[:200])
+        linhas.append(f"✍️ {_esc(legenda[:200])}")
     if item.get("quando"):
-        linhas.append(f"Horário da vaga: {item['quando']}")
+        linhas.append(f"🕐 <b>Horário da vaga:</b> {_esc(item['quando'])}")
     return "\n".join(linhas)
 
 
@@ -49,6 +55,7 @@ def _enviar(texto, teto=TETO_SEG):
     token = (os.environ.get("TELEGRAM_TOKEN") or "").strip()
     dono = (os.environ.get("TELEGRAM_DONO") or "").strip()
     corpo = json.dumps({"chat_id": dono, "text": texto[:4000],
+                        "parse_mode": "HTML",
                         "disable_web_page_preview": True}).encode()
     req = urllib.request.Request(
         f"{API}/bot{token}/sendMessage", data=corpo, method="POST",
@@ -78,30 +85,35 @@ def avisar_publicado(item, enviar=None):
 
 
 def texto_barrado(item, motivos, vezes=1):
-    linhas = ["Trava barrou um episódio. ⛔",
-              f"Série: {item.get('serie') or '?'}",
-              f"Vaga: {item.get('quando') or '?'}"]
+    linhas = ["⛔ <b>A trava barrou um episódio</b>", "",
+              f"📺 <b>Série:</b> {_esc(item.get('serie') or '?')}",
+              f"🕐 <b>Vaga:</b> {_esc(item.get('quando') or '?')}"]
     if item.get("tema"):
-        linhas.append(f"Tema: {item['tema']}")
-    linhas += [f"- {m}" for m in motivos]
+        linhas.append(f"🗂 <b>Tema:</b> {_esc(item['tema'])}")
+    linhas += [f"• {_esc(m)}" for m in motivos]
     if vezes >= 2:
         linhas.append(
-            f"PROBLEMA REAL: mesma vaga barrada {vezes}x seguidas; "
-            "não vou liberar material qualquer pra preencher.")
+            f"🚨 <b>PROBLEMA REAL:</b> mesma vaga barrada {vezes}x "
+            "seguidas; não vou liberar material qualquer pra "
+            "preencher.")
     else:
-        linhas.append("Vaga segurada pra refazer; nada torto foi ao ar.")
+        linhas.append("Vaga segurada pra refazer; "
+                      "nada torto foi ao ar.")
     return "\n".join(linhas)
 
 
 def texto_longo(item):
-    linhas = ["História longa no YouTube. 🎬",
-              f"Título: {item.get('titulo') or '?'}"]
+    linhas = ["🎬 <b>História longa no YouTube!</b>", ""]
+    if item.get("titulo"):
+        linhas.append(f"📺 <b>{_esc(item['titulo'])}</b>")
+        linhas.append("")
     if item.get("tema"):
-        linhas.append(f"Tema: {item['tema']}")
+        linhas.append(f"🗂 <b>Tema:</b> {_esc(item['tema'])}")
     if item.get("youtube"):
-        linhas.append(item["youtube"])
+        linhas.append(f"🔗 {_esc(item['youtube'])}")
     if item.get("duracao_s"):
-        linhas.append(f"Duração: {float(item['duracao_s']) / 60:.1f} min")
+        linhas.append(
+            f"⏱ <b>Duração:</b> {float(item['duracao_s']) / 60:.1f} min")
     return "\n".join(linhas)
 
 
@@ -122,10 +134,10 @@ def avisar_longo_erro(item, enviar=None):
     """Falha definitiva de um roteiro longo (5 tentativas)."""
     if not configurado():
         return "", "TELEGRAM_TOKEN/TELEGRAM_DONO ausente no .env do bot"
-    texto = ("História longa falhou de vez. ⛔\n"
-             f"Título: {item.get('titulo') or '?'}\n"
-             f"Erro: {item.get('erro') or '?'}\n"
-             f"Tentativas: {item.get('tentativas') or '?'}")
+    texto = ("🚨 <b>História longa falhou de vez</b>\n\n"
+             f"📺 <b>Título:</b> {_esc(item.get('titulo') or '?')}\n"
+             f"❌ <b>Erro:</b> {_esc(item.get('erro') or '?')}\n"
+             f"🔁 <b>Tentativas:</b> {_esc(item.get('tentativas') or '?')}")
     try:
         recibo = (enviar or _enviar)(texto)
     except Exception as exc:

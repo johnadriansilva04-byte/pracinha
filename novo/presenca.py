@@ -45,24 +45,31 @@ CONFIG_PADRAO = {
 }
 
 VERIFICACAO = (
-    "Conferência semanal de presença.\n\n"
-    "Aqui é o Pracinha. O doutor está bem?\n"
-    "Toca num botão: SIM se está tudo certo, NÃO se precisa de atenção."
+    "🩺 <b>Conferência semanal</b>\n\n"
+    "Aqui é o <b>Pracinha</b> 🤖\n\n"
+    "O doutor está bem? Um toque resolve:\n\n"
+    "✅ <b>SIM</b> — tudo certo, sigo na rotina normal\n"
+    "⚠️ <b>NÃO</b> — preciso de atenção\n\n"
+    "Se não responder em 24h, eu mando um lembrete."
 )
 LEMBRETE = (
-    "Conferência de presença em aberto.\n\n"
-    "Ainda não recebi resposta. Está tudo certo?\n"
-    "Toca SIM ou NÃO — o prazo é de 24 horas."
+    "⏰ <b>Lembrete de presença</b>\n\n"
+    "A conferência ainda está aberta — ninguém respondeu ainda.\n\n"
+    "✅ Tudo certo? Toca <b>SIM</b>\n"
+    "⚠️ Precisa de algo? Toca <b>NÃO</b>\n\n"
+    "Último aviso: sem resposta, o protocolo marca ausência."
 )
 FIM_ATENCAO = (
+    "📝 <b>Anotado</b>\n\n"
     "Registrei que precisa de atenção.\n"
     "Se quiser, escreve em uma linha o que está acontecendo — "
     "o registro é interno, não vira comunicado público."
 )
 AVISO_AUSENCIA = (
+    "🚨 <b>Ausência prolongada</b>\n\n"
     "O doutor não respondeu à conferência de presença.\n\n"
-    "A sentinela de emergência foi ativada: os vídeos gravados por "
-    "ele assumem a grade até a presença voltar."
+    "A <b>sentinela de emergência</b> foi ativada: os vídeos "
+    "gravados por ele assumem a grade até a presença voltar."
 )
 
 _TRAVA = threading.Lock()
@@ -153,14 +160,15 @@ def _api(metodo: str, dados: dict) -> dict:
 
 def _teclado() -> dict:
     return {"inline_keyboard": [[
-        {"text": "SIM", "callback_data": "pres:sim"},
-        {"text": "NÃO", "callback_data": "pres:nao"},
+        {"text": "✅ SIM, tô de boa", "callback_data": "pres:sim"},
+        {"text": "⚠️ NÃO, preciso de ajuda", "callback_data": "pres:nao"},
     ]]}
 
 
 def _enviar(texto: str, com_botoes: bool = True,
             chat: str | None = None) -> dict:
     dados = {"chat_id": chat or chat_presenca(), "text": texto[:4000],
+             "parse_mode": "HTML",
              "disable_web_page_preview": True}
     if com_botoes:
         dados["reply_markup"] = _teclado()
@@ -329,6 +337,7 @@ def _ausentar() -> dict:
     dono = chat_dono()
     if dono:
         _api("sendMessage", {"chat_id": dono, "text": AVISO_AUSENCIA,
+                             "parse_mode": "HTML",
                              "disable_web_page_preview": True})
     return estado_resultado
 
@@ -372,7 +381,9 @@ def responder(callback: dict) -> dict:
              {"chat_id": chat, "message_id": int(msg_id),
               "reply_markup": {"inline_keyboard": []}})
     _enviar(FIM_ATENCAO if not sim else
-            "Presença confirmada. Protocolo reiniciado.",
+            "✅ <b>Presença confirmada!</b>\n\n"
+            "Obrigado. Protocolo reiniciado — "
+            "próxima conferência em 7 dias.",
             com_botoes=False)
     return {"ok": True, "estado": novo}
 
@@ -391,7 +402,7 @@ def mensagem_texto(mensagem: dict) -> dict:
         _anotar(dados, "detalhe", texto, de=chat)
         dados["ciclo"] = {}
         _gravar(dados)
-    _enviar("Anotado. Obrigado.", com_botoes=False)
+    _enviar("📝 Anotado. Obrigado.", com_botoes=False)
     return {"ok": True}
 
 

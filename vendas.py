@@ -5,6 +5,7 @@ não entra na conversa nem vira link de pagamento de outro produto.
 """
 
 import os
+import re
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
@@ -62,7 +63,7 @@ def _normaliza(texto: str) -> str:
     sem_acento = "".join(
         c for c in unicodedata.normalize("NFD", texto or "") if unicodedata.category(c) != "Mn"
     )
-    return " ".join(sem_acento.lower().replace("?", " ").replace("!", " ").split())
+    return " ".join(re.sub(r"[^\w\s]", " ", sem_acento.lower()).split())
 
 
 def _item(chave: str) -> dict | None:
