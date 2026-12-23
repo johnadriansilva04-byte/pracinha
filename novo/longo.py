@@ -164,6 +164,24 @@ class Longo:
         estado.update(disparou=item["id"], motivo="disparado")
         return estado
 
+    def disparar_agora(self) -> dict:
+        """Disparo manual (Muse/dono): ignora o horário, respeita
+        uma produção por vez e o teto de tentativas."""
+        agora = datetime.now(grade.FUSO)
+        self._resgatar_travadas(agora)
+        with self._trava:
+            rodando = [i for i in self._ler()
+                       if i.get("status") == "producao"
+                       or i.get("id") in self._vivos]
+        if rodando:
+            return {"ok": False, "erro": "produção em andamento"}
+        item = self._candidato(agora.date().isoformat())
+        if not item:
+            return {"ok": False, "erro": "sem roteiro pronto"}
+        self._disparar(item, agora)
+        return {"ok": True, "id": item["id"],
+                "titulo": item.get("titulo")}
+
     def _disparar(self, item: dict, agora: datetime) -> None:
         rid = item["id"]
         self._marcar(rid, status="producao",

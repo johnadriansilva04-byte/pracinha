@@ -501,6 +501,10 @@ class Extensao:
                 return 422, {"ok": False, "erros": erros_roteiro}
             return 200, {"ok": True, "ids": ids,
                          "erros": erros_roteiro}
+        if caminho == "/muse/longo/disparar":
+            if self.longo is None:
+                return 503, {"ok": False, "erro": "formato longo desligado"}
+            return 200, self.longo.disparar_agora()
         if caminho == "/muse/enfileirar":
             return self.enfileirar(corpo)
         if caminho == "/muse/publicar":

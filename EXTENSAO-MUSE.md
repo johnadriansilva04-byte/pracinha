@@ -292,6 +292,9 @@ motor tenta até 4 candidatos antes de falhar a cena.
 - Falha volta pra `pronto` e tenta no dia seguinte, até 5 tentativas;
   depois fica `erro` pra revisão.
 - `LONGO_ATIVO=0` desliga o disparo diário sem apagar os roteiros.
+- `POST /muse/longo/disparar` (sem corpo) dispara o próximo `pronto`
+  **na hora**, ignorando o horário — pra testar ou furar a fila.
+  Uma produção por vez; o disparo conta como o do dia.
 
 ### YouTube como canal de comentários
 
