@@ -23,6 +23,7 @@ OBJETO = "longo-roteiros.json"
 TETO_LONGO_SEG = 3900          # motor pode levar ~1h por história
 MAX_TENTATIVAS = 5
 TRAVA_PRODUCAO_H = 6           # producao mais velha que isso = travada
+TRAVA_ORFA_MIN = 15            # producao sem thread viva = órfã de deploy
 
 
 class Longo:
@@ -113,10 +114,14 @@ class Longo:
                         item.get("disparado_em") or "")
                 except Exception:
                     disparo = agora
-                if (agora - disparo).total_seconds() > TRAVA_PRODUCAO_H * 3600:
+                idade_s = (agora - disparo).total_seconds()
+                orfa = (item.get("id") not in self._vivos
+                        and idade_s > TRAVA_ORFA_MIN * 60)
+                if idade_s > TRAVA_PRODUCAO_H * 3600 or orfa:
                     item.update(status="pronto",
-                                erro="produção travada há mais de "
-                                    f"{TRAVA_PRODUCAO_H}h")
+                                erro="produção órfã" if orfa else
+                                "produção travada há mais de "
+                                f"{TRAVA_PRODUCAO_H}h")
                     mudou = True
             if mudou:
                 self._gravar(itens)
