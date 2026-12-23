@@ -195,7 +195,17 @@ def _atender_telegram(dados: dict) -> None:
         print(f"[telegram] ERRO_ALTO: {exc}", flush=True)
 
 
+def _sem_teclado() -> None:
+    """Filho herda o stdin do pai: com TTY, ffmpeg entra em modo
+    interativo e fica parado esperando tecla no meio do render."""
+    try:
+        os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+    except OSError:
+        pass
+
+
 def servir():
+    _sem_teclado()
     cfg = Config()
     ESTADO.update(cortes_url=cfg.cortes_url,
                   producao_auto=cfg.producao_auto)
