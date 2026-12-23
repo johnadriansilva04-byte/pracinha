@@ -1,4 +1,6 @@
 """Estoque de roteiros longos: validação e idempotência."""
+import json
+
 import novo.longo as nl
 
 
@@ -84,3 +86,55 @@ def test_dois_disparos_juntos_levam_um_roteiro_so(monkeypatch):
     assert primeiro["ok"] and not segundo["ok"]
     assert len(subiram) == 1
     assert itens[0]["status"] == "producao"
+
+
+class _Saude:
+    def __init__(self, dados):
+        self.dados = dados
+
+    def read(self, *a):
+        return json.dumps(self.dados).encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def _em_producao(minutos):
+    from datetime import datetime, timedelta, timezone
+    disparo = datetime.now(timezone.utc) - timedelta(minutes=minutos)
+    return {"id": "historia-1", "titulo": "A batalha", "status": "producao",
+            "tentativas": 0, "roteiro": _roteiro(),
+            "disparado_em": disparo.isoformat(timespec="seconds")}
+
+
+def _preparar(monkeypatch, saude):
+    itens = [_em_producao(20)]
+    monkeypatch.setattr(nl.cofre, "ler",
+                        lambda *a, **k: [dict(i) for i in itens])
+    monkeypatch.setattr(nl.cofre, "gravar",
+                        lambda c, o, d: itens.clear() or itens.extend(d) or True)
+    monkeypatch.setattr(nl.urllib.request, "urlopen",
+                        lambda url, timeout=None: _Saude(saude))
+    return itens
+
+
+def test_motor_ainda_rendendo_nao_volta_pra_fila(monkeypatch):
+    """Deploy matou a thread do bot, mas o motor segue no roteiro: espera."""
+    itens = _preparar(monkeypatch, {"ocupado": True,
+                                    "ultima_chave": "historia-1"})
+    antes = itens[0]["disparado_em"]
+    nl.Longo(_Cfg(), _Reg())._resgatar_travadas(nl.datetime.now(nl.grade.FUSO))
+    assert itens[0]["status"] == "producao"
+    assert itens[0]["disparado_em"] != antes
+
+
+def test_motor_livre_devolve_a_orfao(monkeypatch):
+    itens = _preparar(monkeypatch, {"ocupado": False, "ultima_chave": ""})
+    nl.Longo(_Cfg(), _Reg())._resgatar_travadas(nl.datetime.now(nl.grade.FUSO))
+    assert itens[0]["status"] == "pronto"
+    assert "órfã" in itens[0]["erro"]
+    # volta para a fila hoje: o motor devolve o vídeo que já subiu
+    assert itens[0]["ultimo_disparo"] == ""

@@ -102,6 +102,22 @@ class Longo:
             h, m = 19, 30
         return agora.replace(hour=h, minute=m, second=0, microsecond=0)
 
+    def _motor_ocupado_com(self, rid: str) -> bool:
+        """O motor ainda está renderizando este roteiro?
+
+        Deploy reinicia o bot e mata a thread, mas o render continua
+        lá dentro. Devolver o item para a fila nesse momento só troca
+        "produção em andamento" por tentativa gasta.
+        """
+        try:
+            with urllib.request.urlopen(
+                    f"{self.cfg.cortes_url}/saude", timeout=5) as r:
+                dados = json.loads(r.read().decode("utf-8") or "{}")
+        except Exception:
+            return False
+        return bool(dados.get("ocupado")) and \
+            str(dados.get("ultima_chave") or "") == rid
+
     def _resgatar_travadas(self, agora: datetime) -> None:
         with self._trava:
             itens = self._ler()
@@ -115,14 +131,26 @@ class Longo:
                 except Exception:
                     disparo = agora
                 idade_s = (agora - disparo).total_seconds()
-                orfa = (item.get("id") not in self._vivos
-                        and idade_s > TRAVA_ORFA_MIN * 60)
-                if idade_s > TRAVA_PRODUCAO_H * 3600 or orfa:
+                if idade_s > TRAVA_PRODUCAO_H * 3600:
                     item.update(status="pronto",
-                                erro="produção órfã" if orfa else
-                                "produção travada há mais de "
+                                erro="produção travada há mais de "
                                 f"{TRAVA_PRODUCAO_H}h")
                     mudou = True
+                    continue
+                if item.get("id") in self._vivos:
+                    continue
+                if idade_s <= TRAVA_ORFA_MIN * 60:
+                    continue
+                if self._motor_ocupado_com(str(item.get("id"))):
+                    item["disparado_em"] = agora.isoformat(
+                        timespec="seconds")
+                    mudou = True
+                    continue
+                # Devolve para a fila hoje mesmo: o motor devolve o
+                # `resultado.json` do vídeo que já subiu, sem subir de novo.
+                item.update(status="pronto", erro="produção órfã",
+                            ultimo_disparo="")
+                mudou = True
             if mudou:
                 self._gravar(itens)
 
