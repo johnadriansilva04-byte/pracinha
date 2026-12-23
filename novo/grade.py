@@ -1,17 +1,19 @@
-"""Grade fixa: 7 séries, 7 vídeos por dia. Não muda."""
+"""Grade fixa: 5 séries, 5 vídeos por dia. Não muda.
+
+7 por dia cansava a audiência e disputava máquina; as janelas fortes
+são 9h, 12h, 15h, 18h e 20h. O formato longo do YouTube corre por
+conta própria às 19h30 (novo/longo.py)."""
 from datetime import datetime, timedelta, timezone
 
 FUSO = timezone(timedelta(hours=-3))
 
 # (id, nome na tela, hora) — ordem do dia
 SERIES = [
-    ("brasil", "BRASIL", "07:00"),
     ("personagens", "PERSONAGENS", "09:00"),
     ("guerra", "GUERRA", "12:00"),
     ("comercial", "COMERCIAL", "15:00"),
     ("memes", "MEMES", "18:00"),
     ("leis", "LEIS DA PROGRAMAÇÃO", "20:00"),
-    ("maquinas", "VOZ DAS MÁQUINAS", "21:00"),
 ]
 NOME = {s: n for s, n, _ in SERIES}
 HORA = {s: h for s, _, h in SERIES}

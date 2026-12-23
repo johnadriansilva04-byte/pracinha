@@ -14,8 +14,8 @@ from novo.fila import Fila
 from novo.registro import Registro
 
 
-def test_grade_sete_series():
-    assert len(grade.SERIES) == 7
+def test_grade_cinco_series():
+    assert len(grade.SERIES) == 5
     vagas = grade.vagas(datetime(2026, 12, 19, 18, 30, tzinfo=grade.FUSO))
     assert vagas[0]["serie"] == "leis"
     assert vagas == sorted(vagas, key=lambda v: v["quando"])

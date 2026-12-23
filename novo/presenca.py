@@ -389,7 +389,10 @@ def responder(callback: dict) -> dict:
 
 
 def mensagem_texto(mensagem: dict) -> dict:
-    """Texto do chat da presença: detalhe do NÃO, ou 'tudo certo'."""
+    """Texto do chat da presença: detalhe do NÃO, ou 'tudo certo'.
+
+    Texto livre fora do detalhe pendente não pode morrer em silêncio:
+    o dono escreveu esperando resposta, então o bot acusa recibo."""
     chat = str((mensagem.get("chat") or {}).get("id") or "")
     texto = str(mensagem.get("text") or "").strip()
     if not chat or chat != chat_presenca() or not texto:
@@ -397,13 +400,16 @@ def mensagem_texto(mensagem: dict) -> dict:
     with _TRAVA:
         dados = _ler()
         ciclo = dados.get("ciclo") or {}
-        if not ciclo.get("aguardando_detalhe"):
-            return {"ok": False, "erro": "sem detalhe pendente"}
-        _anotar(dados, "detalhe", texto, de=chat)
-        dados["ciclo"] = {}
-        _gravar(dados)
-    _enviar("📝 Anotado. Obrigado.", com_botoes=False)
-    return {"ok": True}
+        if ciclo.get("aguardando_detalhe"):
+            _anotar(dados, "detalhe", texto, de=chat)
+            dados["ciclo"] = {}
+            _gravar(dados)
+            _enviar("📝 Anotado. Obrigado.", com_botoes=False)
+            return {"ok": True}
+    _enviar("Recebido. 👍\n\n"
+            "A conferência semanal chega com botões SIM/NÃO — "
+            "é só tocar quando aparecer.", com_botoes=False)
+    return {"ok": True, "aviso": "texto livre"}
 
 
 def retomar() -> dict:
