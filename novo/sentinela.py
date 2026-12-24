@@ -34,6 +34,52 @@ def configurado() -> bool:
     return bool(_chave())
 
 
+def chave_ok(chave: str) -> bool:
+    """Console aceita a chave do sentinela ou a senha do painel:
+    uma senha só pro dono, sem segredo novo pra decorar."""
+    if not chave:
+        return False
+    aceitas = {_chave(),
+               (os.environ.get("PAINEL_SENHA") or "").strip(),
+               (os.environ.get("CORTES_CHAVE") or "").strip()}
+    return chave in {a for a in aceitas if a}
+
+
+COFRE_IPS, OBJ_IPS = "docs", "meus-ips.json"
+MAX_IPS = 30
+
+
+def meus_ips() -> set:
+    """IPs do dono: os da env + os que já abriram o console com a senha."""
+    ips = set()
+    try:
+        dados = cofre.ler(COFRE_IPS, OBJ_IPS, list, padrao=[])
+        if isinstance(dados, list):
+            ips.update(str(x) for x in dados if x)
+    except Exception:
+        pass
+    for x in (os.environ.get("SENTINELA_MEUS_IPS") or "").split(","):
+        if x.strip():
+            ips.add(x.strip())
+    return ips
+
+
+def aprender_ip(ip: str) -> None:
+    """IP que acertou a senha do console vira DONO sozinho: o IP
+    dinâmico da operadora se atualiza sem o dono mexer em nada."""
+    if not ip or ip.startswith(("127.", "10.", "192.168.", "::1")):
+        return
+    try:
+        dados = cofre.ler(COFRE_IPS, OBJ_IPS, list, padrao=[])
+    except Exception:
+        dados = []
+    if not isinstance(dados, list):
+        dados = []
+    dados = [str(x) for x in dados if x and str(x) != ip]
+    dados.append(ip)
+    cofre.gravar(COFRE_IPS, OBJ_IPS, dados[-MAX_IPS:])
+
+
 def pedir(acao: str) -> dict:
     """Grava o comando pro PC buscar na próxima passada."""
     if acao not in ACOES:
@@ -70,18 +116,25 @@ def _podar(eventos: list) -> list:
             if float((e or {}).get("quando") or 0) >= limite]
 
 
-def registrar_evento(evento: dict) -> None:
-    """Guarda a visita no cofre, com teto e validade de uma semana."""
-    evento = dict(evento or {})
-    evento.setdefault("quando", time.time())
+def registrar_eventos(novos: list) -> None:
+    """Versão em lote: uma leitura e uma escrita pro cofre inteiro."""
+    if not novos:
+        return
     try:
         eventos = cofre.ler(COFRE_EV, OBJ_EV, list, padrao=[])
     except Exception:
         eventos = []
     if not isinstance(eventos, list):
         eventos = []
-    eventos = _podar(eventos) + [evento]
+    eventos = _podar(eventos) + list(novos)
     cofre.gravar(COFRE_EV, OBJ_EV, eventos[-MAX_EVENTOS:])
+
+
+def registrar_evento(evento: dict) -> None:
+    """Guarda a visita no cofre, com teto e validade de uma semana."""
+    evento = dict(evento or {})
+    evento.setdefault("quando", time.time())
+    registrar_eventos([evento])
 
 
 def eventos(limite: int = 100) -> list:
@@ -99,6 +152,8 @@ def cor_do_evento(evento: dict) -> str:
     vermelho=perigo, branco=dono."""
     if evento.get("dono"):
         return "dono"
+    if evento.get("tipo") == "passagem":
+        return "passagem"
     ip = str(evento.get("ip") or "")
     if ip.startswith(("127.", "::1", "192.168.", "10.", "172.")):
         return "verde"
@@ -190,6 +245,7 @@ text-shadow:0 0 6px rgba(51,255,102,.6)}
 .r{color:#ff5555;text-shadow:0 0 7px rgba(255,85,85,.7);font-weight:700}
 .g{color:#66ff99}
 .v{color:#f2fff2;text-shadow:0 0 5px rgba(255,255,255,.4)}
+.p{color:#7d8a99;text-shadow:0 0 4px rgba(125,138,153,.4)}
 #cursor{display:inline-block;width:8px;height:13px;background:#33ff66;
 vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 @keyframes pisca{50%{opacity:0}}
@@ -201,7 +257,7 @@ vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 <div id="stats">CPU --% · MEM --% · UPLINK --ms · SESSÃO criptografada</div>
 <div id="log"></div><span id="cursor"></span>
 <script>
-var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r",dono:"v"};
+var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r",dono:"v",passagem:"p"};
 var CHAVE=new URLSearchParams(location.search).get("chave")||"";
 var ULTIMOS={};
 function tel(){var s=document.getElementById("stats");
@@ -219,7 +275,8 @@ if(e.webrtc&&e.webrtc.length)det.push("WEBRTC:"+e.webrtc.join(","));
 if(e.navegador)det.push(e.navegador);
 if(e.tz)det.push(e.tz);
 var cor=CORES[e.cor]||"a";
-var tag=e.dono?"[DONO] ":e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":"";
+var tag=e.dono?"[DONO] ":e.tipo==="passagem"?("[rota "+(e.rota||"")+"] "):
+e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":"";
 return '<div class="l '+cor+'" data-q="'+e.quando+'">'+p+"  "+(e.ip||"?")+"  "+
 tag+det.join(" · ")+"</div>";}
 function puxar(){fetch("/auth/console/dados?chave="+CHAVE).then(function(r){

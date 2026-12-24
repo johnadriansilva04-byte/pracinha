@@ -251,7 +251,6 @@ def _alerta_isca(isca: str, ip: str, query: str) -> None:
 
 
 _GEO_CACHE = {}
-_BEAT_IPS = set()
 _BEAT_VISTOS = {}
 
 _PRIVADOS = ("127.", "10.", "192.168.", "169.254.", "::1")
@@ -322,22 +321,16 @@ def _registrar_beat(dados: dict, ip: str, pais_cf: str, ua: str) -> None:
         "tz": str(dados.get("tz") or ""), "tela": str(dados.get("tela") or ""),
         "lang": str(dados.get("lang") or ""),
         "plat": str(dados.get("plat") or "")}
-    meus = {x.strip() for x in
-            (os.environ.get("SENTINELA_MEUS_IPS") or "").split(",")
-            if x.strip()}
+    meus = sentinela.meus_ips()
     evento["dono"] = ip in meus
     evento["cor"] = sentinela.cor_do_evento(evento)
     sentinela.registrar_evento(evento)
-    # Alerta: login, vazamento de WebRTC ou IP que nunca apareceu.
     # Visita do próprio dono fica no log mas não dispara Telegram.
     if evento["dono"]:
         return
-    novo_ip = ip not in _BEAT_IPS
-    _BEAT_IPS.add(ip)
-    if len(_BEAT_IPS) > 2000:
-        _BEAT_IPS.clear()
-        _BEAT_IPS.add(ip)
-    if not (tipo == "login" or vazou or novo_ip):
+    # Scanner abre /login o tempo todo: IP novo sozinho não é alarme,
+    # é só linha no log. Telegram é pra mordida de verdade.
+    if not (tipo == "login" or vazou):
         return
     marca = f"beat|{ip}|{tipo}"
     agora = time.time()
@@ -366,6 +359,73 @@ def _registrar_beat(dados: dict, ip: str, pais_cf: str, ua: str) -> None:
             "reply_markup": {"inline_keyboard": sentinela.teclado()}})
     except Exception as exc:
         print(f"[sentinela] ERRO_ALTO alerta beat: {exc}", flush=True)
+
+
+_CHAVE_FALHAS = {}
+
+
+def _alerta_chave_errada(ip: str) -> None:
+    """Duas senhas erradas no console = alguém testando acesso.
+    Avisa no Telegram com o IP de origem."""
+    agora = time.time()
+    vez = _CHAVE_FALHAS.get(ip) or [0, 0.0]
+    if agora - vez[1] > 3600:
+        vez = [0, agora]
+    vez[0] += 1
+    vez[1] = agora
+    _CHAVE_FALHAS[ip] = vez
+    if len(_CHAVE_FALHAS) > 500:
+        _CHAVE_FALHAS.clear()
+    if vez[0] != 2:
+        return
+    try:
+        presenca._api("sendMessage", {
+            "chat_id": presenca.chat_dono(),
+            "text": ("🔐 <b>SENHA ERRADA NO CONSOLE</b>\n\n"
+                     f"🌐 <code>{ip}</code> errou 2x em 1h\n"
+                     f"🕐 {datetime.now().isoformat(timespec='seconds')}\n\n"
+                     "Alguém está testando acesso ao observador."),
+            "parse_mode": "HTML",
+            "reply_markup": {"inline_keyboard": sentinela.teclado()}})
+    except Exception as exc:
+        print(f"[sentinela] ERRO_ALTO alerta chave: {exc}", flush=True)
+
+
+# Rastro silencioso: quem passa por rota sensível vira linha no log,
+# sem Telegram. O alarme fica só pros pontos de verdade.
+_PASSAGENS = []
+_PASSAGENS_LOCK = threading.Lock()
+_PASSAGENS_MAX = 300
+_ROTAS_SILENCIOSAS = ("/", "/painel", "/login", "/admin",
+                      "/wp-login.php", "/observador")
+_PREFIXOS_SILENCIOSOS = ("/auth/", "/isca/", "/sentinela/")
+
+
+def _log_passagem(rota: str, ip: str, ua: str, pais: str) -> None:
+    if rota in ("/auth/console/dados", "/observador/dados"):
+        return
+    with _PASSAGENS_LOCK:
+        if len(_PASSAGENS) >= _PASSAGENS_MAX:
+            return
+        _PASSAGENS.append({
+            "tipo": "passagem", "rota": rota, "ip": ip,
+            "quando": time.time(), "pais": pais or "",
+            "navegador": _navegador(ua)})
+
+
+def _loop_passagens() -> None:
+    """Drena o buffer pro cofre 1x por minuto: uma escrita só."""
+    while True:
+        time.sleep(60)
+        with _PASSAGENS_LOCK:
+            itens = _PASSAGENS[:]
+            _PASSAGENS.clear()
+        if itens:
+            try:
+                sentinela.registrar_eventos(itens)
+            except Exception as exc:
+                print(f"[sentinela] ERRO_ALTO gravando passagens: {exc}",
+                      flush=True)
 
 
 def _responder_sec(callback: dict) -> dict:
@@ -424,10 +484,22 @@ def servir():
     threading.Thread(target=_loop_sentinela,
                      args=(cfg, cerebro.fila, cerebro.registro),
                      daemon=True).start()
+    threading.Thread(target=_loop_passagens, daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
+
+        def _ip_cliente(self) -> str:
+            """IP real do visitante: atrás do túnel Cloudflare o
+            client_address é o container, não a pessoa."""
+            cf = (self.headers.get("CF-Connecting-IP") or "").strip()
+            if cf:
+                return cf
+            xf = (self.headers.get("X-Forwarded-For") or "").split(",")
+            if xf and xf[0].strip():
+                return xf[0].strip()
+            return self.client_address[0]
 
         def _responder(self, status, dados, tipo="application/json"):
             if isinstance(dados, (dict, list)):
@@ -473,6 +545,11 @@ def servir():
         def do_GET(self):
             caminho, _, query = self.path.partition("?")
             caminho = caminho.rstrip("/") or "/"
+            if caminho in _ROTAS_SILENCIOSAS or \
+                    caminho.startswith(_PREFIXOS_SILENCIOSOS):
+                _log_passagem(caminho, self._ip_cliente(),
+                              self.headers.get("User-Agent") or "",
+                              self.headers.get("CF-IPCountry") or "")
             if caminho == "/muse" or caminho.startswith("/muse/"):
                 status, dados = extensao.responder(
                     "GET", caminho, {}, self._chave_muse())
@@ -594,6 +671,8 @@ def servir():
             if caminho == "/sentinela/comando":
                 chave = (self.headers.get("X-Sentinela-Chave")
                          or "").strip()
+                if chave and chave == sentinela._chave():
+                    sentinela.aprender_ip(self._ip_cliente())
                 self._responder(200, sentinela.comando_pendente(chave))
                 return
             # Isca de página disfarçada: paths que scanner de internet
@@ -607,7 +686,7 @@ def servir():
             if caminho.startswith("/auth/callback/") or \
                     caminho.startswith("/isca/"):
                 _alerta_isca(caminho.rsplit("/", 1)[-1],
-                             self.client_address[0], query)
+                             self._ip_cliente(), query)
                 self._responder(200, _ISCA_HTML,
                                 "text/html; charset=utf-8")
                 return
@@ -615,23 +694,25 @@ def servir():
             if caminho in ("/auth/console", "/observador"):
                 q = urllib.parse.parse_qs(query)
                 chave = (q.get("chave") or [""])[0]
-                if sentinela.configurado() and \
-                        chave == sentinela._chave():
+                if sentinela.chave_ok(chave):
+                    sentinela.aprender_ip(self._ip_cliente())
                     self._responder(200, sentinela.PAGINA_OBSERVADOR,
                                     "text/html; charset=utf-8")
                 else:
+                    _alerta_chave_errada(self._ip_cliente())
                     self._responder(403, {"ok": False, "erro": "segredo"})
                 return
             if caminho in ("/auth/console/dados", "/observador/dados"):
                 q = urllib.parse.parse_qs(query)
                 chave = (q.get("chave") or [""])[0]
-                if sentinela.configurado() and \
-                        chave == sentinela._chave():
+                if sentinela.chave_ok(chave):
+                    sentinela.aprender_ip(self._ip_cliente())
                     evs = sentinela.eventos(200)
                     for e in evs:
                         e["cor"] = sentinela.cor_do_evento(e)
                     self._responder(200, {"ok": True, "eventos": evs})
                 else:
+                    _alerta_chave_errada(self._ip_cliente())
                     self._responder(403, {"ok": False, "erro": "segredo"})
                 return
             rota = painel.rota(caminho)
@@ -724,7 +805,7 @@ def servir():
                 threading.Thread(
                     target=_registrar_beat,
                     args=(dados if isinstance(dados, dict) else {},
-                          self.client_address[0],
+                          self._ip_cliente(),
                           self.headers.get("CF-IPCountry") or "",
                           self.headers.get("User-Agent") or ""),
                     daemon=True).start()
