@@ -12,7 +12,7 @@ def _rodar(tmp_path, *, ocupado=True, desde=None, pendente=False, ultimo_watchdo
     corpo = '{"ocupado": true}' if ocupado else '{"ocupado": false}'
     (bin_dir / "wget").write_text(f"#!/bin/sh\necho '{corpo}'\n")
     log_compose = tmp_path / "compose.log"
-    (bin_dir / "compose-stub").write_text(f'#!/bin/sh\necho "$@" >> {log_compose}\n')
+    (bin_dir / "compose-stub").write_text(f'#!/bin/sh\necho "$@" >> {log_compose.as_posix()}\n')
     for f in bin_dir.iterdir():
         f.chmod(0o755)
     desde_f = tmp_path / "ocupado-desde"

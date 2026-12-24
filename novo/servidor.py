@@ -28,7 +28,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import (emergencia, funil_youtube, grade, loja, longo, painel,
-               presenca, webhook, youtube)
+               pinterest, presenca, webhook, youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -362,6 +362,37 @@ def servir():
                     ok = youtube.trocar_codigo(params["code"])
                 except Exception as exc:
                     print(f"[youtube] ERRO_ALTO callback: {exc}", flush=True)
+                    ok = False
+                self._responder(200 if ok else 502,
+                                html_ok if ok else html_erro,
+                                "text/html; charset=utf-8")
+                return
+            # Pinterest OAuth: mesmo desenho do YouTube.
+            if caminho == "/pinterest/auth":
+                if not pinterest.configurado():
+                    self._responder(503, {"ok": False,
+                                          "erro": "PINTEREST_APP_ID/SECRET ausentes"})
+                    return
+                self._redirecionar(pinterest.url_de_autorizacao())
+                return
+            if caminho == "/pinterest/callback":
+                params = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
+                html_ok = ("<h1>Pinterest autorizado</h1><p>Pronto: o "
+                           "Pinterest entra na grade no próximo vídeo. "
+                           "Pode fechar esta aba.</p>")
+                html_erro = ("<h1>Não foi dessa vez</h1><p>Autorização "
+                             "recusada ou expirada. Tenta de novo pelo link "
+                             "/pinterest/auth.</p>")
+                if params.get("error") or not params.get("code"):
+                    self._responder(400, html_erro, "text/html; charset=utf-8")
+                    return
+                if not pinterest._state_valido(params.get("state") or ""):
+                    self._responder(403, html_erro, "text/html; charset=utf-8")
+                    return
+                try:
+                    ok = pinterest.trocar_codigo(params["code"])
+                except Exception as exc:
+                    print(f"[pinterest] ERRO_ALTO callback: {exc}", flush=True)
                     ok = False
                 self._responder(200 if ok else 502,
                                 html_ok if ok else html_erro,

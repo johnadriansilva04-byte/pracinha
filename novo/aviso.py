@@ -26,7 +26,7 @@ def configurado():
 
 
 NOMES_CANAL = {"instagram": "Instagram", "pagina": "Facebook",
-               "youtube": "YouTube"}
+               "youtube": "YouTube", "pinterest": "Pinterest"}
 
 
 def _esc(valor) -> str:

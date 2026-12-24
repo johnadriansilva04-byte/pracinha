@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
-from . import aviso, grade, trava, youtube
+from . import aviso, grade, trava, youtube, pinterest
 
 
 def _post(url, dados, cabecalhos=None, teto=180):
@@ -54,6 +54,12 @@ class Publicador:
         try:
             if youtube.autorizado():
                 canais.append("youtube")
+        except Exception:
+            pass
+        # Pinterest idem: só depois do /pinterest/auth do dono.
+        try:
+            if pinterest.autorizado():
+                canais.append("pinterest")
         except Exception:
             pass
         return canais
@@ -118,6 +124,8 @@ class Publicador:
                     marca = self._instagram(item)
                 elif canal == "youtube":
                     marca = self._youtube(item)
+                elif canal == "pinterest":
+                    marca = self._pinterest(item)
                 else:
                     marca = self._pagina(item)
                 feitos.add(canal)
@@ -235,6 +243,14 @@ class Publicador:
                   or "Pracinha").strip()[:100]
         return youtube.publicar(item["imagem"], titulo,
                                 item.get("legenda") or "")
+
+    def _pinterest(self, item):
+        """Capa do episódio como Pin; o link leva pro YouTube."""
+        titulo = (item.get("tema") or item.get("serie")
+                  or "Pracinha").strip()[:100]
+        link = str((item.get("recibos") or {}).get("youtube") or "")
+        return pinterest.publicar(item.get("capa") or "", titulo,
+                                  item.get("legenda") or "", link=link)
 
     def _pagina(self, item):
         dados = {
