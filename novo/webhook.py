@@ -36,6 +36,7 @@ import uuid
 
 _TRAVA = threading.Lock()
 OBJETO_VISTOS = "webhook-comentarios-vistos.json"
+OBJETO_MORTAS = "webhook-medias-mortas.json"
 
 # Palavras fixas por série (ordem do dono 21/12/2026): sempre as
 # mesmas, nunca mudam. Tabela palavra -> série -> ação no direct:
@@ -272,6 +273,7 @@ class Atendente:
         self.fila = fila
         self.registro = registro
         self.arquivo_vistos = cfg.data_dir / OBJETO_VISTOS
+        self.arquivo_mortas = cfg.data_dir / OBJETO_MORTAS
         self.ultima_varredura = {}
 
     def _vistos(self):
@@ -447,19 +449,30 @@ class Atendente:
                 raise RuntimeError("IG_ID/IG_ACCESS_TOKEN ausente")
             comentarios = []
             erros = []
+            mortas = {str(m) for m in
+                      self.fila._ler_objeto(OBJETO_MORTAS,
+                                            self.arquivo_mortas)}
             for item in self.fila.publicados()[-limite_medias:]:
                 media_id = str((item.get("recibos") or {})
                                .get("instagram") or "")
-                if not media_id:
+                if not media_id or media_id in mortas:
                     continue
                 resumo["medias"] += 1
                 # Mídia apagada pelo dono devolve 400: isola o erro
-                # nela, nunca aborta a varredura das outras.
+                # nela, marca como morta no cofre e nunca mais gasta
+                # chamada nela — senão o ERRO_ALTO repete a cada 5 min.
                 try:
                     comentarios.extend(
                         self._comentarios_da_media(media_id))
                 except Exception as exc:
-                    erros.append(f"{media_id}: {exc}")
+                    if "400" in str(exc):
+                        mortas.add(media_id)
+                        self.fila._gravar_objeto(
+                            OBJETO_MORTAS, self.arquivo_mortas,
+                            sorted(mortas)[-200:])
+                        erros.append(f"{media_id}: midia morta, fora")
+                    else:
+                        erros.append(f"{media_id}: {exc}")
             resumo["comentarios"] = len(comentarios)
             if erros:
                 resumo["erro"] = "; ".join(erros)[:300]

@@ -755,6 +755,15 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
                 if sender not in _esperando_zap:
                     _esperar_zap(cfg, sender, platform)
                     await _enviar(platform, sender, ZAP_PEDIDO)
+            else:
+                # MP fora ou preferência recusada: o comprador não pode
+                # ficar no vácuo — avisa que é instabilidade e pra
+                # chamar de novo em instantes.
+                await _enviar(
+                    platform, sender,
+                    "Deu um tropeço aqui no checkout — o Mercado Pago "
+                    "não respondeu agora. Me chama de novo em alguns "
+                    "minutos que eu gero seu link na hora, fechou?")
     else:
         print(f"[{platform}] envio falhou {response.status_code}: {response.text[:300]}", flush=True)
 
