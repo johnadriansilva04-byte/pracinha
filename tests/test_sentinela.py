@@ -188,3 +188,8 @@ def test_cor_do_evento():
     assert sentinela_mod.cor_do_evento({"ip": "8.8.8.8", "webrtc_vazou": True}) == "vermelho"
     assert sentinela_mod.cor_do_evento({"ip": "8.8.8.8", "repetido": True}) == "amarelo"
     assert sentinela_mod.cor_do_evento({"ip": "8.8.8.8"}) == "azul"
+
+
+def test_dono_marca_branco(cofre_falso, monkeypatch):
+    monkeypatch.setenv("SENTINELA_MEUS_IPS", "189.4.75.57, 2001:db8::1")
+    assert sentinela_mod.cor_do_evento({"ip": "189.4.75.57", "dono": True}) == "dono"

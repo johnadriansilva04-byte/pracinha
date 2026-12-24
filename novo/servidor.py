@@ -322,9 +322,16 @@ def _registrar_beat(dados: dict, ip: str, pais_cf: str, ua: str) -> None:
         "tz": str(dados.get("tz") or ""), "tela": str(dados.get("tela") or ""),
         "lang": str(dados.get("lang") or ""),
         "plat": str(dados.get("plat") or "")}
+    meus = {x.strip() for x in
+            (os.environ.get("SENTINELA_MEUS_IPS") or "").split(",")
+            if x.strip()}
+    evento["dono"] = ip in meus
     evento["cor"] = sentinela.cor_do_evento(evento)
     sentinela.registrar_evento(evento)
     # Alerta: login, vazamento de WebRTC ou IP que nunca apareceu.
+    # Visita do próprio dono fica no log mas não dispara Telegram.
+    if evento["dono"]:
+        return
     novo_ip = ip not in _BEAT_IPS
     _BEAT_IPS.add(ip)
     if len(_BEAT_IPS) > 2000:

@@ -95,7 +95,10 @@ def eventos(limite: int = 100) -> list:
 
 
 def cor_do_evento(evento: dict) -> str:
-    """Verde=teste/local, azul=visita nova, amarelo=repetida, vermelho=perigo."""
+    """Verde=teste/local, azul=visita nova, amarelo=repetida,
+    vermelho=perigo, branco=dono."""
+    if evento.get("dono"):
+        return "dono"
     ip = str(evento.get("ip") or "")
     if ip.startswith(("127.", "::1", "192.168.", "10.", "172.")):
         return "verde"
@@ -186,6 +189,7 @@ text-shadow:0 0 6px rgba(51,255,102,.6)}
 .y{color:#ffcc33;text-shadow:0 0 5px rgba(255,204,51,.5)}
 .r{color:#ff5555;text-shadow:0 0 7px rgba(255,85,85,.7);font-weight:700}
 .g{color:#66ff99}
+.v{color:#f2fff2;text-shadow:0 0 5px rgba(255,255,255,.4)}
 #cursor{display:inline-block;width:8px;height:13px;background:#33ff66;
 vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 @keyframes pisca{50%{opacity:0}}
@@ -197,7 +201,7 @@ vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 <div id="stats">CPU --% · MEM --% · UPLINK --ms · SESSÃO criptografada</div>
 <div id="log"></div><span id="cursor"></span>
 <script>
-var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r"};
+var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r",dono:"v"};
 var CHAVE=new URLSearchParams(location.search).get("chave")||"";
 var ULTIMOS={};
 function tel(){var s=document.getElementById("stats");
@@ -215,7 +219,7 @@ if(e.webrtc&&e.webrtc.length)det.push("WEBRTC:"+e.webrtc.join(","));
 if(e.navegador)det.push(e.navegador);
 if(e.tz)det.push(e.tz);
 var cor=CORES[e.cor]||"a";
-var tag=e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":"";
+var tag=e.dono?"[DONO] ":e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":"";
 return '<div class="l '+cor+'" data-q="'+e.quando+'">'+p+"  "+(e.ip||"?")+"  "+
 tag+det.join(" · ")+"</div>";}
 function puxar(){fetch("/auth/console/dados?chave="+CHAVE).then(function(r){
