@@ -1,4 +1,4 @@
-"""Comando: python -m novo [servidor|estado|limpar]"""
+"""Comando: python -m novo [servidor|estado|limpar|produzir]"""
 import json
 import sys
 from datetime import datetime
@@ -34,6 +34,26 @@ def main():
                                            publicados=publicados,
                                            confirmar=confirmar)
         print(json.dumps(saida, ensure_ascii=False, indent=1))
+    elif comando == "produzir":
+        # Produção sob comando: roteiro pronto em JSON, sem esteira.
+        # docker exec pracinha-bot-1 python -m novo produzir \
+        #   --serie personagens --quando 2026-12-25T09:00:00-03:00 \
+        #   --roteiro /tmp/roteiro.json
+        from .manual import produzir_pedido
+
+        args = sys.argv[2:]
+        def _arg(nome):
+            return next((a.split("=", 1)[1] for a in args
+                         if a.startswith(f"--{nome}=")), None)
+        roteiro_path = _arg("roteiro")
+        if not roteiro_path:
+            sys.exit("uso: produzir --serie=<s> --quando=<iso> --roteiro=<arq.json>")
+        roteiro = json.loads(open(roteiro_path, encoding="utf-8").read())
+        episodio = produzir_pedido(_arg("serie"), _arg("quando"), roteiro)
+        print(json.dumps({"chave": episodio["chave"],
+                          "video": episodio["video"],
+                          "duracao_s": episodio.get("duracao_s")},
+                         ensure_ascii=False, indent=1))
     else:
         servir()
 

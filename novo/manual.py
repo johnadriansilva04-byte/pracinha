@@ -1,0 +1,62 @@
+"""Produção sob comando: quem escreve o roteiro manda, o resto executa.
+
+PRODUCAO_AUTO=0 tira a esteira do piloto automático. O roteiro chega
+pronto em JSON — escrito por qualquer IA/agente, com o token dele.
+Aqui só validamos no mesmo padrão do cérebro, mandamos pro motor
+renderizar e enfileiramos pro horário da grade.
+
+Contrato do roteiro (mesmo que roteiros.escolher devolve):
+  tema     str   — assunto do episódio
+  roteiro  str   — texto falado, 85-125 palavras, exatamente um
+                   "Comenta a palavra X", uma pergunta, sem "sim ou não"
+  busca     list  — termos pra achar fonte livre
+  termos    list  — palavras-chave pra pontuar o trecho do filme
+  cenas     list  — [{"visual": "acao|rosto|paisagem|detalhe", ...}]
+  cta       str?  — opcional
+"""
+import json
+import urllib.error
+import urllib.request
+
+from . import grade
+from .config import Config
+from .fila import Fila
+from .registro import Registro
+from .roteiros import aprovar
+
+
+def produzir_pedido(serie, quando, roteiro, cfg=None):
+    """Roteiro pronto -> motor -> fila. Devolve o episódio enfileirado."""
+    cfg = cfg or Config()
+    registro = Registro(cfg.data_dir)
+    fila = Fila(cfg, registro)
+    serie = serie.strip().lower()
+    nome = grade.NOME.get(serie, serie.upper())
+    vaga = {"serie": serie, "nome": nome, "quando": quando}
+    chave = grade.chave_episodio(serie, quando)
+    if chave in fila.chaves_vivas():
+        raise RuntimeError(f"{chave} já existe na fila")
+    roteiro = aprovar(roteiro)
+    corpo = json.dumps({"vaga": vaga, "chave": chave,
+                        "roteiro": roteiro}).encode("utf-8")
+    cabecalhos = {"Content-Type": "application/json"}
+    if cfg.cortes_chave:
+        cabecalhos["X-Cortes-Chave"] = cfg.cortes_chave
+    req = urllib.request.Request(
+        f"{cfg.cortes_url}/produzir", data=corpo, method="POST",
+        headers=cabecalhos)
+    try:
+        with urllib.request.urlopen(req, timeout=cfg.teto_trabalho) as r:
+            episodio = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detalhe = exc.read().decode("utf-8", "replace")[:300]
+        raise RuntimeError(f"motor recusou {chave}: HTTP {exc.code} {detalhe}")
+    if episodio.get("chave") != chave or not episodio.get("video"):
+        raise RuntimeError(f"motor devolveu episódio inválido: {episodio}")
+    episodio["legenda"] = (
+        f"{roteiro['tema']}\n\n{roteiro['roteiro']}\n\n"
+        f"#{serie} #pracinha")
+    registro.gravar("produzir", "PRONTO_MANUAL",
+                    f"{chave} {episodio.get('duracao_s')}s", chave)
+    fila.enfileirar(episodio)
+    return episodio

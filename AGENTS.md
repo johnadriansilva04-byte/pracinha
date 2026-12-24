@@ -84,3 +84,30 @@ não existe hibernação. O que manda:
   o vigia — não para acordar nuvem.
 
 Variáveis em `.env.example`, uma cópia em cada repo.
+
+## Produção de episódios (sob comando)
+
+`PRODUCAO_AUTO=0`: a esteira não produz sozinha — ninguém gasta API de IA
+sem ordem. Quem produz é quem foi mandado: o agente escreve o roteiro com
+a própria IA/token e dispara o motor local (render 100% local, sem LLM).
+
+Contrato do roteiro (JSON, validado por `novo/roteiros.aprovar`):
+
+- `tema` str — assunto do episódio
+- `roteiro` str — texto falado, 85-125 palavras, exatamente um
+  "Comenta a palavra X", pelo menos uma pergunta, sem "sim ou não"
+- `busca` list[str], `termos` list[str] — pra achar e pontuar a fonte livre
+- `cenas` list — cada uma com `visual` em `acao|rosto|paisagem|detalhe`
+- `cta` str opcional
+
+Disparo (de dentro do container do bot):
+
+```bash
+docker exec pracinha-bot-1 python -m novo produzir \
+  --serie=personagens --quando=2026-12-26T09:00:00-03:00 \
+  --roteiro=/tmp/roteiro.json
+```
+
+`--quando` é o horário ISO da grade (`novo/grade.py`: 9h personagens,
+12h guerra, 15h comercial, 18h memes, 20h leis). O episódio pronto entra
+na fila e publica sozinho no horário. Implementação: `novo/manual.py`.
