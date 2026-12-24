@@ -213,64 +213,116 @@ def pagina(estado, fila, vagas, series, svg=""):
 <title>Pracinha — emissora autônoma</title>
 <style>
 *{{box-sizing:border-box}}
-body{{margin:0;background:#020604;color:#dcffeb;
-font-family:system-ui,-apple-system,"Segoe UI",sans-serif}}
-main{{max-width:760px;margin:0 auto;padding:16px 14px 28px}}
+html{{background:#020604}}
+body{{margin:0;background:#020604;color:#dcffeb;position:relative;
+font-family:'Cascadia Code',Consolas,'Courier New',monospace;font-size:13px}}
+#chuva{{position:fixed;inset:0;z-index:0;opacity:.22;pointer-events:none}}
+#scan{{position:fixed;inset:0;z-index:5;pointer-events:none;
+background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.22) 2px 4px)}}
+#vigia{{position:fixed;inset:0;z-index:0;pointer-events:none;
+background:radial-gradient(ellipse at 50% -10%,rgba(20,120,50,.18),transparent 60%)}}
+main{{max-width:760px;margin:0 auto;padding:16px 14px 28px;position:relative;z-index:2}}
 header{{display:flex;gap:14px;align-items:center}}
 .personagem{{width:92px;height:92px;flex:0 0 92px;border-radius:18px;
-overflow:hidden;border:1px solid #1d4d33}}
+overflow:hidden;border:1px solid #1d4d33;
+box-shadow:0 0 18px rgba(51,255,102,.25)}}
 .personagem svg{{width:100%;height:100%;display:block}}
-h1{{margin:0;font-size:30px;letter-spacing:2px}}
-.sub{{color:#8fd8ae;margin:2px 0 8px}}
-.selo{{display:inline-block;padding:3px 10px;border-radius:999px;
-font-size:12px;font-weight:700;letter-spacing:1px}}
-.selo.ok{{background:#0c3;color:#021207}}
-.selo.erro{{background:#e33;color:#fff}}
-.meta{{color:#8fd8ae;font-size:13px;margin-top:6px}}
-.card{{background:#07120c;border:1px solid #1d4d33;border-radius:18px;
-padding:16px;margin-top:14px}}
-.card h2{{margin:0 0 8px;font-size:13px;letter-spacing:2px;color:#2bff9e}}
+h1{{margin:0;font-size:30px;letter-spacing:4px;color:#33ff66;
+text-shadow:0 0 12px rgba(51,255,102,.7),0 0 40px rgba(51,255,102,.3);
+animation:brilho 3s ease-in-out infinite}}
+@keyframes brilho{{0%,100%{{text-shadow:0 0 12px rgba(51,255,102,.7),0 0 40px rgba(51,255,102,.3)}}
+50%{{text-shadow:0 0 18px rgba(51,255,102,.95),0 0 60px rgba(51,255,102,.45)}}}}
+.sub{{color:#8fd8ae;margin:2px 0 8px;letter-spacing:3px;font-size:11px}}
+.selo{{display:inline-block;padding:3px 12px;border-radius:4px;
+font-size:11px;font-weight:700;letter-spacing:2px;
+box-shadow:0 0 12px currentColor}}
+.selo.ok{{background:#03130a;color:#33ff66;border:1px solid #14532d}}
+.selo.erro{{background:#1a0505;color:#ff5555;border:1px solid #7a1f1f;
+animation:pisca 1s steps(1) infinite}}
+@keyframes pisca{{50%{{opacity:.4}}}}
+.meta{{color:#8fd8ae;font-size:12px;margin-top:6px;letter-spacing:.5px}}
+.card{{background:rgba(4,14,8,.88);border:1px solid #14532d;border-radius:14px;
+padding:16px;margin-top:14px;position:relative;
+box-shadow:0 0 0 rgba(51,255,102,0),inset 0 0 30px rgba(10,60,25,.25);
+transition:box-shadow .3s,border-color .3s}}
+.card:hover{{border-color:#1f8f4d;
+box-shadow:0 0 18px rgba(51,255,102,.18),inset 0 0 30px rgba(10,60,25,.3)}}
+.card::before{{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+background:linear-gradient(#33ff66,transparent);border-radius:3px 0 0 3px;
+opacity:.7}}
+.card h2{{margin:0 0 8px;font-size:12px;letter-spacing:3px;color:#2bff9e;
+text-shadow:0 0 8px rgba(43,255,158,.5)}}
 .card.erro{{border-color:#7a1f1f;background:#150707;
 box-shadow:0 0 18px rgba(255,60,60,.12)}}
 .card.erro h2{{color:#ff6b6b}}
-.proximo b{{font-size:22px;display:block}}
-.proximo .quando{{color:#7be7ff;font-weight:700}}
-.capa{{width:100%;max-height:300px;object-fit:cover;border-radius:12px;
-margin-top:10px;display:block}}
-.chip{{display:inline-block;border:1px solid #1d4d33;border-radius:999px;
-padding:5px 10px;margin:3px 2px;font-size:12px;color:#b9f4d2}}
+.proximo b{{font-size:20px;display:block;color:#f2fff2}}
+.proximo .quando{{color:#7be7ff;font-weight:700;font-size:14px;
+text-shadow:0 0 8px rgba(123,231,255,.5)}}
+.capa{{width:100%;max-height:300px;object-fit:cover;border-radius:10px;
+margin-top:10px;display:block;border:1px solid #14532d;
+box-shadow:0 0 20px rgba(0,0,0,.6)}}
+.chip{{display:inline-block;border:1px solid #14532d;border-radius:6px;
+padding:6px 12px;margin:3px 2px;font-size:12px;color:#b9f4d2;
+background:rgba(3,19,10,.6);letter-spacing:.5px;
+transition:box-shadow .2s,transform .2s}}
+.chip:hover{{box-shadow:0 0 12px rgba(51,255,102,.35);transform:translateY(-1px)}}
 .chip b{{color:#7be7ff}}
-details.card summary{{cursor:pointer;font-weight:700;letter-spacing:1px}}
+details.card summary{{cursor:pointer;font-weight:700;letter-spacing:2px;
+color:#2bff9e;list-style:none}}
+details.card summary::before{{content:"&#9656; ";color:#55aaff}}
+details.card[open] summary::before{{content:"&#9662; "}}
 ul{{list-style:none;margin:12px 0 0;padding:0}}
 li{{display:flex;gap:12px;align-items:center;padding:10px 0;
-border-top:1px solid #123524}}
-li img{{width:54px;height:72px;object-fit:cover;border-radius:8px;flex:0 0 54px}}
-li small{{display:block;color:#8fd8ae;margin:2px 0}}
+border-top:1px solid #0f3d1c;transition:background .2s}}
+li:hover{{background:rgba(20,60,30,.15)}}
+li img{{width:54px;height:72px;object-fit:cover;border-radius:8px;flex:0 0 54px;
+border:1px solid #14532d}}
+li small{{display:block;color:#8fd8ae;margin:2px 0;font-size:11px}}
 a{{color:#7be7ff}}
 .acoes{{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}}
-.acoes a{{border:1px solid #1d4d33;border-radius:999px;padding:8px 14px;
-text-decoration:none;font-weight:700}}
-footer{{color:#5f8a6e;font-size:12px;margin-top:18px}}
-.abas{{display:flex;gap:6px;margin:14px 0 0;flex-wrap:wrap;
+.acoes a{{border:1px solid #14532d;border-radius:8px;padding:9px 16px;
+text-decoration:none;font-weight:700;letter-spacing:1px;color:#33ff66;
+background:rgba(3,19,10,.6);transition:box-shadow .2s}}
+.acoes a:hover{{box-shadow:0 0 14px rgba(51,255,102,.4)}}
+footer{{color:#3d6a4d;font-size:11px;margin-top:18px;letter-spacing:.5px}}
+.abas{{display:flex;gap:8px;margin:14px 0 0;flex-wrap:wrap;
 position:sticky;top:0;z-index:5;padding:8px 0;
 background:linear-gradient(#020604 70%,transparent)}}
 .abas a:focus-visible,details summary:focus-visible{{outline:2px solid #2bff9e;
-outline-offset:3px;border-radius:999px}}
-.abas a{{border:1px solid #1d4d33;border-radius:999px;padding:8px 16px;
-text-decoration:none;font-weight:700;color:#8fd8ae;font-size:13px}}
-.abas a.on{{background:#0c3;color:#021207;border-color:#0c3}}
+outline-offset:3px;border-radius:8px}}
+.abas a{{border:1px solid #14532d;border-radius:8px;padding:9px 18px;
+text-decoration:none;font-weight:700;color:#8fd8ae;font-size:12px;
+letter-spacing:2px;background:rgba(3,19,10,.6);transition:all .2s}}
+.abas a:hover{{color:#33ff66;box-shadow:0 0 12px rgba(51,255,102,.3)}}
+.abas a.on{{background:#0c3;color:#021207;border-color:#0c3;
+box-shadow:0 0 16px rgba(0,204,51,.5)}}
 .aba{{display:none}}
-.aba.on{{display:block}}
+.aba.on{{display:block;animation:dig .4s ease-out}}
+@keyframes dig{{from{{opacity:0;transform:translateY(6px)}}to{{opacity:1;transform:none}}}}
 iframe.logs{{width:100%;height:calc(100dvh - 190px);min-height:320px;
-border:1px solid #1d4d33;border-radius:18px;background:#020604}}
+border:1px solid #14532d;border-radius:14px;background:#020604;
+box-shadow:0 0 20px rgba(0,0,0,.6)}}
 @media (min-width:820px){{iframe.logs{{height:calc(100dvh - 210px)}}}}
 .sysgrid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
 gap:10px;margin-top:14px}}
-.sysgrid a{{display:block;border:1px solid #1d4d33;border-radius:14px;
-padding:14px;text-align:center;text-decoration:none;font-weight:700}}
+.sysgrid a{{display:block;border:1px solid #14532d;border-radius:10px;
+padding:16px;text-align:center;text-decoration:none;font-weight:700;
+color:#33ff66;letter-spacing:2px;background:rgba(3,19,10,.6);
+transition:box-shadow .2s}}
+.sysgrid a:hover{{box-shadow:0 0 16px rgba(51,255,102,.4)}}
+::-webkit-scrollbar{{width:6px}}
+::-webkit-scrollbar-thumb{{background:#14532d;border-radius:3px}}
+@media(min-width:900px){{
+main{{max-width:1280px}}
+#aba-painel.aba.on{{display:grid;grid-template-columns:1fr 1fr;
+gap:0 18px;align-items:start}}
+#aba-painel>.card{{margin-top:14px}}
+#aba-painel>.card.proximo{{grid-column:1/-1}}
+}}
 </style>
 </head>
 <body>
+<canvas id="chuva"></canvas><div id="vigia"></div><div id="scan"></div>
 <main>
 <header>
 {personagem}
@@ -310,7 +362,7 @@ aria-selected="false">SISTEMA</a>
 {card_parcerias}
 
 <details class="card">
-<summary>GRADE FIXA · 7 VÍDEOS POR DIA</summary>
+<summary>GRADE FIXA · {len(series or [])} VÍDEOS POR DIA</summary>
 {grade}
 </details>
 </div>
@@ -341,6 +393,17 @@ dono via Docker. Este painel só mostra; quem decide é a automação.</p>
 máquina do dono; este painel só mostra.</footer>
 </main>
 <script>
+var CHUVA=document.getElementById("chuva"),cx=CHUVA.getContext("2d");
+var CH="アカサタナハマヤラワ01<>/=+*PRACINHA";
+var gotas=[];var W,H;
+function tam(){{W=CHUVA.width=innerWidth;H=CHUVA.height=innerHeight;
+gotas=[];for(var i=0;i<55;i++)gotas.push({{x:Math.random()*W,y:Math.random()*H,s:.5+Math.random()}});}}
+addEventListener("resize",tam);tam();
+setInterval(function(){{cx.fillStyle="rgba(2,6,4,.09)";cx.fillRect(0,0,W,H);
+cx.font="12px monospace";cx.fillStyle="#1a7a3d";
+for(var i=0;i<gotas.length;i++){{var g=gotas[i];
+cx.fillText(CH[Math.floor(Math.random()*CH.length)],g.x,g.y);
+g.y+=14*g.s;if(g.y>H){{g.y=0;g.x=Math.random()*W;}}}}}},50);
 function aba(id){{
 document.querySelectorAll(".aba").forEach(function(e){{
 e.classList.toggle("on",e.id==="aba-"+id);}});
