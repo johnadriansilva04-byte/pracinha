@@ -243,6 +243,18 @@ a{{color:#7be7ff}}
 .acoes a{{border:1px solid #1d4d33;border-radius:999px;padding:8px 14px;
 text-decoration:none;font-weight:700}}
 footer{{color:#5f8a6e;font-size:12px;margin-top:18px}}
+.abas{{display:flex;gap:6px;margin-top:16px;flex-wrap:wrap}}
+.abas a{{border:1px solid #1d4d33;border-radius:999px;padding:8px 16px;
+text-decoration:none;font-weight:700;color:#8fd8ae;font-size:13px}}
+.abas a.on{{background:#0c3;color:#021207;border-color:#0c3}}
+.aba{{display:none}}
+.aba.on{{display:block}}
+iframe.logs{{width:100%;height:72vh;min-height:480px;border:1px solid #1d4d33;
+border-radius:18px;background:#020604}}
+.sysgrid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
+gap:10px;margin-top:14px}}
+.sysgrid a{{display:block;border:1px solid #1d4d33;border-radius:14px;
+padding:14px;text-align:center;text-decoration:none;font-weight:700}}
 </style>
 </head>
 <body>
@@ -258,6 +270,13 @@ footer{{color:#5f8a6e;font-size:12px;margin-top:18px}}
 </div>
 </header>
 
+<nav class="abas">
+<a href="#painel" data-aba="painel" class="on">PAINEL</a>
+<a href="#logs" data-aba="logs">LOGS AO VIVO</a>
+<a href="#sistema" data-aba="sistema">SISTEMA</a>
+</nav>
+
+<div class="aba on" id="aba-painel">
 <section class="card proximo">
 <h2>PRÓXIMO VÍDEO</h2>
 <span class="quando">{_esc(proxima.get("nome") or "—")} ·
@@ -279,16 +298,43 @@ footer{{color:#5f8a6e;font-size:12px;margin-top:18px}}
 <summary>FILA PRONTA ({len(fila)})</summary>
 <ul>{lista_fila}</ul>
 </details>
-
-<div class="acoes">
-<a href="/">Atualizar</a>
-<a href="/healthz">Saúde</a>
-<a href="/estado">Estado</a>
 </div>
+
+<div class="aba" id="aba-logs">
+<iframe class="logs" src="/auth/console" title="console de logs"
+loading="lazy"></iframe>
+<p style="color:#5f8a6e;font-size:12px;margin-top:8px">Console ao vivo:
+cliques, passagens, logins e alertas. Pede a senha do painel na
+primeira vez e fica guardada no aparelho.</p>
+</div>
+
+<div class="aba" id="aba-sistema">
+<div class="sysgrid">
+<a href="/healthz">SAÚDE</a>
+<a href="/estado">ESTADO JSON</a>
+<a href="/manifest.json">MANIFEST</a>
+<a href="/auth/console">CONSOLE CHEIO</a>
+<a href="/painel">ATUALIZAR</a>
+</div>
+<section class="card"><h2>SOBRE</h2>
+<p style="color:#8fd8ae;font-size:13px">Bot e motor rodam na máquina do
+dono via Docker. Este painel só mostra; quem decide é a automação.</p>
+</section>
+</div>
+
 <footer>Atualiza sozinho a cada minuto. Quem produz e publica é a
 máquina do dono; este painel só mostra.</footer>
 </main>
 <script>
+function aba(id){{
+document.querySelectorAll(".aba").forEach(function(e){{
+e.classList.toggle("on",e.id==="aba-"+id);}});
+document.querySelectorAll(".abas a").forEach(function(e){{
+e.classList.toggle("on",e.dataset.aba===id);}});}}
+document.querySelectorAll(".abas a").forEach(function(e){{
+e.onclick=function(ev){{aba(e.dataset.aba);}};}});
+var h=(location.hash||"#painel").slice(1);
+if(document.getElementById("aba-"+h))aba(h);
 if("serviceWorker" in navigator){{
 navigator.serviceWorker.register("/sw.js").catch(function(){{}});}}
 </script>
