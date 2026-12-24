@@ -28,8 +28,8 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import (achadinhos, curtidas, desempenho, emergencia,
-               funil_youtube, grade, loja, longo, painel, pinterest,
-               presenca, sentinela, webhook, youtube)
+               funil_youtube, grade, loja, longo, painel, parcerias,
+               pinterest, presenca, sentinela, webhook, youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
