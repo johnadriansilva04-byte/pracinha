@@ -372,11 +372,12 @@ def responder(thread_id: str, texto: str) -> str:
 
 
 def curtir(video_id: str) -> None:
-    """Like no vídeo (videos.rate é PUT com id+rating na query)."""
+    """Like no vídeo (videos.rate é POST sem corpo; grava o like
+    pessoal da conta, não conta no placar público do vídeo)."""
     url = (f"{API}/videos/rate?"
            f"{urllib.parse.urlencode({'id': video_id, 'rating': 'like'})}")
     req = urllib.request.Request(
-        url, data=b"", method="PUT",
+        url, data=b"", method="POST",
         headers={"Authorization": f"Bearer {_access_token()}"})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
