@@ -55,7 +55,8 @@ def prompt(texto: str, serie: str = "", tema: str = "") -> str:
         f"Capa de documentário sobre: {assunto}. {clima}. "
         "Enquadramento vertical, assunto no terço de cima, espaço escuro embaixo, "
         "alto contraste, cor de filme, sem texto, sem letras, sem palavras, "
-        "sem marca d'água, sem moldura."
+        "sem números, sem fórmula, sem gráfico, sem tabela, sem diagrama, "
+        "sem tela de computador, sem marca d'água, sem moldura."
     )
 
 
