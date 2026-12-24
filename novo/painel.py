@@ -230,6 +230,9 @@ font-size:12px;font-weight:700;letter-spacing:1px}}
 .card{{background:#07120c;border:1px solid #1d4d33;border-radius:18px;
 padding:16px;margin-top:14px}}
 .card h2{{margin:0 0 8px;font-size:13px;letter-spacing:2px;color:#2bff9e}}
+.card.erro{{border-color:#7a1f1f;background:#150707;
+box-shadow:0 0 18px rgba(255,60,60,.12)}}
+.card.erro h2{{color:#ff6b6b}}
 .proximo b{{font-size:22px;display:block}}
 .proximo .quando{{color:#7be7ff;font-weight:700}}
 .capa{{width:100%;max-height:300px;object-fit:cover;border-radius:12px;
@@ -275,7 +278,7 @@ padding:14px;text-align:center;text-decoration:none;font-weight:700}}
 <h1>PRACINHA</h1>
 <p class="sub">emissora autônoma</p>
 <span class="selo {classe_selo}">{selo}</span>
-<div class="meta">{len(fila)} vídeos prontos na fila ·
+<div class="meta">{len(fila)} vídeo{"s" if len(fila) != 1 else ""} pronto{"s" if len(fila) != 1 else ""} na fila ·
 última volta {_esc(_quando(estado.get("ultima_volta")) or "—")}</div>
 </div>
 </header>
