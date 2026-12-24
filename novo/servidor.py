@@ -294,9 +294,45 @@ def _navegador(ua: str) -> str:
     return (ua[:40] or "desconhecido")
 
 
+def _cookie(bruto, nome: str) -> str:
+    for pedaco in (bruto or "").split(";"):
+        chave, _, valor = pedaco.strip().partition("=")
+        if chave == nome:
+            return valor
+    return ""
+
+
+def _https(handler) -> bool:
+    proto = (handler.headers.get("X-Forwarded-Proto") or "").lower()
+    return proto == "https" or handler.headers.get("CF-Connecting-IP") is not None
+
+
+INTERVALO_BEAT = 60
+_BEAT_ULTIMO: dict = {}
+
+
+def _beat_liberado(ip: str, tipo: str) -> bool:
+    """Um evento por IP e por tipo a cada minuto.
+
+    Cada evento custa leitura e gravação no cofre; sem teto, uma página
+    de isca aberta (ou um bot em laço) vira máquina de escrever no
+    Supabase e derruba a cota que o painel usa.
+    """
+    agora = time.time()
+    chave = f"{ip}|{tipo}"
+    if agora - _BEAT_ULTIMO.get(chave, 0) < INTERVALO_BEAT:
+        return False
+    _BEAT_ULTIMO[chave] = agora
+    while len(_BEAT_ULTIMO) > 2000:
+        _BEAT_ULTIMO.pop(next(iter(_BEAT_ULTIMO)))
+    return True
+
+
 def _registrar_beat(dados: dict, ip: str, pais_cf: str, ua: str) -> None:
     """Visita na isca disfarçada: grava fingerprint e alerta se valer."""
     tipo = "login" if dados.get("tipo") == "login" else "visita"
+    if not _beat_liberado(ip, tipo):
+        return
     webrtc = [str(x) for x in (dados.get("webrtc") or [])[:6] if x]
     vazou = bool(webrtc) and not ip.startswith(_PRIVADOS) and \
         any(w != ip and not w.startswith(_PRIVADOS) for w in webrtc)
@@ -518,7 +554,8 @@ def servir():
                 return xf[0].strip()
             return self.client_address[0]
 
-        def _responder(self, status, dados, tipo="application/json"):
+        def _responder(self, status, dados, tipo="application/json",
+                       cabecalhos=None):
             if isinstance(dados, (dict, list)):
                 dados = json.dumps(dados, ensure_ascii=False).encode()
             elif isinstance(dados, str):
@@ -528,6 +565,8 @@ def servir():
             self.send_header("Content-Length", str(len(dados)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            for nome, valor in (cabecalhos or ()):
+                self.send_header(nome, valor)
             self.end_headers()
             if not getattr(self, "_sem_corpo", False):
                 self.wfile.write(dados)
@@ -709,7 +748,24 @@ def servir():
             if caminho == "/auth/console":
                 q = urllib.parse.parse_qs(query)
                 chave = (q.get("chave") or [""])[0]
-                if sentinela.chave_ok(chave):
+                if chave:
+                    token = sentinela.sessao(chave)
+                    if not token:
+                        _alerta_chave_errada(self._ip_cliente())
+                        self._responder(403, {"ok": False, "erro": "segredo"})
+                        return
+                    sentinela.aprender_ip(self._ip_cliente())
+                    seguro = "; Secure" if _https(self) else ""
+                    self._responder(
+                        302, "", "text/plain",
+                        cabecalhos=[
+                            ("Location", "/auth/console"),
+                            ("Set-Cookie",
+                             f"isca={token}; Path=/auth; HttpOnly; "
+                             f"SameSite=Strict; Max-Age=86400{seguro}"),
+                        ])
+                    return
+                if sentinela.sessao_ok(_cookie(self.headers.get("Cookie"), "isca")):
                     sentinela.aprender_ip(self._ip_cliente())
                     self._responder(200, sentinela.PAGINA_OBSERVADOR,
                                     "text/html; charset=utf-8")
@@ -718,9 +774,7 @@ def servir():
                     self._responder(403, {"ok": False, "erro": "segredo"})
                 return
             if caminho == "/auth/console/dados":
-                q = urllib.parse.parse_qs(query)
-                chave = (q.get("chave") or [""])[0]
-                if sentinela.chave_ok(chave):
+                if sentinela.sessao_ok(_cookie(self.headers.get("Cookie"), "isca")):
                     sentinela.aprender_ip(self._ip_cliente())
                     evs = sentinela.eventos(200)
                     for e in evs:

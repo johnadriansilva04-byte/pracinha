@@ -193,3 +193,83 @@ def test_cor_do_evento():
 def test_dono_marca_branco(cofre_falso, monkeypatch):
     monkeypatch.setenv("SENTINELA_MEUS_IPS", "189.4.75.57, 2001:db8::1")
     assert sentinela_mod.cor_do_evento({"ip": "189.4.75.57", "dono": True}) == "dono"
+
+
+# ---------- console: XSS, sessão por cookie e teto de escrita ----------
+
+def test_console_escapa_o_que_o_atacante_manda():
+    """User-Agent e cidade são do atacante: entram no log escapados."""
+    from novo import sentinela
+
+    pagina = sentinela.PAGINA_OBSERVADOR
+    assert "function esc(" in pagina
+    for campo in ("esc(e.pais)", "esc(e.cidade)", "esc(e.isp)",
+                  "esc(e.navegador)", "esc(e.tz)", "esc(e.ip"):
+        assert campo in pagina, campo
+    assert "det.push(e.cidade)" not in pagina
+    assert "+e.quando+" not in pagina
+
+
+def test_console_nao_leva_a_senha_na_url():
+    from novo import sentinela
+
+    assert "chave=" not in sentinela.PAGINA_OBSERVADOR
+    assert 'fetch("/auth/console/dados")' in sentinela.PAGINA_OBSERVADOR
+
+
+def test_sessao_do_console_e_hash_e_nao_a_senha(monkeypatch):
+    from novo import sentinela
+
+    monkeypatch.setenv("SENTINELA_CHAVE", "segredo-do-dono")
+    token = sentinela.sessao("segredo-do-dono")
+    assert token and token != "segredo-do-dono"
+    assert sentinela.sessao_ok(token)
+    assert not sentinela.sessao_ok("segredo-do-dono")
+    assert not sentinela.sessao_ok("")
+    assert sentinela.sessao("senha-errada") == ""
+
+
+def test_sessao_aceita_a_senha_do_painel(monkeypatch):
+    from novo import sentinela
+
+    monkeypatch.delenv("SENTINELA_CHAVE", raising=False)
+    monkeypatch.setenv("PAINEL_SENHA", "senha-do-painel")
+    assert sentinela.sessao_ok(sentinela.sessao("senha-do-painel"))
+
+
+def test_isca_escreve_no_maximo_uma_vez_por_minuto(monkeypatch):
+    from novo import servidor
+
+    monkeypatch.setattr(servidor, "_BEAT_ULTIMO", {})
+    assert servidor._beat_liberado("203.0.113.9", "visita")
+    assert not servidor._beat_liberado("203.0.113.9", "visita")
+    # login é outro tipo: a página manda visita e login quase juntos
+    assert servidor._beat_liberado("203.0.113.9", "login")
+
+
+def test_teto_de_ips_nao_cresce_para_sempre(monkeypatch):
+    from novo import servidor
+
+    monkeypatch.setattr(servidor, "_BEAT_ULTIMO", {})
+    for i in range(servidor.INTERVALO_BEAT * 0 + 2100):
+        servidor._BEAT_ULTIMO[f"ip-{i}|visita"] = 0.0
+        servidor._BEAT_ULTIMO[f"x{i}"] = 0.0
+        servidor._beat_liberado(f"novo-{i}", "visita")
+    assert len(servidor._BEAT_ULTIMO) <= 2001
+
+
+def test_gravacao_de_eventos_nao_perde_linha(monkeypatch):
+    """Dois eventos ao mesmo tempo não podem se sobrescrever."""
+    from novo import sentinela
+
+    guardado = {"lista": []}
+    monkeypatch.setattr(sentinela.cofre, "ler",
+                        lambda *a, **k: list(guardado["lista"]))
+    monkeypatch.setattr(sentinela.cofre, "gravar",
+                        lambda c, o, dados, **k: guardado.update(lista=dados))
+    monkeypatch.setattr(sentinela, "_podar", lambda evs: evs)
+
+    sentinela.registrar_evento({"ip": "1.1.1.1"})
+    sentinela.registrar_evento({"ip": "2.2.2.2"})
+
+    assert [e["ip"] for e in guardado["lista"]] == ["1.1.1.1", "2.2.2.2"]

@@ -10,10 +10,14 @@ A rota /auth/callback/<id> é o web bug das credenciais falsas:
 quem abrir o link dentro de um arquivo-canário entrega o IP pro
 Telegram. Nenhum nome de segurança aparece em URL pública.
 """
+import hashlib
 import os
+import threading
 import time
 
 import cofre
+
+_TRAVA = threading.Lock()
 
 COFRE, OBJETO = "docs", "sentinela-comando.json"
 COFRE_EV, OBJ_EV = "docs", "isca-eventos.json"
@@ -83,6 +87,22 @@ def aprender_ip(ip: str) -> None:
     cofre.gravar(COFRE_IPS, OBJ_IPS, dados[-MAX_IPS:])
 
 
+def sessao(chave: str) -> str:
+    """O que vai no cookie: o hash da senha, nunca ela. Senha em URL
+    acaba em histórico, Referer e log do túnel."""
+    if not chave_ok(chave):
+        return ""
+    return hashlib.sha256(("isca:" + chave).encode()).hexdigest()[:40]
+
+
+def sessao_ok(valor: str) -> bool:
+    if not valor:
+        return False
+    return any(valor == sessao(c) for c in
+               (_chave(), (os.environ.get("PAINEL_SENHA") or "").strip(),
+                (os.environ.get("CORTES_CHAVE") or "").strip()) if c)
+
+
 def pedir(acao: str) -> dict:
     """Grava o comando pro PC buscar na próxima passada."""
     if acao not in ACOES:
@@ -125,14 +145,15 @@ def registrar_eventos(novos: list) -> None:
     """Versão em lote: uma leitura e uma escrita pro cofre inteiro."""
     if not novos:
         return
-    try:
-        eventos = cofre.ler(COFRE_EV, OBJ_EV, list, padrao=[])
-    except Exception:
-        eventos = []
-    if not isinstance(eventos, list):
-        eventos = []
-    eventos = _podar(eventos) + list(novos)
-    cofre.gravar(COFRE_EV, OBJ_EV, eventos[-MAX_EVENTOS:])
+    with _TRAVA:
+        try:
+            eventos = cofre.ler(COFRE_EV, OBJ_EV, list, padrao=[])
+        except Exception:
+            eventos = []
+        if not isinstance(eventos, list):
+            eventos = []
+        eventos = _podar(eventos) + list(novos)
+        cofre.gravar(COFRE_EV, OBJ_EV, eventos[-MAX_EVENTOS:])
 
 
 def registrar_evento(evento: dict) -> None:
@@ -263,8 +284,9 @@ vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 <div id="log"></div><span id="cursor"></span>
 <script>
 var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r",dono:"v",passagem:"p"};
-var CHAVE=new URLSearchParams(location.search).get("chave")||"";
 var ULTIMOS={};
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){
+return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function tel(){var s=document.getElementById("stats");
 s.textContent="CPU "+(10+Math.floor(Math.random()*30))+"% · MEM "+
 (20+Math.floor(Math.random()*40))+"% · UPLINK "+(20+Math.floor(Math.random()*80))+
@@ -273,18 +295,18 @@ new Date().toLocaleTimeString("pt-BR")}
 function linha(e){var h=new Date(e.quando*1000);var p=("0"+h.getHours()).slice(-2)+":"+
 ("0"+h.getMinutes()).slice(-2)+":"+("0"+h.getSeconds()).slice(-2);
 var det=[];
-if(e.pais)det.push(e.pais);
-if(e.cidade)det.push(e.cidade);
-if(e.isp)det.push(e.isp);
-if(e.webrtc&&e.webrtc.length)det.push("WEBRTC:"+e.webrtc.join(","));
-if(e.navegador)det.push(e.navegador);
-if(e.tz)det.push(e.tz);
+if(e.pais)det.push(esc(e.pais));
+if(e.cidade)det.push(esc(e.cidade));
+if(e.isp)det.push(esc(e.isp));
+if(e.webrtc&&e.webrtc.length)det.push("WEBRTC:"+esc(e.webrtc.join(",")));
+if(e.navegador)det.push(esc(e.navegador));
+if(e.tz)det.push(esc(e.tz));
 var cor=CORES[e.cor]||"a";
-var tag=e.dono?"[DONO] ":e.tipo==="passagem"?("[rota "+(e.rota||"")+"] "):
+var tag=e.dono?"[DONO] ":e.tipo==="passagem"?("[rota "+esc(e.rota||"")+"] "):
 e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":"";
-return '<div class="l '+cor+'" data-q="'+e.quando+'">'+p+"  "+(e.ip||"?")+"  "+
+return '<div class="l '+cor+'" data-q="'+esc(e.quando)+'">'+p+"  "+esc(e.ip||"?")+"  "+
 tag+det.join(" · ")+"</div>";}
-function puxar(){fetch("/auth/console/dados?chave="+CHAVE).then(function(r){
+function puxar(){fetch("/auth/console/dados").then(function(r){
 return r.json();}).then(function(d){
 var ev=(d.eventos||[]).slice().reverse();
 var html="",novas=0;
