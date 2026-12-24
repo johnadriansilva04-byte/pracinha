@@ -27,14 +27,17 @@ Write-Host "== Subindo bot + motor + vigia (auto deploy) =="
 # Build primeiro (com cache), troca depois: servico velho nao cai a toa.
 # Tunel so entra se o dono pos TUNNEL_TOKEN no .env (perfil opcional).
 $compose = Join-Path $raiz "docker-compose.local.yml"
+$extra = @()
+$ovr = Join-Path $raiz "docker-compose.override.yml"
+if (Test-Path $ovr) { $extra = @("-f", $ovr) }
 $perfil = @()
 $envBot = Join-Path $raiz ".env"
 if ((Test-Path $envBot) -and (Select-String -Path $envBot -Pattern "^TUNNEL_TOKEN=.+" -Quiet)) {
     $perfil = @("--profile", "tunel")
     Write-Host "TUNNEL_TOKEN achado no .env: tunel entra junto"
 }
-docker compose -f $compose @perfil build
-docker compose -f $compose @perfil up -d --no-build
+docker compose -f $compose @extra @perfil build
+docker compose -f $compose @extra @perfil up -d --no-build
 
 Write-Host "== Conferindo saude =="
 Start-Sleep -Seconds 5

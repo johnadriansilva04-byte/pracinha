@@ -27,8 +27,10 @@ if [ -f "$RAIZ/.env" ] && grep -q "^TUNNEL_TOKEN=.\+" "$RAIZ/.env"; then
   PERFIL="--profile tunel"
   echo "TUNNEL_TOKEN achado no .env: tunel entra junto"
 fi
-docker compose -f "$RAIZ/docker-compose.local.yml" $PERFIL build
-docker compose -f "$RAIZ/docker-compose.local.yml" $PERFIL up -d --no-build
+EXTRA=""
+[ -f "$RAIZ/docker-compose.override.yml" ] && EXTRA="-f $RAIZ/docker-compose.override.yml"
+docker compose -f "$RAIZ/docker-compose.local.yml" $EXTRA $PERFIL build
+docker compose -f "$RAIZ/docker-compose.local.yml" $EXTRA $PERFIL up -d --no-build
 
 echo "== Conferindo saude =="
 sleep 5

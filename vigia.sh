@@ -10,7 +10,7 @@ set -u
 INTERVALO="${VIGIA_INTERVALO_SEG:-300}"
 BOT_DIR="${BOT_DIR:-/repos/pracinha}"
 MOTOR_DIR="${MOTOR_DIR:-/repos/pracinha-cortes}"
-COMPOSE="${VIGIA_COMPOSE:-docker compose -p pracinha --project-directory $BOT_DIR -f $BOT_DIR/docker-compose.local.yml}"
+COMPOSE="${VIGIA_COMPOSE:-docker compose -p pracinha --project-directory $BOT_DIR -f $BOT_DIR/docker-compose.local.yml$( [ -f "$BOT_DIR/docker-compose.override.yml" ] && printf ' -f %s' "$BOT_DIR/docker-compose.override.yml" )}"
 # Cache de verdade: BuildKit + cache de camadas do host. Nunca --no-cache,
 # nunca --pull (base nova so quando o dono rodar atualizar na mao).
 export DOCKER_BUILDKIT=1
