@@ -314,10 +314,11 @@ transition:box-shadow .2s}}
 ::-webkit-scrollbar-thumb{{background:#14532d;border-radius:3px}}
 @media(min-width:900px){{
 main{{max-width:1280px}}
-#aba-painel.aba.on{{display:grid;grid-template-columns:1fr 1fr;
-gap:0 18px;align-items:start}}
-#aba-painel>.card{{margin-top:14px}}
-#aba-painel>.card.proximo{{grid-column:1/-1}}
+#aba-painel.aba.on{{display:flex;gap:18px;align-items:flex-start}}
+.coluna{{flex:1 1 0;min-width:0}}
+.coluna-esq{{flex:1.2 1 0}}
+.coluna .card{{margin-top:14px}}
+.coluna-esq .card.proximo{{margin-top:0}}
 }}
 </style>
 </head>
@@ -344,6 +345,7 @@ aria-selected="false">SISTEMA</a>
 </nav>
 
 <div class="aba on" id="aba-painel">
+<div class="coluna coluna-esq">
 {card_erro}
 
 <section class="card proximo">
@@ -354,17 +356,20 @@ aria-selected="false">SISTEMA</a>
 {thumb_proximo}
 </section>
 
+{card_parcerias}
+</div>
+
+<div class="coluna coluna-dir">
 <details class="card">
 <summary>FILA PRONTA ({len(fila)})</summary>
 <ul>{lista_fila}</ul>
 </details>
 
-{card_parcerias}
-
 <details class="card">
 <summary>GRADE FIXA · {len(series or [])} VÍDEOS POR DIA</summary>
 {grade}
 </details>
+</div>
 </div>
 
 <div class="aba" id="aba-logs">
