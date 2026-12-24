@@ -232,7 +232,9 @@ class FunilYoutube:
                 resumo["erro"] = f"teto de {RESPOSTA_MAX_DIA} respostas/dia"
                 break
             try:
-                youtube.responder(tid, resposta_para(tipo, link))
+                # parentId é o id do COMENTÁRIO, não do thread:
+                # mandar thread_id aqui devolvia HTTP 400 sempre.
+                youtube.responder(cid, resposta_para(tipo, link))
             except Exception as exc:
                 self.registro.gravar(
                     "ytfunil", "ERRO_RESPOSTA",

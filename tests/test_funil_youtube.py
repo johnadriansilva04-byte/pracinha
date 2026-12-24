@@ -39,3 +39,36 @@ def test_resposta_produto_direciona_instagram():
 def test_resposta_vitrine_traz_link():
     texto = fy.resposta_para("vitrine", "https://loja.exemplo/x")
     assert "https://loja.exemplo/x" in texto
+
+
+def test_responder_usa_id_do_comentario_nao_do_thread(monkeypatch):
+    """20/12: comments.insert com thread_id devolvia HTTP 400 e o
+    comentário do YouTube ficava sem resposta para sempre."""
+    from types import SimpleNamespace
+    import novo.funil_youtube as fy
+
+    chamadas = []
+    monkeypatch.setattr(fy.youtube, "autorizado", lambda: True)
+    monkeypatch.setattr(fy.youtube, "comentarios", lambda maximo=30: [{
+        "thread_id": "THREAD123",
+        "comentario_id": "COMMENT456",
+        "video_id": "",
+        "autor": "fan",
+        "texto": "quero comprar",
+        "quando": "2026-12-24T10:00:00Z",
+        "respondeu": False,
+    }])
+    monkeypatch.setattr(fy.youtube, "responder",
+                        lambda cid, texto: chamadas.append(cid) or "ok")
+    monkeypatch.setattr(fy, "classificar",
+                        lambda t: ("produto", ""))
+    monkeypatch.setattr(fy.cofre, "ler", lambda *a, **k: {})
+    monkeypatch.setattr(fy.cofre, "gravar", lambda *a, **k: None)
+
+    cfg = SimpleNamespace(posts_bucket="docs")
+    fila = SimpleNamespace(publicados=lambda: [])
+    registro = SimpleNamespace(gravar=lambda *a, **k: None)
+    funil = fy.FunilYoutube(cfg, fila, registro)
+    resumo = funil.varrer()
+    assert chamadas == ["COMMENT456"]
+    assert resumo["respondidos"] == 1
