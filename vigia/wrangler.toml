@@ -1,0 +1,21 @@
+name = "pracinha-vigia"
+main = "worker.js"
+compatibility_date = "2026-12-21"
+
+# a cada 5 minutos: 288 checagens por dia, cabe folgado no free
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+ALVOS = "[\"https://app.pracinha.online/healthz\"]"
+FALHAS = "2"
+
+# Segredos (não ficam aqui):
+#   wrangler secret put TELEGRAM_TOKEN
+#   wrangler secret put TELEGRAM_CHAT
+#   wrangler secret put SEGREDO
+#
+# KV: crie com `wrangler kv namespace create ESTADO` e cole o id abaixo.
+[[kv_namespaces]]
+binding = "ESTADO"
+id = "COLE_O_ID_AQUI"

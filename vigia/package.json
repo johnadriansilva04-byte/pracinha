@@ -1,0 +1,8 @@
+{
+  "name": "pracinha-vigia",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "teste": "node --test"
+  }
+}
