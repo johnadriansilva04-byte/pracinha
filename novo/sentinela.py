@@ -496,11 +496,23 @@ vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 html,body{height:100%}
 body{display:flex;flex-direction:column;overflow:hidden}
 #zonas{flex:1;min-height:0;overflow:hidden}
-#critico{flex:0 0 auto;max-height:40dvh;min-height:0}
-#geral{flex:1;min-height:0}
+/* Celular: tela dividida ao meio, fonte grande de leitura à distância.
+   ~20 linhas por zona — o painel é pra OLHAR, não pra caçar letra. */
+#critico,#geral{flex:1;min-height:0;max-height:none}
 .zcorpo{min-height:0;flex:1}
 .zlinhas{max-height:none;min-height:0;flex:1;overflow-y:auto;
 -webkit-overflow-scrolling:touch;padding-bottom:20px}
+@media(pointer:coarse){
+body{font-size:15px;line-height:1.7}
+.l .t{font-size:12px}
+.zcab{font-size:13px;padding:10px 14px}
+.znums{font-size:12px}
+#topo{font-size:13px}
+#stats{font-size:11px}
+#aviso{font-size:13px}
+.mini button{font-size:12px;padding:8px 12px}
+#statuscmd{font-size:11px}
+#cursor{width:10px;height:16px}}
 .zcab{position:sticky;top:0;z-index:3;background:rgba(3,10,6,.97)}
 #aviso{margin:0 10px 8px;padding:10px 12px;border:1px solid #14532d;
 border-radius:8px;color:#33ff66;font-size:11px;line-height:1.6;
@@ -591,7 +603,12 @@ function numerar(box,nnums){var n=document.getElementById(nnums),l=document.getE
 var c=l.children.length;n.textContent="";for(var i=0;i<c;i++)n.textContent+=(i+1)+"\\n";}
 function digitar(box,cb){var box=document.getElementById(box);
 var tmp=document.createElement("div");tmp.innerHTML=linha(ULT_EV);var el=tmp.firstChild;
-box.appendChild(el);var txt=el.textContent||"";var i=0;
+var historico=(box.id==="linhas");
+if(historico){box.insertBefore(el,box.firstChild);
+while(box.querySelectorAll(".l").length>420){
+var velho=box.querySelector(".l:last-of-type");if(!velho)break;velho.remove();}}
+else box.appendChild(el);
+var txt=el.textContent||"";var i=0;
 el.textContent="";el.style.whiteSpace="pre";
 function passo(){el.textContent=txt.slice(0,++i);
 if(i<txt.length){setTimeout(passo,4+Math.random()*11);}
