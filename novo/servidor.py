@@ -250,6 +250,117 @@ def _alerta_isca(isca: str, ip: str, query: str) -> None:
         print(f"[sentinela] ERRO_ALTO alerta isca: {exc}", flush=True)
 
 
+_GEO_CACHE = {}
+_BEAT_IPS = set()
+_BEAT_VISTOS = {}
+
+_PRIVADOS = ("127.", "10.", "192.168.", "169.254.", "::1")
+
+
+def _geo_ip(ip: str) -> dict:
+    """Cidade/ISP do IP via ip-api (grátis), com cache e teto."""
+    if not ip or ip.startswith(_PRIVADOS):
+        return {}
+    if ip in _GEO_CACHE:
+        return _GEO_CACHE[ip]
+    dados = {}
+    try:
+        import httpx
+        r = httpx.get(
+            f"http://ip-api.com/json/{ip}",
+            params={"fields": "status,country,city,regionName,isp,org"},
+            timeout=4)
+        j = r.json() if r.status_code == 200 else {}
+        if j.get("status") == "success":
+            dados = {k: j.get(k) for k in
+                     ("country", "city", "regionName", "isp", "org")}
+    except Exception:
+        pass
+    if len(_GEO_CACHE) >= 300:
+        _GEO_CACHE.clear()
+    _GEO_CACHE[ip] = dados
+    return dados
+
+
+def _navegador(ua: str) -> str:
+    """Nome+versão do navegador a partir do User-Agent."""
+    ua = ua or ""
+    for nome, marca in (("Edge", "Edg/"), ("Opera", "OPR/"),
+                        ("Chrome", "Chrome/"), ("Firefox", "Firefox/"),
+                        ("Safari", "Version/")):
+        if marca in ua:
+            i = ua.find(marca)
+            vers = ua[i + len(marca):].split(" ")[0].split("/")[0]
+            return f"{nome} {vers}"
+    return (ua[:40] or "desconhecido")
+
+
+def _registrar_beat(dados: dict, ip: str, pais_cf: str, ua: str) -> None:
+    """Visita na isca disfarçada: grava fingerprint e alerta se valer."""
+    tipo = "login" if dados.get("tipo") == "login" else "visita"
+    webrtc = [str(x) for x in (dados.get("webrtc") or [])[:6] if x]
+    vazou = bool(webrtc) and not ip.startswith(_PRIVADOS) and \
+        any(w != ip and not w.startswith(_PRIVADOS) for w in webrtc)
+    repetido = False
+    try:
+        for e in sentinela.eventos(50):
+            if e.get("ip") == ip and \
+                    time.time() - float(e.get("quando") or 0) < 1800:
+                repetido = True
+                break
+    except Exception:
+        pass
+    geo = _geo_ip(ip)
+    evento = {
+        "tipo": tipo, "ip": ip, "quando": time.time(),
+        "pais": pais_cf or geo.get("country") or "",
+        "cidade": geo.get("city") or "",
+        "regiao": geo.get("regionName") or "",
+        "isp": geo.get("isp") or geo.get("org") or "",
+        "navegador": _navegador(ua),
+        "webrtc": webrtc, "webrtc_vazou": vazou, "repetido": repetido,
+        "tz": str(dados.get("tz") or ""), "tela": str(dados.get("tela") or ""),
+        "lang": str(dados.get("lang") or ""),
+        "plat": str(dados.get("plat") or "")}
+    evento["cor"] = sentinela.cor_do_evento(evento)
+    sentinela.registrar_evento(evento)
+    # Alerta: login, vazamento de WebRTC ou IP que nunca apareceu.
+    novo_ip = ip not in _BEAT_IPS
+    _BEAT_IPS.add(ip)
+    if len(_BEAT_IPS) > 2000:
+        _BEAT_IPS.clear()
+        _BEAT_IPS.add(ip)
+    if not (tipo == "login" or vazou or novo_ip):
+        return
+    marca = f"beat|{ip}|{tipo}"
+    agora = time.time()
+    if agora - _BEAT_VISTOS.get(marca, 0) < 1800:
+        return
+    _BEAT_VISTOS[marca] = agora
+    if len(_BEAT_VISTOS) > 500:
+        _BEAT_VISTOS.clear()
+        _BEAT_VISTOS[marca] = agora
+    onde = " · ".join(x for x in (evento["pais"], evento["cidade"],
+                                  evento["isp"]) if x) or "local desconhecido"
+    aviso = ("🔴 <b>TENTATIVA DE LOGIN</b>" if tipo == "login"
+             else "🟡 <b>VISITA NOVA</b>")
+    if vazou:
+        aviso += " + <b>VPN VAZOU</b>"
+    texto = (f"{aviso}\n\n"
+             f"🌐 <code>{ip}</code> — {onde}\n"
+             f"🖥️ {evento['navegador']} · {evento['tz']} · {evento['tela']}\n"
+             f"🕐 {datetime.now().isoformat(timespec='seconds')}")
+    if webrtc:
+        texto += f"\n📡 WebRTC: <code>{', '.join(webrtc[:3])}</code>"
+    try:
+        presenca._api("sendMessage", {
+            "chat_id": presenca.chat_dono(), "text": texto,
+            "parse_mode": "HTML",
+            "reply_markup": {"inline_keyboard": sentinela.teclado()}})
+    except Exception as exc:
+        print(f"[sentinela] ERRO_ALTO alerta beat: {exc}", flush=True)
+
+
 def _responder_sec(callback: dict) -> dict:
     """Botão de resposta a isca: grava o comando pro sentinela agir."""
     dados_cb = callback or {}
@@ -478,11 +589,43 @@ def servir():
                          or "").strip()
                 self._responder(200, sentinela.comando_pendente(chave))
                 return
-            if caminho.startswith("/isca/"):
-                _alerta_isca(caminho[len("/isca/"):],
+            # Isca de página disfarçada: paths que scanner de internet
+            # procura todo dia. /auth/callback é cara de OAuth — passa
+            # batido; /isca continua valendo pras iscas antigas.
+            if caminho in ("/login", "/admin", "/wp-login.php",
+                           "/auth/signin"):
+                self._responder(200, sentinela.PAGINA_LOGIN,
+                                "text/html; charset=utf-8")
+                return
+            if caminho.startswith("/auth/callback/") or \
+                    caminho.startswith("/isca/"):
+                _alerta_isca(caminho.rsplit("/", 1)[-1],
                              self.client_address[0], query)
                 self._responder(200, _ISCA_HTML,
                                 "text/html; charset=utf-8")
+                return
+            # Console do observador: só o dono, com a chave do sentinela.
+            if caminho in ("/auth/console", "/observador"):
+                q = urllib.parse.parse_qs(query)
+                chave = (q.get("chave") or [""])[0]
+                if sentinela.configurado() and \
+                        chave == sentinela._chave():
+                    self._responder(200, sentinela.PAGINA_OBSERVADOR,
+                                    "text/html; charset=utf-8")
+                else:
+                    self._responder(403, {"ok": False, "erro": "segredo"})
+                return
+            if caminho in ("/auth/console/dados", "/observador/dados"):
+                q = urllib.parse.parse_qs(query)
+                chave = (q.get("chave") or [""])[0]
+                if sentinela.configurado() and \
+                        chave == sentinela._chave():
+                    evs = sentinela.eventos(200)
+                    for e in evs:
+                        e["cor"] = sentinela.cor_do_evento(e)
+                    self._responder(200, {"ok": True, "eventos": evs})
+                else:
+                    self._responder(403, {"ok": False, "erro": "segredo"})
                 return
             rota = painel.rota(caminho)
             if rota == "webhook":
@@ -560,6 +703,24 @@ def servir():
                     return
                 threading.Thread(target=_atender_telegram,
                                  args=(dados,), daemon=True).start()
+                self._responder(200, {"ok": True})
+                return
+            if caminho == "/auth/session":
+                tamanho = int(self.headers.get("Content-Length") or 0)
+                corpo = self.rfile.read(min(tamanho, 65536)) \
+                    if tamanho else b"{}"
+                try:
+                    dados = json.loads(corpo or b"{}")
+                except Exception:
+                    self._responder(400, {"ok": False, "erro": "json"})
+                    return
+                threading.Thread(
+                    target=_registrar_beat,
+                    args=(dados if isinstance(dados, dict) else {},
+                          self.client_address[0],
+                          self.headers.get("CF-IPCountry") or "",
+                          self.headers.get("User-Agent") or ""),
+                    daemon=True).start()
                 self._responder(200, {"ok": True})
                 return
             if caminho == "/mp/webhook":
