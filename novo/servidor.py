@@ -835,6 +835,8 @@ def servir():
                     evs = sentinela.eventos(200)
                     for e in evs:
                         e["cor"] = sentinela.cor_do_evento(e)
+                        e["nivel"] = sentinela.nivel(e)
+                        e["texto"] = sentinela.descrever(e)
                     self._responder(200, {"ok": True, "eventos": evs})
                 else:
                     _alerta_chave_errada(self._ip_cliente())
@@ -958,6 +960,45 @@ def servir():
                         ("Set-Cookie",
                          f"isca={token}; Path=/auth; HttpOnly; "
                          f"SameSite=Strict; Max-Age=86400{seguro}")])
+                return
+            if caminho == "/auth/console/acao":
+                if not sentinela.sessao_ok(
+                        _cookie(self.headers.get("Cookie"), "isca")):
+                    self._responder(403, {"ok": False, "erro": "segredo"})
+                    return
+                tamanho = int(self.headers.get("Content-Length") or 0)
+                corpo = self.rfile.read(min(tamanho, 4096)) \
+                    if tamanho else b"{}"
+                try:
+                    dados = json.loads(corpo or b"{}")
+                except Exception:
+                    self._responder(400, {"ok": False, "erro": "json"})
+                    return
+                self._responder(200, sentinela.pedir(
+                    str(dados.get("acao") or "")))
+                return
+            if caminho == "/edge/eventos":
+                chave = (self.headers.get("X-Agent-Key") or "").strip()
+                if not chave or chave != sentinela._chave():
+                    self._responder(403, {"ok": False, "erro": "segredo"})
+                    return
+                tamanho = int(self.headers.get("Content-Length") or 0)
+                corpo = self.rfile.read(min(tamanho, 65536)) \
+                    if tamanho else b"{}"
+                try:
+                    dados = json.loads(corpo or b"{}")
+                except Exception:
+                    self._responder(400, {"ok": False, "erro": "json"})
+                    return
+                itens = dados.get("eventos")
+                if not isinstance(itens, list):
+                    itens = [dados] if isinstance(dados, dict) else []
+                itens = [dict(x) for x in itens[:50] if isinstance(x, dict)]
+                for x in itens:
+                    x.setdefault("tipo", "maquina")
+                    x.setdefault("quando", time.time())
+                sentinela.registrar_eventos(itens)
+                self._responder(200, {"ok": True, "n": len(itens)})
                 return
             if caminho == "/auth/session":
                 tamanho = int(self.headers.get("Content-Length") or 0)
