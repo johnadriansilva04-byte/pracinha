@@ -23,7 +23,95 @@ def rota(caminho):
         return "painel"
     if limpo in ("/healthz", "/estado", "/webhook"):
         return limpo[1:]
+    if limpo == "/manifest.json":
+        return "manifest"
+    if limpo == "/sw.js":
+        return "sw"
+    if limpo == "/icone-192.png":
+        return "icone192"
+    if limpo == "/icone-512.png":
+        return "icone512"
     return None
+
+
+# ---------- PWA: o painel instala no celular como app ----------
+
+def manifest():
+    """Manifesto mínimo pro 'Adicionar à tela inicial' virar app."""
+    return {
+        "name": "Pracinha — Painel",
+        "short_name": "Pracinha",
+        "start_url": "/painel",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#020604",
+        "theme_color": "#020604",
+        "icons": [
+            {"src": "/icone-192.png", "sizes": "192x192",
+             "type": "image/png", "purpose": "any"},
+            {"src": "/icone-512.png", "sizes": "512x512",
+             "type": "image/png", "purpose": "any"},
+        ],
+    }
+
+
+SW_JS = """// Painel Pracinha: página sempre fresca, shell em cache.
+const CACHE = "pracinha-painel-v1";
+const SHELL = ["/painel", "/manifest.json", "/icone-192.png"];
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
+  self.skipWaiting();
+});
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys().then((ks) =>
+    Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
+  self.clients.claim();
+});
+self.addEventListener("fetch", (e) => {
+  const url = new URL(e.request.url);
+  // API e rotas de comando nunca passam pelo cache.
+  if (e.request.method !== "GET" || url.pathname !== "/painel") return;
+  e.respondWith(
+    fetch(e.request).then((r) => {
+      const copia = r.clone();
+      caches.open(CACHE).then((c) => c.put("/painel", copia));
+      return r;
+    }).catch(() => caches.match("/painel"))
+  );
+});
+"""
+
+
+_ICONE_CACHE = {}
+
+
+def icone(tamanho: int):
+    """PNG do ícone gerado na hora: P verde no fundo escuro do painel.
+    Sem arquivo estático — o ícone nasce do tema, não de asset."""
+    if tamanho in _ICONE_CACHE:
+        return _ICONE_CACHE[tamanho]
+    import io
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (tamanho, tamanho), "#020604")
+    d = ImageDraw.Draw(img)
+    margem = int(tamanho * 0.08)
+    d.rounded_rectangle([margem, margem, tamanho - margem,
+                         tamanho - margem],
+                        radius=int(tamanho * 0.18),
+                        outline="#1d4d33", width=max(2, tamanho // 64))
+    # P geométrico central
+    x0, y0 = tamanho * 0.30, tamanho * 0.22
+    x1, y1 = tamanho * 0.70, tamanho * 0.78
+    pw = tamanho * 0.075
+    d.rectangle([x0, y0, x0 + pw, y1], fill="#2bff9e")
+    d.rectangle([x0, y0, x1, y0 + pw], fill="#2bff9e")
+    d.rectangle([x0 + pw * 2.2, y0 + pw * 3.2,
+                 x1, y0 + pw * 3.2 + pw], fill="#2bff9e")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    dados = buf.getvalue()
+    _ICONE_CACHE[tamanho] = dados
+    return dados
 
 
 def _esc(valor):
@@ -85,6 +173,12 @@ def pagina(estado, fila, vagas, series, svg=""):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#020604">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icone-192.png">
 <meta http-equiv="refresh" content="60">
 <title>Pracinha — emissora autônoma</title>
 <style>
@@ -167,6 +261,10 @@ footer{{color:#5f8a6e;font-size:12px;margin-top:18px}}
 <footer>Atualiza sozinho a cada minuto. Quem produz e publica é a
 máquina do dono; este painel só mostra.</footer>
 </main>
+<script>
+if("serviceWorker" in navigator){{
+navigator.serviceWorker.register("/sw.js").catch(function(){{}});}}
+</script>
 </body>
 </html>
 """

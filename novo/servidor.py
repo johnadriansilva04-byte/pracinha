@@ -826,6 +826,19 @@ def servir():
                     self._responder(403, {"ok": False, "erro": "segredo"})
                 return
             rota = painel.rota(caminho)
+            if rota == "manifest":
+                self._responder(200, painel.manifest(),
+                                "application/manifest+json")
+                return
+            if rota == "sw":
+                self._responder(200, painel.SW_JS, "text/javascript")
+                return
+            if rota == "icone192":
+                self._responder(200, painel.icone(192), "image/png")
+                return
+            if rota == "icone512":
+                self._responder(200, painel.icone(512), "image/png")
+                return
             if rota == "webhook":
                 params = {k: v[0] for k, v in
                           urllib.parse.parse_qs(query).items()}
