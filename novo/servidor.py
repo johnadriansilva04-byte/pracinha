@@ -439,6 +439,22 @@ def _responder_sec(callback: dict) -> dict:
                   {"callback_query_id": dados_cb.get("id") or ""})
     if chat != presenca.chat_dono():
         return {"ok": False, "erro": "chat não autorizado"}
+    if acao == "guerra":
+        # Destrutivo pede confirmação: primeiro toque arma, segundo executa.
+        presenca._enviar(
+            "☢️ <b>GUERRA TOTAL</b>\n\n"
+            "Vai cortar a rede sem retorno, trancar o PC e desarmar "
+            "a inicialização do Windows.\n\n"
+            "Tem certeza?", com_botoes=False)
+        presenca._api("sendMessage", {
+            "chat_id": chat, "parse_mode": "HTML",
+            "reply_markup": {"inline_keyboard": [[
+                {"text": "☢️ CONFIRMAR GUERRA",
+                 "callback_data": "sec:guerra2"},
+                {"text": "↩️ Voltar", "callback_data": "sec:ignorar"}]]}})
+        return {"ok": True, "acao": "guerra_confirmacao"}
+    if acao == "guerra2":
+        acao = "guerra"
     resultado = sentinela.pedir(acao)
     if resultado.get("ok"):
         presenca._enviar(

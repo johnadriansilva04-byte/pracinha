@@ -19,11 +19,13 @@ COFRE, OBJETO = "docs", "sentinela-comando.json"
 COFRE_EV, OBJ_EV = "docs", "isca-eventos.json"
 MAX_EVENTOS = 500
 RETENCAO_SEG = 7 * 24 * 3600  # uma semana de histórico, depois expurga
-ACOES = ("trancar", "isolar", "desligar")
+ACOES = ("trancar", "isolar", "desligar", "ignorar", "guerra", "paz")
 BOTOES = {
     "trancar": "🔒 Trancar o PC",
     "isolar": "🚫 Isolar a máquina",
     "desligar": "⛔ Desligar agora",
+    "ignorar": "✅ Falso alarme",
+    "guerra": "☢️ Guerra total",
 }
 
 
@@ -103,9 +105,11 @@ def comando_pendente(chave: str) -> dict:
 
 
 def teclado() -> list:
-    """Botoes do alerta de isca: resposta na hora, decisao do dono."""
-    return [[{"text": texto, "callback_data": f"sec:{acao}"}
-             for acao, texto in BOTOES.items()]]
+    """Botoes do alerta de isca: resposta na hora, decisao do dono.
+    Dois por linha pra caber no celular."""
+    itens = [[{"text": texto, "callback_data": f"sec:{acao}"}]
+             for acao, texto in BOTOES.items()]
+    return [itens[i:i + 2] for i in range(0, len(itens), 2)]
 
 
 # ---------- isca de página: registro de visitas ----------
