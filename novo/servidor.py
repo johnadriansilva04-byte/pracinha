@@ -28,7 +28,8 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import (achadinhos, emergencia, funil_youtube, grade, loja,
-               longo, painel, pinterest, presenca, webhook, youtube)
+               longo, painel, pinterest, presenca, sentinela, webhook,
+               youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -208,13 +209,64 @@ def _atender_telegram(dados: dict) -> None:
             _TELEGRAM_VISTOS.add(update_id)
     try:
         if dados.get("callback_query"):
-            presenca.responder(dados["callback_query"])
+            cb = dados["callback_query"]
+            if str(cb.get("data") or "").startswith("sec:"):
+                _responder_sec(cb)
+                return
+            presenca.responder(cb)
             return
         mensagem = dados.get("message") or {}
         if mensagem:
             presenca.mensagem_texto(mensagem)
     except Exception as exc:
         print(f"[telegram] ERRO_ALTO: {exc}", flush=True)
+
+
+_ISCA_VISTOS = {}
+_ISCA_HTML = ("<!doctype html><html><head><meta charset='utf-8'>"
+              "<title>Pracinha</title></head><body>"
+              "<p>Conteúdo indisponível no momento.</p></body></html>")
+
+
+def _alerta_isca(isca: str, ip: str, query: str) -> None:
+    """Web bug das credenciais falsas: IP + fingerprint pro Telegram."""
+    marca = f"{isca}|{ip}"
+    agora = time.time()
+    if agora - _ISCA_VISTOS.get(marca, 0) < 1800:
+        return
+    _ISCA_VISTOS[marca] = agora
+    if len(_ISCA_VISTOS) > 500:
+        _ISCA_VISTOS.clear()
+    texto = ("🚨 <b>ISCA MORDIDA</b>\n\n"
+             f"🎣 <b>Armadilha:</b> {isca[:80]}\n"
+             f"🌐 <b>IP:</b> <code>{ip}</code>\n"
+             f"🕐 <b>Quando:</b> {datetime.now().isoformat(timespec='seconds')}")
+    try:
+        presenca._api("sendMessage", {
+            "chat_id": presenca.chat_dono(), "text": texto,
+            "parse_mode": "HTML",
+            "reply_markup": {"inline_keyboard": sentinela.teclado()}})
+    except Exception as exc:
+        print(f"[sentinela] ERRO_ALTO alerta isca: {exc}", flush=True)
+
+
+def _responder_sec(callback: dict) -> dict:
+    """Botão de resposta a isca: grava o comando pro sentinela agir."""
+    dados_cb = callback or {}
+    acao = str(dados_cb.get("data") or "")[4:]
+    chat = str(((dados_cb.get("message") or {}).get("chat") or {})
+               .get("id") or "")
+    presenca._api("answerCallbackQuery",
+                  {"callback_query_id": dados_cb.get("id") or ""})
+    if chat != presenca.chat_dono():
+        return {"ok": False, "erro": "chat não autorizado"}
+    resultado = sentinela.pedir(acao)
+    if resultado.get("ok"):
+        presenca._enviar(
+            f"🛡️ Comando <b>{acao}</b> enviado pro PC. "
+            "O sentinela executa na próxima passada (até ~10s).",
+            com_botoes=False)
+    return resultado
 
 
 def _sem_teclado() -> None:
@@ -417,6 +469,19 @@ def servir():
                     ok = False
                 self._responder(200 if ok else 502,
                                 html_ok if ok else html_erro,
+                                "text/html; charset=utf-8")
+                return
+            # Sentinela: o PC busca comandos aqui; /isca é o web bug
+            # plantado dentro das credenciais falsas.
+            if caminho == "/sentinela/comando":
+                chave = (self.headers.get("X-Sentinela-Chave")
+                         or "").strip()
+                self._responder(200, sentinela.comando_pendente(chave))
+                return
+            if caminho.startswith("/isca/"):
+                _alerta_isca(caminho[len("/isca/"):],
+                             self.client_address[0], query)
+                self._responder(200, _ISCA_HTML,
                                 "text/html; charset=utf-8")
                 return
             rota = painel.rota(caminho)
