@@ -24,9 +24,14 @@ TENTATIVAS_IP = 20
 ESPERA_IP = 15
 
 CAPACIDADE = ("out of host capacity", "outofhostcapacity", "capacity")
-CREDENCIAL = ("notauthenticated", "notauthorized", "invalid", "forbidden",
-              "401", "403", "could not find config", "private key",
-              "no such file")
+# Só erro de autenticação de verdade para o laço: a Oracle responde
+# 500 InternalError até para falta de capacidade, e a mensagem dele
+# pode ter "invalid"/"forbidden" no texto — classificar errado aqui
+# para o vigia achando que a chave morreu.
+CREDENCIAL = ("notauthenticated", "notauthorized", "invalid key",
+              "could not find config", "private key", "no such file",
+              "'status': 401", "'status': 403", '"status": 401',
+              '"status": 403')
 LIMITE = ("limitexceeded", "limit exceeded", "quota")
 
 
@@ -69,8 +74,8 @@ def config() -> dict:
         "disco": _num("OCI_DISCO_GB", 100.0),
         "nome": (os.environ.get("OCI_NOME") or "pracinha-vm").strip(),
         "ssh": _chave_ssh(),
-        "intervalo": _num("OCI_INTERVALO", 45.0),
-        "jitter": _num("OCI_JITTER", 30.0),
+        "intervalo": _num("OCI_INTERVALO", 120.0),
+        "jitter": _num("OCI_JITTER", 60.0),
         "aviso_segundos": _num("OCI_AVISO_SEGUNDOS", 5 * 3600 + 40 * 60, int),
         "telegram": (os.environ.get("TELEGRAM_TOKEN") or "").strip(),
         "chat": (os.environ.get("TELEGRAM_DONO") or "").strip(),
@@ -85,6 +90,11 @@ def _classificar(exc: Exception) -> str:
     if any(p in texto for p in CREDENCIAL):
         return "credencial"
     if any(p in texto for p in CAPACIDADE):
+        return "capacidade"
+    # InternalError genérico da Oracle no launch = falta de capacidade
+    # na maioria das vezes; insistir é o comportamento certo.
+    if "internalerror" in texto or "'status': 500" in texto \
+            or '"status": 500' in texto:
         return "capacidade"
     return "outro"
 

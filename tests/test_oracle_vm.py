@@ -106,6 +106,11 @@ def test_classifica_os_erros_da_oracle():
     assert vm._classificar(RuntimeError("NotAuthorizedOrNotFound")) == "credencial"
     assert vm._classificar(RuntimeError("LimitExceeded")) == "limite"
     assert vm._classificar(RuntimeError("qualquer outra coisa")) == "outro"
+    # 500 InternalError da Oracle no launch quase sempre é falta de
+    # capacidade; a mensagem pode ter "invalid" sem ser chave ruim
+    erro = RuntimeError("{'status': 500, 'code': 'InternalError', "
+                        "'message': 'invalid allocation'}")
+    assert vm._classificar(erro) == "capacidade"
 
 
 def test_chave_ssh_vem_do_arquivo_quando_o_env_esta_vazio(monkeypatch, tmp_path):
