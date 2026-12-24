@@ -10,6 +10,7 @@ direciona pro direct do Instagram, onde o checkout fecha.
 Recibo por comentário no cofre (youtube-comentarios.json): thread
 já respondida ou já registrada nunca recebe de novo (Lei 1).
 """
+import asyncio
 import json
 import os
 import random
@@ -19,6 +20,7 @@ import time
 import urllib.request
 from datetime import datetime
 
+import brain
 import cofre
 import vendas
 import vitrine
@@ -134,6 +136,37 @@ def resposta_para(tipo: str, link: str = "") -> str:
     return random.choice(_RESPOSTAS_GENERICO).format(ig=ig)
 
 
+def _responder_texto(texto: str, tipo: str, link: str) -> str:
+    """Lê o comentário e responde o que ele falou (cérebro da casa).
+
+    Sem modelo ou com falha, cai na resposta de funil de sempre —
+    e comentário sem gatilho nenhum fica sem resposta, como antes.
+    """
+    extra = ("Você está respondendo PUBLICAMENTE a um comentário no "
+             "YouTube, em nome do Pracinha. Regras: 1 a 3 frases, "
+             "tom da casa, responda ao que a pessoa disse de verdade, "
+             "sem inventar fato, preço ou link. ")
+    if tipo == "vitrine" and link:
+        extra += f"Ela pediu vitrine/produto: mande este link {link}. "
+    elif tipo == "ebook":
+        extra += "Ela pediu o método/ebook: preço R$ 49,99, checkout no Instagram. "
+    elif tipo == "curso":
+        extra += f"Ela pediu o curso: mande este link {link}. "
+    elif tipo == "produto":
+        extra += "Ela quer comprar: checkout no Instagram, nunca solta link de pagamento em comentário. "
+    else:
+        extra += ("Se fizer sentido no fim, ofereça o Método Pracinha "
+                  "ou a vitrine; se não fizer, responda só o comentário. ")
+    try:
+        return asyncio.run(brain.generate_reply(
+            texto, channel="youtube", extra=extra,
+            recent=[resposta_para(tipo, link)] if tipo else None))
+    except Exception as exc:
+        print(f"[ytfunil] cérebro falhou, caindo no fixo: {exc}",
+              flush=True)
+        return resposta_para(tipo, link) if tipo else ""
+
+
 class FunilYoutube:
     def __init__(self, cfg, fila, registro):
         self.cfg = cfg
@@ -142,6 +175,33 @@ class FunilYoutube:
         self._trava = threading.Lock()
         self._video_ids = set()
         self._video_ids_em = 0.0
+        self._canal_titulo = ""
+        self._canal_em = 0.0
+
+    def _autor_e_nosso(self, autor: str) -> bool:
+        """Autor é a conta do canal ou o dono? Compara com o título
+        do canal e com a lista YT_SKIP_AUTORES (handle do dono)."""
+        nome = (autor or "").strip().lower().lstrip("@")
+        if not nome:
+            return False
+        pular = {a.strip().lower().lstrip("@")
+                 for a in (os.environ.get("YT_SKIP_AUTORES") or "")
+                 .split(",") if a.strip()}
+        if nome in pular or any(p in nome for p in pular):
+            return True
+        if time.time() - self._canal_em > 600:
+            try:
+                dados = youtube._get_api(
+                    "channels", {"part": "snippet", "mine": "true"})
+                itens = dados.get("items") or []
+                self._canal_titulo = str(
+                    ((itens[0].get("snippet") or {}).get("title") or "")
+                    if itens else "")
+            except Exception:
+                self._canal_titulo = ""
+            self._canal_em = time.time()
+        titulo = self._canal_titulo.strip().lower()
+        return bool(titulo and titulo in nome)
 
     # --- recibos (cofre) ---
     def _ler(self) -> dict:
@@ -224,8 +284,18 @@ class FunilYoutube:
             if nossos and vid and vid not in nossos:
                 resumo["ignorados"] += 1
                 continue
-            tipo, link = classificar(thread.get("texto") or "")
-            if not tipo:
+            # Comentário da própria casa não recebe resposta do bot:
+            # evita o Pracinha conversando consigo mesmo.
+            if self._autor_e_nosso(thread.get("autor") or ""):
+                resumo["ignorados"] += 1
+                continue
+            texto = thread.get("texto") or ""
+            if len(texto.split()) < 2:
+                resumo["ignorados"] += 1
+                continue
+            tipo, link = classificar(texto)
+            resposta = _responder_texto(texto, tipo, link)
+            if not resposta:
                 resumo["ignorados"] += 1
                 continue
             if respondidos_hoje >= RESPOSTA_MAX_DIA:
@@ -234,7 +304,7 @@ class FunilYoutube:
             try:
                 # parentId é o id do COMENTÁRIO, não do thread:
                 # mandar thread_id aqui devolvia HTTP 400 sempre.
-                youtube.responder(cid, resposta_para(tipo, link))
+                youtube.responder(cid, resposta)
             except Exception as exc:
                 self.registro.gravar(
                     "ytfunil", "ERRO_RESPOSTA",
