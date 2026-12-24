@@ -194,13 +194,28 @@ def cor_do_evento(evento: dict) -> str:
 
 
 def nivel(evento: dict) -> str:
-    """Gravidade pro console: critico=precisa de ação, atencao=olhar,
-    info=passagem normal. O edge-agent pode mandar o nivel pronto."""
-    n = str((evento or {}).get("nivel") or "")
-    if n in ("critico", "atencao", "info"):
-        return n
-    return {"vermelho": "critico", "amarelo": "atencao"}.get(
-        cor_do_evento(evento), "info")
+    """Livro de regras de gravidade — a primeira que casa decide.
+    critico = precisa de ação · atencao = vale olhar · info = rotina.
+    O edge-agent pode mandar o nivel pronto (campo "nivel")."""
+    e = evento or {}
+    declarado = str(e.get("nivel") or "")
+    if declarado in ("critico", "atencao", "info"):
+        return declarado
+    tipo = str(e.get("tipo") or "")
+    if e.get("dono"):
+        return "info"                        # dono abrindo = rotina
+    if tipo == "maquina":
+        return "atencao"                     # máquina sem nivel = olhar
+    if tipo == "login" or e.get("webrtc_vazou"):
+        return "critico"                     # credencial sendo testada
+    ip = str(e.get("ip") or "")
+    if ip.startswith(("127.", "::1", "192.168.", "10.", "172.")):
+        return "info"                        # teste local
+    if tipo == "passagem":
+        return "info"                        # scanner batendo em rota
+    if e.get("repetido"):
+        return "atencao"                     # mesmo IP voltou
+    return "atencao"                         # visita nova de fora
 
 
 def descrever(evento: dict) -> str:
@@ -411,7 +426,7 @@ for(var i=0;i<gotas.length;i++){var g=gotas[i];
 cx.fillText(CH[Math.floor(Math.random()*CH.length)],g.x,g.y);
 g.y+=14*g.s;if(g.y>H){g.y=0;g.x=Math.random()*W;}},50);
 var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r",dono:"v",passagem:"p"};
-var ULTIMOS={};var ULT_CRIT={};var TIPADOS=0;var PAUSADO=0;
+var ULTIMOS={};var ULT_CRIT={};var TIPADOS=0;var ALVO=null;var PAUSADO=0;
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){
 return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function tel(total,ultimo){var s=document.getElementById("stats");
@@ -458,6 +473,7 @@ if(PAUSADO){tel(ev.length,ev.length?new Date(ev[ev.length-1].quando*1000)
 .toLocaleTimeString("pt-BR"):"");return;}
 for(var i=0;i<ev.length;i++){var e=ev[i];
 e.texto=e.texto||"";
+if(e.alvo&&e.alvo.proc)ALVO=e.alvo;
 var k=e.quando+"|"+e.ip+"|"+(e.tipo||"");
 var era=ULTIMOS[k];ULTIMOS[k]=1;
 var eraC=ULT_CRIT[k];ULT_CRIT[k]=1;
@@ -483,14 +499,25 @@ document.getElementById("clinhas").appendChild(el);
 el.classList.add("on","nova");
 numerar("clinhas","cnums");})(critnovas[m]);}
 document.getElementById("contador").textContent="ALERTAS: "+document.getElementById("clinhas").children.length;
+var bb=document.querySelector('.acoes button[data-acao="bloquear"]');
+if(bb){bb.disabled=!ALVO;bb.style.opacity=ALVO?"1":".35";
+bb.title=ALVO?("alvo: "+ALVO.proc):("sem alvo flagrado ainda");}
 tel(ev.length,ev.length?new Date(ev[ev.length-1].quando*1000)
 .toLocaleTimeString("pt-BR"):"");
 }).catch(function(){});}
 document.querySelectorAll(".acoes button").forEach(function(b){
 b.onclick=function(){var acao=b.dataset.acao;
 var st=document.getElementById("statuscmd");
-if(["isolar","desligar","bloquear"].indexOf(acao)>=0&&!confirm(
-"CONFIRMAR: "+acao.toUpperCase()+" no PC agora?"))return;
+if(b.disabled)return;
+var msg="CONFIRMAR: "+acao.toUpperCase()+" no PC agora?";
+if(acao==="bloquear"){
+if(!ALVO){st.textContent="sem alvo flagrado — nada pra bloquear.";return;}
+msg="BLOQUEAR ESTE PROCESSO?\\n\\n"+
+"processo: "+ALVO.proc+"\\n"+
+"arquivo que ele abriu: "+(ALVO.arquivo||"?")+"\\n"+
+"usuário: "+(ALVO.user||"?")+"\\n\\n"+
+"Vai morrer o processo e a saída dele no firewall fecha.";}
+if(["isolar","desligar","bloquear"].indexOf(acao)>=0&&!confirm(msg))return;
 st.textContent="enviando "+acao+"...";
 fetch("/auth/console/acao",{method:"POST",
 headers:{"Content-Type":"application/json"},
