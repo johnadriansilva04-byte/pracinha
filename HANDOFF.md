@@ -59,3 +59,18 @@ Testes: `python -m pytest -q` em cada repo (suíte não fala com rede de verdade
 - Estado persistente via `cofre.ler`/`cofre.gravar`; nunca levantar exceção por falta de nuvem.
 - Rede só com `httpx`, todo cliente com timeout.
 - Nada de publicar duas vezes: `posts.reservar` + `canais_ok`.
+
+## Pendências anotadas
+
+- **Pinterest (aguardando dono)**: app criado em developers.pinterest.com
+  (App ID `1661082`, já no `.env` como `PINTEREST_APP_ID`). Falta:
+  1. App Secret — só aparece quando o acesso "trial" for aprovado;
+  2. Redirect URI `https://app.pracinha.online/pinterest/callback` no painel do app;
+  3. Escopos `boards:read`, `pins:read`, `pins:write`, `boards:write`;
+  4. Depois disso: dono abre `/pinterest/auth` uma vez e o canal entra na grade
+  (`novo/pinterest.py` já publica Pin de imagem com link pro YouTube).
+- **TikTok**: adiado pelo dono. App existe no portal (client key
+  `awqwzabu56h7ks0n`); quando voltar, o caminho é Content Posting API +
+  revisão com vídeo demo.
+- **YouTube comentários**: funil já responde comentários (`youtube.force-ssl`
+  precisa de novo `/youtube/auth` do dono se ainda não foi refeito).

@@ -27,8 +27,8 @@ import urllib.parse
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import (emergencia, funil_youtube, grade, loja, longo, painel,
-               pinterest, presenca, webhook, youtube)
+from . import (achadinhos, emergencia, funil_youtube, grade, loja,
+               longo, painel, pinterest, presenca, webhook, youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -149,6 +149,24 @@ def _loop_funil_youtube(funil, espera=300, voltas=None,
         dormir(espera)
 
 
+def _loop_achadinhos(cfg, publicador, registro, espera=60, voltas=None,
+                     dormir=time.sleep):
+    """Comerciais de produto: fila do Muse + slots do dia, um por vez."""
+    feitas = 0
+    while voltas is None or feitas < voltas:
+        feitas += 1
+        try:
+            estado = achadinhos.tick(cfg, publicador, registro)
+            ESTADO["achadinhos"] = {
+                **estado,
+                "pendentes": achadinhos.pendentes(),
+                "quando": datetime.now(grade.FUSO).isoformat()}
+        except Exception as exc:
+            print(f"[achadinhos] ERRO_ALTO: {exc}", flush=True)
+            traceback.print_exc()
+        dormir(espera)
+
+
 def _loop_sentinela(cfg, fila, registro, espera=300, voltas=None,
                     dormir=time.sleep):
     """Presença semanal + sentinela de emergência, uma volta por vez."""
@@ -229,6 +247,9 @@ def servir():
     threading.Thread(target=_loop_longo, args=(longo_mgr,),
                      daemon=True).start()
     threading.Thread(target=_loop_funil_youtube, args=(funil_yt,),
+                     daemon=True).start()
+    threading.Thread(target=_loop_achadinhos,
+                     args=(cfg, publicador, cerebro.registro),
                      daemon=True).start()
     threading.Thread(target=_loop_sentinela,
                      args=(cfg, cerebro.fila, cerebro.registro),

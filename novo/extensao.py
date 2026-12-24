@@ -425,6 +425,10 @@ class Extensao:
             return 200, {"ok": True,
                          "presenca": presenca.estado(),
                          "emergencia": emergencia.estado()}
+        if caminho == "/muse/achadinhos" and metodo == "GET":
+            from . import achadinhos
+            return 200, {"ok": True, "fila": achadinhos.listar_fila(),
+                         "pendentes": achadinhos.pendentes()}
         if caminho.startswith("/muse/trabalho/") and metodo == "GET":
             return self.trabalho(caminho.rsplit("/", 1)[-1])
         if metodo != "POST":
@@ -509,6 +513,9 @@ class Extensao:
             if self.longo is None:
                 return 503, {"ok": False, "erro": "formato longo desligado"}
             return 200, self.longo.disparar_agora()
+        if caminho == "/muse/achadinho":
+            from . import achadinhos
+            return 202, {"ok": True, **achadinhos.agendar(corpo)}
         if caminho == "/muse/emergencia":
             acao = str(corpo.get("acao") or "").strip().lower()
             motivo = str(corpo.get("motivo") or "")
