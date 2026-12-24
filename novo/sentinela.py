@@ -254,37 +254,76 @@ PAGINA_OBSERVADOR = """<!doctype html><html lang="pt-BR"><head>
 <title>Console</title>
 <style>
 *{box-sizing:border-box}
-body{background:#020604;color:#33ff66;font-family:'Cascadia Code',Consolas,monospace;
-margin:0;padding:12px 14px 30px;font-size:12px;line-height:1.6;overflow-x:hidden}
-body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;
+html,body{margin:0;background:#020604;color:#33ff66;
+font-family:'Cascadia Code',Consolas,'Courier New',monospace}
+body{font-size:12px;line-height:1.6;overflow-x:hidden}
+#chuva{position:fixed;inset:0;z-index:0;opacity:.18;pointer-events:none}
+#scan{position:fixed;inset:0;z-index:8;pointer-events:none;
 background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.25) 2px 4px)}
+#flash{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;
+background:radial-gradient(ellipse at center,rgba(255,20,20,.35),transparent 70%)}
+#flash.on{animation:fl 1.2s ease-out}
+@keyframes fl{0%{opacity:1}100%{opacity:0}}
 #topo{position:relative;z-index:1;color:#4dff88;font-size:11px;letter-spacing:1px;
 margin-bottom:6px;border-bottom:1px solid #0f3d1c;padding-bottom:8px;
-text-shadow:0 0 6px rgba(51,255,102,.6)}
-#stats{color:#2ea84f;font-size:10px;margin-bottom:10px;letter-spacing:.5px}
-.l{white-space:pre-wrap;word-break:break-all;position:relative;z-index:1}
-.l.nova{animation:dig 1.2s ease-out}
-@keyframes dig{from{opacity:0;transform:translateY(-6px)}to{opacity:1}}
-.v{color:#33ff66;text-shadow:0 0 5px rgba(51,255,102,.5)}
+padding:10px 14px 0;text-shadow:0 0 6px rgba(51,255,102,.6);
+box-shadow:0 0 18px rgba(20,120,50,.35)}
+#stats{position:relative;z-index:1;color:#2ea84f;font-size:10px;margin-bottom:8px;
+letter-spacing:.5px;padding:0 14px}
+#barra{position:relative;z-index:1;display:flex;gap:8px;padding:0 14px 8px;
+flex-wrap:wrap}
+#barra button{background:#03130a;border:1px solid #14532d;color:#33ff66;
+font:inherit;font-size:11px;padding:4px 12px;cursor:pointer;letter-spacing:1px;
+text-shadow:0 0 4px rgba(51,255,102,.6)}
+#barra button:hover{background:#0a2b16;box-shadow:0 0 10px rgba(51,255,102,.4)}
+#corpo{position:relative;z-index:1;display:flex;padding:0 0 30px}
+#nums{color:#1e5c36;text-align:right;padding:8px 8px 8px 14px;
+user-select:none;white-space:pre;font-size:11px;line-height:1.6}
+#linhas{flex:1;padding:8px 14px 8px 0}
+.l{position:relative;min-height:1.6em;white-space:pre-wrap;word-break:break-all;
+overflow:hidden;opacity:0;animation:dig .5s ease-out forwards}
+.l.on{opacity:1}
+.l.nova::after{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;
+background:#33ff66;box-shadow:0 0 8px #33ff66;animation:fadeout 4s forwards}
+@keyframes fadeout{to{opacity:0}}
+@keyframes dig{from{opacity:0;filter:blur(2px)}to{opacity:1;filter:none}}
+.v{color:#f2fff2;text-shadow:0 0 5px rgba(255,255,255,.4)}
 .a{color:#55aaff;text-shadow:0 0 5px rgba(85,170,255,.5)}
 .y{color:#ffcc33;text-shadow:0 0 5px rgba(255,204,51,.5)}
 .r{color:#ff5555;text-shadow:0 0 7px rgba(255,85,85,.7);font-weight:700}
-.g{color:#66ff99}
-.v{color:#f2fff2;text-shadow:0 0 5px rgba(255,255,255,.4)}
+.g{color:#66ff99;text-shadow:0 0 5px rgba(102,255,153,.5)}
 .p{color:#7d8a99;text-shadow:0 0 4px rgba(125,138,153,.4)}
 #cursor{display:inline-block;width:8px;height:13px;background:#33ff66;
 vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 @keyframes pisca{50%{opacity:0}}
-#log::-webkit-scrollbar{width:4px}
-#log::-webkit-scrollbar-thumb{background:#14532d}
+#log::-webkit-scrollbar,#linhas::-webkit-scrollbar{width:4px}
+#log::-webkit-scrollbar-thumb,#linhas::-webkit-scrollbar-thumb{background:#14532d}
 </style></head><body>
-<div id="topo">&#9646; PRACINHA OS // NÓ-07 // ENLACE SEGURO<br>
-<span style="color:#2ea84f">telemetria de borda — somente leitura</span></div>
+<canvas id="chuva"></canvas><div id="scan"></div><div id="flash"></div>
+<div id="topo">&#9646; PRACINHA // CONSOLE DE BORDA // SOMENTE LEITURA<br>
+<span style="color:#2ea84f">telemetria encriptada — eventos persistidos no cofre</span></div>
 <div id="stats">CPU --% · MEM --% · UPLINK --ms · SESSÃO criptografada</div>
-<div id="log"></div><span id="cursor"></span>
+<div id="barra">
+<button id="exportar">&#8681; EXPORTAR LOG</button>
+<button id="limpar">&#10005; LIMPAR TELA</button>
+<span id="contador" style="align-self:center;color:#2ea84f;font-size:10px"></span>
+</div>
+<div id="corpo"><div id="nums"></div><div id="linhas"></div></div>
+<span id="cursor"></span>
 <script>
+var CHUVA=document.getElementById("chuva"),cx=CHUVA.getContext("2d");
+var CH="アカサタナハマヤラワ0123456789ABCDEF<>/{}=+*";
+var gotas=[];var W,H;
+function tam(){W=CHUVA.width=innerWidth;H=CHUVA.height=innerHeight;
+gotas=[];for(var i=0;i<60;i++)gotas.push({x:Math.random()*W,y:Math.random()*H,s:.5+Math.random()});}
+addEventListener("resize",tam);tam();
+setInterval(function(){cx.fillStyle="rgba(2,6,4,.08)";cx.fillRect(0,0,W,H);
+cx.font="12px monospace";cx.fillStyle="#1a7a3d";
+for(var i=0;i<gotas.length;i++){var g=gotas[i];
+cx.fillText(CH[Math.floor(Math.random()*CH.length)],g.x,g.y);
+g.y+=14*g.s;if(g.y>H){g.y=0;g.x=Math.random()*W;}},50);
 var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r",dono:"v",passagem:"p"};
-var ULTIMOS={};
+var ULTIMOS={};var TIPADOS=0;
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){
 return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function tel(){var s=document.getElementById("stats");
@@ -306,14 +345,40 @@ var tag=e.dono?"[DONO] ":e.tipo==="passagem"?("[rota "+esc(e.rota||"")+"] "):
 e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":"";
 return '<div class="l '+cor+'" data-q="'+esc(e.quando)+'">'+p+"  "+esc(e.ip||"?")+"  "+
 tag+det.join(" · ")+"</div>";}
+function numerar(){var n=document.getElementById("nums"),l=document.getElementById("linhas");
+var c=l.children.length;n.textContent="";for(var i=0;i<c;i++)n.textContent+=(i+1)+"\\n";}
+function digitar(html,cb){var box=document.getElementById("linhas");
+var tmp=document.createElement("div");tmp.innerHTML=html;var el=tmp.firstChild;
+box.appendChild(el);var txt=el.textContent||"";var i=0;
+el.textContent="";el.style.whiteSpace="pre";
+var iv=setInterval(function(){
+el.textContent=txt.slice(0,++i);
+if(i>=txt.length){clearInterval(iv);el.style.whiteSpace="";if(cb)cb(el);}},8);
+TIPADOS++;if(TIPADOS%4==0)numerar();}
 function puxar(){fetch("/auth/console/dados").then(function(r){
 return r.json();}).then(function(d){
-var ev=(d.eventos||[]).slice().reverse();
-var html="",novas=0;
+var ev=(d.eventos||[]).slice().reverse();var html="",novas=[];
 for(var i=0;i<ev.length;i++){var e=ev[i];
 var era=ULTIMOS[e.quando+"|"+e.ip];ULTIMOS[e.quando+"|"+e.ip]=1;
-html+=linha(e);if(!era)novas++;}
-document.getElementById("log").innerHTML=html;
-window.scrollTo(0,document.body.scrollHeight);}).catch(function(){});}
+html+=linha(e);if(!era&&ULTIMOS.__carregado)novas.push(e);}
+if(!ULTIMOS.__carregado){document.getElementById("linhas").innerHTML=html;
+numerar();ULTIMOS.__carregado=1;return;}
+for(var j=novas.length-1;j>=0;j--){
+(function(ee){digitar(linha(ee),function(el){
+el.classList.add("nova");
+if(ee.cor==="vermelho"){var f=document.getElementById("flash");
+f.classList.remove("on");void f.offsetWidth;f.classList.add("on");}
+window.scrollTo(0,document.body.scrollHeight);numerar();});})(novas[j]);}
+document.getElementById("contador").textContent="EVENTOS: "+(Object.keys(ULTIMOS).length-1);
+}).catch(function(){});}
+document.getElementById("exportar").onclick=function(){
+var t="";var ls=document.querySelectorAll("#linhas .l");
+for(var i=0;i<ls.length;i++)t+=ls[i].textContent+"\\n";
+var b=new Blob([t],{type:"text/plain"});var u=URL.createObjectURL(b);
+var a=document.createElement("a");a.href=u;a.download="console-"+new Date().toISOString().slice(0,19)+".log";
+a.click();URL.revokeObjectURL(u);};
+document.getElementById("limpar").onclick=function(){
+document.getElementById("linhas").innerHTML="";document.getElementById("nums").textContent="";
+ULTIMOS={};TIPADOS=0;};
 tel();setInterval(tel,3000);puxar();setInterval(puxar,5000);
 </script></body></html>"""
