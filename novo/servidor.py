@@ -989,8 +989,10 @@ def servir():
                 except Exception:
                     self._responder(400, {"ok": False, "erro": "json"})
                     return
+                alvo = dados.get("alvo")
                 self._responder(200, sentinela.pedir(
-                    str(dados.get("acao") or "")))
+                    str(dados.get("acao") or ""),
+                    alvo if isinstance(alvo, dict) else {}))
                 return
             if caminho == "/edge/eventos":
                 chave = (self.headers.get("X-Agent-Key") or "").strip()

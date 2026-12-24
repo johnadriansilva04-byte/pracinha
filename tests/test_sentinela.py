@@ -363,3 +363,76 @@ def test_javascript_do_console_tem_sintaxe_valida():
         finally:
             os.unlink(caminho)
         assert r.returncode == 0, r.stderr
+
+
+def test_bloqueio_recusa_processo_da_casa():
+    """Bloquear o próprio agente foi o que parou o David em 21/12."""
+    from novo import sentinela
+
+    assert sentinela._confiavel("python3")
+    assert sentinela._confiavel("C:\\Python\\python.exe")
+    assert sentinela._confiavel("node")
+    assert sentinela._confiavel("pracinha-motor")
+    assert sentinela._confiavel("")
+    assert not sentinela._confiavel("mimikatz.exe")
+
+
+def test_lista_extra_de_confiaveis(monkeypatch):
+    from novo import sentinela
+
+    monkeypatch.setenv("SENTINELA_CONFIAVEIS", "meuagente, outro")
+    assert sentinela._confiavel("meuagente")
+    assert sentinela._confiavel("outro")
+    assert not sentinela._confiavel("intruso")
+
+
+@pytest.fixture
+def cofre_memoria(monkeypatch):
+    """Sem nuvem, cofre.gravar não guarda nada; aqui guarda em memória."""
+    from novo import sentinela
+
+    guardado = {}
+
+    def gravar(_cofre, objeto, valor):
+        guardado[objeto] = valor
+
+    def ler(_cofre, objeto, tipo, padrao=None):
+        return guardado.get(objeto, padrao if padrao is not None else tipo())
+
+    monkeypatch.setattr(sentinela.cofre, "gravar", gravar)
+    monkeypatch.setattr(sentinela.cofre, "ler", ler)
+    return guardado
+
+
+def test_pedido_de_bloqueio_da_casa_nao_vira_comando(monkeypatch,
+                                                     cofre_memoria):
+    from novo import sentinela
+
+    monkeypatch.setenv("SENTINELA_CHAVE", "k")
+    resposta = sentinela.pedir("bloquear", {"proc": "node",
+                                            "arquivo": "dados/x.json"})
+    assert resposta["ok"] is False
+    assert "confiança" in resposta["erro"]
+    assert sentinela.comando_pendente("k") == {}
+
+
+def test_bloqueio_de_desconhecido_leva_o_alvo(monkeypatch,
+                                              cofre_memoria):
+    """Sem o alvo, o PC mata o que estiver flagrado na hora da busca."""
+    from novo import sentinela
+
+    monkeypatch.setenv("SENTINELA_CHAVE", "k")
+    assert sentinela.pedir("bloquear", {"proc": "mimikatz.exe",
+                                        "arquivo": "a.txt"})["ok"] is True
+    pendente = sentinela.comando_pendente("k")
+    assert pendente["acao"] == "bloquear"
+    assert pendente["alvo"]["proc"] == "mimikatz.exe"
+    assert sentinela.comando_pendente("k") == {}
+
+
+def test_trancar_continua_sem_alvo(monkeypatch, cofre_memoria):
+    from novo import sentinela
+
+    monkeypatch.setenv("SENTINELA_CHAVE", "k")
+    assert sentinela.pedir("trancar")["ok"] is True
+    assert sentinela.comando_pendente("k")["acao"] == "trancar"

@@ -25,6 +25,13 @@ MAX_EVENTOS = 1000
 RETENCAO_SEG = 7 * 24 * 3600  # uma semana de histórico, depois expurga
 ACOES = ("trancar", "isolar", "desligar", "ignorar", "guerra", "paz",
          "bloquear")
+# Processos que são o próprio dono ou a automação dele. Bloquear um
+# destes derruba o serviço em vez de expulsar invasor — já aconteceu
+# com o agente do PC em 21/12 e o dono ficou sem o ajudante.
+CONFIAVEIS = ("python", "python3", "py", "node", "npm", "docker", "dockerd",
+              "containerd", "uvicorn", "gunicorn", "code", "sshd", "ssh",
+              "bash", "sh", "zsh", "wsl", "git", "ffmpeg", "explorer",
+              "systemd", "svchost", "devin", "cursor", "windsurf")
 BOTOES = {
     "trancar": "🔒 Trancar o PC",
     "isolar": "🚫 Isolar a máquina",
@@ -104,12 +111,46 @@ def sessao_ok(valor: str) -> bool:
                 (os.environ.get("CORTES_CHAVE") or "").strip()) if c)
 
 
-def pedir(acao: str) -> dict:
-    """Grava o comando pro PC buscar na próxima passada."""
+def _confiavel(proc) -> bool:
+    """Nome do processo que é da casa, não do invasor."""
+    nome = str(proc or "").replace("\\", "/").rsplit("/", 1)[-1]
+    nome = nome.strip().lower()
+    if nome.endswith(".exe"):
+        nome = nome[:-4]
+    if not nome:
+        return True
+    extras = [x.strip().lower() for x in
+              (os.environ.get("SENTINELA_CONFIAVEIS") or "").split(",")
+              if x.strip()]
+    return (nome in CONFIAVEIS or nome in extras
+            or nome.startswith("pracinha"))
+
+
+def pedir(acao: str, alvo: dict | None = None) -> dict:
+    """Grava o comando pro PC buscar na próxima passada.
+
+    O alvo vai junto: sem ele o PC mata o que estiver flagrado na hora
+    da busca, que pode não ser o processo que o dono viu na tela.
+    """
     if acao not in ACOES:
         return {"ok": False, "erro": "acao desconhecida"}
+    alvo = dict(alvo or {})
+    if acao == "bloquear":
+        proc = str(alvo.get("proc") or "")
+        if _confiavel(proc):
+            registrar_evento({
+                "tipo": "decisao", "proc": proc,
+                "texto": f"bloqueio recusado: {proc or 'sem alvo'} é da casa",
+                "cor": "amarelo", "nivel": "info"})
+            return {"ok": False,
+                    "erro": f"processo de confiança ({proc or 'sem alvo'})"
+                            " — bloquear derrubaria a automação"}
+    registrar_evento({
+        "tipo": "decisao", "proc": str(alvo.get("proc") or ""),
+        "arquivo": str(alvo.get("arquivo") or ""),
+        "texto": f"comando {acao} pedido pelo dono", "nivel": "critico"})
     cofre.gravar(COFRE, OBJETO,
-                {"acao": acao, "quando": time.time()})
+                {"acao": acao, "alvo": alvo, "quando": time.time()})
     return {"ok": True, "acao": acao}
 
 
@@ -122,7 +163,8 @@ def comando_pendente(chave: str) -> dict:
     if acao not in ACOES:
         return {}
     cofre.gravar(COFRE, OBJETO, {})
-    return {"acao": acao, "quando": dados.get("quando")}
+    return {"acao": acao, "alvo": dados.get("alvo") or {},
+            "quando": dados.get("quando")}
 
 
 def teclado() -> list:
@@ -624,7 +666,8 @@ if(["isolar","desligar","bloquear"].indexOf(acao)>=0&&!confirm(msg))return;
 st.textContent="enviando "+acao+"...";
 fetch("/auth/console/acao",{method:"POST",
 headers:{"Content-Type":"application/json"},
-body:JSON.stringify({acao:acao})}).then(function(r){return r.json();})
+body:JSON.stringify({acao:acao,
+alvo:acao==="bloquear"?ALVO:{}})}).then(function(r){return r.json();})
 .then(function(d){st.textContent=d.ok?("&#10003; "+acao+" enviado pro PC."):("ERRO: "+(d.erro||"falha"));})
 .catch(function(){st.textContent="sem resposta do servidor";});}
 document.getElementById("clinhas").addEventListener("click",function(ev){
