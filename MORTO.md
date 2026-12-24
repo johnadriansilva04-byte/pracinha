@@ -28,6 +28,19 @@ fora dos testes. Estes módulos só vivem por causa dele:
 | `relatorio.py` | 37 |
 | `top.py` | 151 |
 
+A cadeia, medida:
+
+    novo/loja.py -> alerta -> telegram.enviar          (VIVO: aviso ao dono)
+    telegram -> zap                                    (import vivo)
+    telegram.tratar_mensagem -> zap.tratar              (MORTO: menu do WhatsApp)
+    app.py -> telegram.tratar_mensagem                  (MORTO)
+
+Ou seja: `telegram.py` precisa ficar, porque é por ele que o aviso
+chega no dono. O que morreu foi o **menu de comando** — `tratar_mensagem`,
+`_conversa_de_usuario`, `zap.tratar`, `zap.receber_video`, `zap.receber_foto`.
+Esse menu é o canal do WhatsApp, que o dono aposentou quando passou a
+produzir pelo painel e pela extensão do Muse.
+
 Para remover, nesta ordem:
 
 1. `tests/conftest.py` tem **quatro** fixtures `autouse` que importam
@@ -39,6 +52,8 @@ Para remover, nesta ordem:
    comando que ele conhece.
 4. `publicacao.py` só é usado por `app.py` e por dois testes; sai no
    mesmo lote.
+5. Em `telegram.py`, ficam só `enviar`, `token`, `eh_admin` e
+   `configurar`. Em `zap.py`, sobra pouco ou nada: o menu inteiro sai.
 
 Não feito ainda porque mexe no `conftest` de toda a suíte e porque o
 `AGENTS.md` ainda ensina a subir pelo `app.py`. É cirurgia, e quem
