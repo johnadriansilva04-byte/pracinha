@@ -273,3 +273,31 @@ def test_gravacao_de_eventos_nao_perde_linha(monkeypatch):
     sentinela.registrar_evento({"ip": "2.2.2.2"})
 
     assert [e["ip"] for e in guardado["lista"]] == ["1.1.1.1", "2.2.2.2"]
+
+
+def test_console_nao_inventa_telemetria():
+    """CPU/MEM sorteados no navegador pareciam medição real do PC."""
+    from novo import sentinela
+
+    pagina = sentinela.PAGINA_OBSERVADOR
+    assert "CPU " not in pagina
+    assert "UPLINK " not in pagina
+
+
+def test_console_tem_pausa_para_ler():
+    from novo import sentinela
+
+    assert 'id="pausar"' in sentinela.PAGINA_OBSERVADOR
+
+
+def test_console_respeita_movimento_reduzido():
+    from novo import sentinela
+
+    assert "prefers-reduced-motion" in sentinela.PAGINA_OBSERVADOR
+
+
+def test_console_nao_rola_a_pagina_inteira_sozinha():
+    from novo import sentinela
+
+    assert "window.scrollTo(0,document.body.scrollHeight)" not in \
+        sentinela.PAGINA_OBSERVADOR

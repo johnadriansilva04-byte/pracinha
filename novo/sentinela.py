@@ -335,7 +335,7 @@ font:inherit;font-size:10px;padding:4px 10px;cursor:pointer;letter-spacing:1px}
 #statuscmd{font-size:10px;color:#ffcc33;min-height:1.2em}
 .zcorpo{display:flex;overflow:hidden}
 .znums{color:#1e5c36;text-align:right;padding:8px 6px 8px 10px;user-select:none;
-white-space:pre;font-size:11px;line-height:1.6;flex:0 0 auto}
+white-space:pre;font-size:11px;line-height:1.6;flex:0 0 auto;overflow:hidden}
 .zlinhas{flex:1;padding:8px 10px 8px 0;max-height:52vh;overflow-y:auto}
 .l{position:relative;min-height:1.6em;white-space:pre-wrap;word-break:break-word;
 overflow:hidden;opacity:0;animation:dig .5s ease-out forwards}
@@ -357,6 +357,8 @@ vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 @keyframes pisca{50%{opacity:0}}
 .zlinhas::-webkit-scrollbar{width:4px}
 .zlinhas::-webkit-scrollbar-thumb{background:#14532d}
+@media (prefers-reduced-motion:reduce){#chuva,#scan,#flash{display:none}
+.l{animation:none;opacity:1}.l.nova::after{animation:none}}
 @media(min-width:900px){
 #zonas{flex-direction:row;align-items:stretch}
 #critico{flex:0 0 34%;min-height:60vh}
@@ -364,9 +366,9 @@ vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 .zlinhas{max-height:none;min-height:55vh}}
 </style></head><body>
 <canvas id="chuva"></canvas><div id="scan"></div><div id="flash"></div>
-<div id="topo">&#9646; PRACINHA // CONSOLE DE BORDA // SOMENTE LEITURA<br>
+<div id="topo">&#9646; PRACINHA // CONSOLE DE BORDA // CONTROLE DO DONO<br>
 <span style="color:#2ea84f">telemetria encriptada — eventos persistidos no cofre</span></div>
-<div id="stats">CPU --% · MEM --% · UPLINK --ms · SESSÃO criptografada</div>
+<div id="stats">conectando ao cofre…</div>
 <div id="zonas">
 <div id="critico">
 <div class="zcab"><span>&#9888; ALERTAS — PRECISA DE VOCÊ</span>
@@ -388,6 +390,7 @@ vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 <div class="zcab"><span>&#9646; HISTÓRICO GERAL — TUDO QUE ACONTECE</span>
 <span style="display:flex;gap:6px">
 <button id="exportar" style="background:#03130a;border:1px solid #14532d;color:#33ff66;font:inherit;font-size:10px;padding:4px 10px;cursor:pointer">&#8681; EXPORTAR</button>
+<button id="pausar" style="background:#03130a;border:1px solid #14532d;color:#33ff66;font:inherit;font-size:10px;padding:4px 10px;cursor:pointer">&#10074;&#10074; PAUSAR</button>
 <button id="limpar" style="background:#03130a;border:1px solid #14532d;color:#33ff66;font:inherit;font-size:10px;padding:4px 10px;cursor:pointer">&#10005; LIMPAR</button>
 </span></div>
 <div class="zcorpo"><div class="znums" id="nums"></div>
@@ -408,18 +411,16 @@ for(var i=0;i<gotas.length;i++){var g=gotas[i];
 cx.fillText(CH[Math.floor(Math.random()*CH.length)],g.x,g.y);
 g.y+=14*g.s;if(g.y>H){g.y=0;g.x=Math.random()*W;}},50);
 var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r",dono:"v",passagem:"p"};
-var ULTIMOS={};var ULT_CRIT={};var TIPADOS=0;
+var ULTIMOS={};var ULT_CRIT={};var TIPADOS=0;var PAUSADO=0;
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){
 return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
-function tel(){var s=document.getElementById("stats");
-s.textContent="CPU "+(10+Math.floor(Math.random()*30))+"% · MEM "+
-(20+Math.floor(Math.random()*40))+"% · UPLINK "+(20+Math.floor(Math.random()*80))+
-"ms · SESSÃO "+Math.floor(Math.random()*9000+1000)+"ms · "+
-new Date().toLocaleTimeString("pt-BR")}
+function tel(total,ultimo){var s=document.getElementById("stats");
+s.textContent=(total||0)+" eventos · último "+(ultimo||"—")+
+" · lido às "+new Date().toLocaleTimeString("pt-BR")}
 function linha(e){var h=new Date(e.quando*1000);var p=("0"+h.getHours()).slice(-2)+":"+
 ("0"+h.getMinutes()).slice(-2)+":"+("0"+h.getSeconds()).slice(-2);
 var cor=CORES[e.cor]||"a";
-var txt=e.texto||"";
+var txt=esc(e.texto||"");
 if(!txt){var det=[];
 if(e.pais)det.push(esc(e.pais));
 if(e.cidade)det.push(esc(e.cidade));
@@ -432,7 +433,7 @@ e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":"";
 txt=esc(e.ip||"?")+"  "+tag+det.join(" · ");}
 var link=e.link?'<br><span class="lnk">&#128279; '+esc(e.link)+"</span>":"";
 return '<div class="l '+cor+'" data-q="'+esc(e.quando)+'"><span class="t">'+p+
-"</span>"+esc(txt)+link+"</div>";}
+"</span>"+txt+link+"</div>";}
 function numerar(box,nnums){var n=document.getElementById(nnums),l=document.getElementById(box);
 var c=l.children.length;n.textContent="";for(var i=0;i<c;i++)n.textContent+=(i+1)+"\\n";}
 function digitar(box,cb){var box=document.getElementById(box);
@@ -442,15 +443,19 @@ el.textContent="";el.style.whiteSpace="pre";
 var iv=setInterval(function(){
 el.textContent=txt.slice(0,++i);
 if(i>=txt.length){clearInterval(iv);el.style.whiteSpace="";if(cb)cb(el);}},8);
-TIPADOS++;if(TIPADOS%4==0){numerar("linhas","nums");numerar("clinhas","cnums");}}
+TIPADOS++;numerar("linhas","nums");numerar("clinhas","cnums");}
 function desenharCritico(e){var box=document.getElementById("clinhas");
 var tmp=document.createElement("div");tmp.innerHTML=linha(e);var el=tmp.firstChild;
 box.appendChild(el);el.classList.add("on");el.classList.add("nova");
-window.scrollTo(0,document.body.scrollHeight);
+rolar("clinhas");
 numerar("clinhas","cnums");}
+function rolar(box){var el=document.getElementById(box);
+if(el)el.scrollTop=el.scrollHeight;}
 function puxar(){fetch("/auth/console/dados").then(function(r){
 return r.json();}).then(function(d){
 var ev=(d.eventos||[]).slice().reverse();var html="",novas=[],critnovas=[];
+if(PAUSADO){tel(ev.length,ev.length?new Date(ev[ev.length-1].quando*1000)
+.toLocaleTimeString("pt-BR"):"");return;}
 for(var i=0;i<ev.length;i++){var e=ev[i];
 e.texto=e.texto||"";
 var k=e.quando+"|"+e.ip+"|"+(e.tipo||"");
@@ -469,7 +474,7 @@ for(var j=novas.length-1;j>=0;j--){(function(ee){digitar("linhas",function(el){
 el.classList.add("nova");
 if(ee.cor==="vermelho"||ee.nivel==="critico"){var f=document.getElementById("flash");
 f.classList.remove("on");void f.offsetWidth;f.classList.add("on");}
-window.scrollTo(0,document.body.scrollHeight);numerar("linhas","nums");});
+rolar("clinhas");numerar("linhas","nums");});
 ULT_EV=ee;})(novas[j]);}
 for(var m=critnovas.length-1;m>=0;m--){(function(ce){
 var tmp=document.createElement("div");tmp.innerHTML=linha(ce);
@@ -478,6 +483,8 @@ document.getElementById("clinhas").appendChild(el);
 el.classList.add("on","nova");
 numerar("clinhas","cnums");})(critnovas[m]);}
 document.getElementById("contador").textContent="ALERTAS: "+document.getElementById("clinhas").children.length;
+tel(ev.length,ev.length?new Date(ev[ev.length-1].quando*1000)
+.toLocaleTimeString("pt-BR"):"");
 }).catch(function(){});}
 document.querySelectorAll(".acoes button").forEach(function(b){
 b.onclick=function(){var acao=b.dataset.acao;
@@ -496,10 +503,16 @@ for(var i=0;i<ls.length;i++)t+=ls[i].textContent+"\\n";
 var b=new Blob([t],{type:"text/plain"});var u=URL.createObjectURL(b);
 var a=document.createElement("a");a.href=u;a.download="console-"+new Date().toISOString().slice(0,19)+".log";
 a.click();URL.revokeObjectURL(u);};
+document.getElementById("pausar").onclick=function(){PAUSADO=!PAUSADO;
+this.textContent=PAUSADO?"\u25B6 SEGUIR":"\u2759\u2759 PAUSAR";
+this.style.color=PAUSADO?"#ffcc33":"#33ff66";};
+["linhas","clinhas"].forEach(function(id){var el=document.getElementById(id);
+el.addEventListener("scroll",function(){var n=document.getElementById(
+id==="linhas"?"nums":"cnums");if(n)n.scrollTop=el.scrollTop;});});
 document.getElementById("limpar").onclick=function(){
 document.getElementById("linhas").innerHTML="";document.getElementById("nums").textContent="";
 document.getElementById("clinhas").innerHTML="";document.getElementById("cnums").textContent="";
 ULTIMOS={};ULT_CRIT={};TIPADOS=0;};
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(function(){});}
-tel();setInterval(tel,3000);puxar();setInterval(puxar,5000);
+puxar();setInterval(puxar,5000);
 </script></body></html>"""

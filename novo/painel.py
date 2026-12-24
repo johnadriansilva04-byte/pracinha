@@ -160,7 +160,8 @@ def pagina(estado, fila, vagas, series, svg=""):
         video = str(item.get("imagem") or "")
         thumb = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
                  if capa.startswith("https://") else "")
-        ver = (f'<a href="{_esc(video)}">ver vídeo</a>'
+        ver = (f'<a href="{_esc(video)}" target="_blank" '
+               f'rel="noopener">ver vídeo</a>'
                if video.startswith("https://") else "")
         itens.append(
             f'<li>{thumb}<div><b>{_esc(item.get("tema") or item.get("serie"))}</b>'
@@ -175,8 +176,9 @@ def pagina(estado, fila, vagas, series, svg=""):
         if capa_proximo.startswith("https://") else "")
     tema_proximo = proximo.get("tema") or "ainda produzindo"
     erro = estado.get("ultimo_erro") or ""
-    card_erro = (f'<section class="card erro"><h2>Último erro</h2>'
-                 f'<p>{_esc(erro)}</p></section>' if erro else "")
+    card_erro = (f'<section class="card erro" role="alert">'
+                 f'<h2>ÚLTIMO ERRO</h2><p>{_esc(erro)}</p></section>'
+                 if erro else "")
     personagem = f'<div class="personagem">{svg}</div>' if svg else ""
     try:
         import parcerias as parcerias_mod
@@ -188,10 +190,14 @@ def pagina(estado, fila, vagas, series, svg=""):
             for slug in sorted(parcerias_mod.ofertas()))
     except Exception:
         linhas_parceria = ""
+    total_cliques = sum(int(contagem.get(s) or 0)
+                        for s in parcerias_mod.ofertas()) \
+        if linhas_parceria else 0
     card_parcerias = (
-        f'<section class="card"><h2>PARCERIAS · CLIQUES</h2>'
-        f'<div class="grade">{linhas_parceria}</div></section>'
-        if linhas_parceria else "")
+        f'<details class="card"><summary>PARCERIAS · {total_cliques} '
+        f'CLIQUE{"S" if total_cliques != 1 else ""}</summary>'
+        f'<div class="grade">{linhas_parceria}</div></details>'
+        if total_cliques else "")
 
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
@@ -204,7 +210,6 @@ def pagina(estado, fila, vagas, series, svg=""):
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icone-192.png">
-<meta http-equiv="refresh" content="60">
 <title>Pracinha — emissora autônoma</title>
 <style>
 *{{box-sizing:border-box}}
@@ -243,14 +248,19 @@ a{{color:#7be7ff}}
 .acoes a{{border:1px solid #1d4d33;border-radius:999px;padding:8px 14px;
 text-decoration:none;font-weight:700}}
 footer{{color:#5f8a6e;font-size:12px;margin-top:18px}}
-.abas{{display:flex;gap:6px;margin-top:16px;flex-wrap:wrap}}
+.abas{{display:flex;gap:6px;margin:14px 0 0;flex-wrap:wrap;
+position:sticky;top:0;z-index:5;padding:8px 0;
+background:linear-gradient(#020604 70%,transparent)}}
+.abas a:focus-visible,details summary:focus-visible{{outline:2px solid #2bff9e;
+outline-offset:3px;border-radius:999px}}
 .abas a{{border:1px solid #1d4d33;border-radius:999px;padding:8px 16px;
 text-decoration:none;font-weight:700;color:#8fd8ae;font-size:13px}}
 .abas a.on{{background:#0c3;color:#021207;border-color:#0c3}}
 .aba{{display:none}}
 .aba.on{{display:block}}
-iframe.logs{{width:100%;height:72vh;min-height:480px;border:1px solid #1d4d33;
-border-radius:18px;background:#020604}}
+iframe.logs{{width:100%;height:calc(100dvh - 190px);min-height:320px;
+border:1px solid #1d4d33;border-radius:18px;background:#020604}}
+@media (min-width:820px){{iframe.logs{{height:calc(100dvh - 210px)}}}}
 .sysgrid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
 gap:10px;margin-top:14px}}
 .sysgrid a{{display:block;border:1px solid #1d4d33;border-radius:14px;
@@ -270,13 +280,17 @@ padding:14px;text-align:center;text-decoration:none;font-weight:700}}
 </div>
 </header>
 
-<nav class="abas">
-<a href="#painel" data-aba="painel" class="on">PAINEL</a>
-<a href="#logs" data-aba="logs">LOGS AO VIVO</a>
-<a href="#sistema" data-aba="sistema">SISTEMA</a>
+<nav class="abas" role="tablist" aria-label="Seções do painel">
+<a href="#painel" data-aba="painel" class="on" role="tab"
+aria-selected="true">PAINEL</a>
+<a href="#logs" data-aba="logs" role="tab" aria-selected="false">LOGS AO VIVO</a>
+<a href="#sistema" data-aba="sistema" role="tab"
+aria-selected="false">SISTEMA</a>
 </nav>
 
 <div class="aba on" id="aba-painel">
+{card_erro}
+
 <section class="card proximo">
 <h2>PRÓXIMO VÍDEO</h2>
 <span class="quando">{_esc(proxima.get("nome") or "—")} ·
@@ -285,18 +299,16 @@ padding:14px;text-align:center;text-decoration:none;font-weight:700}}
 {thumb_proximo}
 </section>
 
-{card_erro}
-
-{card_parcerias}
-
-<section class="card">
-<h2>GRADE FIXA · 7 VÍDEOS POR DIA</h2>
-{grade}
-</section>
-
 <details class="card">
 <summary>FILA PRONTA ({len(fila)})</summary>
 <ul>{lista_fila}</ul>
+</details>
+
+{card_parcerias}
+
+<details class="card">
+<summary>GRADE FIXA · 7 VÍDEOS POR DIA</summary>
+{grade}
 </details>
 </div>
 
@@ -330,11 +342,25 @@ function aba(id){{
 document.querySelectorAll(".aba").forEach(function(e){{
 e.classList.toggle("on",e.id==="aba-"+id);}});
 document.querySelectorAll(".abas a").forEach(function(e){{
-e.classList.toggle("on",e.dataset.aba===id);}});}}
+var on=e.dataset.aba===id;
+e.classList.toggle("on",on);
+e.setAttribute("aria-selected",on?"true":"false");}});
+document.body.dataset.aba=id;}}
 document.querySelectorAll(".abas a").forEach(function(e){{
-e.onclick=function(ev){{aba(e.dataset.aba);}};}});
+e.onclick=function(ev){{ev.preventDefault();aba(e.dataset.aba);
+history.replaceState(null,"","#"+e.dataset.aba);}};}});
 var h=(location.hash||"#painel").slice(1);
-if(document.getElementById("aba-"+h))aba(h);
+aba(document.getElementById("aba-"+h)?h:"painel");
+window.addEventListener("scroll",function(){{
+sessionStorage.setItem("rolagem",window.scrollY);}},{{passive:true}});
+var guardado=sessionStorage.getItem("rolagem");
+if(guardado)window.scrollTo(0,+guardado);
+// Só o painel se atualiza sozinho: recarregar com o console aberto
+// derrubava a leitura no meio.
+setInterval(function(){{
+if(document.body.dataset.aba!=="painel")return;
+if(document.visibilityState!=="visible")return;
+location.reload();}},60000);
 if("serviceWorker" in navigator){{
 navigator.serviceWorker.register("/sw.js").catch(function(){{}});}}
 </script>
