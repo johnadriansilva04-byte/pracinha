@@ -42,14 +42,26 @@ atualizar_repo() {
   git -C "$dir" fetch -q origin main 2>/dev/null || { log "$nome: fetch falhou (sem rede?), tento no proximo ciclo"; return 1; }
   local_atual="$(git -C "$dir" rev-parse HEAD)"
   remoto="$(git -C "$dir" rev-parse origin/main)"
-  [ "$local_atual" = "$remoto" ] && return 1
-  arquivos="$(git -C "$dir" diff --name-only "$local_atual" "$remoto")"
-  log "$nome: main mudou ($local_atual -> $remoto), atualizando"
-  git -C "$dir" pull -q --ff-only origin main || { log "$nome: pull --ff-only falhou, NAO forco nada"; return 1; }
-  if so_doc_ou_teste "$arquivos"; then
-    log "$nome: so doc/teste mudou, sem rebuild nem restart"
-    return 2
+  # Commit feito NESTA maquina e dado push: HEAD ja e o remoto, entao o
+  # diff acima nao ve nada — mas a imagem rodando ainda e a antiga.
+  # Compara com o SHA do ultimo deploy registrado.
+  deployado="$(cat "/tmp/ultimo-sha-$nome" 2>/dev/null || echo '')"
+  if [ "$local_atual" = "$remoto" ] && [ "$local_atual" = "$deployado" ]; then
+    return 1
   fi
+  if [ "$local_atual" != "$remoto" ]; then
+    arquivos="$(git -C "$dir" diff --name-only "$local_atual" "$remoto")"
+    log "$nome: main mudou ($local_atual -> $remoto), atualizando"
+    git -C "$dir" pull -q --ff-only origin main || { log "$nome: pull --ff-only falhou, NAO forco nada"; return 1; }
+    if so_doc_ou_teste "$arquivos"; then
+      log "$nome: so doc/teste mudou, sem rebuild nem restart"
+      echo "$remoto" > "/tmp/ultimo-sha-$nome"
+      return 2
+    fi
+    return 0
+  fi
+  # local == remoto mas diferente do deployado: push feito aqui mesmo
+  log "$nome: HEAD local ja e o remoto mas a imagem e antiga (push daqui); deployando"
   return 0
 }
 
@@ -140,6 +152,8 @@ deploy() {
   log "$servico: imagem pronta, trocando so ele"
   if $COMPOSE up -d --no-build --no-deps "$servico"; then
     agora > "/tmp/ultimo-deploy-$servico"
+    dir="${BOT_DIR}"; [ "$servico" = "motor" ] && dir="${MOTOR_DIR}"
+    git -C "$dir" rev-parse HEAD > "/tmp/ultimo-sha-$servico" 2>/dev/null || true
     log "$servico: no ar com a main nova"
     return 0
   fi
