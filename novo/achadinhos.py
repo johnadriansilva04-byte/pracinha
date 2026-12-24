@@ -20,6 +20,7 @@ import urllib.request
 from datetime import datetime
 
 import cofre
+import pagamento
 import vitrine
 from . import aviso, grade, pinterest, registro as reg_mod, youtube
 
@@ -161,6 +162,61 @@ def catalogo(cfg=None, forcar=False) -> list[dict]:
     return itens
 
 
+def _capa_url() -> str:
+    base = (os.environ.get("PUBLIC_URL")
+            or "https://app.pracinha.online").rstrip("/")
+    return f"{base}/capa.png"
+
+
+def _catalogo_proprio() -> list[dict]:
+    """Produtos da casa (Método, Código, beta) no formato do comercial.
+
+    O link público só existe pro Método — Código e beta fecham no
+    direct, então a CTA deles é comentar a palavra-gatilho.
+    """
+    capa = _capa_url()
+    metodo_link = (os.environ.get("METODO_LINK")
+                   or "https://pracinha.online/metodo").strip()
+    itens = [
+        {"id": "proprio-metodo",
+         "nome": "Método Pracinha — ebook completo",
+         "descricao": "análise, conformidade e leitura de disputas",
+         "preco": pagamento.reais(pagamento.preco()),
+         "link": metodo_link, "palavra": "METODO"},
+        {"id": "proprio-codigo",
+         "nome": "Código-fonte do Pracinha",
+         "descricao": "o pacote completo, instala no teu nome",
+         "preco": pagamento.reais(pagamento.preco_cheio()),
+         "link": "", "palavra": "CODIGO"},
+        {"id": "proprio-beta",
+         "nome": "Pracinha no valor do beta",
+         "descricao": "código + manual de instalação, pagamento único",
+         "preco": pagamento.reais(pagamento.preco_inscricao()),
+         "link": "", "palavra": "ADOTA"},
+    ]
+    saida = []
+    for it in itens:
+        if not it["preco"]:
+            continue
+        it.update({"imagens": [capa], "preco_antigo": "",
+                   "desconto": 0, "vendidos": "",
+                   "produto_proprio": True})
+        saida.append(it)
+    return saida
+
+
+def _escolher_proprio(excluir: set | None = None) -> dict | None:
+    """Sorteia produto da casa ainda não postado; recomeça o ciclo."""
+    estado = _ler()
+    postados = estado.get("postados") or {}
+    cat = [p for p in _catalogo_proprio()
+           if p["id"] not in postados
+           and p["id"] not in (excluir or set())]
+    if not cat:
+        cat = _catalogo_proprio()
+    return random.choice(cat) if cat else None
+
+
 def _norm_nome(nome: str) -> str:
     return re.sub(r"\s+", " ", str(nome or "").lower()).strip()
 
@@ -209,6 +265,14 @@ def escolher(excluir: set | None = None,
 
 def _narracao(p: dict, palavra: str) -> str:
     """Roteiro base do comercial; o Muse pode mandar o dele pronto."""
+    if p.get("produto_proprio"):
+        partes = [f"{p['nome']}: {p.get('descricao') or 'fechado pela casa'}."]
+        if p["preco"]:
+            partes.append(f"Por {p['preco']}.")
+        partes.append(
+            f"Comenta {palavra} aqui embaixo que eu te explico como "
+            "conseguir o teu.")
+        return " ".join(partes)
     partes = [f"Achadinho do dia: {p['nome']}."]
     if p["preco_antigo"] and p["preco"]:
         partes.append(
@@ -225,6 +289,15 @@ def _narracao(p: dict, palavra: str) -> str:
 
 
 def _legenda(p: dict, palavra: str) -> str:
+    if p.get("produto_proprio"):
+        linhas = ["🏠 Da casa Pracinha", "", p["nome"]]
+        if p.get("descricao"):
+            linhas.append(p["descricao"])
+        if p["preco"]:
+            linhas.append(f"Por {p['preco']}")
+        linhas += ["", f"Comenta {palavra} que eu te explico. 👇",
+                   "", "#pracinha #metodo #codigo"]
+        return "\n".join(linhas)[:2200]
     linhas = ["🔥 Achadinho do dia", "", p["nome"]]
     if p["preco_antigo"] and p["preco"]:
         linhas.append(f"De {p['preco_antigo']} por {p['preco']} "
@@ -282,7 +355,9 @@ def _publicar(cfg, publicador, registro, p: dict, episodio: dict,
         if pinterest.autorizado():
             recibos["pinterest"] = pinterest.publicar(
                 episodio.get("capa") or episodio["video"], titulo,
-                descricao, link=p["link"])
+                descricao,
+                link=p["link"] or (os.environ.get("SITE_URL")
+                                   or "https://pracinha.online"))
     except Exception as exc:
         erros.append(f"pinterest: {exc}")
     if erros and not recibos:
@@ -291,29 +366,40 @@ def _publicar(cfg, publicador, registro, p: dict, episodio: dict,
 
 
 def _produzir_um(cfg, publicador, registro, produto=None,
-                 narracao=None) -> dict:
-    palavra = vitrine.vitrines()[0]["palavra"]
-    p = escolher(produto=produto)
-    if not p:
-        raise RuntimeError("vitrine sem produto publicável")
+                 narracao=None, proprio=False) -> dict:
+    if proprio:
+        p = _escolher_proprio()
+        if not p:
+            raise RuntimeError("sem produto da casa publicável")
+        palavra = p["palavra"]
+    else:
+        palavra = vitrine.vitrines()[0]["palavra"]
+        p = escolher(produto=produto)
+        if not p:
+            raise RuntimeError("vitrine sem produto publicável")
     if narracao is None:
         narracao = _narracao(p, palavra)
     oferta = ""
-    if p["preco_antigo"] and p["preco"]:
+    if p.get("produto_proprio"):
+        oferta = p["preco"] or ""
+    elif p["preco_antigo"] and p["preco"]:
         oferta = f"De {p['preco_antigo']} por {p['preco']} (-{p['desconto']}%)"
     elif p["preco"]:
         oferta = f"Por {p['preco']}"
     pedido = {
-        "titulo": f"Achadinho: {p['nome'][:60]}",
+        "titulo": ("Da casa: " if p.get("produto_proprio") else "Achadinho: ")
+                  + p["nome"][:60],
         "narracao": narracao,
         "imagens": p["imagens"][:6],
         "textos": {
             "titulo": p["nome"][:80],
             "oferta": oferta,
-            "cta": f"Comenta {palavra} que eu te mando o link",
+            "cta": (f"Comenta {palavra} que eu te explico como conseguir"
+                    if p.get("produto_proprio")
+                    else f"Comenta {palavra} que eu te mando o link"),
         },
-        "serie": "achadinhos",
-        "chave": f"achadinho-{p['id'] or hashlib_id(p)}",
+        "serie": "proprios" if p.get("produto_proprio") else "achadinhos",
+        "chave": f"{'proprio' if p.get('produto_proprio') else 'achadinho'}-{p['id'] or hashlib_id(p)}",
     }
     registro.gravar("achadinhos", "PRODUZINDO",
                     f"{p['nome'][:60]} — {len(p['imagens'])} fotos",
@@ -335,8 +421,9 @@ def _produzir_um(cfg, publicador, registro, produto=None,
                     pedido["chave"])
     try:
         aviso._enviar(
-            "🛍️ *Achadinho do dia no ar*\n\n"
-            f"{p['nome']}\n{oferta}\n\n"
+            ("🏠 *Da casa Pracinha no ar*\n\n" if p.get("produto_proprio")
+             else "🛍️ *Achadinho do dia no ar*\n\n")
+            + f"{p['nome']}\n{oferta}\n\n"
             + "\n".join(f"• {k}: {v}" for k, v in
                         sorted(saida["recibos"].items())))
     except Exception as exc:
@@ -418,19 +505,30 @@ def tick(cfg, publicador, registro=None, agora=None) -> dict:
             continue
         slots[chave_slot] = "produzindo"
         _gravar(estado)
+        # alterna: um slot vitrine (Shopee), outro produto da casa
+        proprio = estado.get("tipo_proximo") == "proprio"
         try:
-            resultado = _produzir_um(cfg, publicador, registro)
-            slots[chave_slot] = "ok"
+            resultado = _produzir_um(cfg, publicador, registro,
+                                     proprio=proprio)
+            estado = _ler()
+            estado.setdefault("slots", {})[chave_slot] = "ok"
+            estado["tipo_proximo"] = ("vitrine" if proprio else "proprio")
             _gravar(estado)
-            return {"feito": "slot", "hora": hora, **resultado}
+            return {"feito": "slot", "hora": hora,
+                    "tipo": "proprio" if proprio else "vitrine",
+                    **resultado}
         except Exception as exc:
             if "ocupado" in str(exc):
                 # Motor ocupado não é falha do produto: o slot fica
                 # livre pra próxima volta em vez de queimar o dia.
                 del slots[chave_slot]
             else:
-                slots[chave_slot] = f"erro: {str(exc)[:200]}"
-            _gravar(estado)
+                estado = _ler()
+                estado.setdefault("slots", {})[chave_slot] = \
+                    f"erro: {str(exc)[:200]}"
+                estado["tipo_proximo"] = ("vitrine" if proprio
+                                          else "proprio")
+                _gravar(estado)
             registro.gravar("achadinhos", "ERRO_ALTO",
                             f"slot {hora}: {exc}")
             return {"feito": "slot", "hora": hora, "erro": str(exc)[:300]}

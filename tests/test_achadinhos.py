@@ -60,3 +60,23 @@ def test_legenda_tem_oferta_e_hashtag():
          "preco_antigo": "", "desconto": 0, "vendidos": ""}
     leg = ach._legenda(p, "VITRINE")
     assert "VITRINE" in leg and "#achadinhos" in leg
+
+
+def test_catalogo_proprio_so_com_preco(monkeypatch):
+    monkeypatch.setenv("KIT_PRECO_VALOR", "49,99")
+    monkeypatch.setenv("INCRI_PRECO", "97,49")
+    monkeypatch.setenv("INCRI_PRECO_NORMAL", "287,99")
+    cat = ach._catalogo_proprio()
+    ids = {p["id"] for p in cat}
+    assert "proprio-metodo" in ids and "proprio-beta" in ids
+    for p in cat:
+        assert p["produto_proprio"] and p["imagens"] and p["palavra"]
+
+
+def test_narracao_propria_aponta_gatilho():
+    p = {"nome": "Método Pracinha — ebook completo",
+         "descricao": "análise de disputas", "preco": "R$ 49,99",
+         "produto_proprio": True}
+    texto = ach._narracao(p, "METODO")
+    assert "Método Pracinha" in texto and "METODO" in texto
+    assert "49,99" in texto and "Achadinho" not in texto
