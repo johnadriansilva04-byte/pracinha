@@ -4,10 +4,11 @@ O sentinela é o vigia que mora no PC do dono (fora do Docker): ele
 escuta portas-isca e arquivos-canário. Quando algo morde a isca, ele
 avisa no Telegram com botões — e o toque no botão cai aqui, neste
 webhook, que grava o comando no cofre. O sentinela busca o comando
-em /sentinela/comando e executa no PC (trancar, isolar, desligar).
+em /edge/agent e executa no PC (trancar, isolar, desligar).
 
-A rota /isca/<id> é o web bug das credenciais falsas: quem abrir o
-link dentro de um arquivo-canário entrega o IP pro Telegram.
+A rota /auth/callback/<id> é o web bug das credenciais falsas:
+quem abrir o link dentro de um arquivo-canário entrega o IP pro
+Telegram. Nenhum nome de segurança aparece em URL pública.
 """
 import os
 import time

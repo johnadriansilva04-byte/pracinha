@@ -397,12 +397,13 @@ _PASSAGENS = []
 _PASSAGENS_LOCK = threading.Lock()
 _PASSAGENS_MAX = 300
 _ROTAS_SILENCIOSAS = ("/", "/painel", "/login", "/admin",
-                      "/wp-login.php", "/observador")
-_PREFIXOS_SILENCIOSOS = ("/auth/", "/isca/", "/sentinela/")
+                      "/wp-login.php", "/isca", "/observador",
+                      "/sentinela")
+_PREFIXOS_SILENCIOSOS = ("/auth/", "/edge/")
 
 
 def _log_passagem(rota: str, ip: str, ua: str, pais: str) -> None:
-    if rota in ("/auth/console/dados", "/observador/dados"):
+    if rota in ("/auth/console/dados",):
         return
     with _PASSAGENS_LOCK:
         if len(_PASSAGENS) >= _PASSAGENS_MAX:
@@ -666,10 +667,9 @@ def servir():
                                 html_ok if ok else html_erro,
                                 "text/html; charset=utf-8")
                 return
-            # Sentinela: o PC busca comandos aqui; /isca é o web bug
-            # plantado dentro das credenciais falsas.
-            if caminho == "/sentinela/comando":
-                chave = (self.headers.get("X-Sentinela-Chave")
+            # Agente do PC busca comandos aqui (cara de edge agent).
+            if caminho == "/edge/agent":
+                chave = (self.headers.get("X-Agent-Key")
                          or "").strip()
                 if chave and chave == sentinela._chave():
                     sentinela.aprender_ip(self._ip_cliente())
@@ -677,21 +677,20 @@ def servir():
                 return
             # Isca de página disfarçada: paths que scanner de internet
             # procura todo dia. /auth/callback é cara de OAuth — passa
-            # batido; /isca continua valendo pras iscas antigas.
+            # batido. Nenhum nome de segurança aparece na URL.
             if caminho in ("/login", "/admin", "/wp-login.php",
                            "/auth/signin"):
                 self._responder(200, sentinela.PAGINA_LOGIN,
                                 "text/html; charset=utf-8")
                 return
-            if caminho.startswith("/auth/callback/") or \
-                    caminho.startswith("/isca/"):
+            if caminho.startswith("/auth/callback/"):
                 _alerta_isca(caminho.rsplit("/", 1)[-1],
                              self._ip_cliente(), query)
                 self._responder(200, _ISCA_HTML,
                                 "text/html; charset=utf-8")
                 return
-            # Console do observador: só o dono, com a chave do sentinela.
-            if caminho in ("/auth/console", "/observador"):
+            # Console do observador: só o dono, com a senha do painel.
+            if caminho == "/auth/console":
                 q = urllib.parse.parse_qs(query)
                 chave = (q.get("chave") or [""])[0]
                 if sentinela.chave_ok(chave):
@@ -702,7 +701,7 @@ def servir():
                     _alerta_chave_errada(self._ip_cliente())
                     self._responder(403, {"ok": False, "erro": "segredo"})
                 return
-            if caminho in ("/auth/console/dados", "/observador/dados"):
+            if caminho == "/auth/console/dados":
                 q = urllib.parse.parse_qs(query)
                 chave = (q.get("chave") or [""])[0]
                 if sentinela.chave_ok(chave):
