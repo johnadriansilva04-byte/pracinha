@@ -75,9 +75,10 @@ ssh ubuntu@129.x.x.x
 
 ## Dicas que aumentam a chance
 
-- **Peça menos**: 4 OCPU / 24 GB é o teto e é o pedido mais disputado.
-  Com `OCI_OCPUS=2` e `OCI_MEMORIA_GB=12` a fila anda muito mais rápido
-  (e o free tier aceita duas VMs desse tamanho). Dá para crescer depois.
+- **O teto hoje é 2 OCPU / 12 GB** (1.500 OCPU-hora e 9.000 GB-hora por mês).
+  O 4 OCPU / 24 GB que circula na internet é o limite antigo: pedir isso só
+  devolve `LimitExceeded`. Se a fila estiver dura, peça 1 OCPU / 6 GB e
+  cresça depois — a capacidade entra mais fácil no tamanho pequeno.
 - **Deixe o PC ligado**: o container mora no Docker Desktop/WSL2. Se o
   Windows dormir, ele dorme junto.
 - **Uma VM só**: se já existir uma com o mesmo `OCI_NOME`, ele não cria

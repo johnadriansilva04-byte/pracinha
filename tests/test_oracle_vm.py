@@ -122,3 +122,14 @@ def test_sem_telegram_o_recado_fica_no_log(monkeypatch, capsys):
     vm.avisar("teste")
 
     assert "sem Telegram configurado: teste" in capsys.readouterr().out
+
+
+def test_padrao_cabe_no_free_tier_de_hoje(monkeypatch):
+    for chave in ("OCI_OCPUS", "OCI_MEMORIA_GB", "OCI_DISCO_GB"):
+        monkeypatch.delenv(chave, raising=False)
+
+    cfg = vm.config()
+
+    # 1.500 OCPU-hora e 9.000 GB-hora por mês: 2 OCPU / 12 GB no mês inteiro
+    assert cfg["ocpus"] == 2.0 and cfg["memoria"] == 12.0
+    assert cfg["disco"] <= 200

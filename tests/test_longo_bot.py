@@ -142,7 +142,10 @@ def test_motor_livre_devolve_a_orfao(monkeypatch):
 
 def test_disparo_manual_tenta_de_novo_no_mesmo_dia(monkeypatch):
     """Falhou hoje? O dono clicando quer tentar agora, não amanhã."""
-    hoje = nl.datetime.now(nl.grade.FUSO)
+    # 20h fixo: o laço só dispara depois do horário, e o teste rodando de
+    # madrugada falhava sem haver defeito nenhum
+    hoje = nl.datetime.now(nl.grade.FUSO).replace(hour=20, minute=0,
+                                                  second=0, microsecond=0)
     itens = [{"id": "historia-1", "titulo": "A batalha", "status": "pronto",
               "tentativas": 1, "roteiro": _roteiro(), "erro": "montagem",
               "ultimo_disparo": hoje.isoformat(timespec="seconds")}]

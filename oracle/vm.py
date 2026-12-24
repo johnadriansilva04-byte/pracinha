@@ -62,9 +62,11 @@ def config() -> dict:
         "subrede": (os.environ.get("OCI_SUBREDE_ID") or "").strip(),
         "imagem": (os.environ.get("OCI_IMAGEM_ID") or "").strip(),
         "shape": (os.environ.get("OCI_SHAPE") or "VM.Standard.A1.Flex").strip(),
-        "ocpus": _num("OCI_OCPUS", 4.0),
-        "memoria": _num("OCI_MEMORIA_GB", 24.0),
-        "disco": _num("OCI_DISCO_GB", 200.0),
+        # 1.500 OCPU-hora e 9.000 GB-hora por mês = 2 OCPU / 12 GB ligados
+        # o mês inteiro. Pedir 4/24 (o teto antigo) só gera LimitExceeded.
+        "ocpus": _num("OCI_OCPUS", 2.0),
+        "memoria": _num("OCI_MEMORIA_GB", 12.0),
+        "disco": _num("OCI_DISCO_GB", 100.0),
         "nome": (os.environ.get("OCI_NOME") or "pracinha-vm").strip(),
         "ssh": _chave_ssh(),
         "intervalo": _num("OCI_INTERVALO", 45.0),
