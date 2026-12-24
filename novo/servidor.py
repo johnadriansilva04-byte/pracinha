@@ -27,9 +27,9 @@ import urllib.parse
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import (achadinhos, emergencia, funil_youtube, grade, loja,
-               longo, painel, pinterest, presenca, sentinela, webhook,
-               youtube)
+from . import (achadinhos, desempenho, emergencia, funil_youtube, grade,
+               loja, longo, painel, pinterest, presenca, sentinela,
+               webhook, youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -147,6 +147,25 @@ def _loop_funil_youtube(funil, espera=300, voltas=None,
         if resumo.get("erro"):
             print(f"[ytfunil] ERRO_ALTO varredura: {resumo['erro']}",
                   flush=True)
+        dormir(espera)
+
+
+def _loop_desempenho(cfg, espera=None, voltas=None, dormir=time.sleep):
+    """Alcance dos posts vira memória do cérebro, de 6 em 6 horas.
+
+    Sem este laço o `aprendizado` existia mas ninguém alimentava: o
+    cérebro só tinha opinião, nunca alcance medido.
+    """
+    espera = desempenho.ESPERA if espera is None else espera
+    feitas = 0
+    while voltas is None or feitas < voltas:
+        feitas += 1
+        try:
+            ESTADO["desempenho"] = {
+                **desempenho.aprender(cfg),
+                "quando": datetime.now(grade.FUSO).isoformat()}
+        except Exception as exc:
+            print(f"[desempenho] ERRO_ALTO: {exc}", flush=True)
         dormir(espera)
 
 
@@ -536,6 +555,8 @@ def servir():
                      daemon=True).start()
     threading.Thread(target=_loop_sentinela,
                      args=(cfg, cerebro.fila, cerebro.registro),
+                     daemon=True).start()
+    threading.Thread(target=_loop_desempenho, args=(cfg,),
                      daemon=True).start()
     threading.Thread(target=_loop_passagens, daemon=True).start()
 
