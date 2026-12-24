@@ -100,6 +100,14 @@ Voz do roteiro: a narração fala como a equipe ("a gente estuda", "nosso
 método"), nunca cita o dono em terceira pessoa ("o Dr. Fulano estuda") —
 o personagem é o Pracinha, não uma pessoa nomeada.
 
+Tema do YouTube (diretriz do dono, 24/12): o canal foca em
+**desigualdade e descobertas intelectuais não reconhecidas** — a lógica
+do vídeo da Ada Lovelace/injustiça epistêmica que performou. História,
+filosofia, ciência e os esquecidos que mereciam crédito. O algoritmo
+premia segmento fixo: não variar o tema dos vídeos do YouTube. No
+Instagram a grade variada e os comerciais (Shopee etc.) continuam
+iguais — a segmentação é só do conteúdo do canal.
+
 Disparo (de dentro do container do bot):
 
 ```bash
