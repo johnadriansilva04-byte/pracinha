@@ -216,7 +216,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 html{{background:#020604}}
 body{{margin:0;background:#020604;color:#dcffeb;position:relative;
 font-family:'Cascadia Code',Consolas,'Courier New',monospace;font-size:13px}}
-#chuva{{position:fixed;inset:0;z-index:0;opacity:.22;pointer-events:none}}
+#chuva{{position:fixed;inset:0;z-index:0;opacity:.34;pointer-events:none}}
 #scan{{position:fixed;inset:0;z-index:5;pointer-events:none;
 background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.22) 2px 4px)}}
 #vigia{{position:fixed;inset:0;z-index:0;pointer-events:none;
@@ -402,13 +402,13 @@ var CHUVA=document.getElementById("chuva"),cx=CHUVA.getContext("2d");
 var CH="アカサタナハマヤラワ01<>/=+*PRACINHA";
 var gotas=[];var W,H;
 function tam(){{W=CHUVA.width=innerWidth;H=CHUVA.height=innerHeight;
-gotas=[];for(var i=0;i<55;i++)gotas.push({{x:Math.random()*W,y:Math.random()*H,s:.5+Math.random()}});}}
+gotas=[];for(var i=0;i<70;i++)gotas.push({{x:Math.random()*W,y:Math.random()*H,s:.6+Math.random()}});}}
 addEventListener("resize",tam);tam();
-setInterval(function(){{cx.fillStyle="rgba(2,6,4,.09)";cx.fillRect(0,0,W,H);
-cx.font="12px monospace";cx.fillStyle="#1a7a3d";
+setInterval(function(){{cx.fillStyle="rgba(2,6,4,.08)";cx.fillRect(0,0,W,H);
+cx.font="18px monospace";cx.fillStyle="#2ecc5f";
 for(var i=0;i<gotas.length;i++){{var g=gotas[i];
 cx.fillText(CH[Math.floor(Math.random()*CH.length)],g.x,g.y);
-g.y+=14*g.s;if(g.y>H){{g.y=0;g.x=Math.random()*W;}}}}}},50);
+g.y+=17*g.s;if(g.y>H){{g.y=0;g.x=Math.random()*W;}}}}}},50);
 function aba(id){{
 document.querySelectorAll(".aba").forEach(function(e){{
 e.classList.toggle("on",e.id==="aba-"+id);}});

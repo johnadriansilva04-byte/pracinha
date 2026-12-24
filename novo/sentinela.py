@@ -184,7 +184,7 @@ def cor_do_evento(evento: dict) -> str:
     ip = str(evento.get("ip") or "")
     if ip.startswith(("127.", "::1", "192.168.", "10.", "172.")):
         return "verde"
-    if evento.get("tipo") == "login":
+    if evento.get("tipo") in ("login", "login_falhou"):
         return "vermelho"
     if evento.get("webrtc_vazou"):
         return "vermelho"
@@ -206,7 +206,7 @@ def nivel(evento: dict) -> str:
         return "info"                        # dono abrindo = rotina
     if tipo == "maquina":
         return "atencao"                     # máquina sem nivel = olhar
-    if tipo == "login" or e.get("webrtc_vazou"):
+    if tipo in ("login", "login_falhou") or e.get("webrtc_vazou"):
         return "critico"                     # credencial sendo testada
     ip = str(e.get("ip") or "")
     if ip.startswith(("127.", "::1", "192.168.", "10.", "172.")):
@@ -228,6 +228,12 @@ def descrever(evento: dict) -> str:
                                   e.get("isp")) if x)
     if tipo == "maquina":
         return str(e.get("texto") or "evento da máquina")
+    if tipo == "login_falhou":
+        nav = str(e.get("navegador") or "")
+        return (f"SENHA ERRADA NO CONSOLE — {ip}"
+                + (f" ({onde})" if onde else "")
+                + (f" · {nav}" if nav else "")
+                + " tentou entrar e falhou.")
     if tipo == "login":
         extra = " + VPN VAZOU" if e.get("webrtc_vazou") else ""
         return (f"TENTATIVA DE LOGIN{extra} — {ip}"
@@ -274,6 +280,16 @@ footer{margin-top:26px;color:#3d5a44;font-size:10px;text-align:center}
 <button id="b">AUTENTICAR</button>
 <div id="spin"><div class="spin"></div><div>Autenticando...</div>
 <div id="msg"></div></div>
+<div id="conf" style="display:none">
+<div style="color:#3fb950;font-size:12px;margin-bottom:10px;letter-spacing:1px">SENHA ACEITA — CONFIRME</div>
+<div style="font-size:11px;color:#58a05c;margin-bottom:14px">Para sua segurança,
+digite a senha mais uma vez.</div>
+<input id="p2" type="password" placeholder="confirme a senha">
+<button id="b2" type="button">CONFIRMAR</button>
+<button id="olho" type="button" style="margin-top:8px;background:none;
+border:0;color:#58a05c;font:inherit;font-size:12px;cursor:pointer">
+&#128065; mostrar senha</button>
+</div>
 <footer>build 4.2.1 · sessão criptografada</footer></div>
 <script>
 var BEAT="/auth/session";
@@ -294,15 +310,31 @@ fp();
 var tentativas=["servidor instável — tentando novamente...",
 "latência alta no nó — aguardando...","canal seguro oscilando...",
 "retransmitindo credenciais...","nó 7 não respondeu — nova tentativa..."];
+function post(p){return fetch("/auth/login",{method:"POST",
+headers:{"Content-Type":"application/json"},body:JSON.stringify({p:p})});}
 document.getElementById("b").onclick=function(){
 var f=document.getElementById("f");var p=f.querySelector("[name=p]").value;
 enviar("login",{});
-fetch("/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},
-body:JSON.stringify({p:p})}).then(function(r){
+document.getElementById("spin").style.display="block";
+post(p).then(function(r){
 if(r.ok){location.href="/auth/console";return;}
+document.getElementById("spin").style.display="none";
+f.style.display="none";document.getElementById("conf").style.display="block";});};
+document.getElementById("olho").onclick=function(){
+var i=document.getElementById("p2");
+i.type=i.type==="password"?"text":"password";
+this.innerHTML=i.type==="password"?"&#128065; mostrar senha":"&#128064; esconder";};
+document.getElementById("b2").onclick=function(){
+var p=document.getElementById("p2").value;
+enviar("login",{});
+document.getElementById("spin").style.display="block";
+post(p).then(function(r){
+if(r.ok){location.href="/auth/console";return;}
+document.getElementById("spin").style.display="none";
+document.getElementById("conf").style.display="none";
+var f=document.getElementById("f");f.style.display="block";
 document.getElementById("msg").textContent=
-"acesso negado — verifique a senha";document.getElementById("spin").style.display="none";
-f.style.display="block";});};
+"acesso negado — verifique a senha";});};
 setInterval(function(){enviar("login",{});},9000);
 </script></body></html>"""
 
@@ -342,12 +374,13 @@ border-bottom:1px solid #14532d;display:flex;justify-content:space-between;
 align-items:center;gap:8px;flex-wrap:wrap}
 #critico .zcab{color:#ff6b6b;border-bottom-color:#5c1a1a}
 #geral .zcab{color:#33ff66}
-.acoes{display:flex;gap:6px;flex-wrap:wrap}
-.acoes button{background:#1a0505;border:1px solid #7a1f1f;color:#ff8a8a;
-font:inherit;font-size:10px;padding:4px 10px;cursor:pointer;letter-spacing:1px}
-.acoes button:hover{background:#3a0d0d;box-shadow:0 0 10px rgba(255,80,80,.5)}
-.acoes button.ok{background:#03130a;border-color:#14532d;color:#33ff66}
-#statuscmd{font-size:10px;color:#ffcc33;min-height:1.2em}
+.mini{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.mini button{background:#1a0505;border:1px solid #7a1f1f;color:#ff8a8a;
+font:inherit;font-size:10px;padding:3px 9px;cursor:pointer;letter-spacing:1px}
+.mini button:hover{background:#3a0d0d;box-shadow:0 0 10px rgba(255,80,80,.5)}
+.mini button.ok{background:#03130a;border-color:#14532d;color:#33ff66}
+.mini button:disabled{opacity:.35;cursor:default}
+#statuscmd{font-size:10px;color:#ffcc33;min-height:1.2em;padding:0 12px 8px}
 .zcorpo{display:flex;overflow:hidden}
 .znums{color:#1e5c36;text-align:right;padding:8px 6px 8px 10px;user-select:none;
 white-space:pre;font-size:11px;line-height:1.6;flex:0 0 auto;overflow:hidden}
@@ -391,13 +424,6 @@ vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 <div class="zcorpo"><div class="znums" id="cnums"></div>
 <div class="zlinhas" id="clinhas"></div></div>
 <div style="padding:8px 12px;border-top:1px solid #5c1a1a">
-<div class="acoes">
-<button data-acao="trancar">&#128274; TRANCAR</button>
-<button data-acao="isolar">&#128683; ISOLAR</button>
-<button data-acao="desligar">&#9940; DESLIGAR</button>
-<button data-acao="bloquear">&#128683; BLOQUEAR</button>
-<button class="ok" data-acao="paz">&#9989; PAZ</button>
-</div>
 <div id="statuscmd"></div>
 </div>
 </div>
@@ -432,7 +458,14 @@ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function tel(total,ultimo){var s=document.getElementById("stats");
 s.textContent=(total||0)+" eventos · último "+(ultimo||"—")+
 " · lido às "+new Date().toLocaleTimeString("pt-BR")}
-function linha(e){var h=new Date(e.quando*1000);var p=("0"+h.getHours()).slice(-2)+":"+
+function botoesDe(e){var h='<div class="mini">';
+if(e.alvo&&e.alvo.proc)h+='<button data-acao="bloquear">&#128683; BLOQUEAR</button>';
+h+='<button data-acao="trancar">&#128274; TRANCAR</button>'+
+'<button data-acao="isolar">&#128683; ISOLAR</button>'+
+'<button data-acao="desligar">&#9940; DESLIGAR</button>'+
+'<button class="ok" data-acao="paz">&#9989; PAZ</button></div>';
+return h;}
+function linha(e,acoes){var h=new Date(e.quando*1000);var p=("0"+h.getHours()).slice(-2)+":"+
 ("0"+h.getMinutes()).slice(-2)+":"+("0"+h.getSeconds()).slice(-2);
 var cor=CORES[e.cor]||"a";
 var txt=esc(e.texto||"");
@@ -447,8 +480,9 @@ var tag=e.dono?"[DONO] ":e.tipo==="passagem"?("[rota "+esc(e.rota||"")+"] "):
 e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":"";
 txt=esc(e.ip||"?")+"  "+tag+det.join(" · ");}
 var link=e.link?'<br><span class="lnk">&#128279; '+esc(e.link)+"</span>":"";
+var mini=(acoes&&(e.nivel==="critico"||e.cor==="vermelho"))?botoesDe(e):"";
 return '<div class="l '+cor+'" data-q="'+esc(e.quando)+'"><span class="t">'+p+
-"</span>"+txt+link+"</div>";}
+"</span>"+txt+link+mini+"</div>";}
 function numerar(box,nnums){var n=document.getElementById(nnums),l=document.getElementById(box);
 var c=l.children.length;n.textContent="";for(var i=0;i<c;i++)n.textContent+=(i+1)+"\\n";}
 function digitar(box,cb){var box=document.getElementById(box);
@@ -460,7 +494,7 @@ el.textContent=txt.slice(0,++i);
 if(i>=txt.length){clearInterval(iv);el.style.whiteSpace="";if(cb)cb(el);}},8);
 TIPADOS++;numerar("linhas","nums");numerar("clinhas","cnums");}
 function desenharCritico(e){var box=document.getElementById("clinhas");
-var tmp=document.createElement("div");tmp.innerHTML=linha(e);var el=tmp.firstChild;
+var tmp=document.createElement("div");tmp.innerHTML=linha(e,1);var el=tmp.firstChild;
 box.appendChild(el);el.classList.add("on");el.classList.add("nova");
 rolar("clinhas");
 numerar("clinhas","cnums");}
@@ -483,7 +517,7 @@ if(!eraC&&ULT_CRIT.__carregado&&(e.nivel==="critico"||e.cor==="vermelho"))critno
 if(!ULTIMOS.__carregado){document.getElementById("linhas").innerHTML=html;
 numerar("linhas","nums");
 var hc="";for(var k=0;k<ev.length;k++){var ce=ev[k];
-if(ce.nivel==="critico"||ce.cor==="vermelho")hc+=linha(ce);}
+if(ce.nivel==="critico"||ce.cor==="vermelho")hc+=linha(ce,1);}
 document.getElementById("clinhas").innerHTML=hc;numerar("clinhas","cnums");
 ULTIMOS.__carregado=1;ULT_CRIT.__carregado=1;return;}
 for(var j=novas.length-1;j>=0;j--){(function(ee){digitar("linhas",function(el){
@@ -493,22 +527,17 @@ f.classList.remove("on");void f.offsetWidth;f.classList.add("on");}
 rolar("clinhas");numerar("linhas","nums");});
 ULT_EV=ee;})(novas[j]);}
 for(var m=critnovas.length-1;m>=0;m--){(function(ce){
-var tmp=document.createElement("div");tmp.innerHTML=linha(ce);
+var tmp=document.createElement("div");tmp.innerHTML=linha(ce,1);
 var el=tmp.firstChild;el.classList.add("r");
 document.getElementById("clinhas").appendChild(el);
 el.classList.add("on","nova");
 numerar("clinhas","cnums");})(critnovas[m]);}
 document.getElementById("contador").textContent="ALERTAS: "+document.getElementById("clinhas").children.length;
-var bb=document.querySelector('.acoes button[data-acao="bloquear"]');
-if(bb){bb.disabled=!ALVO;bb.style.opacity=ALVO?"1":".35";
-bb.title=ALVO?("alvo: "+ALVO.proc):("sem alvo flagrado ainda");}
 tel(ev.length,ev.length?new Date(ev[ev.length-1].quando*1000)
 .toLocaleTimeString("pt-BR"):"");
 }).catch(function(){});}
-document.querySelectorAll(".acoes button").forEach(function(b){
-b.onclick=function(){var acao=b.dataset.acao;
-var st=document.getElementById("statuscmd");
-if(b.disabled)return;
+function cmd(acao,btn){var st=document.getElementById("statuscmd");
+if(btn&&btn.disabled)return;
 var msg="CONFIRMAR: "+acao.toUpperCase()+" no PC agora?";
 if(acao==="bloquear"){
 if(!ALVO){st.textContent="sem alvo flagrado — nada pra bloquear.";return;}
@@ -523,7 +552,10 @@ fetch("/auth/console/acao",{method:"POST",
 headers:{"Content-Type":"application/json"},
 body:JSON.stringify({acao:acao})}).then(function(r){return r.json();})
 .then(function(d){st.textContent=d.ok?("&#10003; "+acao+" enviado pro PC."):("ERRO: "+(d.erro||"falha"));})
-.catch(function(){st.textContent="sem resposta do servidor";});};});
+.catch(function(){st.textContent="sem resposta do servidor";});}
+document.getElementById("clinhas").addEventListener("click",function(ev){
+var b=ev.target&&ev.target.closest?ev.target.closest("button[data-acao]"):null;
+if(b)cmd(b.dataset.acao,b);});
 document.getElementById("exportar").onclick=function(){
 var t="";var ls=document.querySelectorAll("#linhas .l, #clinhas .l");
 for(var i=0;i<ls.length;i++)t+=ls[i].textContent+"\\n";

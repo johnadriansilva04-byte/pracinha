@@ -950,6 +950,11 @@ def servir():
                 token = sentinela.sessao(senha) if senha else ""
                 if not token:
                     _alerta_chave_errada(self._ip_cliente())
+                    sentinela.registrar_evento({
+                        "tipo": "login_falhou", "ip": self._ip_cliente(),
+                        "quando": time.time(),
+                        "navegador": _navegador(
+                            self.headers.get("User-Agent") or "")})
                     self._responder(403, {"ok": False, "erro": "segredo"})
                     return
                 sentinela.aprender_ip(self._ip_cliente())
