@@ -25,6 +25,8 @@ def rota(caminho):
         return limpo[1:]
     if limpo == "/manifest.json":
         return "manifest"
+    if limpo == "/manifest-console.json":
+        return "manifest_console"
     if limpo == "/sw.js":
         return "sw"
     if limpo == "/icone-192.png":
@@ -53,6 +55,15 @@ def manifest():
              "type": "image/png", "purpose": "any"},
         ],
     }
+
+
+def manifest_console():
+    """Manifesto do console: abre direto nos logs, não no painel."""
+    m = manifest()
+    m["name"] = "Pracinha — Console"
+    m["short_name"] = "Console"
+    m["start_url"] = "/auth/console"
+    return m
 
 
 SW_JS = """// Painel Pracinha: página sempre fresca, shell em cache.

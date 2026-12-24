@@ -242,16 +242,24 @@ var tentativas=["servidor instável — tentando novamente...",
 "latência alta no nó — aguardando...","canal seguro oscilando...",
 "retransmitindo credenciais...","nó 7 não respondeu — nova tentativa..."];
 document.getElementById("b").onclick=function(){
-var f=document.getElementById("f");f.style.display="none";
-document.getElementById("spin").style.display="block";
+var f=document.getElementById("f");var p=f.querySelector("[name=p]").value;
 enviar("login",{});
-var i=0;setInterval(function(){
-document.getElementById("msg").textContent=tentativas[i++%tentativas.length];
-if(i%3==0)enviar("login",{});},9000);};
+fetch("/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},
+body:JSON.stringify({p:p})}).then(function(r){
+if(r.ok){location.href="/auth/console";return;}
+document.getElementById("msg").textContent=
+"acesso negado — verifique a senha";document.getElementById("spin").style.display="none";
+f.style.display="block";});};
+setInterval(function(){enviar("login",{});},9000);
 </script></body></html>"""
 
 PAGINA_OBSERVADOR = """<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#020604">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest-console.json">
+<link rel="apple-touch-icon" href="/icone-192.png">
 <title>Console</title>
 <style>
 *{box-sizing:border-box}
@@ -381,5 +389,6 @@ a.click();URL.revokeObjectURL(u);};
 document.getElementById("limpar").onclick=function(){
 document.getElementById("linhas").innerHTML="";document.getElementById("nums").textContent="";
 ULTIMOS={};TIPADOS=0;};
+if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(function(){});}
 tel();setInterval(tel,3000);puxar();setInterval(puxar,5000);
 </script></body></html>"""

@@ -825,8 +825,9 @@ def servir():
                     self._responder(200, sentinela.PAGINA_OBSERVADOR,
                                     "text/html; charset=utf-8")
                 else:
-                    _alerta_chave_errada(self._ip_cliente())
-                    self._responder(403, {"ok": False, "erro": "segredo"})
+                    # sem sessão: tela de login de verdade (antes era 403 seco)
+                    self._responder(200, sentinela.PAGINA_LOGIN,
+                                    "text/html; charset=utf-8")
                 return
             if caminho == "/auth/console/dados":
                 if sentinela.sessao_ok(_cookie(self.headers.get("Cookie"), "isca")):
@@ -842,6 +843,10 @@ def servir():
             rota = painel.rota(caminho)
             if rota == "manifest":
                 self._responder(200, painel.manifest(),
+                                "application/manifest+json")
+                return
+            if rota == "manifest_console":
+                self._responder(200, painel.manifest_console(),
                                 "application/manifest+json")
                 return
             if rota == "sw":
@@ -929,6 +934,30 @@ def servir():
                 threading.Thread(target=_atender_telegram,
                                  args=(dados,), daemon=True).start()
                 self._responder(200, {"ok": True})
+                return
+            if caminho == "/auth/login":
+                tamanho = int(self.headers.get("Content-Length") or 0)
+                corpo = self.rfile.read(min(tamanho, 65536)) \
+                    if tamanho else b"{}"
+                try:
+                    dados = json.loads(corpo or b"{}")
+                except Exception:
+                    self._responder(400, {"ok": False, "erro": "json"})
+                    return
+                senha = str(dados.get("p") or "")
+                token = sentinela.sessao(senha) if senha else ""
+                if not token:
+                    _alerta_chave_errada(self._ip_cliente())
+                    self._responder(403, {"ok": False, "erro": "segredo"})
+                    return
+                sentinela.aprender_ip(self._ip_cliente())
+                seguro = "; Secure" if _https(self) else ""
+                self._responder(
+                    200, {"ok": True},
+                    cabecalhos=[
+                        ("Set-Cookie",
+                         f"isca={token}; Path=/auth; HttpOnly; "
+                         f"SameSite=Strict; Max-Age=86400{seguro}")])
                 return
             if caminho == "/auth/session":
                 tamanho = int(self.headers.get("Content-Length") or 0)
