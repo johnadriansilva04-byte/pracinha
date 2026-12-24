@@ -5,6 +5,7 @@ modelo das variáveis existentes (MODEL_API_KEY/LLM_*) escreve um novo
 a partir dos temas-semente da série. Roteiro reprovado não segue.
 """
 import json
+import urllib.error
 import urllib.request
 
 from . import sequencia
@@ -78,9 +79,22 @@ def _da_reserva(serie, temas_usados):
     return None
 
 
+def _motivo_do_http(codigo: int) -> str:
+    """Traduz o código do provedor: "429" não diz nada ao dono."""
+    if codigo == 429:
+        return " — cota acabou, espera a virada"
+    if codigo in (401, 403):
+        return " — chave do modelo recusada"
+    if codigo >= 500:
+        return " — provedor fora do ar"
+    return ""
+
+
 def _do_modelo(cfg, serie, temas_usados, registro):
     if not cfg.modelo_chave:
-        raise RuntimeError(f"{serie}: reserva acabou e MODEL_API_KEY ausente")
+        raise RuntimeError(
+            f"{serie}: reserva acabou e sem MODEL_API_KEY "
+            "(preenche series/{serie}/roteiros/ ou define a chave)")
     sementes = TEMAS.get(serie) or [serie]
     pedido = (
         f"Escreva um roteiro de vídeo curto da série '{serie}' do Pracinha. "
@@ -115,8 +129,15 @@ def _do_modelo(cfg, serie, temas_usados, registro):
         f"{cfg.modelo_url}/chat/completions", data=corpo, method="POST",
         headers={"Authorization": f"Bearer {cfg.modelo_chave}",
                  "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=75) as r:
-        resposta = json.loads(r.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=75) as r:
+            resposta = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(
+            f"{serie}: modelo recusou ({exc.code}){_motivo_do_http(exc.code)}"
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"{serie}: modelo fora do ar ({exc.reason})") from exc
     texto = resposta["choices"][0]["message"]["content"].strip()
     if texto.startswith("```"):
         texto = texto.strip("`").removeprefix("json").strip()
