@@ -50,6 +50,9 @@ services:
     working_dir: /repos/pracinha
     environment:
       VIGIA_INTERVALO_SEG: "300"
+      # História longa leva 1-2h (12 cenas × download+narracao+render);
+      # 40min de teto matava o render no meio toda vez (23/12).
+      VIGIA_MOTOR_TRAVADO_SEG: "7200"
     volumes:
       - .:/repos/pracinha
       - ../pracinha-cortes:/repos/pracinha-cortes
