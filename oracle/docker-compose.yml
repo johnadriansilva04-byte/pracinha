@@ -1,0 +1,18 @@
+services:
+  oracle:
+    build: .
+    container_name: oracle-vm
+    # sai 0 quando cria (ou quando já existe): não volta sozinho
+    restart: "no"
+    env_file:
+      - ../.env
+    volumes:
+      # config + chave privada + ssh.pub da Oracle ficam aqui, fora do git
+      - ./chaves:/root/.oci:ro
+    environment:
+      OCI_CONFIG_FILE: /root/.oci/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"

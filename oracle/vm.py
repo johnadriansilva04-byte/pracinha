@@ -1,0 +1,269 @@
+"""Cria a VM ARM do Oracle Cloud sozinho, até a capacidade aparecer.
+
+O A1.Flex do free tier vive sem capacidade: o console responde "Out of
+host capacity" e o dono fica tentando na mão. Este laço roda no Docker
+da máquina dele — não no chat — e tenta cada domínio de disponibilidade
+em rodízio, porque a capacidade é por AD e não por conta. Quando
+consegue, avisa no Telegram com o IP e o comando de SSH.
+
+Erro de chave para na hora e avisa: insistir com credencial errada só
+queima chamada. Limite do free tier também para e avisa.
+"""
+from __future__ import annotations
+
+import os
+import random
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+API = "https://api.telegram.org"
+TETO_SEG = 15
+TENTATIVAS_IP = 20
+ESPERA_IP = 15
+
+CAPACIDADE = ("out of host capacity", "outofhostcapacity", "capacity")
+CREDENCIAL = ("notauthenticated", "notauthorized", "invalid", "forbidden",
+              "401", "403", "could not find config", "private key",
+              "no such file")
+LIMITE = ("limitexceeded", "limit exceeded", "quota")
+
+
+def _num(nome: str, padrao, tipo=float):
+    bruto = (os.environ.get(nome) or "").strip()
+    if not bruto:
+        return padrao
+    try:
+        return tipo(bruto)
+    except ValueError:
+        return padrao
+
+
+def _chave_ssh() -> str:
+    """Chave pública: do env ou do arquivo ssh.pub ao lado da config."""
+    do_env = (os.environ.get("OCI_CHAVE_SSH") or "").strip()
+    if do_env:
+        return do_env
+    caminho = (os.environ.get("OCI_CHAVE_SSH_ARQUIVO")
+               or "/root/.oci/ssh.pub").strip()
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def config() -> dict:
+    return {
+        "config": (os.environ.get("OCI_CONFIG_FILE") or "/root/.oci/config").strip(),
+        "perfil": (os.environ.get("OCI_PROFILE") or "DEFAULT").strip(),
+        "compartimento": (os.environ.get("OCI_COMPARTMENT_ID") or "").strip(),
+        "subrede": (os.environ.get("OCI_SUBREDE_ID") or "").strip(),
+        "imagem": (os.environ.get("OCI_IMAGEM_ID") or "").strip(),
+        "shape": (os.environ.get("OCI_SHAPE") or "VM.Standard.A1.Flex").strip(),
+        "ocpus": _num("OCI_OCPUS", 4.0),
+        "memoria": _num("OCI_MEMORIA_GB", 24.0),
+        "disco": _num("OCI_DISCO_GB", 200.0),
+        "nome": (os.environ.get("OCI_NOME") or "pracinha-vm").strip(),
+        "ssh": _chave_ssh(),
+        "intervalo": _num("OCI_INTERVALO", 45.0),
+        "jitter": _num("OCI_JITTER", 30.0),
+        "aviso_cada": _num("OCI_AVISO_CADA", 40, int),
+        "telegram": (os.environ.get("TELEGRAM_TOKEN") or "").strip(),
+        "chat": (os.environ.get("TELEGRAM_DONO") or "").strip(),
+    }
+
+
+def _classificar(exc: Exception) -> str:
+    texto = f"{type(exc).__name__} {exc}".lower()
+    # limite antes de capacidade: o erro de cota da Oracle também fala "capacity"
+    if any(p in texto for p in LIMITE):
+        return "limite"
+    if any(p in texto for p in CREDENCIAL):
+        return "credencial"
+    if any(p in texto for p in CAPACIDADE):
+        return "capacidade"
+    return "outro"
+
+
+def avisar(texto: str, cfg: dict | None = None) -> None:
+    """Telegram do dono; sem token, o recado fica no log."""
+    cfg = cfg or config()
+    if not (cfg.get("telegram") and cfg.get("chat")):
+        print(f"[oracle] sem Telegram configurado: {texto}", flush=True)
+        return
+    dados = urllib.parse.urlencode({
+        "chat_id": cfg["chat"], "text": texto, "parse_mode": "HTML",
+        "disable_web_page_preview": "true",
+    }).encode()
+    try:
+        with urllib.request.urlopen(
+                f"{API}/bot{cfg['telegram']}/sendMessage", data=dados,
+                timeout=TETO_SEG) as r:
+            r.read()
+    except Exception as exc:
+        print(f"[oracle] Telegram falhou: {exc}", flush=True)
+
+
+class Nuvem:
+    """Ponte com o SDK da Oracle: o laço fala com esta classe, não com a API."""
+
+    def __init__(self, cfg: dict):
+        import oci
+
+        self.cfg = cfg
+        self.oci = oci
+        self.chave = oci.config.from_file(cfg["config"], cfg["perfil"])
+        self.compute = oci.core.ComputeClient(self.chave)
+        self.identidade = oci.identity.IdentityClient(self.chave)
+        self.rede = oci.core.VirtualNetworkClient(self.chave)
+
+    def ades(self) -> list:
+        return [a.name for a in self.identidade.list_availability_domains(
+            self.cfg["compartimento"]).data]
+
+    def imagem(self) -> str:
+        if self.cfg["imagem"]:
+            return self.cfg["imagem"]
+        imagens = self.compute.list_images(
+            self.cfg["compartimento"], operating_system="Canonical Ubuntu",
+            shape=self.cfg["shape"], sort_by="TIMECREATED",
+            sort_order="DESC").data
+        if not imagens:
+            raise RuntimeError(
+                f"sem imagem Ubuntu compatível com {self.cfg['shape']}")
+        return imagens[0].id
+
+    def existente(self, nome: str):
+        vivos = ("RUNNING", "PROVISIONING", "STARTING", "STOPPED", "STOPPING")
+        for item in self.compute.list_instances(
+                self.cfg["compartimento"], display_name=nome).data:
+            if item.display_name == nome and item.lifecycle_state in vivos:
+                return item
+        return None
+
+    def criar(self, ad: str, imagem: str):
+        m = self.oci.core.models
+        detalhe = m.LaunchInstanceDetails(
+            compartment_id=self.cfg["compartimento"],
+            availability_domain=ad,
+            display_name=self.cfg["nome"],
+            shape=self.cfg["shape"],
+            shape_config=m.LaunchInstanceShapeConfigDetails(
+                ocpus=self.cfg["ocpus"], memory_in_gbs=self.cfg["memoria"]),
+            source_details=m.InstanceSourceViaImageDetails(
+                source_type="image", image_id=imagem,
+                boot_volume_size_in_gbs=self.cfg["disco"]),
+            create_vnic_details=m.CreateVnicDetails(
+                subnet_id=self.cfg["subrede"], assign_public_ip=True),
+            metadata=({"ssh_authorized_keys": self.cfg["ssh"]}
+                      if self.cfg["ssh"] else {}),
+        )
+        return self.compute.launch_instance(detalhe).data
+
+    def ip(self, id_instancia: str) -> str:
+        anexos = self.compute.list_vnic_attachments(
+            self.cfg["compartimento"], instance_id=id_instancia).data
+        for anexo in anexos:
+            vnic = self.rede.get_vnic(anexo.vnic_id).data
+            if vnic.public_ip:
+                return vnic.public_ip
+        return ""
+
+
+def _esperar_ip(nuvem, id_instancia: str, dormir=time.sleep) -> str:
+    for _ in range(TENTATIVAS_IP):
+        try:
+            ip = nuvem.ip(id_instancia)
+        except Exception:
+            ip = ""
+        if ip:
+            return ip
+        dormir(ESPERA_IP)
+    return ""
+
+
+def _texto_ok(ip: str, ad: str, nome: str) -> str:
+    linhas = ["✅ <b>VM criada no Oracle</b>", f"🖥 {nome}", f"🏢 {ad}"]
+    if ip:
+        linhas += [f"🌐 <b>IP:</b> {ip}", f"<code>ssh ubuntu@{ip}</code>"]
+    else:
+        linhas.append("🌐 IP ainda não apareceu: olhe o console")
+    return "\n".join(linhas)
+
+
+def laco(nuvem, notificar=None, dormir=time.sleep, sorteio=random.random,
+         limite=None, log=print) -> int:
+    """Tenta até criar. Devolve 0 quando criou ou quando já existia."""
+    cfg = nuvem.cfg
+    notificar = notificar or (lambda texto: avisar(texto, cfg))
+    tentativas = 0
+    avisado = 0
+    while limite is None or tentativas < limite:
+        existente = nuvem.existente(cfg["nome"])
+        if existente:
+            notificar(f"ℹ️ A VM <b>{cfg['nome']}</b> já existe "
+                      f"({existente.lifecycle_state}). Nada a criar.")
+            return 0
+        try:
+            imagem = nuvem.imagem()
+            ades = nuvem.ades()
+        except Exception as exc:
+            tipo = _classificar(exc)
+            log(f"[oracle] não consegui ler a conta ({tipo}): {str(exc)[:300]}")
+            notificar(f"⛔ Oracle recusou a chamada ({tipo}). Confira a chave "
+                      f"e o compartment no .env. Tento de novo em 1h.\n"
+                      f"<code>{str(exc)[:200]}</code>")
+            dormir(3600)
+            continue
+        for ad in ades:
+            tentativas += 1
+            try:
+                instancia = nuvem.criar(ad, imagem)
+            except Exception as exc:
+                tipo = _classificar(exc)
+                log(f"[oracle] {ad}: {tipo} — {str(exc)[:200]}")
+                if tipo == "limite":
+                    notificar("⛔ Limite do free tier atingido no Oracle. "
+                              "Não adianta insistir: confira suas instâncias.")
+                    return 1
+                if tipo == "credencial":
+                    notificar(f"⛔ Chave recusada pelo Oracle.\n"
+                              f"<code>{str(exc)[:200]}</code>")
+                    dormir(3600)
+                    break
+                continue
+            ip = _esperar_ip(nuvem, instancia.id, dormir)
+            notificar(_texto_ok(ip, ad, cfg["nome"]))
+            log(f"[oracle] criada em {ad}: {instancia.id} ip={ip or '?'}")
+            return 0
+        if cfg["aviso_cada"] and tentativas - avisado >= cfg["aviso_cada"]:
+            avisado = tentativas
+            notificar(f"⏳ Ainda tentando o Oracle: {tentativas} tentativas, "
+                      f"sem capacidade. Continuo.")
+        dormir(cfg["intervalo"] + sorteio() * cfg["jitter"])
+    return 2
+
+
+def _teste() -> int:
+    cfg = config()
+    print("config:", {k: v for k, v in cfg.items() if k not in ("telegram", "ssh")})
+    avisar("🔎 Teste do vigia do Oracle: se você recebeu isto, o aviso "
+           "no celular está ligado.", cfg)
+    try:
+        nuvem = Nuvem(cfg)
+    except Exception as exc:
+        print(f"sem acesso à Oracle: {exc}")
+        return 1
+    print("ADs:", nuvem.ades())
+    print("imagem:", nuvem.imagem())
+    existente = nuvem.existente(cfg["nome"])
+    print("já existe:", getattr(existente, "lifecycle_state", "não"))
+    return 0
+
+
+if __name__ == "__main__":
+    if "--teste" in sys.argv:
+        raise SystemExit(_teste())
+    raise SystemExit(laco(Nuvem(config())))

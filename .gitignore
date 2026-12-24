@@ -36,3 +36,7 @@ peticao-relatorio-*.md
 inspecao.jsonl
 estado_zap.json
 entradas.json
+
+# Chave privada da Oracle: nunca entra no git (a pasta fica, o conteúdo não)
+oracle/chaves/*
+!oracle/chaves/.gitkeep
