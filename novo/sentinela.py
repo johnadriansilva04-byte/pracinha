@@ -279,7 +279,7 @@ vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 #log::-webkit-scrollbar-thumb{background:#14532d}
 </style></head><body>
 <div id="topo">&#9646; PRACINHA OS // NÓ-07 // ENLACE SEGURO<br>
-<span style="color:#2ea84f">observador passivo — apenas leitura de eventos</span></div>
+<span style="color:#2ea84f">telemetria de borda — somente leitura</span></div>
 <div id="stats">CPU --% · MEM --% · UPLINK --ms · SESSÃO criptografada</div>
 <div id="log"></div><span id="cursor"></span>
 <script>
