@@ -7,9 +7,28 @@ pedido (ou o `padrao` que o módulo já tinha em memória).
 
 import json
 import os
+import threading
 import uuid
 
 import httpx
+
+_CLIENTE: httpx.Client | None = None
+_TRAVA = threading.Lock()
+
+
+def _cliente() -> httpx.Client:
+    """Cliente único: o painel lê uma dúzia de objetos por visita, e sem
+    isto cada leitura abria uma conexão TLS nova."""
+    global _CLIENTE
+    if _CLIENTE is None:
+        with _TRAVA:
+            if _CLIENTE is None:
+                _CLIENTE = httpx.Client(
+                    timeout=15,
+                    limits=httpx.Limits(max_connections=16,
+                                        max_keepalive_connections=8),
+                )
+    return _CLIENTE
 
 
 def chave() -> tuple[str, str]:
@@ -25,7 +44,7 @@ def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None, timeout: float 
     if not (url and chave_):
         return vazio
     try:
-        resposta = httpx.get(
+        resposta = _cliente().get(
             f"{url}/storage/v1/object/{cofre}/{objeto}",
             headers={"apikey": chave_, "Authorization": f"Bearer {chave_}"},
             params={"t": uuid.uuid4().hex},
@@ -49,7 +68,7 @@ def gravar(cofre: str, objeto: str, dados, timeout: float = 15) -> bool:
     if not (url and chave_):
         return False
     try:
-        resposta = httpx.post(
+        resposta = _cliente().post(
             f"{url}/storage/v1/object/{cofre}/{objeto}",
             headers={
                 "apikey": chave_,

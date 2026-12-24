@@ -40,6 +40,6 @@ def test_cofre_nao_engole_erro_calado(capsys, monkeypatch):
     def explodir(*a, **k):
         raise TimeoutError("pendurou")
 
-    monkeypatch.setattr(cofre.httpx, "get", explodir)
+    monkeypatch.setattr(cofre, "_cliente", explodir)
     assert cofre.ler("docs", "fila.json") == {}
     assert "[cofre]" in capsys.readouterr().out

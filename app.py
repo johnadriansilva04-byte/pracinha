@@ -432,6 +432,7 @@ async def avisar_falha(titulo: str, detalhe: str = "", chave: str = "geral", dic
 
 
 _nomes: dict[str, str] = {}
+_NOMES_MAX = 500  # nome é enfeite: guardar todos é vazamento de memória
 
 
 def _link_do_painel(sender: str) -> str:
@@ -460,6 +461,8 @@ async def _perfil(platform: str, sender: str) -> str:
         if dados.get("username"):
             nome = f"{nome} (@{dados['username']})" if nome else f"@{dados['username']}"
     _nomes[sender] = nome
+    while len(_nomes) > _NOMES_MAX:
+        _nomes.pop(next(iter(_nomes)))
     return nome
 
 

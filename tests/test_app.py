@@ -730,3 +730,17 @@ def test_defeito_producao_pendurada_estoura_teto_e_libera(monkeypatch):
     assert resultado["ok"] is False
     assert "teto" in resultado["motivo"]
     assert estoque.ESTADO["etapa"] == "erro"
+
+
+def test_nomes_de_quem_escreve_nao_crescem_para_sempre(monkeypatch):
+    import asyncio
+
+    # sem token o perfil não vai à rede: sobra só a memória, que é o alvo
+    monkeypatch.setattr(app_module, "_access_token", lambda: "")
+    app_module._nomes.clear()
+    for i in range(app_module._NOMES_MAX + 20):
+        asyncio.run(app_module._perfil("messenger", f"pessoa-{i}"))
+
+    assert len(app_module._nomes) == app_module._NOMES_MAX
+    assert "pessoa-0" not in app_module._nomes
+    app_module._nomes.clear()
