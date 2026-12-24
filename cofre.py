@@ -37,6 +37,20 @@ def chave() -> tuple[str, str]:
     return url, (os.environ.get("SUPABASE_KEY") or "").strip()
 
 
+def _e_nao_existe(resposta) -> bool:
+    """O Supabase devolve 400 (não 404) pra objeto inexistente:
+    {"statusCode":"404","code":"NoSuchKey"}. Isso é ausência normal,
+    não erro — não merece linha de log a cada leitura."""
+    if resposta.status_code != 400:
+        return False
+    try:
+        corpo = resposta.json()
+    except Exception:
+        return False
+    return str(corpo.get("code") or "") in ("NoSuchKey", "NoSuchBucket") \
+        or corpo.get("statusCode") == 404
+
+
 def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None, timeout: float = 15):
     """O JSON do objeto, ou `padrao` quando a nuvem não responde."""
     vazio = padrao if padrao is not None else tipo()
@@ -55,7 +69,9 @@ def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None, timeout: float 
             if isinstance(dados, tipo):
                 return dados
             print(f"[cofre] {objeto}: tipo inesperado, usando vazio", flush=True)
-        elif resposta.status_code != 404:
+        elif resposta.status_code == 404 or _e_nao_existe(resposta):
+            pass
+        else:
             print(f"[cofre] ler {objeto}: HTTP {resposta.status_code}", flush=True)
     except Exception as exc:
         print(f"[cofre] ler {objeto} falhou: {type(exc).__name__} {exc}", flush=True)
