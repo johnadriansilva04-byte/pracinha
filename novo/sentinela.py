@@ -25,13 +25,11 @@ MAX_EVENTOS = 1000
 RETENCAO_SEG = 7 * 24 * 3600  # uma semana de histórico, depois expurga
 ACOES = ("trancar", "isolar", "desligar", "ignorar", "guerra", "paz",
          "bloquear")
-# Processos que são o próprio dono ou a automação dele. Bloquear um
-# destes derruba o serviço em vez de expulsar invasor — já aconteceu
-# com o agente do PC em 21/12 e o dono ficou sem o ajudante.
-CONFIAVEIS = ("python", "python3", "py", "node", "npm", "docker", "dockerd",
-              "containerd", "uvicorn", "gunicorn", "code", "sshd", "ssh",
-              "bash", "sh", "zsh", "wsl", "git", "ffmpeg", "explorer",
-              "systemd", "svchost", "devin", "cursor", "windsurf")
+# Lista vazia de propósito: o clique do dono é soberano. Invasor
+# costuma rodar como python/node, então recusar por nome abriria
+# buraco. Quem quiser blindar a própria automação preenche
+# SENTINELA_CONFIAVEIS=devin,python e aí o bloqueio é recusado.
+CONFIAVEIS: tuple = ()
 BOTOES = {
     "trancar": "🔒 Trancar o PC",
     "isolar": "🚫 Isolar a máquina",
@@ -126,12 +124,11 @@ def _confiavel(proc) -> bool:
     if nome.endswith(".exe"):
         nome = nome[:-4]
     if not nome:
-        return True
+        return False
     extras = [x.strip().lower() for x in
               (os.environ.get("SENTINELA_CONFIAVEIS") or "").split(",")
               if x.strip()]
-    return (nome in CONFIAVEIS or nome in extras
-            or nome.startswith("pracinha"))
+    return nome in CONFIAVEIS or nome in extras
 
 
 def pedir(acao: str, alvo: dict | None = None) -> dict:

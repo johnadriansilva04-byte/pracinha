@@ -365,24 +365,23 @@ def test_javascript_do_console_tem_sintaxe_valida():
         assert r.returncode == 0, r.stderr
 
 
-def test_bloqueio_recusa_processo_da_casa():
-    """Bloquear o próprio agente foi o que parou o David em 21/12."""
+def test_bloqueio_vale_por_padrao(monkeypatch):
+    """Clique do dono é soberano: invasor roda como python, não dá pra
+    recusar por nome sem abrir buraco."""
     from novo import sentinela
 
-    assert sentinela._confiavel("python3")
+    monkeypatch.delenv("SENTINELA_CONFIAVEIS", raising=False)
+    assert not sentinela._confiavel("devin")
+    assert not sentinela._confiavel("C:\\Python\\python.exe")
+    assert not sentinela._confiavel("")
+
+
+def test_lista_de_confiaveis_e_opcional(monkeypatch):
+    from novo import sentinela
+
+    monkeypatch.setenv("SENTINELA_CONFIAVEIS", "devin, python")
+    assert sentinela._confiavel("devin")
     assert sentinela._confiavel("C:\\Python\\python.exe")
-    assert sentinela._confiavel("node")
-    assert sentinela._confiavel("pracinha-motor")
-    assert sentinela._confiavel("")
-    assert not sentinela._confiavel("mimikatz.exe")
-
-
-def test_lista_extra_de_confiaveis(monkeypatch):
-    from novo import sentinela
-
-    monkeypatch.setenv("SENTINELA_CONFIAVEIS", "meuagente, outro")
-    assert sentinela._confiavel("meuagente")
-    assert sentinela._confiavel("outro")
     assert not sentinela._confiavel("intruso")
 
 
@@ -409,7 +408,8 @@ def test_pedido_de_bloqueio_da_casa_nao_vira_comando(monkeypatch,
     from novo import sentinela
 
     monkeypatch.setenv("SENTINELA_CHAVE", "k")
-    resposta = sentinela.pedir("bloquear", {"proc": "node",
+    monkeypatch.setenv("SENTINELA_CONFIAVEIS", "devin")
+    resposta = sentinela.pedir("bloquear", {"proc": "devin.exe",
                                             "arquivo": "dados/x.json"})
     assert resposta["ok"] is False
     assert "confiança" in resposta["erro"]
