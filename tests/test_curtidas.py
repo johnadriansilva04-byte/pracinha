@@ -56,6 +56,20 @@ def test_nao_repete_video_ja_curtido(monkeypatch):
     assert "v0" not in curtiu and "v1" not in curtiu
 
 
+def test_restart_nao_queima_rodada(monkeypatch):
+    """Deploy do vigia reinicia o bot toda hora: sem compasso de
+    intervalo, cada boot gastava curtidas e buscas."""
+    import time as _t
+    curtiu, _ = _prepara(
+        monkeypatch,
+        estado={"dia": ct._hoje(), "total": 0, "ids": [],
+                "ultima": _t.time() - 10},
+        candidatos=[f"v{i}" for i in range(10)])
+    resumo = ct.rodada(dormir=lambda s: None)
+    assert "intervalo" in resumo["pulou"]
+    assert curtiu == []
+
+
 def test_quota_estourada_encerra_o_dia(monkeypatch):
     curtiu, gravado = _prepara(
         monkeypatch, candidatos=[f"v{i}" for i in range(10)],

@@ -53,6 +53,7 @@ def _ler() -> dict:
     dados.setdefault("total", 0)
     dados.setdefault("ids", [])
     dados.setdefault("fila", [])
+    dados.setdefault("ultima", 0.0)
     return dados
 
 
@@ -92,6 +93,13 @@ def rodada(proprio: str | None = None, dormir=time.sleep) -> dict:
     if dados["total"] >= TETO_DIA:
         return {"pulou": f"teto de {TETO_DIA}/dia",
                 "total_hoje": dados["total"]}
+    # Restart não é rodada: sem este compasso, cada deploy do vigia
+    # queimava curtidas e buscas fora de hora.
+    if time.time() - float(dados.get("ultima") or 0) \
+            < INTERVALO_S * 0.75:
+        return {"pulou": "intervalo entre rodadas",
+                "total_hoje": dados["total"]}
+    dados["ultima"] = time.time()
     if proprio is None:
         proprio = youtube.canal_id()
     vistas = set(dados.get("ids") or [])
