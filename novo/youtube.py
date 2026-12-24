@@ -316,13 +316,24 @@ def _post_api(caminho: str, dados: dict, teto=30) -> dict:
             f"youtube POST {caminho} HTTP {exc.code}: {detalhe}")
 
 
+_CANAL_ID = {"id": "", "em": 0.0}
+
+
 def canal_id() -> str:
-    """Id do canal da conta autorizada (channels.list?mine=true)."""
+    """Id do canal da conta autorizada (channels.list?mine=true).
+
+    Cache de 1h: o funil chama isso a cada varredura de comentários
+    e sem cache seriam ~300 consultas/dia só pra repetir o mesmo id.
+    """
+    if _CANAL_ID["id"] and time.time() - _CANAL_ID["em"] < 3600:
+        return _CANAL_ID["id"]
     dados = _get_api("channels", {"part": "id", "mine": "true"})
     itens = dados.get("items") or []
     if not itens:
         raise RuntimeError("youtube: canal não encontrado pra essa conta")
-    return str(itens[0].get("id") or "")
+    _CANAL_ID["id"] = str(itens[0].get("id") or "")
+    _CANAL_ID["em"] = time.time()
+    return _CANAL_ID["id"]
 
 
 def comentarios(video_id: str = "", maximo: int = 30) -> list[dict]:
