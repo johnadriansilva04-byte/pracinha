@@ -647,6 +647,20 @@ def servir():
                 _log_passagem(caminho, self._ip_cliente(),
                               self.headers.get("User-Agent") or "",
                               self.headers.get("CF-IPCountry") or "")
+            # Link de parceiro: conta o clique e desvia para a oferta.
+            # Sem isso o painel do parceiro mostra conversão e esconde
+            # quantas pessoas tentaram — que é o que diz se o texto é ruim.
+            if caminho.startswith("/ir/"):
+                slug = caminho[4:].strip("/")
+                destino = parcerias.link(slug)
+                if destino:
+                    parcerias.registrar_clique(slug)
+                    self._responder(
+                        302, b"", "text/plain; charset=utf-8",
+                        [("Location", destino)])
+                else:
+                    self._responder(404, {"erro": "oferta desconhecida"})
+                return
             if caminho == "/muse" or caminho.startswith("/muse/"):
                 status, dados = extensao.responder(
                     "GET", caminho, {}, self._chave_muse())

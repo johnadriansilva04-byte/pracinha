@@ -167,6 +167,20 @@ def pagina(estado, fila, vagas, series, svg=""):
     card_erro = (f'<section class="card erro"><h2>Último erro</h2>'
                  f'<p>{_esc(erro)}</p></section>' if erro else "")
     personagem = f'<div class="personagem">{svg}</div>' if svg else ""
+    try:
+        import parcerias as parcerias_mod
+
+        contagem = parcerias_mod.cliques()
+        linhas_parceria = "".join(
+            f'<span class="chip">{_esc(parcerias_mod.OFERTAS[slug]["nome"])} '
+            f'<b>{int(contagem.get(slug) or 0)}</b></span>'
+            for slug in sorted(parcerias_mod.ofertas()))
+    except Exception:
+        linhas_parceria = ""
+    card_parcerias = (
+        f'<section class="card"><h2>PARCERIAS · CLIQUES</h2>'
+        f'<div class="grade">{linhas_parceria}</div></section>'
+        if linhas_parceria else "")
 
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
@@ -242,6 +256,8 @@ footer{{color:#5f8a6e;font-size:12px;margin-top:18px}}
 </section>
 
 {card_erro}
+
+{card_parcerias}
 
 <section class="card">
 <h2>GRADE FIXA · 7 VÍDEOS POR DIA</h2>
