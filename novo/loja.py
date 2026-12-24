@@ -687,9 +687,21 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
     turns = _history.setdefault(f"{platform}:{sender}", deque(maxlen=10))
     recentes = _recent.setdefault(sender, deque(maxlen=3))
     if assunto_da_vez == "bot":
-        reply = contato.resposta_bot()
+        extra.append(
+            "A pessoa perguntou se você é robô. Responda como gente de "
+            "verdade: assuma que é assistente automático com personalidade, "
+            "em uma ou duas linhas, sem texto decorado nem 'como posso ajudar'.")
+        reply = await generate_reply(
+            text, channel=platform, history=list(turns),
+            recent=list(recentes), extra="\n\n".join(extra))
     elif assunto_da_vez == "identidade":
-        reply = contato.resposta_identidade()
+        extra.append(
+            "A pessoa perguntou quem você é. Apresente-se como o Pracinha "
+            "em primeira pessoa, com a personalidade de sempre, variando a "
+            "frase — nunca o mesmo texto pronto.")
+        reply = await generate_reply(
+            text, channel=platform, history=list(turns),
+            recent=list(recentes), extra="\n\n".join(extra))
     elif assunto_da_vez == "inscricao":
         reply = inscricao.guardar(platform, sender, text)
     elif assunto_da_vez == "brio":
@@ -704,7 +716,13 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
         _seen_mids.append(key)
         return
     elif assunto_da_vez == "saudacao":
-        reply = contato.resposta_saudacao()
+        extra.append(
+            "A pessoa só cumprimentou. Responda como gente: uma saudação "
+            "natural e variada, no máximo duas linhas, sem 'como posso "
+            "ajudar' decorado. Se der, já puxe um assunto leve.")
+        reply = await generate_reply(
+            text, channel=platform, history=list(turns),
+            recent=list(recentes), extra="\n\n".join(extra))
     else:
         reply = await generate_reply(
             text, channel=platform, history=list(turns), recent=list(recentes), extra="\n\n".join(extra)
