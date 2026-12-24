@@ -388,9 +388,16 @@ def tick(cfg, publicador, registro=None, agora=None) -> dict:
                                    produto=pedido.get("produto"),
                                    narracao=pedido.get("narracao"))}
         except Exception as exc:
-            estado = _ler()
-            estado.setdefault("fila_muse", []).insert(0, item)
-            _gravar(estado)
+            item["tentativas"] = int(item.get("tentativas") or 0) + 1
+            if item["tentativas"] >= 5 and "ocupado" not in str(exc):
+                # Desistiu de vez: sai da fila e registra, senão um item
+                # quebrado tranca todos os outros atrás dele.
+                registro.gravar("achadinhos", "FILA_DESCARTADA",
+                                f"{item['id']}: {exc}")
+            else:
+                estado = _ler()
+                estado.setdefault("fila_muse", []).insert(0, item)
+                _gravar(estado)
             registro.gravar("achadinhos", "ERRO_ALTO",
                             f"muse {item['id']}: {exc}")
             return {"feito": "muse", "id": item["id"], "erro": str(exc)[:300]}
@@ -417,7 +424,12 @@ def tick(cfg, publicador, registro=None, agora=None) -> dict:
             _gravar(estado)
             return {"feito": "slot", "hora": hora, **resultado}
         except Exception as exc:
-            slots[chave_slot] = f"erro: {str(exc)[:200]}"
+            if "ocupado" in str(exc):
+                # Motor ocupado não é falha do produto: o slot fica
+                # livre pra próxima volta em vez de queimar o dia.
+                del slots[chave_slot]
+            else:
+                slots[chave_slot] = f"erro: {str(exc)[:200]}"
             _gravar(estado)
             registro.gravar("achadinhos", "ERRO_ALTO",
                             f"slot {hora}: {exc}")
