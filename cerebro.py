@@ -51,8 +51,9 @@ def anotar(tipo: str, texto: str) -> None:
     )
     try:
         cofre.gravar(COFRE, OBJETO, diario[-2000:])
-    except Exception:
-        pass
+    except Exception as exc:
+        # Sem gravar, ele esquece o que aprendeu na próxima volta.
+        print(f"[cerebro] ERRO_ALTO diário não gravado: {exc}", flush=True)
 
 
 def contexto(quantas: int = 12) -> str:

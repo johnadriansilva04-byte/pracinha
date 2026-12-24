@@ -54,14 +54,17 @@ class Publicador:
         try:
             if youtube.autorizado():
                 canais.append("youtube")
-        except Exception:
-            pass
+        except Exception as exc:
+            # Canal some da lista sem aviso: o post sairia só nos outros.
+            print(f"[publicador] ERRO_ALTO youtube fora da lista: {exc}",
+                  flush=True)
         # Pinterest idem: só depois do /pinterest/auth do dono.
         try:
             if pinterest.autorizado():
                 canais.append("pinterest")
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"[publicador] ERRO_ALTO pinterest fora da lista: {exc}",
+                  flush=True)
         return canais
 
     def publicar_devidos(self, agora=None):

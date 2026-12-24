@@ -272,8 +272,8 @@ def _aberta(serie: str) -> bool:
     if series.dados(serie).get("eterna") and temporada.acabou(serie):
         try:
             temporada.definir_total(serie, 0)
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"[estoque] ERRO_ALTO temporada {serie}: {exc}", flush=True)
     return True
 
 

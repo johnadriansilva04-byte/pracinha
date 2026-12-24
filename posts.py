@@ -609,8 +609,10 @@ def marcar_publicado(post_id: str) -> None:
             import autonomia
 
             autonomia.registrar("videos" if (alvo.get("imagem") or "").endswith(".mp4") else "posts")
-        except Exception:
-            pass
+        except Exception as exc:
+            # Sem registrar, o teto do dia não conta o que saiu.
+            print(f"[posts] ERRO_ALTO autonomia não registrou: {exc}",
+                  flush=True)
 
 
 def marcar_erro(post_id: str, erro: str) -> None:
