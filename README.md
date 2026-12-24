@@ -7,8 +7,7 @@
 
 > **Fila nova + extensão do Muse (local):** rode o bot com
 > `python -m novo servidor` e o motor com
-> `PORT=8001 python -m novo servidor-motor`. O `uvicorn app:app` abaixo
-> é a geração antiga: ele não tem `/muse` nem a fila nova.
+> `PORT=8001 python -m novo servidor-motor`.
 
 > **Antes de mexer, leia [ALINHAMENTO.md](ALINHAMENTO.md)** — prompt de alinhamento do dono: simplificar, um botão de cada vez, MVP emissora autônoma.
 >
@@ -35,10 +34,8 @@ com venda do "Método Pracinha — manual analítico" por Mercado Pago.
 
 ```bash
 pip install -r requirements.txt
-# bot novo (fila + extensão do Muse + painel):
+# bot (fila + extensão do Muse + painel + funil):
 python -m novo servidor
-# bot antigo (app.py, sem /muse):
-uvicorn app:app --reload
 ```
 
 Variáveis obrigatórias: `META_VERIFY_TOKEN`, `IG_ID`, `IG_ACCESS_TOKEN`, `APP_SECRET`,

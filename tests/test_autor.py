@@ -1,9 +1,6 @@
 """Acervo do autor: pasta separada, upload pelo painel e contexto para os agentes."""
 
 import pytest
-from fastapi.testclient import TestClient
-
-import app as app_module
 import autor
 
 
@@ -40,21 +37,6 @@ def test_extensao_recusada(acervo):
     with pytest.raises(ValueError):
         autor.enviar(str(arquivo), "x")
 
-
-def test_painel_sobe_video(acervo, monkeypatch):
-    monkeypatch.setenv("META_VERIFY_TOKEN", "tok")
-    enviados = []
-    monkeypatch.setattr(autor, "enviar", lambda caminho, titulo="", descricao="", tags=None, gravado_em="", duracao="", transcricao="": enviados.append(titulo) or {"titulo": titulo})
-    cliente = TestClient(app_module.app)
-    resposta = cliente.post(
-        "/painel/videos?chave=tok",
-        files={"video": ("dia.mp4", b"abc", "video/mp4")},
-        data={"titulo": "meu dia"},
-    )
-    assert resposta.status_code == 200
-    assert resposta.json()["ok"] is True
-    assert enviados == ["meu dia"]
-    assert not (acervo / "videos_entrada").exists() or not any((acervo / "videos_entrada").iterdir())
 
 
 def test_aba_de_videos_no_painel():

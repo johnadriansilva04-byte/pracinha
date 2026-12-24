@@ -6,7 +6,6 @@ import pytest
 
 import alerta
 import reunioes
-from test_automacao import client  # noqa: F401  (fixture compartilhada)
 
 
 @pytest.fixture(autouse=True)
@@ -149,37 +148,6 @@ def test_aviso_nao_repete(monkeypatch):
     assert not reunioes.sem_aviso()
 
 
-def test_painel_mostra_agenda_e_cancela(client):
-    dia = _proximo_dia_util().isoformat()
-    hora = reunioes.livres(date.fromisoformat(dia))[0]
-    reuniao = reunioes.marcar("Elis", "@elis", "método", dia, hora)
-
-    dados = client.get("/painel/dados?chave=tok&tipo=agenda").json()
-    assert dados["config"]["duracao"] == 30
-    assert any(r["id"] == reuniao["id"] for r in dados["reunioes"])
-    assert dados["tabela_pronta"] is False
-
-    resposta = client.post("/painel/agenda?chave=tok", json={"acao": "cancelar", "id": reuniao["id"]}).json()
-    assert resposta["ok"] is True
-    assert reunioes.listar(dia=dia)[0]["status"] == "cancelled"
-
-
-def test_painel_configura_disponibilidade_e_bloqueia_dia(client):
-    resposta = client.post(
-        "/painel/agenda?chave=tok",
-        json={"acao": "config", "dias": [1, 2], "inicio": "13:00", "fim": "17:00", "duracao": 45, "intervalo": 15},
-    ).json()
-    assert resposta["ok"] is True
-    conf = reunioes.config()
-    assert conf["dias"] == [1, 2] and conf["inicio"] == "13:00" and conf["duracao"] == 45
-
-    dia = _proximo_dia_util()
-    if dia.weekday() == 3:
-        dia = dia + timedelta(days=7)
-    assert reunioes.dia_util(dia) is False or dia.weekday() in (1, 2)
-    client.post("/painel/agenda?chave=tok", json={"acao": "bloquear", "dia": dia.isoformat(), "motivo": "viagem"})
-    assert reunioes.dia_util(dia) is False
-    assert reunioes.livres(dia) == []
 
 
 def test_pedido_de_reuniao_e_reconhecido():

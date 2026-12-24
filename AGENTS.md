@@ -32,17 +32,12 @@ rede, ele está errado. Um teste novo entra no arquivo do módulo que ele cobre
 
 ## Mapa dos módulos
 
-- `app.py`: webhooks da Meta, rotas do painel, fila de publicação e o laço do dia.
 - `painel.py`: monta os números do painel; `painel_arte.py` guarda o HTML/CSS/JS.
-- `publicacao.py`: fala com o Graph (container, carrossel, reels, Página).
 - `cofre.py`: lê e grava os JSONs no Supabase Storage. Todo módulo delega para cá.
 - `posts.py`, `cortes.py`, `lotes.py`, `inventario.py`: fila, pedidos e esteira.
-- `cinema.py`, `roteirista.py`, `narracao.py`, `vinheta.py`: o vídeo (dossiê, voz,
-  legenda queimada, vinheta). `worker_cortes.py` amarra o pipeline.
 - `brain.py`, `inspecao.py`, `palavras.py`: resposta do bot e defesa contra prompt.
 - `metodo.py`, `pagamento.py`, `vendas.py`: produto, checkout e entrega.
-- `emergencia.py`, `presenca.py`, `ausencia.py`, `autonomia.py`: freios e limites.
-- `MORTO.md`: mapa do código morto e a ordem de remoção da geração antiga.
+- `MORTO.md`: mapa do código morto (a geração antiga já saiu do repo).
 - `novo/extensao.py`: API `/muse/*` da extensão do Muse (pesquisa, baixa,
   corta, edita, enfileira, publica, longo, sentinela). Contrato em
   `EXTENSAO-MUSE.md` e schema em `extensao-muse.openapi.json`; o
@@ -50,8 +45,8 @@ rede, ele está errado. Um teste novo entra no arquivo do módulo que ele cobre
 - `novo/presenca.py`, `novo/emergencia.py`: protocolo de presença
   semanal no Telegram (botões SIM/NÃO, 24h) e a sentinela que publica
   os vídeos de `emergencia/` do bucket público quando o dono some.
-  `presenca.py`/`ausencia.py`/`emergencia.py`/`app.py` da raiz são a
-  geração antiga — não rodam no ar.
+  Os módulos da raiz com o mesmo nome (`presenca.py`, `ausencia.py`,
+  `emergencia.py`) são da geração antiga — não rodam no ar.
 
 ## Convenções
 

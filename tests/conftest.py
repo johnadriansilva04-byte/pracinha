@@ -62,14 +62,6 @@ def busca_sem_rede(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def cliente_http_limpo(monkeypatch):
-    """O lifespan fecha o cliente global; cada teste precisa do seu."""
-    import app as app_module
-
-    monkeypatch.setattr(app_module, "_http", httpx.AsyncClient(timeout=15))
-
-
-@pytest.fixture(autouse=True)
 def modulos_em_temporario(tmp_path, monkeypatch):
     """Nenhum teste escreve agenda, presença ou votos no repositório.
 
@@ -110,45 +102,11 @@ def conversa_de_agenda_limpa():
 
 
 @pytest.fixture(autouse=True)
-def arquivo_de_estado_temporario(tmp_path, monkeypatch):
-    """O estado do WhatsApp não pode cair no arquivo de produção."""
-    import app as app_module
-
-    monkeypatch.setattr(app_module, "ESPERANDO_ARQUIVO", tmp_path / "esperando.json")
-
-
-@pytest.fixture(autouse=True)
-def webhook_assinado(monkeypatch, tmp_path):
-    """No teste o webhook atende na hora; em produção ele responde antes de trabalhar."""
-    import app as app_module
-
-    monkeypatch.setattr(app_module, "EM_SEGUNDO_PLANO", False)
-    monkeypatch.setattr(app_module, "_VISTOS_ARQUIVO", tmp_path / "webhook_vistos.json")
-    """Todo POST de teste em /webhook vai assinado, como a Meta faz de verdade."""
-    from starlette.testclient import TestClient
-
-    segredo = "segredo-de-teste-1234567890"
-    monkeypatch.setenv("APP_SECRET", segredo)
-    original = TestClient.send
-
-    def send_assinado(self, request, *args, **kwargs):
-        if "/webhook" in str(request.url) and "x-hub-signature-256" not in request.headers:
-            assinatura = "sha256=" + hmac.new(segredo.encode(), request.content, hashlib.sha256).hexdigest()
-            request.headers["X-Hub-Signature-256"] = assinatura
-        return original(self, request, *args, **kwargs)
-
-    monkeypatch.setattr(TestClient, "send", send_assinado)
-
-
-@pytest.fixture(autouse=True)
 def estado_do_app_limpo(tmp_path, monkeypatch):
     """Comentário visto e geração em curso não vazam de um teste para o outro."""
-    import app as app_module
     import inspecao
 
     monkeypatch.setattr(inspecao, "ARQUIVO", tmp_path / "inspecao.jsonl")
-    app_module._seen_comments.clear()
-    app_module._GERANDO.clear()
     try:
         import grade
 
@@ -156,8 +114,6 @@ def estado_do_app_limpo(tmp_path, monkeypatch):
     except Exception:
         pass
     yield
-    app_module._seen_comments.clear()
-    app_module._GERANDO.clear()
     try:
         import grade
 

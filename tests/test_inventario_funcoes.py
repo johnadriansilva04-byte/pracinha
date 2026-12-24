@@ -19,13 +19,3 @@ def test_legenda_fallback_nao_e_so_a_pergunta():
     assert "O fato aconteceu." in legenda and legenda.strip() != "E aí?"
 
 
-def test_rota_instalar_sem_segredo(monkeypatch):
-    from fastapi.testclient import TestClient
-
-    import app as app_module
-
-    monkeypatch.delenv("SUPABASE_URL", raising=False)
-    monkeypatch.delenv("SUPABASE_KEY", raising=False)
-    resposta = TestClient(app_module.app).get("/instalar")
-    assert resposta.status_code == 200
-    assert "Instalar o Pracinha" in resposta.text

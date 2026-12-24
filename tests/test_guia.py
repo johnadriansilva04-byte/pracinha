@@ -32,9 +32,3 @@ def test_guia_pronto_fica_no_projeto():
     assert guia.caminho("naoexiste") is None
 
 
-def test_direct_manda_o_link_do_guia(monkeypatch):
-    import app as app_module
-
-    link = app_module._link_do_guia("cinema")
-    assert link.endswith("/guia/cinema.pdf")
-    assert link.startswith("http")

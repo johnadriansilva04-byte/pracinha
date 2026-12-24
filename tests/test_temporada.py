@@ -113,19 +113,3 @@ def test_cinema_tem_hora_propria_e_video():
     assert "cinema" in series.ORDEM
 
 
-def test_temporada_que_falha_libera_a_serie(monkeypatch):
-    import app as app_module
-
-    async def quebra(serie, quantos):
-        raise RuntimeError("modelo fora do ar")
-
-    async def aviso(*a, **k):
-        return None
-
-    monkeypatch.setattr(app_module.questao, "gerar_temporada", quebra)
-    monkeypatch.setattr(app_module, "avisar_falha", aviso)
-    app_module._GERANDO.discard("social")
-
-    asyncio.run(app_module._temporada("social", 2))
-
-    assert "social" not in app_module._GERANDO

@@ -193,17 +193,3 @@ def test_pedido_de_entrada_nao_entrega_o_menu(monkeypatch):
     assert "palavra-chave" in recado.lower()
 
 
-def test_maquina_de_trabalho_nao_rouba_o_webhook(monkeypatch):
-    """Rodar o app aqui não pode apontar o bot para o host de desenvolvimento."""
-    import app as app_module
-
-    chamadas: list[str] = []
-    monkeypatch.setattr(telegram, "token", lambda: "tok")
-    monkeypatch.setattr(telegram, "configurar", lambda base: chamadas.append(base) or {"ok": True})
-    monkeypatch.setenv("PUBLIC_URL", "https://work-1-exemplo.all-hands.dev")
-    app_module._apontar_telegram()
-    assert chamadas == []
-
-    monkeypatch.setenv("PUBLIC_URL", "https://app.pracinha.online")
-    app_module._apontar_telegram()
-    assert chamadas == ["https://app.pracinha.online"]

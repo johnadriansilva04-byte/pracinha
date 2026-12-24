@@ -121,17 +121,3 @@ def test_sem_documento_o_fato_sai_sem_fonte(arquivo, monkeypatch):
     assert "Documento no arquivo:" not in peca["legenda"]
 
 
-def test_whatsapp_de_terceiro_entra_no_arquivo(monkeypatch, tmp_path):
-    import asyncio
-
-    import app as app_module
-    import alerta
-
-    gravados = []
-    monkeypatch.setattr(ausencia, "anotar_mensagem",
-                        lambda texto, autor="", canal="": gravados.append((texto, autor, canal)))
-    monkeypatch.setattr(app_module.presenca, "registrar_resposta",
-                        lambda texto, numero: {"autorizado": False})
-    monkeypatch.setattr(alerta, "mandar", lambda *a, **k: None)
-    asyncio.run(app_module._tratar_whatsapp("vi ele na rodoviária ontem", "5548999990000"))
-    assert gravados == [("vi ele na rodoviária ontem", "5548999990000", "whatsapp")]
