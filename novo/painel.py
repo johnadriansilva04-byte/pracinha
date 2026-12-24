@@ -383,7 +383,7 @@ primeira vez e fica guardada no aparelho.</p>
 <div class="aba" id="aba-sistema">
 <div class="sysgrid">
 <a href="/healthz">SAÚDE</a>
-<a href="/estado">ESTADO JSON</a>
+<a href="/estado">ESTADO JSON<br><small style="color:#5f8a6e;font-weight:400">pede a senha do console</small></a>
 <a href="/manifest.json">MANIFEST</a>
 <a href="/auth/console">CONSOLE CHEIO</a>
 <a href="/painel">ATUALIZAR</a>

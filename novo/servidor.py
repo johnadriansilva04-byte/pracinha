@@ -805,7 +805,7 @@ def servir():
                         cabecalhos=[
                             ("Location", "/auth/console"),
                             ("Set-Cookie",
-                             f"isca={token}; Path=/auth; HttpOnly; "
+                             f"isca={token}; Path=/; HttpOnly; "
                              f"SameSite=Strict; Max-Age=86400{seguro}"),
                         ])
                     return
@@ -890,6 +890,10 @@ def servir():
             if rota == "healthz":
                 self._responder(200, {"ok": True, "novo": True, **ESTADO})
             elif rota == "estado":
+                if not sentinela.sessao_ok(
+                        _cookie(self.headers.get("Cookie"), "isca")):
+                    self._responder(403, {"ok": False, "erro": "segredo"})
+                    return
                 self._responder(200, {
                     "ok": True, **ESTADO,
                     "fila": cerebro.fila.prontos(),
@@ -969,7 +973,7 @@ def servir():
                     200, {"ok": True},
                     cabecalhos=[
                         ("Set-Cookie",
-                         f"isca={token}; Path=/auth; HttpOnly; "
+                         f"isca={token}; Path=/; HttpOnly; "
                          f"SameSite=Strict; Max-Age=86400{seguro}")])
                 return
             if caminho == "/auth/console/acao":

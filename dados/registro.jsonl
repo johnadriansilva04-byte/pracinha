@@ -4,3 +4,49 @@
 {"hora": "2026-12-24T21:19:53+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
 {"hora": "2026-12-24T21:20:27+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
 {"hora": "2026-12-24T21:20:27+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T21:21:07+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T21:21:07+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:02:28+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:02:28+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:02:51+0000", "etapa": "achadinhos", "resultado": "PRODUZINDO", "detalhe": "Camiseta Laranja Camiseta Interno Camiseta Preso Camiseta Pr — 4 fotos", "chave": "achadinho-48709538"}
+{"hora": "2026-12-24T22:02:51+0000", "etapa": "achadinhos", "resultado": "ERRO_ALTO", "detalhe": "slot 10:30: <urlopen error [Errno -2] Name or service not known>", "chave": ""}
+{"hora": "2026-12-24T22:03:11+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:03:11+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:03:12+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:03:12+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:03:31+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:03:31+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:03:32+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:03:32+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:04:16+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:04:16+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:04:17+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:04:17+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:04:43+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:04:43+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:05:06+0000", "etapa": "achadinhos", "resultado": "PRODUZINDO", "detalhe": "Camiseta Brooklyn, Camiseta algodão, Camiseta Casual, Camise — 6 fotos", "chave": "achadinho-48709536"}
+{"hora": "2026-12-24T22:05:06+0000", "etapa": "achadinhos", "resultado": "ERRO_ALTO", "detalhe": "slot 10:30: <urlopen error [Errno -2] Name or service not known>", "chave": ""}
+{"hora": "2026-12-24T22:05:43+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:05:44+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:05:44+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:06:17+0000", "etapa": "achadinhos", "resultado": "PRODUZINDO", "detalhe": "Furadeira Parafusadeira bosch  220V furadeira de impacto 120 — 8 fotos", "chave": "achadinho-48710723"}
+{"hora": "2026-12-24T22:06:17+0000", "etapa": "achadinhos", "resultado": "ERRO_ALTO", "detalhe": "slot 10:30: <urlopen error [Errno -2] Name or service not known>", "chave": ""}
+{"hora": "2026-12-24T22:06:18+0000", "etapa": "achadinhos", "resultado": "PRODUZINDO", "detalhe": "Moletom Feminino Estiloso Blusa Moletom Feminino Casaco Mole — 8 fotos", "chave": "achadinho-48709684"}
+{"hora": "2026-12-24T22:06:18+0000", "etapa": "achadinhos", "resultado": "ERRO_ALTO", "detalhe": "slot 10:30: <urlopen error [Errno -2] Name or service not known>", "chave": ""}
+{"hora": "2026-12-24T22:06:35+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:06:35+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:06:36+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:06:36+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:06:43+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:06:44+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:07:00+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:07:00+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:07:26+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:07:26+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:07:49+0000", "etapa": "achadinhos", "resultado": "PRODUZINDO", "detalhe": "Moletom Feminino Plus Size Moletom Masculino Estiloso Blusa  — 8 fotos", "chave": "achadinho-48709675"}
+{"hora": "2026-12-24T22:07:49+0000", "etapa": "achadinhos", "resultado": "ERRO_ALTO", "detalhe": "slot 10:30: <urlopen error [Errno -2] Name or service not known>", "chave": ""}
+{"hora": "2026-12-24T22:08:17+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:08:17+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:08:17+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:08:17+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:08:26+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}

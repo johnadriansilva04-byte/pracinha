@@ -214,7 +214,7 @@ def test_console_nao_leva_a_senha_na_url():
     from novo import sentinela
 
     assert "chave=" not in sentinela.PAGINA_OBSERVADOR
-    assert 'fetch("/auth/console/dados")' in sentinela.PAGINA_OBSERVADOR
+    assert 'fetch("/auth/console/dados"' in sentinela.PAGINA_OBSERVADOR
 
 
 def test_sessao_do_console_e_hash_e_nao_a_senha(monkeypatch):
@@ -301,3 +301,65 @@ def test_console_nao_rola_a_pagina_inteira_sozinha():
 
     assert "window.scrollTo(0,document.body.scrollHeight)" not in \
         sentinela.PAGINA_OBSERVADOR
+
+
+def test_console_mostra_o_pulso_e_nao_so_o_cofre():
+    """Eventos do cofre podem faltar; o que aconteceu agora está na RAM."""
+    from novo import sentinela
+
+    assert "d.vivo" in sentinela.PAGINA_OBSERVADOR
+
+
+def test_console_explica_quando_esta_vazio_ou_sem_sessao():
+    from novo import sentinela
+
+    pagina = sentinela.PAGINA_OBSERVADOR
+    assert 'id="aviso"' in pagina
+    assert "NADA REGISTRADO" in pagina
+    assert "403" in pagina
+
+
+def test_console_ocupa_a_tela_do_celular():
+    """Zona rola por dentro: no celular a página não pode rolar duas vezes."""
+    from novo import sentinela
+
+    pagina = sentinela.PAGINA_OBSERVADOR
+    assert "flex-direction:column" in pagina
+    assert "min-height:0" in pagina
+
+
+def _js_da_pagina(html: str) -> str:
+    import re
+
+    blocos = re.findall(r"<script>(.*?)</script>", html, re.S)
+    return "\n".join(blocos)
+
+
+def test_javascript_do_console_tem_sintaxe_valida():
+    """Um `}` faltando na chuva matou o script inteiro: console em branco.
+
+    Sintoma real: painel normal, console sem nenhuma linha, sem aviso e
+    sem erro — porque o navegador descarta o <script> que não compila.
+    """
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node não instalado nesta máquina")
+    from novo import painel, sentinela
+
+    for html in (sentinela.PAGINA_OBSERVADOR, sentinela.PAGINA_LOGIN,
+                 painel.pagina({}, [], [], [])):
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False,
+                                         encoding="utf-8") as arquivo:
+            arquivo.write(_js_da_pagina(html))
+            caminho = arquivo.name
+        try:
+            r = subprocess.run([node, "--check", caminho],
+                               capture_output=True, text=True, timeout=60)
+        finally:
+            os.unlink(caminho)
+        assert r.returncode == 0, r.stderr

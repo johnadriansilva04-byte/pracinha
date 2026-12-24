@@ -385,7 +385,7 @@ PAGINA_OBSERVADOR = """<!doctype html><html lang="pt-BR"><head>
 html,body{margin:0;background:#020604;color:#33ff66;
 font-family:'Cascadia Code',Consolas,'Courier New',monospace}
 body{font-size:12px;line-height:1.6;overflow-x:hidden}
-#chuva{position:fixed;inset:0;z-index:0;opacity:.18;pointer-events:none}
+#chuva{position:fixed;inset:0;z-index:0;opacity:.22;pointer-events:none}
 #scan{position:fixed;inset:0;z-index:8;pointer-events:none;
 background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.25) 2px 4px)}
 #flash{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;
@@ -441,18 +441,31 @@ vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 .zlinhas::-webkit-scrollbar-thumb{background:#14532d}
 @media (prefers-reduced-motion:reduce){#chuva,#scan,#flash{display:none}
 .l{animation:none;opacity:1}.l.nova::after{animation:none}}
-#critico .zlinhas{max-height:32vh}
-#geral .zlinhas{max-height:56vh}
+html,body{height:100%}
+body{display:flex;flex-direction:column;overflow:hidden}
+#zonas{flex:1;min-height:0;overflow:hidden}
+#critico{flex:0 0 auto;max-height:40dvh;min-height:0}
+#geral{flex:1;min-height:0}
+.zcorpo{min-height:0;flex:1}
+.zlinhas{max-height:none;min-height:0;flex:1;overflow-y:auto;
+-webkit-overflow-scrolling:touch;padding-bottom:20px}
+.zcab{position:sticky;top:0;z-index:3;background:rgba(3,10,6,.97)}
+#aviso{margin:0 10px 8px;padding:10px 12px;border:1px solid #14532d;
+border-radius:8px;color:#33ff66;font-size:11px;line-height:1.6;
+position:relative;z-index:2}
+#aviso.alerta{border-color:#7a1f1f;color:#ff8a8a;background:#150707}
+#aviso a{color:#7be7ff}
+@media(pointer:coarse){.acoes button{padding:11px 14px;font-size:11px}}
 @media(min-width:1024px){
 #zonas{flex-direction:row;align-items:stretch}
-#critico{flex:0 0 34%;min-height:60vh}
-#geral{flex:1}
-.zlinhas{max-height:none;min-height:55vh}}
+#critico{flex:0 0 34%;max-height:none}
+#geral{flex:1}}
 </style></head><body>
 <canvas id="chuva"></canvas><div id="scan"></div><div id="flash"></div>
 <div id="topo">&#9646; PRACINHA // CONSOLE DE BORDA // CONTROLE DO DONO<br>
 <span style="color:#2ea84f">telemetria encriptada — eventos persistidos no cofre</span></div>
 <div id="stats">conectando ao cofre…</div>
+<div id="aviso" style="display:none"></div>
 <div id="zonas">
 <div id="critico">
 <div class="zcab"><span>&#9888; ALERTAS — PRECISA DE VOCÊ</span>
@@ -481,11 +494,14 @@ var gotas=[];var W,H;
 function tam(){W=CHUVA.width=innerWidth;H=CHUVA.height=innerHeight;
 gotas=[];for(var i=0;i<60;i++)gotas.push({x:Math.random()*W,y:Math.random()*H,s:.5+Math.random()});}
 addEventListener("resize",tam);tam();
-setInterval(function(){cx.fillStyle="rgba(2,6,4,.08)";cx.fillRect(0,0,W,H);
+var SOZINHO=window.self===window.top;
+if(!SOZINHO)CHUVA.style.display="none";
+setInterval(function(){if(!SOZINHO)return;
+cx.fillStyle="rgba(2,6,4,.08)";cx.fillRect(0,0,W,H);
 cx.font="12px monospace";cx.fillStyle="#1a7a3d";
 for(var i=0;i<gotas.length;i++){var g=gotas[i];
 cx.fillText(CH[Math.floor(Math.random()*CH.length)],g.x,g.y);
-g.y+=14*g.s;if(g.y>H){g.y=0;g.x=Math.random()*W;}},50);
+g.y+=14*g.s;if(g.y>H){g.y=0;g.x=Math.random()*W;}}},50);
 var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r",dono:"v",passagem:"p",pulso:"p"};
 var ULTIMOS={};var ULT_CRIT={};var TIPADOS=0;var ALVO=null;var PAUSADO=0;
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){
@@ -512,7 +528,8 @@ if(e.webrtc&&e.webrtc.length)det.push("WEBRTC:"+esc(e.webrtc.join(",")));
 if(e.navegador)det.push(esc(e.navegador));
 if(e.tz)det.push(esc(e.tz));
 var tag=e.dono?"[DONO] ":e.tipo==="passagem"?("[rota "+esc(e.rota||"")+"] "):
-e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":"";
+e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":
+e.tipo==="pulso"?("["+esc(e.metodo||"GET")+" "+esc(e.rota||"/")+"] "):"";
 txt=esc(e.ip||"?")+"  "+tag+det.join(" · ");}
 var link=e.link?'<br><span class="lnk">&#128279; '+esc(e.link)+"</span>":"";
 var mini=(acoes&&(e.nivel==="critico"||e.cor==="vermelho"))?botoesDe(e):"";
@@ -524,9 +541,10 @@ function digitar(box,cb){var box=document.getElementById(box);
 var tmp=document.createElement("div");tmp.innerHTML=linha(ULT_EV);var el=tmp.firstChild;
 box.appendChild(el);var txt=el.textContent||"";var i=0;
 el.textContent="";el.style.whiteSpace="pre";
-var iv=setInterval(function(){
-el.textContent=txt.slice(0,++i);
-if(i>=txt.length){clearInterval(iv);el.style.whiteSpace="";if(cb)cb(el);}},8);
+function passo(){el.textContent=txt.slice(0,++i);
+if(i<txt.length){setTimeout(passo,4+Math.random()*11);}
+else{el.style.whiteSpace="";if(cb)cb(el);}}
+passo();
 TIPADOS++;numerar("linhas","nums");numerar("clinhas","cnums");}
 function desenharCritico(e){var box=document.getElementById("clinhas");
 var tmp=document.createElement("div");tmp.innerHTML=linha(e,1);var el=tmp.firstChild;
@@ -537,8 +555,17 @@ function rolar(box){var el=document.getElementById(box);
 if(el)el.scrollTop=el.scrollHeight;}
 function cursorNoFim(){var box=document.getElementById("linhas");
 var c=document.getElementById("cursor");if(box&&c)box.appendChild(c);}
-function puxar(){fetch("/auth/console/dados").then(function(r){
+function aviso(txt,alerta){var a=document.getElementById("aviso");
+if(!a)return;if(!txt){a.style.display="none";return;}
+a.innerHTML=txt;a.style.display="block";a.className=alerta?"alerta":"";}
+function puxar(){fetch("/auth/console/dados",{credentials:"same-origin"})
+.then(function(r){
+if(r.status===403){aviso("SESSÃO EXPIRADA — <a href='/auth/console'>"+
+"entrar de novo</a>",1);return null;}
+if(!r.ok){aviso("servidor respondeu "+r.status+
+" — tentando de novo",1);return null;}
 return r.json();}).then(function(d){
+if(!d)return;
 var ev=(d.eventos||[]).concat(d.vivo||[]).sort(function(a,b){
 return (b.quando||0)-(a.quando||0);}).slice(0,250);var html="",novas=[],critnovas=[];
 if(PAUSADO){tel(ev.length,ev.length?new Date(ev[ev.length-1].quando*1000)
@@ -552,13 +579,20 @@ var eraC=ULT_CRIT[k];ULT_CRIT[k]=1;
 html+=linha(e);
 if(!era&&ULTIMOS.__carregado)novas.push(e);
 if(!eraC&&ULT_CRIT.__carregado&&(e.nivel==="critico"||e.cor==="vermelho"))critnovas.push(e);}
-if(!ULTIMOS.__carregado){document.getElementById("linhas").innerHTML=html;
+if(!ULTIMOS.__carregado){
+tel(ev.length,ev.length?new Date(ev[0].quando*1000).toLocaleTimeString("pt-BR"):"");
+document.getElementById("linhas").innerHTML=html;
 cursorNoFim();
 numerar("linhas","nums");
 var hc="";for(var k=0;k<ev.length;k++){var ce=ev[k];
 if(ce.nivel==="critico"||ce.cor==="vermelho")hc+=linha(ce,1);}
-document.getElementById("clinhas").innerHTML=hc;numerar("clinhas","cnums");
-ULTIMOS.__carregado=1;ULT_CRIT.__carregado=1;return;}
+document.getElementById("clinhas").innerHTML=hc||
+'<div class="l p on" style="opacity:1">nada urgente agora — '+
+'o que exigir você aparece aqui</div>';numerar("clinhas","cnums");
+ULTIMOS.__carregado=1;ULT_CRIT.__carregado=1;
+aviso(ev.length?"":"NADA REGISTRADO AINDA — visita, clique em link, "+
+"login, publicação e alerta aparecem aqui.",0);return;}
+if(novas.length||critnovas.length)aviso("");
 for(var j=novas.length-1;j>=0;j--){(function(ee){digitar("linhas",function(el){
 el.classList.add("nova");
 if(ee.cor==="vermelho"||ee.nivel==="critico"){var f=document.getElementById("flash");
