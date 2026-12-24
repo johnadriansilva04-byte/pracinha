@@ -441,7 +441,9 @@ vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 .zlinhas::-webkit-scrollbar-thumb{background:#14532d}
 @media (prefers-reduced-motion:reduce){#chuva,#scan,#flash{display:none}
 .l{animation:none;opacity:1}.l.nova::after{animation:none}}
-@media(min-width:900px){
+#critico .zlinhas{max-height:32vh}
+#geral .zlinhas{max-height:56vh}
+@media(min-width:1024px){
 #zonas{flex-direction:row;align-items:stretch}
 #critico{flex:0 0 34%;min-height:60vh}
 #geral{flex:1}
@@ -469,10 +471,9 @@ vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 <button id="limpar" style="background:#03130a;border:1px solid #14532d;color:#33ff66;font:inherit;font-size:10px;padding:4px 10px;cursor:pointer">&#10005; LIMPAR</button>
 </span></div>
 <div class="zcorpo"><div class="znums" id="nums"></div>
-<div class="zlinhas" id="linhas"></div></div>
+<div class="zlinhas" id="linhas"><span id="cursor"></span></div>
 </div>
 </div>
-<span id="cursor"></span>
 <script>
 var CHUVA=document.getElementById("chuva"),cx=CHUVA.getContext("2d");
 var CH="アカサタナハマヤラワ0123456789ABCDEF<>/{}=+*";
@@ -534,6 +535,8 @@ rolar("clinhas");
 numerar("clinhas","cnums");}
 function rolar(box){var el=document.getElementById(box);
 if(el)el.scrollTop=el.scrollHeight;}
+function cursorNoFim(){var box=document.getElementById("linhas");
+var c=document.getElementById("cursor");if(box&&c)box.appendChild(c);}
 function puxar(){fetch("/auth/console/dados").then(function(r){
 return r.json();}).then(function(d){
 var ev=(d.eventos||[]).concat(d.vivo||[]).sort(function(a,b){
@@ -550,6 +553,7 @@ html+=linha(e);
 if(!era&&ULTIMOS.__carregado)novas.push(e);
 if(!eraC&&ULT_CRIT.__carregado&&(e.nivel==="critico"||e.cor==="vermelho"))critnovas.push(e);}
 if(!ULTIMOS.__carregado){document.getElementById("linhas").innerHTML=html;
+cursorNoFim();
 numerar("linhas","nums");
 var hc="";for(var k=0;k<ev.length;k++){var ce=ev[k];
 if(ce.nivel==="critico"||ce.cor==="vermelho")hc+=linha(ce,1);}
@@ -559,8 +563,9 @@ for(var j=novas.length-1;j>=0;j--){(function(ee){digitar("linhas",function(el){
 el.classList.add("nova");
 if(ee.cor==="vermelho"||ee.nivel==="critico"){var f=document.getElementById("flash");
 f.classList.remove("on");void f.offsetWidth;f.classList.add("on");}
-rolar("clinhas");numerar("linhas","nums");});
+rolar("clinhas");numerar("linhas","nums");cursorNoFim();});
 ULT_EV=ee;})(novas[j]);}
+cursorNoFim();
 for(var m=critnovas.length-1;m>=0;m--){(function(ce){
 var tmp=document.createElement("div");tmp.innerHTML=linha(ce,1);
 var el=tmp.firstChild;el.classList.add("r");
@@ -605,6 +610,7 @@ el.addEventListener("scroll",function(){var n=document.getElementById(
 id==="linhas"?"nums":"cnums");if(n)n.scrollTop=el.scrollTop;});});
 document.getElementById("limpar").onclick=function(){
 document.getElementById("linhas").innerHTML="";document.getElementById("nums").textContent="";
+cursorNoFim();
 document.getElementById("clinhas").innerHTML="";document.getElementById("cnums").textContent="";
 ULTIMOS={};ULT_CRIT={};TIPADOS=0;};
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(function(){});}

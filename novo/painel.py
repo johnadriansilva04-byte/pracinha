@@ -312,7 +312,7 @@ transition:box-shadow .2s}}
 .sysgrid a:hover{{box-shadow:0 0 16px rgba(51,255,102,.4)}}
 ::-webkit-scrollbar{{width:6px}}
 ::-webkit-scrollbar-thumb{{background:#14532d;border-radius:3px}}
-@media(min-width:900px){{
+@media(min-width:1024px){{
 main{{max-width:1280px}}
 #aba-painel.aba.on{{display:flex;gap:18px;align-items:flex-start}}
 .coluna{{flex:1 1 0;min-width:0}}
