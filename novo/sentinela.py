@@ -184,8 +184,8 @@ def cor_do_evento(evento: dict) -> str:
     ip = str(evento.get("ip") or "")
     if ip.startswith(("127.", "::1", "192.168.", "10.", "172.")):
         return "verde"
-    if evento.get("tipo") in ("login", "login_falhou"):
-        return "vermelho"
+    if evento.get("tipo") in ("login", "login_falhou", "login_ok"):
+        return "vermelho" if evento.get("tipo") != "login_ok" else "azul"
     if evento.get("webrtc_vazou"):
         return "vermelho"
     if evento.get("repetido"):
@@ -206,7 +206,12 @@ def nivel(evento: dict) -> str:
         return "info"                        # dono abrindo = rotina
     if tipo == "maquina":
         return "atencao"                     # máquina sem nivel = olhar
-    if tipo in ("login", "login_falhou") or e.get("webrtc_vazou"):
+    if tipo == "login_falhou":
+        return ("critico" if int(e.get("falhas") or 0) >= 2
+                else "atencao")               # 1 erro = log, 2+ = alarme
+    if tipo == "login_ok":
+        return "info" if e.get("dono") else "atencao"
+    if tipo == "login" or e.get("webrtc_vazou"):
         return "critico"                     # credencial sendo testada
     ip = str(e.get("ip") or "")
     if ip.startswith(("127.", "::1", "192.168.", "10.", "172.")):
@@ -230,10 +235,17 @@ def descrever(evento: dict) -> str:
         return str(e.get("texto") or "evento da máquina")
     if tipo == "login_falhou":
         nav = str(e.get("navegador") or "")
-        return (f"SENHA ERRADA NO CONSOLE — {ip}"
+        n = int(e.get("falhas") or 0)
+        return (f"SENHA ERRADA NO CONSOLE ({n}x) — {ip}"
                 + (f" ({onde})" if onde else "")
                 + (f" · {nav}" if nav else "")
                 + " tentou entrar e falhou.")
+    if tipo == "login_ok":
+        nav = str(e.get("navegador") or "")
+        return (f"LOGIN NO CONSOLE — {ip} entrou"
+                + (" (você)" if e.get("dono") else "")
+                + (f" ({onde})" if onde else "")
+                + (f" · {nav}" if nav else "") + ".")
     if tipo == "login":
         extra = " + VPN VAZOU" if e.get("webrtc_vazou") else ""
         return (f"TENTATIVA DE LOGIN{extra} — {ip}"
@@ -249,6 +261,12 @@ def descrever(evento: dict) -> str:
         rota = str(e.get("rota") or "/")
         return (f"PASSAGEM — {ip}" + (f" ({onde})" if onde else "")
                 + f" abriu {rota}.")
+    if tipo == "pulso":
+        nav = str(e.get("navegador") or "")
+        return (f"{str(e.get('metodo') or 'GET').upper()} "
+                f"{e.get('rota') or '/'} — {ip}"
+                + (f" ({onde})" if onde else "")
+                + (f" · {nav}" if nav else "") + " [ao vivo]")
     return f"{tipo.upper() or 'EVENTO'} — {ip}."
 
 
@@ -451,7 +469,7 @@ cx.font="12px monospace";cx.fillStyle="#1a7a3d";
 for(var i=0;i<gotas.length;i++){var g=gotas[i];
 cx.fillText(CH[Math.floor(Math.random()*CH.length)],g.x,g.y);
 g.y+=14*g.s;if(g.y>H){g.y=0;g.x=Math.random()*W;}},50);
-var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r",dono:"v",passagem:"p"};
+var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r",dono:"v",passagem:"p",pulso:"p"};
 var ULTIMOS={};var ULT_CRIT={};var TIPADOS=0;var ALVO=null;var PAUSADO=0;
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){
 return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -502,13 +520,14 @@ function rolar(box){var el=document.getElementById(box);
 if(el)el.scrollTop=el.scrollHeight;}
 function puxar(){fetch("/auth/console/dados").then(function(r){
 return r.json();}).then(function(d){
-var ev=(d.eventos||[]).slice().reverse();var html="",novas=[],critnovas=[];
+var ev=(d.eventos||[]).concat(d.vivo||[]).sort(function(a,b){
+return (b.quando||0)-(a.quando||0);}).slice(0,250);var html="",novas=[],critnovas=[];
 if(PAUSADO){tel(ev.length,ev.length?new Date(ev[ev.length-1].quando*1000)
 .toLocaleTimeString("pt-BR"):"");return;}
 for(var i=0;i<ev.length;i++){var e=ev[i];
 e.texto=e.texto||"";
 if(e.alvo&&e.alvo.proc)ALVO=e.alvo;
-var k=e.quando+"|"+e.ip+"|"+(e.tipo||"");
+var k=e.quando+"|"+e.ip+"|"+(e.tipo||"")+"|"+(e.rota||"")+"|"+(e.metodo||"");
 var era=ULTIMOS[k];ULTIMOS[k]=1;
 var eraC=ULT_CRIT[k];ULT_CRIT[k]=1;
 html+=linha(e);

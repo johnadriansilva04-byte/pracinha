@@ -464,42 +464,34 @@ def _alerta_chave_errada(ip: str) -> None:
         print(f"[sentinela] ERRO_ALTO alerta chave: {exc}", flush=True)
 
 
-# Rastro silencioso: quem passa por rota sensível vira linha no log,
-# sem Telegram. O alarme fica só pros pontos de verdade.
-_PASSAGENS = []
-_PASSAGENS_LOCK = threading.Lock()
-_PASSAGENS_MAX = 300
-_ROTAS_SILENCIOSAS = ("/", "/painel", "/login", "/admin",
-                      "/wp-login.php", "/isca", "/observador",
-                      "/sentinela")
-_PREFIXOS_SILENCIOSOS = ("/auth/", "/edge/")
+# Pulso ao vivo: TODA batida na porta aparece no console na hora,
+# mas nunca vai pro cofre — memória volátil, morre com o processo.
+# O que se grava é só o essencial (login, isca, máquina, alertas).
+from collections import deque
+
+_VIVO = deque(maxlen=400)
+_VIVO_LOCK = threading.Lock()
+_PULSO_IGNORA = (
+    "/auth/console/dados", "/auth/session", "/healthz", "/saude",
+    "/edge/agent", "/edge/eventos", "/telegram", "/mp/webhook",
+    "/sw.js", "/sw-console.js", "/manifest.json",
+    "/manifest-console.json", "/icone-192.png", "/icone-512.png",
+    "/favicon.ico")
 
 
-def _log_passagem(rota: str, ip: str, ua: str, pais: str) -> None:
-    if rota in ("/auth/console/dados",):
+def _pulso(metodo: str, caminho: str, ip: str, ua: str, pais: str) -> None:
+    if caminho in _PULSO_IGNORA:
         return
-    with _PASSAGENS_LOCK:
-        if len(_PASSAGENS) >= _PASSAGENS_MAX:
-            return
-        _PASSAGENS.append({
-            "tipo": "passagem", "rota": rota, "ip": ip,
-            "quando": time.time(), "pais": pais or "",
+    with _VIVO_LOCK:
+        _VIVO.append({
+            "tipo": "pulso", "metodo": metodo, "rota": caminho,
+            "ip": ip, "quando": time.time(), "pais": pais or "",
             "navegador": _navegador(ua)})
 
 
-def _loop_passagens() -> None:
-    """Drena o buffer pro cofre 1x por minuto: uma escrita só."""
-    while True:
-        time.sleep(60)
-        with _PASSAGENS_LOCK:
-            itens = _PASSAGENS[:]
-            _PASSAGENS.clear()
-        if itens:
-            try:
-                sentinela.registrar_eventos(itens)
-            except Exception as exc:
-                print(f"[sentinela] ERRO_ALTO gravando passagens: {exc}",
-                      flush=True)
+def _vivo() -> list:
+    with _VIVO_LOCK:
+        return list(_VIVO)
 
 
 def _responder_sec(callback: dict) -> dict:
@@ -578,7 +570,6 @@ def servir():
                      daemon=True).start()
     threading.Thread(target=_loop_curti, args=(cfg,),
                      daemon=True).start()
-    threading.Thread(target=_loop_passagens, daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -642,11 +633,9 @@ def servir():
         def do_GET(self):
             caminho, _, query = self.path.partition("?")
             caminho = caminho.rstrip("/") or "/"
-            if caminho in _ROTAS_SILENCIOSAS or \
-                    caminho.startswith(_PREFIXOS_SILENCIOSOS):
-                _log_passagem(caminho, self._ip_cliente(),
-                              self.headers.get("User-Agent") or "",
-                              self.headers.get("CF-IPCountry") or "")
+            _pulso("GET", caminho, self._ip_cliente(),
+                   self.headers.get("User-Agent") or "",
+                   self.headers.get("CF-IPCountry") or "")
             # Link de parceiro: conta o clique e desvia para a oferta.
             # Sem isso o painel do parceiro mostra conversão e esconde
             # quantas pessoas tentaram — que é o que diz se o texto é ruim.
@@ -837,7 +826,13 @@ def servir():
                         e["cor"] = sentinela.cor_do_evento(e)
                         e["nivel"] = sentinela.nivel(e)
                         e["texto"] = sentinela.descrever(e)
-                    self._responder(200, {"ok": True, "eventos": evs})
+                    vivo = _vivo()
+                    for e in vivo:
+                        e["cor"] = "pulso"
+                        e["nivel"] = "info"
+                        e["texto"] = sentinela.descrever(e)
+                    self._responder(200, {"ok": True, "eventos": evs,
+                                          "vivo": vivo})
                 else:
                     _alerta_chave_errada(self._ip_cliente())
                     self._responder(403, {"ok": False, "erro": "segredo"})
@@ -908,6 +903,9 @@ def servir():
 
         def do_POST(self):
             caminho = self.path.partition("?")[0].rstrip("/")
+            _pulso("POST", caminho or "/", self._ip_cliente(),
+                   self.headers.get("User-Agent") or "",
+                   self.headers.get("CF-IPCountry") or "")
             if caminho == "/muse" or caminho.startswith("/muse/"):
                 tamanho = int(self.headers.get("Content-Length") or 0)
                 corpo = self.rfile.read(tamanho) if tamanho else b"{}"
@@ -949,14 +947,22 @@ def servir():
                 senha = str(dados.get("p") or "")
                 token = sentinela.sessao(senha) if senha else ""
                 if not token:
-                    _alerta_chave_errada(self._ip_cliente())
+                    ip = self._ip_cliente()
+                    _alerta_chave_errada(ip)
+                    vez = _CHAVE_FALHAS.get(ip) or [0, 0.0]
                     sentinela.registrar_evento({
-                        "tipo": "login_falhou", "ip": self._ip_cliente(),
-                        "quando": time.time(),
+                        "tipo": "login_falhou", "ip": ip,
+                        "quando": time.time(), "falhas": vez[0],
                         "navegador": _navegador(
                             self.headers.get("User-Agent") or "")})
                     self._responder(403, {"ok": False, "erro": "segredo"})
                     return
+                sentinela.registrar_evento({
+                    "tipo": "login_ok", "ip": self._ip_cliente(),
+                    "quando": time.time(),
+                    "dono": self._ip_cliente() in sentinela.meus_ips(),
+                    "navegador": _navegador(
+                        self.headers.get("User-Agent") or "")})
                 sentinela.aprender_ip(self._ip_cliente())
                 seguro = "; Secure" if _https(self) else ""
                 self._responder(
