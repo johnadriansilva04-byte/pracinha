@@ -71,3 +71,65 @@ def test_publicados_saem_quando_pedido(monkeypatch, tmp_path):
 
     assert gravados["publicados"] == []
     assert "fila" not in gravados
+
+
+def _cofre(monkeypatch, tmp_path):
+    monkeypatch.setattr(posts, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(posts, "_gravar_em",
+                        lambda objeto, arquivo, itens: None)
+    monkeypatch.setenv("SUPABASE_URL", "https://x.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "chave")
+    monkeypatch.setenv("POSTS_BUCKET_PUBLICO", "posts")
+
+
+def test_videos_sem_confirmar_so_mostra(monkeypatch, tmp_path):
+    _cofre(monkeypatch, tmp_path)
+    chamadas = []
+
+    class Resposta:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return [{"name": "a.mp4", "updated_at": "2026-12-01",
+                     "metadata": {"size": 2_000_000}},
+                    {"name": "b.mp4", "updated_at": "2026-12-20",
+                     "metadata": {"size": 3_000_000}}]
+
+    monkeypatch.setattr(limpeza.httpx, "post",
+                        lambda *a, **k: chamadas.append(k.get("json")) or Resposta())
+    monkeypatch.setattr(limpeza.httpx, "request",
+                        lambda *a, **k: chamadas.append(k.get("json")) or Resposta())
+
+    r = limpeza.videos(confirmar=False)
+
+    assert r["total"] == 2 and r["sai"] == 2 and r["mb"] == 4.8
+    assert r["apagado"] is False
+    assert all(c.get("prefixes") is None for c in chamadas)
+
+
+def test_videos_com_confirmar_apaga_em_lote(monkeypatch, tmp_path):
+    _cofre(monkeypatch, tmp_path)
+    pedidos = []
+
+    class Resposta:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return [{"name": "a.mp4", "updated_at": "2026-12-01",
+                     "metadata": {"size": 1}}]
+
+    def request(metodo, url, **kwargs):
+        pedidos.append((metodo, url, kwargs.get("json")))
+        return Resposta()
+
+    monkeypatch.setattr(limpeza.httpx, "post", lambda *a, **k: Resposta())
+    monkeypatch.setattr(limpeza.httpx, "request", request)
+
+    r = limpeza.videos(ate="2026-12-15", confirmar=True)
+
+    assert r["apagado"] is True and r["apagados"] == 1
+    metodo, url, corpo = pedidos[-1]
+    assert metodo == "DELETE" and url.endswith("/storage/v1/object/posts")
+    assert corpo == {"prefixes": ["a.mp4"]}

@@ -1,14 +1,21 @@
-"""Apaga o acervo antigo (fila e histórico) com cópia antes.
+"""Apaga o acervo antigo (fila, histórico e vídeos) com cópia antes.
 
 O vídeo mudou de qualidade: post velho na fila é defeito esperando a
-hora de publicar. A cópia fica no mesmo cofre, com carimbo de hora, e
-o comando sem `--confirmar` só mostra o que sairia.
+hora de publicar. A cópia da fila fica no mesmo cofre, com carimbo de
+hora, e o comando sem `--confirmar` só mostra o que sairia. Vídeo no
+Storage não tem lixeira: sai de vez, e por isso o padrão é só mostrar.
 """
 from __future__ import annotations
 
+import os
 from datetime import datetime
 
+import httpx
+
 import posts
+
+LOTE = 100
+TETO_LISTA = 5000
 
 
 def _marca() -> str:
@@ -54,3 +61,69 @@ def limpar(ate: str | None = None, fila: bool = True, publicados: bool = False,
                          posts.DATA_DIR / f"publicados.bak-{marca}.jsonl", itens)
         posts._gravar_publicados([i for i in itens if not _sai(i, ate)])
     return dict(resumo, apagado=True, confirmado=True, copia=marca)
+
+
+def _cofre() -> tuple[str, str, str]:
+    url, chave = posts._cofre()
+    if not url or not chave:
+        raise RuntimeError("Supabase não configurado (SUPABASE_URL/SUPABASE_KEY)")
+    balde = (os.environ.get("POSTS_BUCKET_PUBLICO")
+             or os.environ.get("POSTS_BUCKET") or "posts")
+    return url, chave, balde
+
+
+def _listar(url: str, chave: str, balde: str) -> list[dict]:
+    """Todos os objetos do balde, paginados: a API devolve 1000 por vez."""
+    cabecalho = {"apikey": chave, "Authorization": f"Bearer {chave}"}
+    itens, salto = [], 0
+    while salto < TETO_LISTA:
+        resposta = httpx.post(
+            f"{url}/storage/v1/object/list/{balde}",
+            headers=cabecalho,
+            json={"prefix": "", "limit": 1000, "offset": salto,
+                  "sortBy": {"column": "name", "order": "asc"}},
+            timeout=30,
+        )
+        resposta.raise_for_status()
+        lote = [i for i in resposta.json() if isinstance(i, dict) and i.get("name")]
+        itens += lote
+        if len(lote) < 1000:
+            break
+        salto += 1000
+    return itens
+
+
+def _apagar(url: str, chave: str, balde: str, nomes: list[str]) -> int:
+    cabecalho = {"apikey": chave, "Authorization": f"Bearer {chave}"}
+    apagados = 0
+    for inicio in range(0, len(nomes), LOTE):
+        resposta = httpx.request(
+            "DELETE", f"{url}/storage/v1/object/{balde}",
+            headers=cabecalho, json={"prefixes": nomes[inicio:inicio + LOTE]},
+            timeout=60,
+        )
+        resposta.raise_for_status()
+        apagados += len(nomes[inicio:inicio + LOTE])
+    return apagados
+
+
+def _quando(item: dict) -> str:
+    return str(item.get("updated_at") or item.get("created_at") or "")[:10]
+
+
+def videos(ate: str | None = None, confirmar: bool = False) -> dict:
+    """Apaga os arquivos do balde. Sem lixeira: só com --confirmar."""
+    url, chave, balde = _cofre()
+    itens = _listar(url, chave, balde)
+    alvo = [i for i in itens if not ate or _quando(i) <= ate]
+    resumo = {"balde": balde, "total": len(itens), "sai": len(alvo),
+              "mb": round(sum(int((i.get("metadata") or {}).get("size") or 0)
+                              for i in alvo) / 1_048_576, 1),
+              "exemplos": [i["name"] for i in alvo[:5]]}
+    if not confirmar or not alvo:
+        return dict(resumo, apagado=False)
+    marca = _marca()
+    posts._gravar_em(f"videos-apagados-{marca}.json",
+                     posts.DATA_DIR / f"videos-apagados-{marca}.jsonl", alvo)
+    apagados = _apagar(url, chave, balde, [i["name"] for i in alvo])
+    return dict(resumo, apagado=True, apagados=apagados, lista=marca)

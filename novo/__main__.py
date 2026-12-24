@@ -17,17 +17,23 @@ def main():
             "proximas_vagas": grade.vagas(datetime.now(grade.FUSO))[:7],
         }, ensure_ascii=False, indent=1))
     elif comando == "limpar":
-        from .limpeza import limpar
+        from . import limpeza
 
         args = sys.argv[2:]
         ate = next((a.split("=", 1)[1] for a in args if a.startswith("--ate=")),
                    None)
+        confirmar = "--confirmar" in args
         tudo = "--tudo" in args
-        publicados = tudo or "--publicados" in args
-        fila = tudo or "--publicados" not in args or "--fila" in args
-        print(json.dumps(limpar(ate=ate, fila=fila, publicados=publicados,
-                                confirmar="--confirmar" in args),
-                         ensure_ascii=False, indent=1))
+        saida = {}
+        if tudo or "--videos" in args:
+            saida["videos"] = limpeza.videos(ate=ate, confirmar=confirmar)
+        if tudo or "--publicados" in args or "--videos" not in args:
+            publicados = tudo or "--publicados" in args
+            fila = tudo or "--publicados" not in args or "--fila" in args
+            saida["fila"] = limpeza.limpar(ate=ate, fila=fila,
+                                           publicados=publicados,
+                                           confirmar=confirmar)
+        print(json.dumps(saida, ensure_ascii=False, indent=1))
     else:
         servir()
 
