@@ -12,6 +12,7 @@ import hmac
 import json
 import os
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -295,13 +296,24 @@ def _get_api(caminho: str, params: dict, teto=30) -> dict:
 
 
 def _post_api(caminho: str, dados: dict, teto=30) -> dict:
+    # `part` é parâmetro de query, não do corpo: dentro do JSON o
+    # YouTube devolve 400 unexpectedPart (bug que calava o funil).
+    parte = dados.pop("part", "")
+    url = f"{API}/{caminho}"
+    if parte:
+        url += f"?{urllib.parse.urlencode({'part': parte})}"
     corpo = json.dumps(dados).encode()
     req = urllib.request.Request(
-        f"{API}/{caminho}", data=corpo, method="POST",
+        url, data=corpo, method="POST",
         headers={"Authorization": f"Bearer {_access_token()}",
                  "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=teto) as r:
-        return json.loads(r.read().decode() or "{}")
+    try:
+        with urllib.request.urlopen(req, timeout=teto) as r:
+            return json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as exc:
+        detalhe = exc.read().decode("utf-8", "replace")[:300]
+        raise RuntimeError(
+            f"youtube POST {caminho} HTTP {exc.code}: {detalhe}")
 
 
 def canal_id() -> str:
