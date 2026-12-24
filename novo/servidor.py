@@ -27,9 +27,9 @@ import urllib.parse
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import (achadinhos, desempenho, emergencia, funil_youtube, grade,
-               loja, longo, painel, pinterest, presenca, sentinela,
-               webhook, youtube)
+from . import (achadinhos, curtidas, desempenho, emergencia,
+               funil_youtube, grade, loja, longo, painel, pinterest,
+               presenca, sentinela, webhook, youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -166,6 +166,24 @@ def _loop_desempenho(cfg, espera=None, voltas=None, dormir=time.sleep):
                 "quando": datetime.now(grade.FUSO).isoformat()}
         except Exception as exc:
             print(f"[desempenho] ERRO_ALTO: {exc}", flush=True)
+        dormir(espera)
+
+
+def _loop_curti(cfg, espera=None, voltas=None, dormir=time.sleep):
+    """Curtidas de bom grado no nicho, uma rodada por hora.
+
+    O disjuntor de quota mora em curtidas.rodada: like nunca compete
+    com upload — estourou a cota, o dia de like morre quieto.
+    """
+    espera = curtidas.INTERVALO_S if espera is None else espera
+    feitas = 0
+    while voltas is None or feitas < voltas:
+        feitas += 1
+        try:
+            ESTADO["curtidas"] = curtidas.rodada()
+        except Exception as exc:
+            ESTADO["curtidas"] = {"erro": str(exc)[:200]}
+            print(f"[curtidas] ERRO_ALTO: {exc}", flush=True)
         dormir(espera)
 
 
@@ -557,6 +575,8 @@ def servir():
                      args=(cfg, cerebro.fila, cerebro.registro),
                      daemon=True).start()
     threading.Thread(target=_loop_desempenho, args=(cfg,),
+                     daemon=True).start()
+    threading.Thread(target=_loop_curti, args=(cfg,),
                      daemon=True).start()
     threading.Thread(target=_loop_passagens, daemon=True).start()
 

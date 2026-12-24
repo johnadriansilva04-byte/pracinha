@@ -369,3 +369,18 @@ def responder(thread_id: str, texto: str) -> str:
     })
     return str((dados.get("snippet") or {}).get("parentId")
                or dados.get("id") or "")
+
+
+def curtir(video_id: str) -> None:
+    """Like no vídeo (videos.rate é PUT com id+rating na query)."""
+    url = (f"{API}/videos/rate?"
+           f"{urllib.parse.urlencode({'id': video_id, 'rating': 'like'})}")
+    req = urllib.request.Request(
+        url, data=b"", method="PUT",
+        headers={"Authorization": f"Bearer {_access_token()}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            r.read()
+    except urllib.error.HTTPError as exc:
+        detalhe = exc.read().decode("utf-8", "replace")[:300]
+        raise RuntimeError(f"youtube rate HTTP {exc.code}: {detalhe}")
