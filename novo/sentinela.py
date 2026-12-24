@@ -21,7 +21,7 @@ _TRAVA = threading.Lock()
 
 COFRE, OBJETO = "docs", "sentinela-comando.json"
 COFRE_EV, OBJ_EV = "docs", "isca-eventos.json"
-MAX_EVENTOS = 500
+MAX_EVENTOS = 1000
 RETENCAO_SEG = 7 * 24 * 3600  # uma semana de histórico, depois expurga
 ACOES = ("trancar", "isolar", "desligar", "ignorar", "guerra", "paz",
          "bloquear")
