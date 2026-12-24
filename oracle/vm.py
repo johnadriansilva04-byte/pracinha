@@ -71,7 +71,7 @@ def config() -> dict:
         "ssh": _chave_ssh(),
         "intervalo": _num("OCI_INTERVALO", 45.0),
         "jitter": _num("OCI_JITTER", 30.0),
-        "aviso_cada": _num("OCI_AVISO_CADA", 40, int),
+        "aviso_segundos": _num("OCI_AVISO_SEGUNDOS", 5 * 3600 + 40 * 60, int),
         "telegram": (os.environ.get("TELEGRAM_TOKEN") or "").strip(),
         "chat": (os.environ.get("TELEGRAM_DONO") or "").strip(),
     }
@@ -196,12 +196,12 @@ def _texto_ok(ip: str, ad: str, nome: str) -> str:
 
 
 def laco(nuvem, notificar=None, dormir=time.sleep, sorteio=random.random,
-         limite=None, log=print) -> int:
+         limite=None, log=print, agora=time.monotonic) -> int:
     """Tenta até criar. Devolve 0 quando criou ou quando já existia."""
     cfg = nuvem.cfg
     notificar = notificar or (lambda texto: avisar(texto, cfg))
     tentativas = 0
-    avisado = 0
+    ultimo_aviso = agora()
     while limite is None or tentativas < limite:
         existente = nuvem.existente(cfg["nome"])
         if existente:
@@ -240,8 +240,8 @@ def laco(nuvem, notificar=None, dormir=time.sleep, sorteio=random.random,
             notificar(_texto_ok(ip, ad, cfg["nome"]))
             log(f"[oracle] criada em {ad}: {instancia.id} ip={ip or '?'}")
             return 0
-        if cfg["aviso_cada"] and tentativas - avisado >= cfg["aviso_cada"]:
-            avisado = tentativas
+        if cfg["aviso_segundos"] and agora() - ultimo_aviso >= cfg["aviso_segundos"]:
+            ultimo_aviso = agora()
             notificar(f"⏳ Ainda tentando o Oracle: {tentativas} tentativas, "
                       f"sem capacidade. Continuo.")
         dormir(cfg["intervalo"] + sorteio() * cfg["jitter"])

@@ -16,7 +16,7 @@ class Falsa:
 
     def __init__(self, erros=(), ip="1.2.3.4", existe=None, ades=("AD-1", "AD-2")):
         self.cfg = {"nome": "pracinha-vm", "intervalo": 0, "jitter": 0,
-                    "aviso_cada": 0}
+                    "aviso_segundos": 0}
         self.erros = list(erros)
         self.ip_falso = ip
         self.existente_falso = existe
@@ -89,11 +89,13 @@ def test_chave_recusada_avisa_e_nao_insiste():
 
 def test_sem_capacidade_manda_sinal_de_vida():
     nuvem = Falsa(erros=[RuntimeError("Out of host capacity")] * 4)
-    nuvem.cfg["aviso_cada"] = 2
+    nuvem.cfg["aviso_segundos"] = 1
     avisos = []
+    relogio = iter([0.0, 0.0, 9999.0, 9999.0])
 
     codigo = vm.laco(nuvem, notificar=avisos.append, dormir=lambda s: None,
-                     sorteio=lambda: 0, limite=4, log=lambda t: None)
+                     sorteio=lambda: 0, limite=4, log=lambda t: None,
+                     agora=lambda: next(relogio))
 
     assert codigo == 2
     assert any("Ainda tentando" in a for a in avisos)
