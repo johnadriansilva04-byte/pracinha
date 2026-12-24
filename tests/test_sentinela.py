@@ -165,3 +165,26 @@ def test_video_ja_publicado_pula(cofre_falso, telegram_falso, monkeypatch):
     fila = _FilaFalsa(publicados=[{"imagem": url}])
     resumo = emergencia.tick(None, fila, None)
     assert fila.enfileirados[0]["video"] == "https://x.test/n.mp4"
+
+
+import time
+
+import novo.sentinela as sentinela_mod
+
+
+def test_evento_antigo_expira(cofre_falso):
+    velho = {"tipo": "visita", "ip": "1.2.3.4",
+             "quando": time.time() - sentinela_mod.RETENCAO_SEG - 60}
+    cofre.gravar(sentinela_mod.COFRE_EV, sentinela_mod.OBJ_EV, [velho])
+    sentinela_mod.registrar_evento({"tipo": "visita", "ip": "5.6.7.8"})
+    evs = sentinela_mod.eventos(10)
+    assert all(e.get("ip") != "1.2.3.4" for e in evs)
+    assert any(e.get("ip") == "5.6.7.8" for e in evs)
+
+
+def test_cor_do_evento():
+    assert sentinela_mod.cor_do_evento({"ip": "127.0.0.1"}) == "verde"
+    assert sentinela_mod.cor_do_evento({"ip": "8.8.8.8", "tipo": "login"}) == "vermelho"
+    assert sentinela_mod.cor_do_evento({"ip": "8.8.8.8", "webrtc_vazou": True}) == "vermelho"
+    assert sentinela_mod.cor_do_evento({"ip": "8.8.8.8", "repetido": True}) == "amarelo"
+    assert sentinela_mod.cor_do_evento({"ip": "8.8.8.8"}) == "azul"

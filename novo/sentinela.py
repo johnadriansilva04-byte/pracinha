@@ -17,6 +17,7 @@ import cofre
 COFRE, OBJETO = "docs", "sentinela-comando.json"
 COFRE_EV, OBJ_EV = "docs", "isca-eventos.json"
 MAX_EVENTOS = 500
+RETENCAO_SEG = 7 * 24 * 3600  # uma semana de histórico, depois expurga
 ACOES = ("trancar", "isolar", "desligar")
 BOTOES = {
     "trancar": "🔒 Trancar o PC",
@@ -62,8 +63,15 @@ def teclado() -> list:
 
 # ---------- isca de página: registro de visitas ----------
 
+def _podar(eventos: list) -> list:
+    """Joga fora o que passou de uma semana: histórico não acumula."""
+    limite = time.time() - RETENCAO_SEG
+    return [e for e in eventos
+            if float((e or {}).get("quando") or 0) >= limite]
+
+
 def registrar_evento(evento: dict) -> None:
-    """Guarda a visita no cofre, com teto pra não inchar."""
+    """Guarda a visita no cofre, com teto e validade de uma semana."""
     evento = dict(evento or {})
     evento.setdefault("quando", time.time())
     try:
@@ -72,7 +80,7 @@ def registrar_evento(evento: dict) -> None:
         eventos = []
     if not isinstance(eventos, list):
         eventos = []
-    eventos.append(evento)
+    eventos = _podar(eventos) + [evento]
     cofre.gravar(COFRE_EV, OBJ_EV, eventos[-MAX_EVENTOS:])
 
 
@@ -83,7 +91,7 @@ def eventos(limite: int = 100) -> list:
         dados = []
     if not isinstance(dados, list):
         return []
-    return dados[-limite:]
+    return _podar(dados)[-limite:]
 
 
 def cor_do_evento(evento: dict) -> str:
