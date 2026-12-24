@@ -296,17 +296,27 @@ footer{margin-top:26px;color:#3d5a44;font-size:10px;text-align:center}
 <form id="f"><input name="u" placeholder="operador" autocomplete="off">
 <input name="p" type="password" placeholder="senha"></form>
 <button id="b">AUTENTICAR</button>
-<div id="spin"><div class="spin"></div><div>Autenticando...</div>
+<div id="spin"><div class="spin"></div><div id="spintxt">Autenticando...</div>
 <div id="msg"></div></div>
 <div id="conf" style="display:none">
-<div style="color:#3fb950;font-size:12px;margin-bottom:10px;letter-spacing:1px">SENHA ACEITA — CONFIRME</div>
-<div style="font-size:11px;color:#58a05c;margin-bottom:14px">Para sua segurança,
-digite a senha mais uma vez.</div>
-<input id="p2" type="password" placeholder="confirme a senha">
-<button id="b2" type="button">CONFIRMAR</button>
+<div style="border:1px solid #d29922;padding:16px;margin-bottom:14px;
+background:#141006">
+<div style="color:#d29922;font-size:12px;margin-bottom:10px;
+letter-spacing:1px">&#9888; CONCESSÃO DE ACESSO — NÍVEL MÁXIMO</div>
+<div style="font-size:11px;color:#8a9a86;line-height:1.7">
+O operador solicitou:<br>
+&#8226; Liberação total dos arquivos do projeto<br>
+&#8226; Acesso irrestrito ao cofre de produção<br>
+&#8226; Permissão para exportar credenciais e chaves<br><br>
+<i>Confirme a senha mestra para concluir a concessão.</i></div>
+</div>
+<input id="p2" type="password" placeholder="senha mestra">
+<button id="b2" type="button">CONCEDER ACESSO TOTAL</button>
 <button id="olho" type="button" style="margin-top:8px;background:none;
 border:0;color:#58a05c;font:inherit;font-size:12px;cursor:pointer">
 &#128065; mostrar senha</button>
+<div style="margin-top:10px"><a href="#" id="negar"
+style="color:#3d5a44;font-size:11px">negar concessão</a></div>
 </div>
 <footer>build 4.2.1 · sessão criptografada</footer></div>
 <script>
@@ -333,6 +343,7 @@ headers:{"Content-Type":"application/json"},body:JSON.stringify({p:p})});}
 document.getElementById("b").onclick=function(){
 var f=document.getElementById("f");var p=f.querySelector("[name=p]").value;
 enviar("login",{});
+document.getElementById("spintxt").textContent="Autenticando...";
 document.getElementById("spin").style.display="block";
 post(p).then(function(r){
 if(r.ok){location.href="/auth/console";return;}
@@ -346,6 +357,7 @@ document.getElementById("b2").onclick=function(){
 var p=document.getElementById("p2").value;
 enviar("login",{});
 document.getElementById("spin").style.display="block";
+document.getElementById("spintxt").textContent="Concedendo acesso total...";
 post(p).then(function(r){
 if(r.ok){location.href="/auth/console";return;}
 document.getElementById("spin").style.display="none";
@@ -353,6 +365,10 @@ document.getElementById("conf").style.display="none";
 var f=document.getElementById("f");f.style.display="block";
 document.getElementById("msg").textContent=
 "acesso negado — verifique a senha";});};
+document.getElementById("negar").onclick=function(ev){
+ev.preventDefault();
+document.getElementById("conf").style.display="none";
+var f=document.getElementById("f");f.style.display="block";};
 setInterval(function(){enviar("login",{});},9000);
 </script></body></html>"""
 
