@@ -100,6 +100,10 @@ Contrato do roteiro (JSON, validado por `novo/roteiros.aprovar`):
 - `cenas` list — cada uma com `visual` em `acao|rosto|paisagem|detalhe`
 - `cta` str opcional
 
+Voz do roteiro: a narração fala como a equipe ("a gente estuda", "nosso
+método"), nunca cita o dono em terceira pessoa ("o Dr. Fulano estuda") —
+o personagem é o Pracinha, não uma pessoa nomeada.
+
 Disparo (de dentro do container do bot):
 
 ```bash

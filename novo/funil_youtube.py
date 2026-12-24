@@ -25,7 +25,7 @@ import cofre
 import vendas
 import vitrine
 
-from . import grade, youtube
+from . import grade, webhook, youtube
 
 OBJETO = "youtube-comentarios.json"
 RESPOSTA_MAX_DIA = 60          # teto de respostas/dia: spam é ban
@@ -136,7 +136,8 @@ def resposta_para(tipo: str, link: str = "") -> str:
     return random.choice(_RESPOSTAS_GENERICO).format(ig=ig)
 
 
-def _responder_texto(texto: str, tipo: str, link: str) -> str:
+def _responder_texto(texto: str, tipo: str, link: str,
+                     cta: str = "", palavra: str = "") -> str:
     """Lê o comentário e responde o que ele falou (cérebro da casa).
 
     Sem modelo ou com falha, cai na resposta de funil de sempre —
@@ -154,6 +155,13 @@ def _responder_texto(texto: str, tipo: str, link: str) -> str:
         extra += f"Ela pediu o curso: mande este link {link}. "
     elif tipo == "produto":
         extra += "Ela quer comprar: checkout no Instagram, nunca solta link de pagamento em comentário. "
+    elif tipo == "cta":
+        extra += (f"Ela comentou '{palavra}', a palavra que o vídeo "
+                  f"pediu. A promessa era mandar isto: '{cta}'. No "
+                  "YouTube não existe direct: entregue o material "
+                  "direto na resposta, em no máximo 3 frases, e "
+                  f"feche apontando o Instagram @{_instagram()} ou o "
+                  "Método. ")
     else:
         extra += ("Se fizer sentido no fim, ofereça o Método Pracinha "
                   "ou a vitrine; se não fizer, responda só o comentário. ")
@@ -177,6 +185,37 @@ class FunilYoutube:
         self._video_ids_em = 0.0
         self._canal_titulo = ""
         self._canal_em = 0.0
+        self._legendas = {}
+
+    def _legenda_video(self, video_id: str) -> str:
+        """Descrição do vídeo (cache por id): é nela que mora a
+        palavra prometida no 'Comenta a palavra X'."""
+        if not video_id:
+            return ""
+        if video_id in self._legendas:
+            return self._legendas[video_id]
+        legenda = ""
+        try:
+            dados = youtube._get_api(
+                "videos", {"part": "snippet", "id": video_id})
+            itens = dados.get("items") or []
+            legenda = str(((itens[0].get("snippet") or {})
+                           .get("description") or "") if itens else "")
+        except Exception:
+            legenda = ""
+        if len(self._legendas) > 200:
+            self._legendas.clear()
+        self._legendas[video_id] = legenda
+        return legenda
+
+    def _material_cta(self, palavra: str, legenda: str) -> str:
+        """O 'resto' que o vídeo prometeu no direct — mesmo material
+        que o funil do Instagram manda, aqui entregue em público."""
+        dados = webhook.FUNIL.get(palavra)
+        if dados:
+            return str(dados.get("material") or "")
+        tema = re.split(r"[Cc]omenta a palavra", legenda or "")[0].strip()
+        return tema or "o resto que o vídeo prometeu"
 
     def _autor_e_nosso(self, autor: str) -> bool:
         """Autor é a conta do canal ou o dono? Compara com o título
@@ -293,8 +332,18 @@ class FunilYoutube:
             if len(texto.split()) < 2:
                 resumo["ignorados"] += 1
                 continue
+            # Palavra prometida no vídeo vale mais que gatilho solto:
+            # "Comenta a palavra NATAL" vira entrega do material.
+            legenda = self._legenda_video(thread.get("video_id") or "")
+            palavra = webhook.casou_cta(texto, legenda) if legenda else ""
             tipo, link = classificar(texto)
-            resposta = _responder_texto(texto, tipo, link)
+            cta, palavra_cta = "", ""
+            if palavra:
+                tipo = "cta"
+                palavra_cta = palavra
+                cta = self._material_cta(palavra, legenda)
+            resposta = _responder_texto(texto, tipo, link,
+                                        cta=cta, palavra=palavra_cta)
             if not resposta:
                 resumo["ignorados"] += 1
                 continue

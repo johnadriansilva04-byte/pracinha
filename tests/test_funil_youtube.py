@@ -63,7 +63,7 @@ def test_responder_usa_id_do_comentario_nao_do_thread(monkeypatch):
     monkeypatch.setattr(fy, "classificar",
                         lambda t: ("produto", ""))
     monkeypatch.setattr(fy, "_responder_texto",
-                        lambda t, tipo, link: f"oi {tipo}")
+                        lambda *a, **k: f"oi {a[1] if len(a) > 1 else ''}")
     monkeypatch.setattr(fy.cofre, "ler", lambda *a, **k: {})
     monkeypatch.setattr(fy.cofre, "gravar", lambda *a, **k: None)
 
