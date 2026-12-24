@@ -64,3 +64,11 @@
 {"hora": "2026-12-24T22:35:03+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
 {"hora": "2026-12-24T22:35:04+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
 {"hora": "2026-12-24T22:35:04+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:35:44+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:35:44+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:35:45+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:35:45+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:39:43+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:39:43+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}
+{"hora": "2026-12-24T22:39:44+0000", "etapa": "cerebro", "resultado": "DORMINDO", "detalhe": "PRODUCAO_AUTO=0", "chave": ""}
+{"hora": "2026-12-24T22:39:44+0000", "etapa": "webhook", "resultado": "ERRO_ALTO", "detalhe": "varredura: IG_ID/IG_ACCESS_TOKEN ausente", "chave": ""}

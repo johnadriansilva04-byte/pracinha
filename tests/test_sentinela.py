@@ -436,3 +436,36 @@ def test_trancar_continua_sem_alvo(monkeypatch, cofre_memoria):
     monkeypatch.setenv("SENTINELA_CHAVE", "k")
     assert sentinela.pedir("trancar")["ok"] is True
     assert sentinela.comando_pendente("k")["acao"] == "trancar"
+
+
+def test_modo_teste_nao_mexe_no_firewall(monkeypatch, cofre_memoria):
+    """Simulação do dono não pode fechar a rede de verdade."""
+    from novo import sentinela
+
+    monkeypatch.setenv("SENTINELA_CHAVE", "k")
+    monkeypatch.setenv("SENTINELA_SIMULACAO", "1")
+    resposta = sentinela.pedir("bloquear", {"proc": "intruso.exe"})
+    assert resposta["ok"] is True
+    assert resposta["simulacao"] is True
+    assert sentinela.comando_pendente("k")["simulacao"] is True
+
+
+def test_alvo_simulado_marca_o_comando(monkeypatch, cofre_memoria):
+    from novo import sentinela
+
+    monkeypatch.setenv("SENTINELA_CHAVE", "k")
+    monkeypatch.delenv("SENTINELA_SIMULACAO", raising=False)
+    resposta = sentinela.pedir("bloquear", {"proc": "intruso.exe",
+                                            "simulacao": True})
+    assert resposta["simulacao"] is True
+    assert sentinela.comando_pendente("k")["simulacao"] is True
+
+
+def test_bloqueio_de_verdade_nao_e_simulacao(monkeypatch, cofre_memoria):
+    from novo import sentinela
+
+    monkeypatch.setenv("SENTINELA_CHAVE", "k")
+    monkeypatch.delenv("SENTINELA_SIMULACAO", raising=False)
+    resposta = sentinela.pedir("bloquear", {"proc": "intruso.exe"})
+    assert resposta["simulacao"] is False
+    assert sentinela.comando_pendente("k")["simulacao"] is False

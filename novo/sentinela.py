@@ -111,6 +111,14 @@ def sessao_ok(valor: str) -> bool:
                 (os.environ.get("CORTES_CHAVE") or "").strip()) if c)
 
 
+def _simulacao(alvo) -> bool:
+    """Teste do dono não pode mexer no firewall de verdade."""
+    ligado = (os.environ.get("SENTINELA_SIMULACAO") or "").strip().lower()
+    if ligado in ("1", "true", "sim", "yes", "on"):
+        return True
+    return bool((alvo or {}).get("simulacao"))
+
+
 def _confiavel(proc) -> bool:
     """Nome do processo que é da casa, não do invasor."""
     nome = str(proc or "").replace("\\", "/").rsplit("/", 1)[-1]
@@ -135,6 +143,7 @@ def pedir(acao: str, alvo: dict | None = None) -> dict:
     if acao not in ACOES:
         return {"ok": False, "erro": "acao desconhecida"}
     alvo = dict(alvo or {})
+    teste = _simulacao(alvo)
     if acao == "bloquear":
         proc = str(alvo.get("proc") or "")
         if _confiavel(proc):
@@ -148,10 +157,13 @@ def pedir(acao: str, alvo: dict | None = None) -> dict:
     registrar_evento({
         "tipo": "decisao", "proc": str(alvo.get("proc") or ""),
         "arquivo": str(alvo.get("arquivo") or ""),
-        "texto": f"comando {acao} pedido pelo dono", "nivel": "critico"})
+        "simulacao": teste, "cor": "amarelo" if teste else "vermelho",
+        "texto": f"comando {acao} pedido pelo dono"
+                 + (" (teste)" if teste else ""), "nivel": "critico"})
     cofre.gravar(COFRE, OBJETO,
-                {"acao": acao, "alvo": alvo, "quando": time.time()})
-    return {"ok": True, "acao": acao}
+                {"acao": acao, "alvo": alvo, "simulacao": teste,
+                 "quando": time.time()})
+    return {"ok": True, "acao": acao, "simulacao": teste}
 
 
 def comando_pendente(chave: str) -> dict:
@@ -164,6 +176,7 @@ def comando_pendente(chave: str) -> dict:
         return {}
     cofre.gravar(COFRE, OBJETO, {})
     return {"acao": acao, "alvo": dados.get("alvo") or {},
+            "simulacao": bool(dados.get("simulacao")),
             "quando": dados.get("quando")}
 
 
@@ -654,7 +667,9 @@ tel(ev.length,ev.length?new Date(ev[ev.length-1].quando*1000)
 }).catch(function(){});}
 function cmd(acao,btn){var st=document.getElementById("statuscmd");
 if(btn&&btn.disabled)return;
+var teste=!!(ALVO&&ALVO.simulacao);
 var msg="CONFIRMAR: "+acao.toUpperCase()+" no PC agora?";
+if(teste)msg="TESTE: "+acao.toUpperCase()+" simulado, sem tocar no firewall?";
 if(acao==="bloquear"){
 if(!ALVO){st.textContent="sem alvo flagrado — nada pra bloquear.";return;}
 msg="BLOQUEAR ESTE PROCESSO?\\n\\n"+
@@ -662,6 +677,8 @@ msg="BLOQUEAR ESTE PROCESSO?\\n\\n"+
 "arquivo que ele abriu: "+(ALVO.arquivo||"?")+"\\n"+
 "usuário: "+(ALVO.user||"?")+"\\n\\n"+
 "Vai morrer o processo e a saída dele no firewall fecha.";}
+if(teste)msg="TESTE DO DONO\\n\\nprocesso: "+ALVO.proc+
+"\\n\\nVai morrer o processo e NADA no firewall muda.";
 if(["isolar","desligar","bloquear"].indexOf(acao)>=0&&!confirm(msg))return;
 st.textContent="enviando "+acao+"...";
 fetch("/auth/console/acao",{method:"POST",
