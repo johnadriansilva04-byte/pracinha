@@ -3,8 +3,9 @@
 O algoritmo recompensa quem participa da comunidade, não só quem
 publica. O risco é cota: `videos.rate` custa 50 unidades e
 `search.list` 100 — os uploads da grade já comem ~9.600/dia, então o
-teto aqui é baixo de propósito e o disjuntor de quota encerra o dia
-no primeiro 403: like nunca compete com upload.
+teto fica em 6 curtidas/dia de propósito (o resto da folga é dos
+comentários) e o disjuntor de quota encerra o dia no primeiro 403:
+like nunca compete com upload nem com resposta a comentário.
 
 Uma rodada por hora curte até POR_RODADA vídeos novos, sorteados entre
 os temas das séries. Vídeo do próprio canal e já curtido nunca
@@ -20,7 +21,7 @@ import cofre
 from . import youtube
 
 COFRE, OBJETO = "docs", "curtidas.json"
-TETO_DIA = int(os.environ.get("CURTIDAS_DIA") or 15)
+TETO_DIA = int(os.environ.get("CURTIDAS_DIA") or 6)
 POR_RODADA = int(os.environ.get("CURTIDAS_RODADA") or 2)
 INTERVALO_S = int(os.environ.get("CURTIDAS_INTERVALO") or 3600)
 JANELA_DIAS = 730          # só vídeo dos últimos 2 anos
