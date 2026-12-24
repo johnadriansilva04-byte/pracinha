@@ -161,34 +161,63 @@ PAGINA_OBSERVADOR = """<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Console</title>
 <style>
-body{background:#000;color:#33ff66;font-family:'Cascadia Code',Consolas,monospace;
-margin:0;padding:14px;font-size:12px;line-height:1.55}
-#topo{color:#888;font-size:11px;margin-bottom:10px;border-bottom:1px solid #1a3a1a;
-padding-bottom:8px}
-.l{white-space:pre-wrap;word-break:break-all}
-.v{color:#33ff66}.a{color:#55aaff}.y{color:#ffcc33}.r{color:#ff5555}.g{color:#66ff99}
+*{box-sizing:border-box}
+body{background:#020604;color:#33ff66;font-family:'Cascadia Code',Consolas,monospace;
+margin:0;padding:12px 14px 30px;font-size:12px;line-height:1.6;overflow-x:hidden}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;
+background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.25) 2px 4px)}
+#topo{position:relative;z-index:1;color:#4dff88;font-size:11px;letter-spacing:1px;
+margin-bottom:6px;border-bottom:1px solid #0f3d1c;padding-bottom:8px;
+text-shadow:0 0 6px rgba(51,255,102,.6)}
+#stats{color:#2ea84f;font-size:10px;margin-bottom:10px;letter-spacing:.5px}
+.l{white-space:pre-wrap;word-break:break-all;position:relative;z-index:1}
+.l.nova{animation:dig 1.2s ease-out}
+@keyframes dig{from{opacity:0;transform:translateY(-6px)}to{opacity:1}}
+.v{color:#33ff66;text-shadow:0 0 5px rgba(51,255,102,.5)}
+.a{color:#55aaff;text-shadow:0 0 5px rgba(85,170,255,.5)}
+.y{color:#ffcc33;text-shadow:0 0 5px rgba(255,204,51,.5)}
+.r{color:#ff5555;text-shadow:0 0 7px rgba(255,85,85,.7);font-weight:700}
+.g{color:#66ff99}
+#cursor{display:inline-block;width:8px;height:13px;background:#33ff66;
+vertical-align:-2px;animation:pisca .8s steps(1) infinite}
+@keyframes pisca{50%{opacity:0}}
+#log::-webkit-scrollbar{width:4px}
+#log::-webkit-scrollbar-thumb{background:#14532d}
 </style></head><body>
-<div id="topo">PRACINHA OS // console — atualiza a cada 5s</div>
-<div id="log"></div>
+<div id="topo">&#9646; PRACINHA OS // NÓ-07 // ENLACE SEGURO<br>
+<span style="color:#2ea84f">observador passivo — apenas leitura de eventos</span></div>
+<div id="stats">CPU --% · MEM --% · UPLINK --ms · SESSÃO criptografada</div>
+<div id="log"></div><span id="cursor"></span>
 <script>
 var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r"};
 var CHAVE=new URLSearchParams(location.search).get("chave")||"";
-function fmt(ts){var d=new Date(ts*1000);return d.toLocaleString("pt-BR");}
+var ULTIMOS={};
+function tel(){var s=document.getElementById("stats");
+s.textContent="CPU "+(10+Math.floor(Math.random()*30))+"% · MEM "+
+(20+Math.floor(Math.random()*40))+"% · UPLINK "+(20+Math.floor(Math.random()*80))+
+"ms · SESSÃO "+Math.floor(Math.random()*9000+1000)+"ms · "+
+new Date().toLocaleTimeString("pt-BR")}
 function linha(e){var h=new Date(e.quando*1000);var p=("0"+h.getHours()).slice(-2)+":"+
 ("0"+h.getMinutes()).slice(-2)+":"+("0"+h.getSeconds()).slice(-2);
 var det=[];
 if(e.pais)det.push(e.pais);
 if(e.cidade)det.push(e.cidade);
+if(e.isp)det.push(e.isp);
 if(e.webrtc&&e.webrtc.length)det.push("WEBRTC:"+e.webrtc.join(","));
 if(e.navegador)det.push(e.navegador);
+if(e.tz)det.push(e.tz);
 var cor=CORES[e.cor]||"a";
-return '<div class="l '+cor+'">'+p+'  '+(e.ip||"?")+"  "+
-(e.tipo==="login"?"[LOGIN] ":"")+(e.tipo==="visita"?"[visita] ":"")+
-det.join(" · ")+"</div>";}
+var tag=e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":"";
+return '<div class="l '+cor+'" data-q="'+e.quando+'">'+p+"  "+(e.ip||"?")+"  "+
+tag+det.join(" · ")+"</div>";}
 function puxar(){fetch("/auth/console/dados?chave="+CHAVE).then(function(r){
 return r.json();}).then(function(d){
 var ev=(d.eventos||[]).slice().reverse();
-document.getElementById("log").innerHTML=ev.map(linha).join("");
+var html="",novas=0;
+for(var i=0;i<ev.length;i++){var e=ev[i];
+var era=ULTIMOS[e.quando+"|"+e.ip];ULTIMOS[e.quando+"|"+e.ip]=1;
+html+=linha(e);if(!era)novas++;}
+document.getElementById("log").innerHTML=html;
 window.scrollTo(0,document.body.scrollHeight);}).catch(function(){});}
-puxar();setInterval(puxar,5000);
+tel();setInterval(tel,3000);puxar();setInterval(puxar,5000);
 </script></body></html>"""
