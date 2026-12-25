@@ -64,3 +64,15 @@ def test_mesma_chave_substitui_antes_de_produzir(monkeypatch):
                                outro)
     assert not novo and len(itens) == 1
     assert item["roteiro"]["tema"] == "Tema trocado"
+
+
+def test_motor_ocupado_409_pausa_sem_queimar_tentativa(monkeypatch):
+    def ocupado(*a, **k):
+        raise RuntimeError("motor recusou: HTTP 409 motor ocupado")
+    mgr, itens = _mgr(monkeypatch, produzir=ocupado)
+    mgr.adicionar("guerra", "2026-12-25T18:00:00-03:00", _roteiro())
+    for _ in range(7):
+        assert mgr.tick() == []
+    assert itens[0]["status"] == "pronto"
+    assert int(itens[0].get("tentativas") or 0) == 0
+    assert mgr.ultimo_estado["pausado"] is True

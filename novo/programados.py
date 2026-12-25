@@ -179,6 +179,17 @@ class Programados:
                               "pausada sem queimar tentativa"}
                 aviso.avisar_falha("motor", "CORTES_CHAVE", exc)
                 return []
+            if "409" in str(exc) or "motor ocupado" in str(exc).lower():
+                # Motor ocupado produzindo outro episódio não é erro do
+                # roteiro: PAUSA sem queimar tentativa (teto 5) e sem
+                # avançar pro próximo. Em 25/12/2026 o tick torrou 3
+                # roteiros em erro só com 409 enquanto o motor renderizava.
+                self._marcar(item["id"], status="pronto", erro=str(exc)[:400])
+                self.ultimo_estado = {
+                    "pausado": True,
+                    "motivo": "motor ocupado — produção pausada sem "
+                              "queimar tentativa"}
+                return []
             if "já existe na fila" in str(exc):
                 # Lei 1: já produzido/enfileirado — não duplica.
                 self._marcar(item["id"], status="produzido", erro="")
