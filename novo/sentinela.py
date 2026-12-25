@@ -436,7 +436,7 @@ PAGINA_OBSERVADOR = """<!doctype html><html lang="pt-BR"><head>
 *{box-sizing:border-box}
 html,body{margin:0;background:#020604;color:#33ff66;
 font-family:'Cascadia Code',Consolas,'Courier New',monospace}
-body{font-size:12px;line-height:1.6;overflow-x:hidden}
+body{font-size:16px;line-height:1.75;overflow-x:hidden}
 #chuva{position:fixed;inset:0;z-index:0;opacity:.22;pointer-events:none}
 #scan{position:fixed;inset:0;z-index:8;pointer-events:none;
 background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.25) 2px 4px)}
@@ -444,32 +444,32 @@ background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.25) 2px 
 background:radial-gradient(ellipse at center,rgba(255,20,20,.35),transparent 70%)}
 #flash.on{animation:fl 1.2s ease-out}
 @keyframes fl{0%{opacity:1}100%{opacity:0}}
-#topo{position:relative;z-index:1;color:#4dff88;font-size:11px;letter-spacing:1px;
+#topo{position:relative;z-index:1;color:#4dff88;font-size:15px;letter-spacing:1px;
 margin-bottom:6px;border-bottom:1px solid #0f3d1c;padding-bottom:8px;
 padding:10px 14px 0;text-shadow:0 0 6px rgba(51,255,102,.6);
 box-shadow:0 0 18px rgba(20,120,50,.35)}
-#stats{position:relative;z-index:1;color:#2ea84f;font-size:10px;margin-bottom:8px;
+#stats{position:relative;z-index:1;color:#2ea84f;font-size:13px;margin-bottom:12px;
 letter-spacing:.5px;padding:0 14px}
 #zonas{position:relative;z-index:1;display:flex;flex-direction:column;
 gap:10px;padding:0 10px 10px}
 #critico,#geral{border:1px solid #14532d;border-radius:10px;background:rgba(3,10,6,.85);
 overflow:hidden;display:flex;flex-direction:column}
 #critico{border-color:#7a1f1f;box-shadow:0 0 14px rgba(255,60,60,.15)}
-.zcab{padding:8px 12px;font-size:11px;letter-spacing:2px;font-weight:700;
+.zcab{padding:12px 16px;font-size:15px;letter-spacing:2px;font-weight:700;
 border-bottom:1px solid #14532d;display:flex;justify-content:space-between;
 align-items:center;gap:8px;flex-wrap:wrap}
 #critico .zcab{color:#ff6b6b;border-bottom-color:#5c1a1a}
 #geral .zcab{color:#33ff66}
 .mini{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .mini button{background:#1a0505;border:1px solid #7a1f1f;color:#ff8a8a;
-font:inherit;font-size:10px;padding:3px 9px;cursor:pointer;letter-spacing:1px}
+font:inherit;font-size:13px;padding:8px 14px;cursor:pointer;letter-spacing:1px}
 .mini button:hover{background:#3a0d0d;box-shadow:0 0 10px rgba(255,80,80,.5)}
 .mini button.ok{background:#03130a;border-color:#14532d;color:#33ff66}
 .mini button:disabled{opacity:.35;cursor:default}
-#statuscmd{font-size:10px;color:#ffcc33;min-height:1.2em;padding:0 12px 8px}
+#statuscmd{font-size:13px;color:#ffcc33;min-height:1.2em;padding:0 16px 12px}
 .zcorpo{display:flex;overflow:hidden}
-.znums{color:#1e5c36;text-align:right;padding:8px 6px 8px 10px;user-select:none;
-white-space:pre;font-size:11px;line-height:1.6;flex:0 0 auto;overflow:hidden}
+.znums{color:#1e5c36;text-align:right;padding:10px 8px 10px 14px;user-select:none;
+white-space:pre;font-size:14px;line-height:1.75;flex:0 0 auto;overflow:hidden}
 .zlinhas{flex:1;padding:8px 10px 8px 0;max-height:52vh;overflow-y:auto}
 .l{position:relative;min-height:1.6em;white-space:pre-wrap;word-break:break-word;
 overflow:hidden;opacity:0;animation:dig .5s ease-out forwards}
@@ -478,7 +478,7 @@ overflow:hidden;opacity:0;animation:dig .5s ease-out forwards}
 background:#33ff66;box-shadow:0 0 8px #33ff66;animation:fadeout 4s forwards}
 @keyframes fadeout{to{opacity:0}}
 @keyframes dig{from{opacity:0;filter:blur(2px)}to{opacity:1;filter:none}}
-.l .t{color:#6b7f74;font-size:10px;margin-right:6px}
+.l .t{color:#6b7f74;font-size:12px;margin-right:8px}
 .l .lnk{color:#7be7ff}
 .v{color:#f2fff2;text-shadow:0 0 5px rgba(255,255,255,.4)}
 .a{color:#55aaff;text-shadow:0 0 5px rgba(85,170,255,.5)}
@@ -486,7 +486,7 @@ background:#33ff66;box-shadow:0 0 8px #33ff66;animation:fadeout 4s forwards}
 .r{color:#ff5555;text-shadow:0 0 7px rgba(255,85,85,.7);font-weight:700}
 .g{color:#66ff99;text-shadow:0 0 5px rgba(102,255,153,.5)}
 .p{color:#7d8a99;text-shadow:0 0 4px rgba(125,138,153,.4)}
-#cursor{display:inline-block;width:8px;height:13px;background:#33ff66;
+#cursor{display:inline-block;width:11px;height:18px;background:#33ff66;
 vertical-align:-2px;animation:pisca .8s steps(1) infinite}
 @keyframes pisca{50%{opacity:0}}
 .zlinhas::-webkit-scrollbar{width:4px}
@@ -503,7 +503,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .zlinhas{max-height:none;min-height:0;flex:1;overflow-y:auto;
 -webkit-overflow-scrolling:touch;padding-bottom:20px}
 @media(pointer:coarse){
-body{font-size:15px;line-height:1.7}
+body{font-size:17px;line-height:1.8}
 .l .t{font-size:12px}
 .zcab{font-size:13px;padding:10px 14px}
 .znums{font-size:12px}
@@ -533,7 +533,7 @@ position:relative;z-index:2}
 <div id="zonas">
 <div id="critico">
 <div class="zcab"><span>&#9888; ALERTAS — PRECISA DE VOCÊ</span>
-<span id="contador" style="color:#2ea84f;font-size:10px"></span></div>
+<span id="contador" style="color:#2ea84f;font-size:13px"></span></div>
 <div class="zcorpo"><div class="znums" id="cnums"></div>
 <div class="zlinhas" id="clinhas"></div></div>
 <div style="padding:8px 12px;border-top:1px solid #5c1a1a">
@@ -543,9 +543,9 @@ position:relative;z-index:2}
 <div id="geral">
 <div class="zcab"><span>&#9646; HISTÓRICO GERAL — TUDO QUE ACONTECE</span>
 <span style="display:flex;gap:6px">
-<button id="exportar" style="background:#03130a;border:1px solid #14532d;color:#33ff66;font:inherit;font-size:10px;padding:4px 10px;cursor:pointer">&#8681; EXPORTAR</button>
-<button id="pausar" style="background:#03130a;border:1px solid #14532d;color:#33ff66;font:inherit;font-size:10px;padding:4px 10px;cursor:pointer">&#10074;&#10074; PAUSAR</button>
-<button id="limpar" style="background:#03130a;border:1px solid #14532d;color:#33ff66;font:inherit;font-size:10px;padding:4px 10px;cursor:pointer">&#10005; LIMPAR</button>
+<button id="exportar" style="background:#03130a;border:1px solid #14532d;color:#33ff66;font:inherit;font-size:13px;padding:9px 16px;cursor:pointer">&#8681; EXPORTAR</button>
+<button id="pausar" style="background:#03130a;border:1px solid #14532d;color:#33ff66;font:inherit;font-size:13px;padding:9px 16px;cursor:pointer">&#10074;&#10074; PAUSAR</button>
+<button id="limpar" style="background:#03130a;border:1px solid #14532d;color:#33ff66;font:inherit;font-size:13px;padding:9px 16px;cursor:pointer">&#10005; LIMPAR</button>
 </span></div>
 <div class="zcorpo"><div class="znums" id="nums"></div>
 <div class="zlinhas" id="linhas"><span id="cursor"></span></div>
