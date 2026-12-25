@@ -754,3 +754,18 @@ qualquer agente que chegar.
 - Fica valendo o reset de 20/12: o motor não cria nada sozinho; sem
   requisição e conferência do Muse, não produz. Com a extensão, o
   bot roda `PRODUCAO_AUTO=0`: a fila só recebe o que o Muse enfileirar.
+
+## Aviso de preços certos (25/12/2026, ordem do dono)
+
+Para o agente do outro lado não cobrar nem anunciar valor errado:
+
+- **Fila do Código Pracinha: R$ 97,99** (pagamento único, liberação
+  4 de maio). Página: pracinha.online/codigo, botão "Entrar na fila"
+  ligado ao checkout público do Mercado Pago. Líquido aproximado:
+  R$ 97,02 no Pix e R$ 93,11 no crédito (conferir na conta).
+- **Ebook do Método Pracinha: R$ 49,99** na Hotmart. Link de pagamento
+  nunca vai na legenda: comercial manda comentar MÉTODO e o robô manda
+  pracinha.online/metodo no DM.
+- Preço quem decide é o dono. Não inventar oferta nem valor; se algum
+  texto, legenda, DM ou página mostrar outro número, está errado e
+  deve ser corrigido para os valores acima.
