@@ -6,7 +6,7 @@ import novo.longo as nl
 
 class _Cfg:
     posts_bucket = "docs"
-    longo_hora = "19:30"
+    longo_hora = "22:00"
     longo_ativo = True
     cortes_url = "http://motor:8000"
     cortes_chave = ""
@@ -142,9 +142,9 @@ def test_motor_livre_devolve_a_orfao(monkeypatch):
 
 def test_disparo_manual_tenta_de_novo_no_mesmo_dia(monkeypatch):
     """Falhou hoje? O dono clicando quer tentar agora, não amanhã."""
-    # 20h fixo: o laço só dispara depois do horário, e o teste rodando de
+    # 22h30 fixo: o laço só dispara depois do horário, e o teste rodando de
     # madrugada falhava sem haver defeito nenhum
-    hoje = nl.datetime.now(nl.grade.FUSO).replace(hour=20, minute=0,
+    hoje = nl.datetime.now(nl.grade.FUSO).replace(hour=22, minute=30,
                                                   second=0, microsecond=0)
     itens = [{"id": "historia-1", "titulo": "A batalha", "status": "pronto",
               "tentativas": 1, "roteiro": _roteiro(), "erro": "montagem",
@@ -202,3 +202,18 @@ def test_adicionar_nao_mexe_em_publicado(monkeypatch):
     item, _ = mgr.adicionar(outro, "historia-1")
     assert item["status"] == "publicado"
     assert item["titulo"] != "Outro"
+
+
+def test_tick_antes_das_22h_nao_dispara_e_sem_roteiro_pausa(monkeypatch):
+    from datetime import datetime
+    import novo.grade as grade
+    monkeypatch.setattr(nl.cofre, "ler", lambda *a, **k: [])
+    monkeypatch.setattr(nl.youtube, "autorizado", lambda: True)
+    mgr = nl.Longo(_Cfg(), _Reg())
+    antes = datetime(2026, 12, 25, 21, 59, tzinfo=grade.FUSO)
+    assert mgr.tick(antes)["motivo"] == "antes do horário"
+    depois = datetime(2026, 12, 25, 22, 1, tzinfo=grade.FUSO)
+    estado = mgr.tick(depois)
+    assert estado["disparou"] == ""
+    assert estado["motivo"] == "sem roteiro pronto"
+    assert mgr.resumo()["pausado"] is True

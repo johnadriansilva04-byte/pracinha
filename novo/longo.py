@@ -118,7 +118,7 @@ class Longo:
         try:
             h, m = (int(x) for x in str(self.cfg.longo_hora).split(":"))
         except Exception:
-            h, m = 19, 30
+            h, m = 22, 0
         return agora.replace(hour=h, minute=m, second=0, microsecond=0)
 
     def _motor_ocupado_com(self, rid: str) -> bool:
