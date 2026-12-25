@@ -11,10 +11,14 @@ gravado no item publicado; item já avisado não avisa de novo.
 Falha de aviso nunca derruba a publicação: volta como erro alto
 pra quem chamou registrar.
 """
+import hashlib
 import html
 import json
 import os
+import time
 import urllib.request
+
+import cofre
 
 API = "https://api.telegram.org"
 TETO_SEG = 15
@@ -49,6 +53,120 @@ def texto_publicado(item):
     if item.get("quando"):
         linhas.append(f"🕐 <b>Horário da vaga:</b> {_esc(item['quando'])}")
     return "\n".join(linhas)
+
+
+def texto_produzido(episodio):
+    """Um episódio saiu do motor e entrou na fila."""
+    linhas = ["✅ <b>Vídeo novo na fila</b>", "",
+              f"📺 <b>Série:</b> {_esc(episodio.get('serie') or '?')}"]
+    if episodio.get("tema"):
+        linhas.append(f"🗂 <b>Tema:</b> {_esc(episodio['tema'])}")
+    if episodio.get("quando"):
+        linhas.append(f"🕐 <b>Vaga:</b> {_esc(episodio['quando'])}")
+    if episodio.get("duracao_s"):
+        linhas.append(f"⏱ <b>Duração:</b> {float(episodio['duracao_s']):.0f}s")
+    if episodio.get("palavras"):
+        linhas.append(f"✍️ <b>Roteiro:</b> {_esc(episodio['palavras'])} palavras")
+    linhas += ["", "Sai sozinho na vaga marcada."]
+    return "\n".join(linhas)
+
+
+def avisar_produzido(episodio, enviar=None):
+    """Vídeo pronto: o dono fica sabendo antes da hora, não depois."""
+    if not configurado():
+        return "", "TELEGRAM_TOKEN/TELEGRAM_DONO ausente no .env do bot"
+    try:
+        return (enviar or _enviar)(texto_produzido(episodio)), ""
+    except Exception as exc:
+        return "", f"aviso de produção falhou: {exc}"[:300]
+
+
+def texto_falha(etapa, chave, motivo, nota=""):
+    linhas = ["❌ <b>Um episódio não passou</b>", "",
+              f"⚙️ <b>Etapa:</b> {_esc(etapa)}",
+              f"🔑 <b>Episódio:</b> {_esc(chave or '?')}",
+              f"❌ <b>Motivo:</b> {_esc(str(motivo or '?')[:300])}", ""]
+    if nota:
+        linhas.append(f"🚨 {_esc(nota)}")
+    else:
+        linhas += ["Sigo tentando sozinho no próximo ciclo.",
+                   "O mesmo erro volta aqui a cada 6h enquanto durar."]
+    return "\n".join(linhas)
+
+
+# Falha repetida a cada minuto viraria spam: a mesma etapa+episódio+motivo
+# avisa uma vez por janela. A memória cobre a vida do processo; o cofre
+# cobre reinício (sem nuvem, a memória basta).
+_FALHAS = {}
+_BUCKET, _OBJETO = "avisos", "falhas.json"
+_JANELA_S = 6 * 3600
+
+
+def _marca(etapa, chave, motivo):
+    return hashlib.sha256(
+        f"{etapa}|{chave}|{str(motivo or '')[:160]}".encode()).hexdigest()[:16]
+
+
+def _ja_avisou(marca, agora):
+    visto = _FALHAS.get(marca)
+    if visto and agora - visto < _JANELA_S:
+        return True
+    try:
+        salvo = cofre.ler(_BUCKET, _OBJETO, dict, padrao={}) or {}
+    except Exception:
+        salvo = {}
+    quando = salvo.get(marca)
+    return bool(quando) and agora - float(quando) < _JANELA_S
+
+
+def _lembrar(marca, agora):
+    _FALHAS[marca] = agora
+    try:
+        salvo = cofre.ler(_BUCKET, _OBJETO, dict, padrao={}) or {}
+    except Exception:
+        salvo = {}
+    salvo[marca] = agora
+    # Guarda só a janela viva: objeto pequeno no cofre.
+    salvo = {k: v for k, v in salvo.items() if agora - float(v) < _JANELA_S}
+    try:
+        cofre.gravar(_BUCKET, _OBJETO, salvo)
+    except Exception:
+        pass
+
+
+def avisar_falha(etapa, chave, motivo, enviar=None, agora=None, nota=""):
+    """Etapa quebrada avisa o dono, sem repetir o mesmo erro em loop."""
+    return _uma_vez(etapa, chave, motivo,
+                    texto_falha(etapa, chave, motivo, nota), enviar, agora)
+
+
+def texto_recuperado(chave, motivo):
+    return "\n".join([
+        "🔁 <b>Roteiro preso, retomado</b>", "",
+        f"🔑 <b>Episódio:</b> {_esc(chave or '?')}",
+        f"ℹ️ <b>O que houve:</b> {_esc(motivo or '?')}", "",
+        "Voltou pra fila de produção e sai na vaga marcada."])
+
+
+def avisar_recuperado(chave, motivo, enviar=None, agora=None):
+    """Trabalho que ficou preso e a máquina retomou sozinha."""
+    return _uma_vez("recuperar", chave, motivo,
+                    texto_recuperado(chave, motivo), enviar, agora)
+
+
+def _uma_vez(etapa, chave, motivo, texto, enviar=None, agora=None):
+    agora = time.time() if agora is None else agora
+    marca = _marca(etapa, chave, motivo)
+    if _ja_avisou(marca, agora):
+        return "", ""
+    if not configurado():
+        return "", "TELEGRAM_TOKEN/TELEGRAM_DONO ausente no .env do bot"
+    try:
+        recibo = (enviar or _enviar)(texto)
+    except Exception as exc:
+        return "", f"aviso de falha falhou: {exc}"[:300]
+    _lembrar(marca, agora)
+    return recibo, ""
 
 
 def _enviar(texto, teto=TETO_SEG):

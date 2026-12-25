@@ -110,3 +110,44 @@ def test_parcial_nao_repete_em_cada_ciclo(monkeypatch):
 
     assert pub.publicar_item(_item(aviso_parcial="55")) is False
     assert enviados == []
+
+
+def test_todos_os_canais_falhando_nao_passa_calado(monkeypatch):
+    """Antes: nenhum canal aceitou e o dono não recebia nada."""
+    avisados = []
+    monkeypatch.setattr(aviso, "avisar_falha",
+                        lambda etapa, chave, motivo: avisados.append(
+                            (etapa, str(chave), str(motivo))) or ("1", ""))
+    fila = FilaFalsa({"id": "x", "serie": "guerra", "quando": "2026-12-25T18:00",
+                      "legenda": "tema\n\n" + "palavra " * 40, "video": "v.mp4"})
+    pub = Publicador(Cfg(), fila, Registro())
+
+    def bug(_item):
+        raise RuntimeError("instagram recusou: HTTP 500")
+
+    monkeypatch.setattr(pub, "_instagram", bug)
+    monkeypatch.setattr(pub, "_pagina", bug)
+
+    assert pub.publicar_item(dict(fila.item)) is False
+    assert avisados and avisados[0][0] == "publicar"
+    assert "HTTP 500" in avisados[0][2]
+
+
+def test_item_que_estoura_avisa_e_nao_segura_os_outros(monkeypatch):
+    avisados = []
+    monkeypatch.setattr(aviso, "avisar_falha",
+                        lambda etapa, chave, motivo: avisados.append(
+                            (etapa, str(chave), str(motivo))) or ("1", ""))
+
+    class FilaDois(FilaFalsa):
+        def devidos(self, agora):
+            return [{"id": "quebrado"}, {"id": "bom"}]
+
+    fila = FilaDois({"id": "bom"})
+    pub = Publicador(Cfg(), fila, Registro())
+    monkeypatch.setattr(pub, "publicar_item",
+                        lambda item: (_ for _ in ()).throw(RuntimeError("boom"))
+                        if item["id"] == "quebrado" else True)
+
+    assert pub.publicar_devidos() == ["bom"]
+    assert avisados == [("publicar", "quebrado", "boom")]

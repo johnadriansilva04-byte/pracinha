@@ -27,7 +27,7 @@ import urllib.parse
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import (achadinhos, curtidas, desempenho, emergencia,
+from . import (achadinhos, aviso, curtidas, desempenho, emergencia,
                funil_youtube, grade, loja, longo, painel, parcerias,
                pinterest, presenca, sentinela, webhook, youtube)
 from .cerebro import Cerebro
@@ -82,6 +82,8 @@ def _loop_publicar(cerebro, publicador, espera=30, voltas=None,
                           ultima_volta=datetime.now(grade.FUSO).isoformat())
             print(f"[novo] ERRO_ALTO publicar: {exc}", flush=True)
             traceback.print_exc()
+            # Laço morto é silêncio: o dono só descobria horas depois.
+            aviso.avisar_falha("publicar", "ciclo", exc)
         dormir(espera)
 
 
@@ -99,6 +101,7 @@ def _loop_produzir(cerebro, espera=60, voltas=None, dormir=time.sleep):
             ESTADO["ultimo_erro"] = str(exc)[:300]
             print(f"[novo] ERRO_ALTO produzir: {exc}", flush=True)
             traceback.print_exc()
+            aviso.avisar_falha("produzir", "ciclo", exc)
             espera_atual = min(espera * 4, 900)
         dormir(espera_atual)
 

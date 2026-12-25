@@ -18,11 +18,15 @@ from datetime import datetime
 
 import cofre
 
-from . import grade
+from . import aviso, grade
 from .roteiros import aprovar
 
 OBJETO = "roteiros-programados.json"
 MAX_TENTATIVAS = 5
+# Render do motor tem teto de 30 min. Passou disso, o roteiro que ficou
+# em "producao" é resto de processo morto (deploy, queda, reinício) e
+# precisa voltar pra fila — senão a esteira pausa pra sempre.
+TRAVADO_MIN = 45
 
 
 class Programados:
@@ -107,6 +111,30 @@ class Programados:
                 "ultimo_programado": (itens[-1].get("quando")
                                       if itens else "")}
 
+    def _recuperar_travados(self, itens, agora) -> bool:
+        """Devolve pra fila o que ficou preso em produção por processo morto."""
+        mudou = False
+        for item in itens:
+            if item.get("status") != "producao":
+                continue
+            try:
+                marcado = datetime.fromisoformat(str(item.get("disparado_em") or ""))
+            except ValueError:
+                marcado = None
+            if marcado is not None and (agora - marcado).total_seconds() < TRAVADO_MIN * 60:
+                continue
+            item.update(status="pronto", erro="",
+                        disparado_em="",
+                        tentativas=max(int(item.get("tentativas") or 0) - 1, 0))
+            self.registro.gravar(
+                "programados", "RETOMOU",
+                f"{item['id']}: produção anterior não terminou", item["id"])
+            aviso.avisar_recuperado(
+                item["id"], "a produção anterior não terminou (deploy ou queda); "
+                            "o roteiro voltou pra fila")
+            mudou = True
+        return mudou
+
     def tick(self, agora=None) -> list:
         """Uma volta: produz o programado mais próximo, ou PAUSA.
 
@@ -116,6 +144,8 @@ class Programados:
         agora = agora or datetime.now(grade.FUSO)
         with self._trava:
             itens = self._ler()
+            if self._recuperar_travados(itens, agora):
+                self._gravar(itens)
             candidatos = [i for i in itens
                           if i.get("status") == "pronto"]
             if not candidatos:
@@ -147,6 +177,7 @@ class Programados:
                     "pausado": True,
                     "motivo": "chave do motor divergente — produção "
                               "pausada sem queimar tentativa"}
+                aviso.avisar_falha("motor", "CORTES_CHAVE", exc)
                 return []
             if "já existe na fila" in str(exc):
                 # Lei 1: já produzido/enfileirado — não duplica.
@@ -160,12 +191,18 @@ class Programados:
                 "programados", "ERRO",
                 f"{item['id']} tentativa {tentativas}: {exc}",
                 item["id"])
+            aviso.avisar_falha(
+                "produzir", item["id"], exc,
+                nota=(f"Desisti deste roteiro depois de {tentativas} "
+                      "tentativas." if status == "erro" else ""))
             return []
         self._marcar(item["id"], status="produzido", erro="",
                      produzido_em=datetime.now(grade.FUSO)
                      .isoformat(timespec="seconds"))
         self.registro.gravar("programados", "PRODUZIU",
                              item["id"], item["id"])
+        aviso.avisar_produzido(dict(episodio, serie=item.get("serie"),
+                                    quando=item.get("quando")))
         return [episodio]
 
     def _marcar(self, rid: str, **campos):

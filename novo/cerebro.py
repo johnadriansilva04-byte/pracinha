@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
-from . import grade, legenda, programados, roteiros
+from . import aviso, grade, legenda, programados, roteiros
 from .config import Config
 from .fila import Fila
 from .registro import Registro
@@ -68,11 +68,31 @@ class Cerebro:
                 falhas += 1
                 self.registro.gravar("cerebro", "ERRO_ALTO",
                                      f"{chave}: {exc}", chave)
+                self._avisar("produzir", chave, exc)
                 continue
             if self.fila.enfileirar(episodio):
                 produzidos.append(episodio)
                 vivas.add(chave)
+                self._avisar("produzido", chave, episodio)
+            else:
+                # Motor devolveu algo que a fila já tinha: sem aviso, a
+                # vaga ficaria vazia e o dono nunca saberia o motivo.
+                self.registro.gravar("cerebro", "ERRO_ALTO",
+                                     f"{chave}: fila recusou o episodio", chave)
+                self._avisar("fila", chave, "episódio repetido na fila")
         return produzidos
+
+    def _avisar(self, etapa, chave, dado):
+        """Aviso de etapa nunca derruba a produção; falha vira erro alto."""
+        try:
+            if etapa == "produzido":
+                _, erro = aviso.avisar_produzido(dado)
+            else:
+                _, erro = aviso.avisar_falha(etapa, chave, dado)
+        except Exception as exc:
+            erro = str(exc)[:300]
+        if erro:
+            self.registro.gravar("cerebro", "ERRO_ALTO", erro, chave)
 
     def produzir(self, vaga, chave):
         serie = vaga["serie"]

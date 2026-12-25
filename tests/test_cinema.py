@@ -211,3 +211,30 @@ def test_defeito_cinema_manda_historia_do_dossie(limpo, monkeypatch):
     assert pronto is not None
     assert len(capturado.get("historia") or []) >= 3
     assert sum(len(frase.split()) for frase in capturado["historia"]) >= 30
+
+
+def test_vaga_recem_aberta_mantem_a_hora_redonda(limpo, monkeypatch):
+    """15:04 não é uma vaga nova: é a vaga das 15h que acabou de abrir.
+
+    A chave do episódio é serie-dia-HHMM; devolver "agora" com segundos
+    trocava a chave e a mesma vaga entrava duas vezes na grade.
+    """
+    from datetime import datetime, timedelta
+
+    agora = posts._agora().replace(hour=15, minute=4, second=52, microsecond=0)
+    monkeypatch.setattr(posts, "_agora", lambda: agora)
+
+    quando = questao.quando_da_serie("cinema")
+    assert quando[11:16] == "15:00"
+    assert quando[:10] == agora.date().isoformat()
+
+
+def test_vaga_perdida_ha_mais_de_meia_hora_vai_pra_amanha(limpo, monkeypatch):
+    from datetime import timedelta
+
+    agora = posts._agora().replace(hour=15, minute=45, second=0, microsecond=0)
+    monkeypatch.setattr(posts, "_agora", lambda: agora)
+
+    quando = questao.quando_da_serie("cinema")
+    assert quando[:10] == (agora + timedelta(days=1)).date().isoformat()
+    assert quando[11:16] == "15:00"

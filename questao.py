@@ -1063,11 +1063,14 @@ def quando_da_serie(serie: str = "questao", dias: int = 0, hora: str | None = No
     ocupados = posts._ocupados()
     for passo in range(dias, dias + 8):
         alvo = (agora + timedelta(days=passo)).replace(hour=h, minute=m, second=0, microsecond=0)
-        if alvo <= agora:
-            if agora - alvo <= timedelta(minutes=30):
-                return agora.isoformat(timespec="seconds")
-            continue
         iso = alvo.isoformat(timespec="seconds")
+        if alvo <= agora:
+            # Vaga que começou faz pouco continua sendo a vaga das 15h.
+            # Devolver "agora" (15:04:52) trocava a chave do episódio
+            # (serie-dia-HHMM) e a mesma vaga entrava duas vezes na grade.
+            if agora - alvo > timedelta(minutes=30) or iso in ocupados:
+                continue
+            return iso
         if iso not in ocupados:
             return iso
     return None

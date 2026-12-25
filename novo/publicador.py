@@ -60,6 +60,7 @@ class Publicador:
             # Canal some da lista sem aviso: o post sairia só nos outros.
             print(f"[publicador] ERRO_ALTO youtube fora da lista: {exc}",
                   flush=True)
+            aviso.avisar_falha("canal", "youtube", exc)
         # Pinterest idem: só depois do /pinterest/auth do dono.
         try:
             if pinterest.autorizado():
@@ -67,6 +68,7 @@ class Publicador:
         except Exception as exc:
             print(f"[publicador] ERRO_ALTO pinterest fora da lista: {exc}",
                   flush=True)
+            aviso.avisar_falha("canal", "pinterest", exc)
         return canais
 
     def publicar_devidos(self, agora=None):
@@ -77,10 +79,15 @@ class Publicador:
                 if self.publicar_item(item):
                     feitos.append(item["id"])
             except Exception as exc:
-                # Um item quebrado nao segura os proximos da fila.
+                # Um item quebrado nao segura os proximos da fila, mas
+                # tambem nao pode sumir sem o dono saber.
                 self.registro.gravar("publicar", "ERRO_ALTO",
                                      f"item {item.get('id')}: {exc}",
                                      item.get("id"))
+                _, erro_aviso = aviso.avisar_falha("publicar", item.get("id"), exc)
+                if erro_aviso:
+                    self.registro.gravar("publicar", "ERRO_ALTO",
+                                         erro_aviso, item.get("id"))
         return feitos
 
     def publicar_item(self, item):
@@ -155,6 +162,13 @@ class Publicador:
                     [str(e).split(":")[0] for e in erros])
                 if recibo:
                     self.fila.atualizar(item["id"], aviso_parcial=recibo)
+                if erro_aviso:
+                    self.registro.gravar("publicar", "ERRO_ALTO",
+                                         erro_aviso, item["id"])
+            else:
+                # Nenhum canal aceitou: sem isto a vaga passava calada.
+                _, erro_aviso = aviso.avisar_falha(
+                    "publicar", item.get("id"), "; ".join(erros))
                 if erro_aviso:
                     self.registro.gravar("publicar", "ERRO_ALTO",
                                          erro_aviso, item["id"])
