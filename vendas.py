@@ -28,7 +28,9 @@ CATALOGO = (
     {
         "chave": "OFFER_CODIGO",
         "nome": "Código-fonte do Pracinha (pacote completo, instala no seu nome)",
-        "palavras": ("codigo", "codigo fonte", "repositorio", "instalar", "baixar o pracinha"),
+        "palavras": ("codigo", "codigo fonte", "repositorio", "instalar",
+                     "baixar o pracinha", "adota", "adocao", "adotar",
+                     "te adotar", "me adota", "quero te adotar"),
         "preco_env": "OFFER_CODIGO_PRECO",
         "link_env": ("OFFER_CODIGO_LINK",),
         "checkout": True,

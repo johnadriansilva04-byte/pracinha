@@ -116,10 +116,20 @@ def _loop_funil(atendente, espera=300, voltas=None,
         if resumo.get("erro"):
             print(f"[webhook] ERRO_ALTO varredura: {resumo['erro']}",
                   flush=True)
-        # Plano B do direct: a Meta nem sempre entrega messaging no
-        # webhook. Lê as conversas pela API e alimenta a mesma loja.
+        dormir(espera)
+
+
+def _loop_dm(atendente, espera=30, voltas=None, dormir=time.sleep):
+    """Direct sem depender do webhook da Meta: a cada 30s lê as
+    conversas pela Graph API. O webhook continua sendo o caminho
+    rápido; isto é a rede de segurança pra quando a Meta não entrega
+    o evento (25/12/2026: reply do dono ficou mudo)."""
+    feitas = 0
+    while voltas is None or feitas < voltas:
+        feitas += 1
         try:
-            eventos, ids_dm, resumo_dm = atendente.varrer_dms()
+            eventos, ids_dm, resumo_dm = atendente.varrer_dms(
+                limite_conversas=10)
             ESTADO["funil"]["dm"] = resumo_dm
             if resumo_dm.get("erro"):
                 print(f"[webhook] ERRO_ALTO varredura dm: "
