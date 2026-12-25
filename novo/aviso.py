@@ -72,13 +72,11 @@ def texto_produzido(episodio):
 
 
 def avisar_produzido(episodio, enviar=None):
-    """Vídeo pronto: o dono fica sabendo antes da hora, não depois."""
-    if not configurado():
-        return "", "TELEGRAM_TOKEN/TELEGRAM_DONO ausente no .env do bot"
-    try:
-        return (enviar or _enviar)(texto_produzido(episodio)), ""
-    except Exception as exc:
-        return "", f"aviso de produção falhou: {exc}"[:300]
+    """Vídeo pronto na fila NÃO avisa o dono (ordem dele em
+    25/12/2026: "não quero saber de vídeo novo na fila"). Aviso no
+    Telegram é só publicação que saiu e falha real. Função fica
+    como no-op pra quem chama não quebrar."""
+    return "", ""
 
 
 def texto_falha(etapa, chave, motivo, nota=""):
