@@ -82,10 +82,10 @@ motor_ocupado() {
 }
 
 # Watchdog do render travado: motor ocupado CONTINUAMENTE alem do teto de
-# espera do bot (30 min) e render morto segurando a trava. Sem isto era
+# espera do bot (60 min) e render morto segurando a trava. Sem isto era
 # deadlock de deploy: vigia so deploya motor livre, ocupado pra sempre =
 # conserto pendente pra sempre e o motor nunca se recupera sozinho.
-MOTOR_TRAVADO_SEG="${VIGIA_MOTOR_TRAVADO_SEG:-2400}"
+MOTOR_TRAVADO_SEG="${VIGIA_MOTOR_TRAVADO_SEG:-5400}"
 WATCHDOG_COOLDOWN="${VIGIA_WATCHDOG_COOLDOWN_SEG:-3600}"
 OCUPADO_DESDE="${VIGIA_MOTOR_OCUPADO_DESDE:-/tmp/motor-ocupado-desde}"
 ULTIMO_WATCHDOG="${VIGIA_ULTIMO_WATCHDOG:-/tmp/ultimo-watchdog-motor}"
@@ -109,7 +109,7 @@ vigiar_motor_travado() {
     log "motor: ocupado ha ${ocupado_ha}s, mas watchdog em cooldown (${WATCHDOG_COOLDOWN}s); nao vira ciclo de restart"
     return 0
   fi
-  log "motor: OCUPADO ha ${ocupado_ha}s (teto ${MOTOR_TRAVADO_SEG}s, acima dos 30 min que o bot espera): render travado, reiniciando SO o motor"
+  log "motor: OCUPADO ha ${ocupado_ha}s (teto ${MOTOR_TRAVADO_SEG}s, acima dos 60 min que o bot espera): render travado, reiniciando SO o motor"
   agora > "$ULTIMO_WATCHDOG"
   rm -f "$OCUPADO_DESDE"
   if [ -f "$MOTOR_PENDENTE" ]; then
@@ -185,10 +185,18 @@ while true; do
     log "motor: deployando a main nova que estava pendente"
     deploy motor && rm -f "$MOTOR_PENDENTE"
   fi
+  # Deploy do bot no meio de render mata a espera HTTP da producao
+  # (ciencia retomado em 25/12/2026): bot tambem espera motor livre.
   if [ "$mudou_bot" = 1 ]; then
-    deploy bot || touch /tmp/bot-pendente
+    if motor_livre; then
+      deploy bot || touch /tmp/bot-pendente
+    else
+      log "bot: main nova puxada, mas motor renderizando; deploy no proximo ciclo"
+      touch /tmp/bot-pendente
+    fi
   fi
-  if [ "$mudou_bot" = 0 ] && [ -f /tmp/bot-pendente ]; then
+  if [ "$mudou_bot" = 0 ] && [ -f /tmp/bot-pendente ] && motor_livre; then
+    log "bot: deployando a main nova que estava pendente"
     deploy bot && rm -f /tmp/bot-pendente
   fi
   # Entre ciclos, vigia a saude do bot: processo travado (loop preso)

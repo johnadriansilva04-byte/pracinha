@@ -97,7 +97,7 @@ class Config:
         self.muse_chave = (os.environ.get("MUSE_CHAVE")
                            or os.environ.get("CORTES_CHAVE")
                            or os.environ.get("PAINEL_SENHA") or "").strip()
-        self.teto_trabalho = _int("PRACINHA_TETO_TRABALHO_SEG", 1800)
+        self.teto_trabalho = _int("PRACINHA_TETO_TRABALHO_SEG", 3600)
         # Formato longo: um vídeo por dia no YouTube às 22h (ordem
         # do dono 25/12: 5 pequenos + 1 grande às 22h; o ciclo é de
         # sexta a sexta, roteiros programados até a renovação).

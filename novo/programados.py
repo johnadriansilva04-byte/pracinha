@@ -190,6 +190,17 @@ class Programados:
                     "motivo": "motor ocupado — produção pausada sem "
                               "queimar tentativa"}
                 return []
+            if "timed out" in str(exc).lower() or "timeout" in str(exc).lower():
+                # Timeout não prova falha (Lei 1): render no hardware
+                # fraco passa de 30 min. Pausa sem queimar tentativa e
+                # sem alerta; próximo ciclo confere pela chave (fila/
+                # motor ocupado) antes de repetir.
+                self._marcar(item["id"], status="pronto", erro=str(exc)[:400])
+                self.ultimo_estado = {
+                    "pausado": True,
+                    "motivo": "timeout esperando o motor — produção "
+                              "pausada sem queimar tentativa"}
+                return []
             if "já existe na fila" in str(exc):
                 # Lei 1: já produzido/enfileirado — não duplica.
                 self._marcar(item["id"], status="produzido", erro="")

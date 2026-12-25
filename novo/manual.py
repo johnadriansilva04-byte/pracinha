@@ -48,6 +48,14 @@ def produzir_pedido(serie, quando, roteiro, cfg=None):
     try:
         with urllib.request.urlopen(req, timeout=cfg.teto_trabalho) as r:
             episodio = json.loads(r.read().decode("utf-8"))
+    except (TimeoutError, urllib.error.URLError) as exc:
+        # Lei 1: estourou o tempo, confere pela chave antes de dizer
+        # que falhou — episódio pode ter entrado na fila ou o motor
+        # seguir renderizando.
+        if chave in fila.chaves_vivas():
+            raise RuntimeError(f"{chave} já existe na fila")
+        raise RuntimeError(
+            f"timeout esperando o motor produzir {chave}: {exc}") from exc
     except urllib.error.HTTPError as exc:
         detalhe = exc.read().decode("utf-8", "replace")[:300]
         raise RuntimeError(f"motor recusou {chave}: HTTP {exc.code} {detalhe}")

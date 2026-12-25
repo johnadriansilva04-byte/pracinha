@@ -46,14 +46,14 @@ def _rodar(tmp_path, *, ocupado=True, desde=None, pendente=False, ultimo_watchdo
 
 
 def test_defeito_deadlock_deploy_render_travado_reinicia_so_o_motor(tmp_path):
-    saida, compose, desde_f, _ = _rodar(tmp_path, desde=10_000 - 2401)
+    saida, compose, desde_f, _ = _rodar(tmp_path, desde=10_000 - 5401)
     assert "render travado" in saida
     assert compose.strip() == "restart motor"  # só o motor, nada de bot
     assert not desde_f.exists()
 
 
 def test_watchdog_deploya_main_pendente_que_o_render_segurava(tmp_path):
-    saida, compose, _, pendente_f = _rodar(tmp_path, desde=10_000 - 3000, pendente=True)
+    saida, compose, _, pendente_f = _rodar(tmp_path, desde=10_000 - 6000, pendente=True)
     assert "main pendente" in saida
     assert "build motor" in compose and "up -d" in compose
     assert not pendente_f.exists()
@@ -64,7 +64,7 @@ def test_watchdog_nao_reinicia_render_normal_nem_vira_ciclo(tmp_path):
     saida, compose, desde_f, _ = _rodar(tmp_path, desde=10_000 - 600)
     assert compose == "" and desde_f.exists()
     # travado mas watchdog acabou de agir: cooldown segura
-    saida, compose, _, _ = _rodar(tmp_path, desde=10_000 - 3000, ultimo_watchdog=10_000 - 60)
+    saida, compose, _, _ = _rodar(tmp_path, desde=10_000 - 6000, ultimo_watchdog=10_000 - 60)
     assert "cooldown" in saida and compose == ""
     # liberou: zera a contagem
     saida, compose, desde_f, _ = _rodar(tmp_path, ocupado=False, desde=1)
