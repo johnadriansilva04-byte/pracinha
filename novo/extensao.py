@@ -131,6 +131,18 @@ class Extensao:
                  "entrada": {},
                  "saida": {"roteiros": "lista com status "
                            "pronto|producao|publicado|erro"}},
+                {"nome": "programados", "metodo": "POST",
+                 "rota": "/muse/programados",
+                 "entrada": {"roteiros": "lote [{serie, quando, roteiro}] "
+                             "programados pelo assistente até um dia; "
+                             "a máquina produz sozinha a partir deles e "
+                             "PARA quando acabam"},
+                 "saida": {"ok": "bool", "ids": "lista", "resumo": "estoque"}},
+                {"nome": "programados-lista", "metodo": "GET",
+                 "rota": "/muse/programados",
+                 "entrada": {},
+                 "saida": {"roteiros": "lista", "resumo": "pausado quando "
+                           "não há roteiro programado pronto"}},
                 {"nome": "reprovar", "metodo": "POST", "rota": "/muse/reprovar",
                  "entrada": {"id": "chave", "motivos": "lista"},
                  "saida": {"ok": "bool"}},
@@ -421,6 +433,10 @@ class Extensao:
             return 200, {"ok": True,
                          "roteiros": self.longo.listar(),
                          "resumo": self.longo.resumo()}
+        if caminho == "/muse/programados" and metodo == "GET":
+            prog = self.cerebro.programados
+            return 200, {"ok": True, "roteiros": prog.listar(),
+                         "resumo": prog.resumo()}
         if caminho == "/muse/sentinela" and metodo == "GET":
             return 200, {"ok": True,
                          "presenca": presenca.estado(),
@@ -514,6 +530,28 @@ class Extensao:
                 return 503, {"ok": False, "erro": "formato longo desligado"}
             return 200, self.longo.disparar_agora(
                 str(corpo.get("id") or ""))
+        if caminho == "/muse/programados":
+            prog = self.cerebro.programados
+            lote = corpo.get("roteiros")
+            entradas = lote if isinstance(lote, list) and lote else [corpo]
+            ids, erros_prog = [], []
+            for entrada in entradas:
+                if not isinstance(entrada, dict):
+                    erros_prog.append("entrada não é objeto")
+                    continue
+                try:
+                    item, novo = prog.adicionar(
+                        entrada.get("serie") or "",
+                        entrada.get("quando") or "",
+                        entrada.get("roteiro") or {})
+                    ids.append({"id": item["id"], "novo": novo,
+                                "quando": item.get("quando")})
+                except Exception as exc:
+                    erros_prog.append(str(exc)[:200])
+            if not ids:
+                return 422, {"ok": False, "erros": erros_prog}
+            return 200, {"ok": True, "ids": ids, "erros": erros_prog,
+                         "resumo": prog.resumo()}
         if caminho == "/muse/achadinho":
             from . import achadinhos
             return 202, {"ok": True, **achadinhos.agendar(corpo)}

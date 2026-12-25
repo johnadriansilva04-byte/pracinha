@@ -1,0 +1,154 @@
+"""Roteiros programados: a esteira automática SÓ produz a partir
+dos roteiros que o assistente escreveu e inseriu (ordem do dono
+em 25/12/2026).
+
+O assistente programa os roteiros até um dia definido; a máquina
+pesquisa, puxa material e produz sozinha a partir deles, vaga mais
+próxima primeiro. Acabaram os roteiros programados, a máquina PARA
+(pausa) esperando roteiro novo — nunca inventa tema nem roteiro.
+Inventar só com PRODUCAO_AUTO=1, que é o caminho antigo do cérebro.
+
+Estoque em `roteiros-programados.json` no cofre (só texto).
+Status: pronto -> producao -> produzido/erro (5 tentativas).
+Mesma chave (série+horário) com roteiro novo substitui o antigo
+enquanto não produziu; produzido nunca é mexido (Lei 1).
+"""
+import threading
+from datetime import datetime
+
+import cofre
+
+from . import grade
+from .roteiros import aprovar
+
+OBJETO = "roteiros-programados.json"
+MAX_TENTATIVAS = 5
+
+
+class Programados:
+    def __init__(self, cfg, registro, produzir=None):
+        self.cfg = cfg
+        self.registro = registro
+        self._trava = threading.Lock()
+        self.ultimo_estado = {"pausado": True,
+                              "motivo": "sem roteiro programado"}
+        if produzir is None:
+            from .manual import produzir_pedido
+            produzir = produzir_pedido
+        self._produzir = produzir
+
+    def _ler(self) -> list:
+        dados = cofre.ler(self.cfg.posts_bucket, OBJETO, list, padrao=[])
+        return dados if isinstance(dados, list) else []
+
+    def _gravar(self, itens: list) -> None:
+        cofre.gravar(self.cfg.posts_bucket, OBJETO, itens)
+
+    def adicionar(self, serie: str, quando: str,
+                  roteiro: dict) -> tuple[dict, bool]:
+        """Programa um roteiro pra uma vaga. Valida antes de guardar:
+        roteiro reprovado não entra no estoque."""
+        serie = str(serie or "").strip().lower()
+        quando = str(quando or "").strip()
+        if not serie or len(quando) < 16:
+            raise ValueError("programado precisa de serie e quando ISO")
+        roteiro = aprovar(dict(roteiro or {}), serie)
+        chave = grade.chave_episodio(serie, quando)
+        agora = datetime.now(grade.FUSO).isoformat(timespec="seconds")
+        with self._trava:
+            itens = self._ler()
+            for item in itens:
+                if item.get("id") == chave:
+                    if item.get("status") in ("producao", "produzido"):
+                        return item, False
+                    if item.get("roteiro") == roteiro:
+                        return item, False
+                    item.update(roteiro=roteiro, status="pronto",
+                                tentativas=0, erro="",
+                                atualizado_em=agora)
+                    self._gravar(itens)
+                    return item, False
+            item = {"id": chave, "serie": serie, "quando": quando,
+                    "roteiro": roteiro, "status": "pronto",
+                    "tentativas": 0, "erro": "", "criado_em": agora}
+            itens.append(item)
+            self._gravar(itens)
+        return item, True
+
+    def listar(self) -> list:
+        return sorted(self._ler(), key=lambda i: i.get("quando") or "")
+
+    def resumo(self) -> dict:
+        itens = self.listar()
+        por_status = {}
+        for item in itens:
+            por_status[item.get("status") or "?"] = \
+                por_status.get(item.get("status") or "?", 0) + 1
+        prontos = [i for i in itens if i.get("status") == "pronto"]
+        return {"total": len(itens), "por_status": por_status,
+                "pausado": not prontos,
+                "proximo": ({"id": prontos[0]["id"],
+                             "quando": prontos[0].get("quando")}
+                            if prontos else None),
+                "ultimo_programado": (itens[-1].get("quando")
+                                      if itens else "")}
+
+    def tick(self, agora=None) -> list:
+        """Uma volta: produz o programado mais próximo, ou PAUSA.
+
+        Sem roteiro programado pronto, não produz nada e não inventa:
+        devolve [] com o estado pausado registrado.
+        """
+        agora = agora or datetime.now(grade.FUSO)
+        with self._trava:
+            itens = self._ler()
+            candidatos = [i for i in itens
+                          if i.get("status") == "pronto"]
+            if not candidatos:
+                self.ultimo_estado = {
+                    "pausado": True,
+                    "motivo": "sem roteiro programado — máquina parada "
+                              "esperando roteiro do assistente"}
+                return []
+            candidatos.sort(key=lambda i: i.get("quando") or "")
+            item = candidatos[0]
+            item.update(status="producao",
+                        disparado_em=agora.isoformat(timespec="seconds"),
+                        erro="")
+            self._gravar(itens)
+            item = dict(item)
+        self.ultimo_estado = {"pausado": False,
+                              "motivo": f"produzindo {item['id']}"}
+        try:
+            episodio = self._produzir(item["serie"], item["quando"],
+                                      item["roteiro"], cfg=self.cfg)
+        except Exception as exc:
+            if "já existe na fila" in str(exc):
+                # Lei 1: já produzido/enfileirado — não duplica.
+                self._marcar(item["id"], status="produzido", erro="")
+                return []
+            tentativas = int(item.get("tentativas") or 0) + 1
+            status = "erro" if tentativas >= MAX_TENTATIVAS else "pronto"
+            self._marcar(item["id"], status=status,
+                         tentativas=tentativas, erro=str(exc)[:400])
+            self.registro.gravar(
+                "programados", "ERRO",
+                f"{item['id']} tentativa {tentativas}: {exc}",
+                item["id"])
+            return []
+        self._marcar(item["id"], status="produzido", erro="",
+                     produzido_em=datetime.now(grade.FUSO)
+                     .isoformat(timespec="seconds"))
+        self.registro.gravar("programados", "PRODUZIU",
+                             item["id"], item["id"])
+        return [episodio]
+
+    def _marcar(self, rid: str, **campos):
+        with self._trava:
+            itens = self._ler()
+            for item in itens:
+                if item.get("id") == rid:
+                    item.update(campos)
+                    self._gravar(itens)
+                    return item
+        return None

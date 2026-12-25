@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
-from . import grade, legenda, roteiros
+from . import grade, legenda, programados, roteiros
 from .config import Config
 from .fila import Fila
 from .registro import Registro
@@ -20,12 +20,22 @@ class Cerebro:
         self.cfg = cfg or Config()
         self.registro = Registro(self.cfg.data_dir)
         self.fila = Fila(self.cfg, self.registro)
+        self.programados = programados.Programados(
+            self.cfg, self.registro)
 
     def acordar(self, agora=None, quantidade=1):
         agora = agora or datetime.now(grade.FUSO)
-        if not self.cfg.producao_auto:
-            self.registro.gravar("cerebro", "DORMINDO", "PRODUCAO_AUTO=0")
-            return []
+        # Desenho do dono (25/12): automática SÓ a partir dos roteiros
+        # programados pelo assistente. Acabaram, a máquina pausa —
+        # não inventa tema/roteiro. Inventar é só o caminho antigo,
+        # atrás de PRODUCAO_AUTO=1.
+        produzidos = self.programados.tick(agora)
+        if produzidos or not self.cfg.producao_auto:
+            if not produzidos:
+                self.registro.gravar(
+                    "cerebro", "PAUSADO",
+                    self.programados.ultimo_estado.get("motivo", ""))
+            return produzidos
         vagas = grade.vagas(agora)
         vivas = self.fila.chaves_vivas()
         prontos = len(self.fila.prontos())

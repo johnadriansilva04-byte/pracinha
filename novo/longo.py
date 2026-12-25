@@ -338,6 +338,9 @@ class Longo:
             por_status[item.get("status") or "?"] = \
                 por_status.get(item.get("status") or "?", 0) + 1
         return {"total": len(itens), "por_status": por_status,
+                "pausado": not any(
+                    i.get("status") in ("pronto", "producao")
+                    for i in itens),
                 "proximo": next(
                     (i.get("titulo") for i in itens
                      if i.get("status") == "pronto"), "")}
