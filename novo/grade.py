@@ -1,22 +1,39 @@
-"""Grade fixa: 5 séries, 5 vídeos por dia. Não muda.
+"""Grade de vagas: horários fixos, séries em fila.
 
-7 por dia cansava a audiência e disputava máquina; as janelas fortes
-são 9h, 12h, 15h, 18h e 20h. O formato longo do YouTube corre por
-conta própria às 19h30 (novo/longo.py)."""
+5 janelas fortes por dia (9h, 12h, 15h, 18h, 20h). São mais séries que
+horários: cada vaga puxa a próxima da FILA e a rotação avança sozinha —
+todo dia uma série diferente folga e a fila nunca trava. O formato
+longo do YouTube corre por conta própria às 19h30 (novo/longo.py)."""
 from datetime import datetime, timedelta, timezone
 
 FUSO = timezone(timedelta(hours=-3))
 
-# (id, nome na tela, hora) — ordem do dia
-SERIES = [
-    ("personagens", "PERSONAGENS", "09:00"),
-    ("guerra", "GUERRA", "12:00"),
-    ("comercial", "COMERCIAL", "15:00"),
-    ("memes", "MEMES", "18:00"),
-    ("leis", "LEIS DA PROGRAMAÇÃO", "20:00"),
-]
-NOME = {s: n for s, n, _ in SERIES}
-HORA = {s: h for s, _, h in SERIES}
+# A fila, na ordem de prioridade do dono. memes e leis saíram
+# (25/12/2026); ciencia entrou no mesmo dia.
+FILA = ("ciencia", "personagens", "guerra", "comercial", "maquinas", "brasil")
+
+NOME = {
+    "ciencia": "CIÊNCIA",
+    "personagens": "PERSONAGENS",
+    "guerra": "GUERRA",
+    "comercial": "COMERCIAL",
+    "maquinas": "MÁQUINAS",
+    "brasil": "BRASIL",
+}
+
+# Os horários das vagas — quem ocupa cada um sai da fila, não é fixo.
+VAGAS_HORAS = ("09:00", "12:00", "15:00", "18:00", "20:00")
+
+# Compat com quem lia SERIES como (id, nome, hora): a hora aqui é só
+# referência de tela; a vaga real sai da rotação em vagas().
+SERIES = [(s, NOME[s], VAGAS_HORAS[0]) for s in FILA]
+HORA = {s: VAGAS_HORAS[0] for s in FILA}
+
+
+def _serie_da_vaga(dia, slot: int) -> str:
+    """Qual série ocupa a vaga: índice global mod o tamanho da fila."""
+    indice = dia.toordinal() * len(VAGAS_HORAS) + slot
+    return FILA[indice % len(FILA)]
 
 
 def vagas(agora: datetime, dias=4):
@@ -24,11 +41,12 @@ def vagas(agora: datetime, dias=4):
     saida = []
     for d in range(dias):
         dia = (agora + timedelta(days=d)).date()
-        for serie, nome, hora in SERIES:
+        for slot, hora in enumerate(VAGAS_HORAS):
             h, m = map(int, hora.split(":"))
             quando = datetime(dia.year, dia.month, dia.day, h, m, tzinfo=FUSO)
             if quando > agora:
-                saida.append({"serie": serie, "nome": nome,
+                serie = _serie_da_vaga(dia, slot)
+                saida.append({"serie": serie, "nome": NOME[serie],
                               "quando": quando.isoformat()})
     return sorted(saida, key=lambda v: v["quando"])
 

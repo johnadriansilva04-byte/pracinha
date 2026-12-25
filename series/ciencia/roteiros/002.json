@@ -1,0 +1,20 @@
+{
+ "tema": "Arco-íris no leite: a dança das densidades",
+ "pesquisa": "Leite, corante e detergente: o sabão quebra a tensão superficial e o corante desce em camadas conforme a densidade de cada região. Fenômeno de Marangoni explica o movimento.",
+ "fonte": "experimento clássico de tensão superficial reproduzível em casa",
+ "busca": [
+  "collection:prelinger AND laboratory",
+  "collection:prelinger AND science",
+  "fluid dynamics film",
+  "milk experiment science"
+ ],
+ "termos": [
+  "science",
+  "laboratory",
+  "fluid"
+ ],
+ "cta": "EXPERIMENTO",
+ "roteiro": "Coloca gotas de corante no leite, pingas detergente e a superfície inteira explode em movimento. Parece truque de festa, mas é física pura: o leite é uma mistura de gordura e água, e a gordura segura a cor parada na superfície. O detergente quebra essa tensão e sai correndo atrás da gordura, empurrando o corante no caminho. Como cada região do prato tem densidade levemente diferente, o corante desce em camadas e forma o arco-íris girando. É o mesmo princípio que faz a tinta se espalhar na água suja. Qual outro experimento de casa tu queria ver explicado assim? Comenta a palavra EXPERIMENTO que eu te mando o resto no direct.",
+ "serie": "ciencia",
+ "usado": false
+}

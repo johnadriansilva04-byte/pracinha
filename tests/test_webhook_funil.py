@@ -87,7 +87,8 @@ def test_palavras_fixas_das_series():
     assert webhook.PALAVRAS_SERIE == {
         "personagens": "PERSONAGENS", "maquinas": "MAQUINAS",
         "brasil": "BRASIL", "guerra": "GUERRA",
-        "comercial": "METODO", "memes": "MEME", "leis": "LEI"}
+        "comercial": "METODO", "memes": "MEME", "leis": "LEI",
+        "ciencia": "CIENCIA"}
     for palavra in webhook.PALAVRAS_SERIE.values():
         assert palavra in webhook.FUNIL
         publico, direct = webhook.montar_funil(

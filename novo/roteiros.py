@@ -12,6 +12,9 @@ from . import sequencia
 from .config import RAIZ
 
 TEMAS = {
+    "ciencia": ["experimento famoso de laboratório explicado simples",
+                "reação química caseira com explicação real",
+                "fenômeno físico reproduzível em casa, sem jargão"],
     "brasil": ["Brasil em filme antigo de domínio público",
                "estradas e obras do Brasil antigo",
                "cidades brasileiras filmadas no começo do século 20"],

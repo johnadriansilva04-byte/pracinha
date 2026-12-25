@@ -59,6 +59,7 @@ PALAVRAS_SERIE = {
     "personagens": "PERSONAGENS", "maquinas": "MAQUINAS",
     "brasil": "BRASIL", "guerra": "GUERRA",
     "comercial": "METODO", "memes": "MEME", "leis": "LEI",
+    "ciencia": "CIENCIA",
 }
 LINK_EBOOK = "https://pracinha.online/metodo"
 
@@ -155,6 +156,20 @@ FUNIL = {
         ),
         "pergunta": "O que tu colocaria pra vender ou defender todo dia?",
     },
+    "CIENCIA": {
+        "ganchos": [
+            "o experimento da tua cozinha tem física de laboratório",
+            "o que parece mágica quase sempre é explicação",
+            "ciência boa é a que tu consegue refazer em casa",
+        ],
+        "material": (
+            "Aqui a série pega os experimentos famosos — o geyser de "
+            "Mentos, o arco-íris no leite, o ovo na garrafa — e explica "
+            "o que acontece e por que acontece, sem jargão e sem "
+            "encher linguiça. Ciência que dá pra refazer na cozinha."
+        ),
+        "pergunta": "Qual experimento tu queria ver explicado desse jeito?",
+    },
 }
 
 
@@ -175,6 +190,8 @@ CTA_PALAVRA = {
     "DISCO": "MEME", "MEME": "MEME", "SALA": "MEME",
     # leis
     "ERRO": "LEI", "FILA": "LEI", "LEI": "LEI",
+    # ciencia (experimentos)
+    "EXPERIMENTO": "CIENCIA", "CIENCIA": "CIENCIA", "LABORATORIO": "CIENCIA",
     # maquinas e brasil (séries antigas ainda na vitrine)
     "CONFERIR": "MAQUINAS", "MAQUINA": "MAQUINAS",
     "CIDADE": "BRASIL", "ESTRADA": "BRASIL", "PLANALTO": "BRASIL",

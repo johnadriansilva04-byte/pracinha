@@ -14,11 +14,16 @@ from novo.fila import Fila
 from novo.registro import Registro
 
 
-def test_grade_cinco_series():
-    assert len(grade.SERIES) == 5
+def test_grade_fila_de_series():
+    # Mais séries que horários: a fila gira sozinha, uma série folga por dia.
+    assert len(grade.FILA) == 6
+    assert len(grade.SERIES) == len(grade.FILA)
     vagas = grade.vagas(datetime(2026, 12, 19, 18, 30, tzinfo=grade.FUSO))
-    assert vagas[0]["serie"] == "leis"
+    assert all(v["serie"] in grade.FILA for v in vagas)
     assert vagas == sorted(vagas, key=lambda v: v["quando"])
+    # em 6 dias toda série da fila aparece pelo menos uma vez
+    semanas = grade.vagas(datetime(2026, 12, 19, 0, 0, tzinfo=grade.FUSO), dias=6)
+    assert {v["serie"] for v in semanas} == set(grade.FILA)
 
 
 def test_chave_estavel():
