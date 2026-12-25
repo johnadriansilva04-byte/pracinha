@@ -158,6 +158,30 @@ FUNIL = {
 }
 
 
+# Palavra de CTA do roteiro -> funil da série dela. O roteiro pede
+# "Comenta a palavra X" com X variando por episódio; sem este mapa a
+# resposta caía no texto genérico e o comentário com a palavra prometida
+# não recebia o material da série.
+CTA_PALAVRA = {
+    # personagens
+    "CEU": "PERSONAGENS", "CODIGO": "PERSONAGENS", "RADIO": "PERSONAGENS",
+    "RISO": "PERSONAGENS", "TEMPO": "PERSONAGENS", "VOO": "PERSONAGENS",
+    # guerra
+    "ATAQUE": "GUERRA", "EMBARQUE": "GUERRA", "MAR": "GUERRA",
+    "MONTESE": "GUERRA", "PRAIA": "GUERRA", "TRINCHEIRA": "GUERRA",
+    # comercial: o vídeo é do produto — a porta é a adoção
+    "ADOTA": "ADOTA", "GRADE": "ADOTA",
+    # memes
+    "DISCO": "MEME", "MEME": "MEME", "SALA": "MEME",
+    # leis
+    "ERRO": "LEI", "FILA": "LEI", "LEI": "LEI",
+    # maquinas e brasil (séries antigas ainda na vitrine)
+    "CONFERIR": "MAQUINAS", "MAQUINA": "MAQUINAS",
+    "CIDADE": "BRASIL", "ESTRADA": "BRASIL", "PLANALTO": "BRASIL",
+    "RIO": "BRASIL",
+}
+
+
 def _variante(opcoes, chave):
     return opcoes[sum(chave.encode()) % len(opcoes)]
 
@@ -166,7 +190,7 @@ def montar_funil(comentario, palavra, legenda=""):
     """(comentário público com gancho, direct completo) sem frase pronta."""
     autor = comentario.get("autor") or ""
     nome = autor.split(".")[0].split("_")[0].capitalize() if autor else ""
-    dados = FUNIL.get(palavra)
+    dados = FUNIL.get(palavra) or FUNIL.get(CTA_PALAVRA.get(palavra, ""))
     if dados:
         gancho = _variante(dados["ganchos"], comentario["id"])
         material, pergunta = dados["material"], dados["pergunta"]
@@ -257,7 +281,7 @@ def casou_cta(texto_comentario, legenda):
     if palavra:
         return palavra if palavra in normalizar(texto_comentario) else ""
     tokens = normalizar(texto_comentario)
-    if len(tokens) == 1 and tokens[0] in FUNIL:
+    if len(tokens) == 1 and (tokens[0] in FUNIL or tokens[0] in CTA_PALAVRA):
         return tokens[0]
     for palavra in ("METODO", "ADOTA", "FORMA"):
         if palavra in tokens:
@@ -452,7 +476,6 @@ class Atendente:
                 raise RuntimeError("IG_ID/IG_ACCESS_TOKEN ausente")
             comentarios = []
             erros = []
-            mortas_erro = []
             mortas = {str(m) for m in
                       self.fila._ler_objeto(OBJETO_MORTAS,
                                             self.arquivo_mortas,
@@ -475,7 +498,6 @@ class Atendente:
                         self.fila._gravar_objeto(
                             OBJETO_MORTAS, self.arquivo_mortas,
                             sorted(mortas)[-200:])
-                        mortas_erro.append(media_id)
                     else:
                         erros.append(f"{media_id}: {exc}")
             resumo["comentarios"] = len(comentarios)

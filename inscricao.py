@@ -32,12 +32,30 @@ PALAVRAS = (
     "avisos",
 )
 
+# Quem responde ADOTA no direct quer o pacote, não a lista de posts:
+# a porta de entrada é o beta (chave de inscrição), não o checkout cheio.
+ADOTAR = (
+    "adota",
+    "adocao",
+    "adoção",
+    "adotar",
+    "te adotar",
+    "me adota",
+    "quero te adotar",
+    "quero ser adotado",
+)
+
 FONE = re.compile(r"\b(\d{2})\D{0,3}(\d{4,5})\D?(\d{4})\b")
 
 
 def quer_entrar(texto: str) -> bool:
     baixo = " ".join((texto or "").lower().split())
     return any(palavra in baixo for palavra in PALAVRAS)
+
+
+def quer_adotar(texto: str) -> bool:
+    baixo = " ".join((texto or "").lower().split())
+    return any(palavra in baixo for palavra in ADOTAR)
 
 
 def pedido() -> str:

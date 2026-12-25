@@ -6,9 +6,11 @@ class Cfg:
     ig_id="999"; ig_token="x"; graph_url="https://graph.example/v1"; dry_run=False
     data_dir=pathlib.Path(tempfile.mkdtemp())
 class Fila:
-    def __init__(self): self.vistos=[]
-    def _ler_objeto(self,nome,arq): return [dict(v) for v in self.vistos]
-    def _gravar_objeto(self,nome,arq,dados): self.vistos=dados
+    def __init__(self): self.objetos={}; self.vistos=[]
+    def _ler_objeto(self,nome,arq,opcional=False): return list(self.objetos.get(nome,[]))
+    def _gravar_objeto(self,nome,arq,dados):
+        self.objetos[nome]=list(dados)
+        if nome==webhook.OBJETO_VISTOS: self.vistos=self.objetos[nome]
     def publicados(self): return [{"legenda":"Comenta a palavra MEME que eu te mando o resto no direct.","recibos":{"instagram":"111"}}]
 class Reg:
     def __init__(self): self.linhas=[]
@@ -57,5 +59,7 @@ def comentarios(mid):
     if mid=="apagada": raise RuntimeError("HTTP Error 400")
     return [dict(COM)]
 at._comentarios_da_media=comentarios
-r=at.varrer(); assert r["atendidos"]==1 and "apagada" in r["erro"],r
+r=at.varrer(); assert r["atendidos"]==1, r
+# a mídia morta fica gravada e fora do erro: não vira ERRO_ALTO a cada volta
+assert "apagada" in fila.objetos.get(webhook.OBJETO_MORTAS,[]), fila.objetos
 print("5/5 ok")

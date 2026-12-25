@@ -19,6 +19,8 @@ PRECEDENCIA = (
     "bot",
     "identidade",
     "inscricao",
+    "adocao",
+    "cta",
     "serie",
     "vitrine",
     "venda",
@@ -30,6 +32,24 @@ PRECEDENCIA = (
 )
 
 FLUXOS = ("seguranca", "curso", "pesquisa")
+
+
+def palavra_do_cta(texto: str) -> str:
+    """A mensagem é só a palavra do CTA? Devolve ela normalizada ou "".
+
+    A mesma palavra que o vídeo pede no comentário abre o mesmo funil
+    no direct: quem digita FILA recebe o material de Leis, quem digita
+    TEMPO recebe o de Personagens — nunca texto improvisado.
+    """
+    try:
+        from novo import webhook as _webhook
+    except Exception:
+        return ""
+    tokens = _webhook.normalizar(texto)
+    if len(tokens) == 1 and (tokens[0] in _webhook.FUNIL
+                             or tokens[0] in _webhook.CTA_PALAVRA):
+        return tokens[0]
+    return ""
 
 
 def classificar(texto: str, sender: str = "", comentario: bool = False) -> tuple[str, str]:
@@ -44,6 +64,15 @@ def classificar(texto: str, sender: str = "", comentario: bool = False) -> tuple
         return "identidade", ""
     if inscricao.quer_entrar(texto):
         return "inscricao", ""
+    if inscricao.quer_adotar(texto):
+        return "adocao", ""
+    # "codigo" é CTA do vídeo da Ada e ao mesmo tempo o nome do produto:
+    # no direct a intenção de compra vence — vai pro beta, não pro funil.
+    if (vendas.produto(texto) or {}).get("chave") == "OFFER_CODIGO":
+        return "adocao", ""
+    cta = palavra_do_cta(texto)
+    if cta:
+        return "cta", cta
 
     fluxo = palavras.fluxo(texto, comentario=comentario)
     if fluxo and fluxo.startswith("serie:"):
@@ -54,6 +83,10 @@ def classificar(texto: str, sender: str = "", comentario: bool = False) -> tuple
         return "brio", "novo"
     if vendas.detecta_intencao(texto):
         citado = vendas.produto(texto)
+        # O código só entra pelo beta: quem pede o pacote vai para a
+        # fila de adoção, nunca direto pro checkout cheio.
+        if citado and citado["chave"] == "OFFER_CODIGO":
+            return "adocao", ""
         return "venda", citado["chave"] if citado else ""
     if fluxo == "metodo":
         # no direct, "manual" e "método" são a venda do kit, não página estática

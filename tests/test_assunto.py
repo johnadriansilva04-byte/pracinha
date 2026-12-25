@@ -16,8 +16,17 @@ def test_uma_mensagem_um_assunto():
 
 
 def test_palavra_da_serie_abre_a_serie_e_nao_a_venda():
-    assert assunto.classificar("trincheira") == ("serie", "guerra")
+    # "trincheira" é palavra de CTA do episódio de guerra: no direct ela
+    # abre o mesmo funil do comentário, não a série antiga nem a venda.
+    assert assunto.classificar("trincheira") == ("cta", "TRINCHEIRA")
     assert assunto.classificar("o que é eugenia?") == ("serie", "eugenia")
+
+
+def test_adocao_e_codigo_vao_pro_beta_nunca_pro_checkout_cheio():
+    assert assunto.classificar("adota") == ("adocao", "")
+    assert assunto.classificar("quero te adotar") == ("adocao", "")
+    assert assunto.classificar("codigo") == ("adocao", "")
+    assert assunto.classificar("quero o código fonte") == ("adocao", "")
 
 
 def test_no_meio_do_teste_do_brio_nada_mais_entra():

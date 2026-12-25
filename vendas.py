@@ -28,9 +28,10 @@ CATALOGO = (
     {
         "chave": "OFFER_CODIGO",
         "nome": "Código-fonte do Pracinha (pacote completo, instala no seu nome)",
+        # "adota" não está aqui de propósito: adoção é o beta (inscricao),
+        # não o checkout do código — que só é vendido depois do beta.
         "palavras": ("codigo", "codigo fonte", "repositorio", "instalar",
-                     "baixar o pracinha", "adota", "adocao", "adotar",
-                     "te adotar", "me adota", "quero te adotar"),
+                     "baixar o pracinha"),
         "preco_env": "OFFER_CODIGO_PRECO",
         "link_env": ("OFFER_CODIGO_LINK",),
         "checkout": True,

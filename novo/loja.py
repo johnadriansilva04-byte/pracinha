@@ -577,6 +577,10 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
     if passo_do_beta:
         etapa, dados = passo_do_beta
         if etapa == "nome":
+            if inscricao.quer_adotar(text):
+                await _enviar(platform, sender, inscricao.pedir_nome())
+                _seen_mids.append(key)
+                return
             nome = " ".join(text.split())[:60]
             inscricao.guardar_passo(sender, "email", {"nome": nome})
             await _enviar(platform, sender, inscricao.pedir_email(nome))
@@ -721,6 +725,32 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
             recent=list(recentes), extra="\n\n".join(extra))
     elif assunto_da_vez == "inscricao":
         reply = inscricao.guardar(platform, sender, text)
+    elif assunto_da_vez == "adocao":
+        # Adoção é o beta: mesmo fluxo do passo nome→e-mail→chave,
+        # sem passar pelo modelo — resposta única e sempre certa.
+        vendas.registrar_lead(platform, sender, text, "adocao")
+        inscricao.guardar_passo(sender, "nome")
+        await _enviar(platform, sender, inscricao.pedir_nome())
+        _seen_mids.append(key)
+        return
+    elif assunto_da_vez == "cta":
+        # A palavra do CTA no direct recebe o MESMO material que o
+        # comentário recebeu, com o convite de adoção no fim.
+        vendas.registrar_lead(platform, sender, text, f"cta_{detalhe}")
+        direct = ""
+        try:
+            from . import webhook as _webhook
+            _, direct = _webhook.montar_funil(
+                {"id": str(sender), "autor": ""}, detalhe)
+        except Exception:
+            direct = ""
+        if not direct:
+            direct = ("Aqui vai o material da série. Se quiser o pacote "
+                      "inteiro, responde ADOTA que eu te mostro como "
+                      "funciona.")
+        await _enviar(platform, sender, direct)
+        _seen_mids.append(key)
+        return
     elif assunto_da_vez == "brio":
         reply = brio.responder(sender, text if detalhe == "ativo" else None)
     elif assunto_da_vez == "vitrine":
