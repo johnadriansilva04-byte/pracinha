@@ -278,4 +278,10 @@ def _teste() -> int:
 if __name__ == "__main__":
     if "--teste" in sys.argv:
         raise SystemExit(_teste())
-    raise SystemExit(laco(Nuvem(config())))
+    codigo = laco(Nuvem(config()))
+    # Com restart=unless-stopped, sair com 0 faria o Docker subir o
+    # container de novo e o laço avisaria "já existe" em loop. O serviço
+    # dorme: container no ar, script parado, boot do PC traz ele de volta.
+    print(f"[oracle] laço encerrou ({codigo}); dormindo")
+    while True:
+        time.sleep(3600)

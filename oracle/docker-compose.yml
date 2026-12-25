@@ -2,8 +2,9 @@ services:
   oracle:
     build: .
     container_name: oracle-vm
-    # sai 0 quando cria (ou quando já existe): não volta sozinho
-    restart: "no"
+    # o script dorme ao terminar (não sai): o container fica no ar e o
+    # Docker o traz de volta quando o PC liga. Saída só em crash.
+    restart: unless-stopped
     env_file:
       - ../.env
     volumes:
