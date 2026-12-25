@@ -702,6 +702,14 @@ def servir():
                 else:
                     self._responder(status, {"ok": False, "erro": "link invalido ou expirado"})
                 return
+            if caminho == "/metodo/checkout":
+                # Checkout próprio do ebook do Método Pracinha (R$ 49,99):
+                # o motor gera o link Mercado Pago na hora. Falhou, cai
+                # pra Hotmart, que continua como vitrine.
+                import pagamento
+                link = pagamento.criar_link("site", "ebook")
+                self._redirecionar(link or "https://pay.hotmart.com/G109100346H")
+                return
             if caminho == "/fila/checkout":
                 # O motor gera o link: checkout Mercado Pago da fila do
                 # Código Pracinha (preço cheio, R$ 97,99) criado na hora
