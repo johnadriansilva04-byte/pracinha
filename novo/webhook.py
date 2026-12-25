@@ -35,6 +35,8 @@ import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from . import ofertas
+
 _TRAVA = threading.Lock()
 OBJETO_VISTOS = "webhook-comentarios-vistos.json"
 OBJETO_MORTAS = "webhook-medias-mortas.json"
@@ -77,8 +79,7 @@ FUNIL = {
             "É o ebook Método Pracinha, do Dr. John A.: a fórmula "
             "completa pra comparar tese contra tese, prova contra "
             "prova, com a tese inteira dentro como amostra da "
-            f"aplicação do método. R$ 49,99, pagamento único. "
-            f"Olha a página e adquire por lá: {LINK_EBOOK}"
+            "aplicação do método."
         ),
         "pergunta": "Tu já ficou sem resposta com a prova na mão?",
         "sem_adocao": True,
@@ -177,26 +178,7 @@ FUNIL = {
 # "Comenta a palavra X" com X variando por episódio; sem este mapa a
 # resposta caía no texto genérico e o comentário com a palavra prometida
 # não recebia o material da série.
-CTA_PALAVRA = {
-    # personagens
-    "CEU": "PERSONAGENS", "CODIGO": "PERSONAGENS", "RADIO": "PERSONAGENS",
-    "RISO": "PERSONAGENS", "TEMPO": "PERSONAGENS", "VOO": "PERSONAGENS",
-    # guerra
-    "ATAQUE": "GUERRA", "EMBARQUE": "GUERRA", "MAR": "GUERRA",
-    "MONTESE": "GUERRA", "PRAIA": "GUERRA", "TRINCHEIRA": "GUERRA",
-    # comercial: o vídeo é do produto — a porta é a adoção
-    "ADOTA": "ADOTA", "GRADE": "ADOTA",
-    # memes
-    "DISCO": "MEME", "MEME": "MEME", "SALA": "MEME",
-    # leis
-    "ERRO": "LEI", "FILA": "LEI", "LEI": "LEI",
-    # ciencia (experimentos)
-    "EXPERIMENTO": "CIENCIA", "CIENCIA": "CIENCIA", "LABORATORIO": "CIENCIA",
-    # maquinas e brasil (séries antigas ainda na vitrine)
-    "CONFERIR": "MAQUINAS", "MAQUINA": "MAQUINAS",
-    "CIDADE": "BRASIL", "ESTRADA": "BRASIL", "PLANALTO": "BRASIL",
-    "RIO": "BRASIL",
-}
+CTA_PALAVRA = ofertas.CTA_PALAVRA
 
 
 def _variante(opcoes, chave):
@@ -222,7 +204,11 @@ def montar_funil(comentario, palavra, legenda=""):
     direct = (
         f"Oi{', ' + nome if nome else ''}! Tu comentou {palavra}, "
         f"então direto ao ponto: {material}\n\n{pergunta}")
-    if not (dados or {}).get("sem_adocao"):
+    chave_funil = palavra if palavra in FUNIL else CTA_PALAVRA.get(palavra, "")
+    fecho = ofertas.chamada_do_funil(chave_funil)
+    if fecho:
+        direct += "\n\n" + fecho
+    elif not (dados or {}).get("sem_adocao"):
         direct += (
             "\n\nE outra: esse Pracinha que tu viu trabalhando sozinho quer "
             "ser adotado — código comprado uma vez, sem mensalidade, "

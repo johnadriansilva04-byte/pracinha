@@ -5,10 +5,11 @@ modelo das variáveis existentes (MODEL_API_KEY/LLM_*) escreve um novo
 a partir dos temas-semente da série. Roteiro reprovado não segue.
 """
 import json
+import re
 import urllib.error
 import urllib.request
 
-from . import sequencia
+from . import ofertas, sequencia
 from .config import RAIZ
 
 TEMAS = {
@@ -39,7 +40,13 @@ TEMAS = {
 }
 
 
-def aprovar(roteiro):
+def _palavra_do_cta(texto: str) -> str:
+    """Palavra prometida no CTA do roteiro, em maiúscula."""
+    achado = re.search(r"Comenta a palavra\s+([A-Za-zÀ-ÿ0-9]+)", texto or "")
+    return achado.group(1).upper() if achado else ""
+
+
+def aprovar(roteiro, serie=""):
     texto = roteiro.get("roteiro") or ""
     palavras = len(texto.split())
     problemas = []
@@ -47,6 +54,13 @@ def aprovar(roteiro):
         problemas.append(f"{palavras} palavras fora de 85-125")
     if texto.count("Comenta a palavra") != 1:
         problemas.append("CTA nao e unico")
+    palavra = _palavra_do_cta(texto)
+    if not palavra:
+        problemas.append("CTA sem palavra")
+    elif not ofertas.CTA_PALAVRA.get(palavra):
+        problemas.append(f"palavra {palavra} sem funil: ninguem recebe nada")
+    elif serie and not ofertas.palavra_da_serie(palavra, serie):
+        problemas.append(f"palavra {palavra} nao e da serie {serie}")
     if "sim ou não" in texto.lower():
         problemas.append("frase pronta proibida")
     if "?" not in texto:
@@ -114,7 +128,9 @@ def _do_modelo(cfg, serie, temas_usados, registro):
         "genérica de paisagem/ação, nunca invente o que a câmera mostra. O roteiro tem 85 a 125 palavras, "
         "gancho forte na primeira frase, fato com fonte, virada, pergunta "
         "específica e termina com 'Comenta a palavra X que eu te mando o "
-        "resto no direct.' Sem inventar número, data ou nome sem fonte. "
+        f"resto no direct.', com X em {ofertas.palavras_da_serie(serie)} "
+        "(palavra fora dessa lista não tem funil e o roteiro é reprovado). "
+        "Sem inventar número, data ou nome sem fonte. "
         "Nunca use a frase 'sim ou não'. Escreva para a voz ler corrido, "
         "sem soletrar: sigla por extenso (Força Expedicionária Brasileira, "
         "não a sigla), número por extenso, nada de palavra estrangeira "
@@ -179,7 +195,7 @@ def escolher(cfg, serie, temas_usados, registro):
         if dados is None:
             dados = _do_modelo(cfg, serie, usados, registro)
         try:
-            return aprovar(dados)
+            return aprovar(dados, serie)
         except RuntimeError as exc:
             tema = (dados.get("tema") or "").strip()
             registro.gravar("roteiro", "REPROVADO",

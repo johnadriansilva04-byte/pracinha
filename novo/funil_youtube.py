@@ -25,7 +25,7 @@ import cofre
 import vendas
 import vitrine
 
-from . import grade, webhook, youtube
+from . import grade, ofertas, webhook, youtube
 
 OBJETO = "youtube-comentarios.json"
 RESPOSTA_MAX_DIA = 60          # teto de respostas/dia: spam é ban
@@ -113,6 +113,10 @@ def classificar(texto: str) -> tuple[str, str]:
             if gatilho in ("metodo", "ebook", "manual", "apostila"):
                 return "ebook", link
             return "vitrine", link
+    # palavra de série: a mesma do vídeo, com a oferta daquela série
+    tipo_serie, link_serie = ofertas.para_palavra(texto)
+    if tipo_serie:
+        return tipo_serie, link_serie
     for gatilho in _GATILHOS_DM:
         if re.search(rf"\b{re.escape(gatilho)}\b", baixo):
             return "produto", ""

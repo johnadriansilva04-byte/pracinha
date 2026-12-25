@@ -1,0 +1,224 @@
+"""Uma oferta por série: a palavra promete, o direct entrega, o link fecha.
+
+O vídeo promete uma palavra; quem comenta recebe o material da série no
+direct. Sem esta tabela o material acabava em conteúdo e num convite de
+adoção genérico colado em tudo — o comentário recebia o que prometeu,
+mas nada acontecia depois. Aqui cada série tem o produto que combina
+com ela, o link real e o passo a passo do que acontece depois.
+
+Quem manda é esta tabela. Roteiro, direct e comentário do YouTube leem
+daqui, então não existe produto, preço ou link inventado em outro lugar.
+"""
+import os
+
+PADRAO_EBOOK = "https://pracinha.online/metodo"
+PADRAO_VITRINE = "https://collshp.com/pracinhafeb?view=storefront"
+
+# A palavra do CTA de cada episódio cai no funil da série dela. Palavra
+# fora daqui não é aprovada no roteiro: prometer palavra que o funil não
+# conhece é entregar nada.
+CTA_PALAVRA = {
+    # personagens
+    "CEU": "PERSONAGENS", "CODIGO": "PERSONAGENS", "RADIO": "PERSONAGENS",
+    "RISO": "PERSONAGENS", "TEMPO": "PERSONAGENS", "VOO": "PERSONAGENS",
+    # guerra
+    "ATAQUE": "GUERRA", "EMBARQUE": "GUERRA", "MAR": "GUERRA",
+    "MONTESE": "GUERRA", "PRAIA": "GUERRA", "TRINCHEIRA": "GUERRA",
+    # comercial: o vídeo é do produto
+    "ADOTA": "ADOTA", "GRADE": "ADOTA",
+    # ciencia (experimentos)
+    "EXPERIMENTO": "CIENCIA", "CIENCIA": "CIENCIA", "LABORATORIO": "CIENCIA",
+    # maquinas e brasil
+    "CONFERIR": "MAQUINAS", "MAQUINA": "MAQUINAS",
+    "CIDADE": "BRASIL", "ESTRADA": "BRASIL", "PLANALTO": "BRASIL",
+    "RIO": "BRASIL",
+    # memes e leis (fora da fila, ainda na reserva)
+    "DISCO": "MEME", "MEME": "MEME", "SALA": "MEME",
+    "ERRO": "LEI", "FILA": "LEI", "LEI": "LEI",
+}
+
+# Funil -> série dona dele. Serve pra barrar roteiro que promete a
+# palavra de outra série.
+FUNIL_SERIE = {
+    "PERSONAGENS": "personagens", "GUERRA": "guerra", "CIENCIA": "ciencia",
+    "MAQUINAS": "maquinas", "BRASIL": "brasil", "METODO": "comercial",
+    "ADOTA": "comercial", "MEME": "memes", "LEI": "leis",
+}
+
+OFERTAS = {
+    "ebook": {
+        "nome": "Método Pracinha",
+        "tipo": "checkout",
+        "preco": "R$ 49,99",
+        "chamada": (
+            "O resto tá no ebook Método Pracinha, R$ 49,99, pagamento "
+            "único: {link} — o manual cai na tua mão depois do pagamento "
+            "aprovado."),
+        "passos": ("comenta a palavra", "direct entrega o material da série",
+                   "link da página do método", "checkout no Mercado Pago",
+                   "pagamento aprovado libera o manual"),
+    },
+    "curso": {
+        "nome": "Curso grátis dos hackers do bem",
+        "tipo": "lead",
+        "preco": "grátis",
+        "chamada": (
+            "Se tu quer aprender fazendo, o curso grátis dos hackers do "
+            "bem abre a porta: {link}"),
+        "sem_link": (
+            "Se tu quer aprender fazendo, o curso grátis dos hackers do "
+            "bem abre a porta: responde AQUI que eu mando o link no direct."),
+        "passos": ("comenta a palavra", "direct entrega o experimento da série",
+                   "link do curso grátis", "cadastro na plataforma",
+                   "primeira aula liberada"),
+    },
+    "vitrine": {
+        "nome": "Vitrine de achadinhos",
+        "tipo": "afiliado",
+        "preco": "",
+        "chamada": (
+            "Eu garimpo a loja inteira e só ponho na lista o que eu "
+            "compraria: {link}"),
+        "passos": ("comenta a palavra", "direct entrega o link da vitrine",
+                   "compra no site do parceiro", "comissão cai no painel"),
+    },
+    "fila": {
+        "nome": "Fila do beta (adoção)",
+        "tipo": "dm",
+        "preco": "",
+        "chamada": (
+            "E esse Pracinha que tu viu trabalhando sozinho quer ser "
+            "adotado: código comprado uma vez, sem mensalidade. Responde "
+            "ADOTA aqui que eu te mostro como funciona."),
+        "passos": ("comenta a palavra", "direct entrega o material da série",
+                   "conversa de adoção", "entra na fila do beta",
+                   "Muse instala na máquina do dono"),
+    },
+}
+
+# Série -> oferta. O casamento é por assunto: história e fato pedem o
+# método de prova; experimento pede o curso; máquina pede adoção;
+# Brasil pede garimpo.
+SERIE_OFERTA = {
+    "comercial": "ebook",
+    "personagens": "ebook",
+    "guerra": "ebook",
+    "ciencia": "curso",
+    "maquinas": "fila",
+    "brasil": "vitrine",
+    # fora da fila (reserva antiga): seguem fechando em adoção
+    "memes": "fila",
+    "leis": "fila",
+}
+
+# Funil do direct -> oferta que fecha a conversa.
+FUNIL_OFERTA = {
+    "METODO": "ebook",
+    "PERSONAGENS": "ebook",
+    "GUERRA": "ebook",
+    "CIENCIA": "curso",
+    "MAQUINAS": "fila",
+    "BRASIL": "vitrine",
+    "ADOTA": "fila",
+    "MEME": "fila",
+    "LEI": "fila",
+}
+
+
+def link(nome: str) -> str:
+    """Endereço da oferta, lido do ambiente na hora (teste troca fácil)."""
+    if nome == "ebook":
+        return (os.environ.get("METODO_LINK") or PADRAO_EBOOK).strip()
+    if nome == "vitrine":
+        return (os.environ.get("VITRINE_LINK") or PADRAO_VITRINE).strip()
+    if nome == "curso":
+        return (os.environ.get("HACKERS_LINK") or "").strip()
+    return ""
+
+
+def oferta(nome: str) -> dict:
+    """Oferta com o link já resolvido. Vazia se o nome não existe."""
+    dados = OFERTAS.get(nome)
+    if not dados:
+        return {}
+    return {**dados, "link": link(nome)}
+
+
+def da_serie(serie: str) -> dict:
+    return oferta(SERIE_OFERTA.get(serie, ""))
+
+
+def _fechar(dados: dict) -> str:
+    """Chamada com link; sem link configurado, cai no pedido de direct."""
+    if not dados:
+        return ""
+    if "{link}" not in dados["chamada"]:
+        return dados["chamada"]
+    if dados["link"]:
+        return dados["chamada"].replace("{link}", dados["link"])
+    return dados.get("sem_link") or ""
+
+
+def chamada(serie: str) -> str:
+    """Frase que fecha a conversa na oferta da série."""
+    return _fechar(da_serie(serie))
+
+
+def chamada_do_funil(chave: str) -> str:
+    return _fechar(oferta(FUNIL_OFERTA.get(chave, "")))
+
+
+def fluxo(serie: str) -> tuple:
+    """O que acontece depois do gatilho, na ordem."""
+    dados = da_serie(serie)
+    return dados.get("passos", ()) if dados else ()
+
+
+def palavras_da_serie(serie: str) -> list:
+    """Palavras de CTA que o funil desta série reconhece."""
+    return sorted(p for p, f in CTA_PALAVRA.items()
+                  if FUNIL_SERIE.get(f) == serie)
+
+
+def palavra_da_serie(palavra: str, serie: str) -> bool:
+    """A palavra prometida no vídeo pertence mesmo a esta série?"""
+    funil = CTA_PALAVRA.get(str(palavra or "").upper())
+    if not funil:
+        return False
+    return FUNIL_SERIE.get(funil) == serie
+
+
+def _tipo(nome: str) -> str:
+    """Tipo de oferta no vocabulário do funil de comentários."""
+    return {"checkout": "ebook", "lead": "curso",
+            "afiliado": "vitrine", "dm": "produto"}.get(nome, "")
+
+
+def para_palavra(texto: str) -> tuple:
+    """(tipo, link) do que o comentário pediu, no vocabulário do funil.
+
+    Tipo vazio = palavra não é de série: quem chama decide o resto.
+    """
+    import re
+
+    baixo = " ".join(str(texto or "").lower().split())
+    if not baixo:
+        return "", ""
+    for palavra, funil in CTA_PALAVRA.items():
+        if not re.search(rf"\b{re.escape(palavra.lower())}\b", baixo):
+            continue
+        dados = oferta(FUNIL_OFERTA.get(funil, ""))
+        if not dados:
+            return "", ""
+        if "{link}" in dados["chamada"] and not dados["link"]:
+            return "produto", ""      # sem link público, fecha no direct
+        return _tipo(dados["tipo"]), dados["link"]
+    for funil, serie in FUNIL_SERIE.items():
+        if re.search(rf"\b{re.escape(serie)}\b", baixo):
+            dados = oferta(FUNIL_OFERTA.get(funil, ""))
+            if not dados:
+                return "", ""
+            if "{link}" in dados["chamada"] and not dados["link"]:
+                return "produto", ""
+            return _tipo(dados["tipo"]), dados["link"]
+    return "", ""

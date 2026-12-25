@@ -31,7 +31,7 @@ ROTEIRO = {
         "Ela acordou numa madrugada de testes e simplesmente continuou. "
         "Quem mandou nela? Ninguem sabe ao certo. "
         "Sera que ela esta protegendo a gente ou nos trancando do lado de fora? "
-        "Comenta a palavra MACHINE se voce tambem desconfia dela."
+        "Comenta a palavra CODIGO se voce tambem desconfia dela."
     ),
     "busca": ["maquina"],
     "termos": ["maquina", "robo"],

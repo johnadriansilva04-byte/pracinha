@@ -36,7 +36,7 @@ def produzir_pedido(serie, quando, roteiro, cfg=None):
     chave = grade.chave_episodio(serie, quando)
     if chave in fila.chaves_vivas():
         raise RuntimeError(f"{chave} já existe na fila")
-    roteiro = aprovar(roteiro)
+    roteiro = aprovar(roteiro, serie)
     corpo = json.dumps({"vaga": vaga, "chave": chave,
                         "roteiro": roteiro}).encode("utf-8")
     cabecalhos = {"Content-Type": "application/json"}

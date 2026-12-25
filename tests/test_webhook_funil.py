@@ -1,12 +1,8 @@
 """Funil de comentário: gancho público + direct + adoção, sem duplicar."""
-import importlib.util
 import pathlib
 import types
 
-_caminho = pathlib.Path(__file__).resolve().parents[1] / "novo" / "webhook.py"
-_spec = importlib.util.spec_from_file_location("webhook_funil", _caminho)
-webhook = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(webhook)
+from novo import webhook
 
 LEGENDA = "O direito está escrito. Comenta a palavra FORMA que eu te mando o resto no direct."
 

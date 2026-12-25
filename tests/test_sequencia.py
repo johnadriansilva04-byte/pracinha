@@ -3,7 +3,8 @@ from pathlib import Path
 from novo import roteiros, sequencia
 
 def test_ordem_grade_brasil_primeiro():
-    assert sequencia.ORDEM == ["personagens","guerra","comercial","memes","leis"]
+    assert sequencia.ORDEM == ["ciencia","personagens","guerra","comercial",
+                               "maquinas","brasil"]
 
 def test_mestre_brasil_3min_5_partes():
     raiz = Path(__file__).resolve().parent.parent / "series/brasil/roteiros"
