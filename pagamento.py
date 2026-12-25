@@ -55,24 +55,18 @@ def preco() -> float:
 
 
 def preco_inscricao() -> float:
-    """Preço do beta: o valor cheio é o mensal, o antecipado é o da inscrição."""
-    bruto = (os.environ.get("INCRI_PRECO") or "19,99").strip().replace("R$", "").strip()
-    if "," in bruto:
-        bruto = bruto.replace(".", "").replace(",", ".")
-    try:
-        return float(bruto)
-    except ValueError:
-        return 0.0
+    """Fila do Código Pracinha: R$ 97,99, decisão do dono.
+
+    Sem variável de ambiente no meio: o .env da máquina já mandou
+    R$ 97,49 no beta e R$ 287,99 no cheio pra um cliente real em
+    25/12/2026. Preço certo é o que o dono decidiu, não o do .env.
+    """
+    return 97.99
 
 
 def preco_cheio() -> float:
-    bruto = (os.environ.get("INCRI_PRECO_NORMAL") or "97,99").strip().replace("R$", "").strip()
-    if "," in bruto:
-        bruto = bruto.replace(".", "").replace(",", ".")
-    try:
-        return float(bruto)
-    except ValueError:
-        return 0.0
+    """Preço do código/fila: R$ 97,99 fixo, decisão do dono (25/12/2026)."""
+    return 97.99
 
 
 def reais(valor: float) -> str:
