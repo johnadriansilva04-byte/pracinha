@@ -691,6 +691,14 @@ def servir():
                     "<h1>Pagamento recebido</h1><p>Se aprovado, o manual chega no seu direct em instantes.</p>",
                     "text/html; charset=utf-8")
                 return
+            if caminho == "/metodo/checkout":
+                # Checkout próprio do ebook do Método Pracinha (R$ 49,99):
+                # o motor gera o link Mercado Pago na hora. Falhou, cai
+                # pra Hotmart, que continua como vitrine.
+                import pagamento
+                link = pagamento.criar_link("site", "ebook")
+                self._redirecionar(link or "https://pay.hotmart.com/G109100346H")
+                return
             if caminho.startswith("/metodo/") or caminho.startswith("/kit/"):
                 token = caminho.rsplit("/", 1)[-1]
                 params = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
@@ -701,14 +709,6 @@ def servir():
                     self._arquivo(alvo, "application/pdf")
                 else:
                     self._responder(status, {"ok": False, "erro": "link invalido ou expirado"})
-                return
-            if caminho == "/metodo/checkout":
-                # Checkout próprio do ebook do Método Pracinha (R$ 49,99):
-                # o motor gera o link Mercado Pago na hora. Falhou, cai
-                # pra Hotmart, que continua como vitrine.
-                import pagamento
-                link = pagamento.criar_link("site", "ebook")
-                self._redirecionar(link or "https://pay.hotmart.com/G109100346H")
                 return
             if caminho == "/fila/checkout":
                 # O motor gera o link: checkout Mercado Pago da fila do
