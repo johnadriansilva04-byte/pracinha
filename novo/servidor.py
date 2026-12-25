@@ -116,6 +116,25 @@ def _loop_funil(atendente, espera=300, voltas=None,
         if resumo.get("erro"):
             print(f"[webhook] ERRO_ALTO varredura: {resumo['erro']}",
                   flush=True)
+        # Plano B do direct: a Meta nem sempre entrega messaging no
+        # webhook. Lê as conversas pela API e alimenta a mesma loja.
+        try:
+            eventos, ids_dm, resumo_dm = atendente.varrer_dms()
+            ESTADO["funil"]["dm"] = resumo_dm
+            if resumo_dm.get("erro"):
+                print(f"[webhook] ERRO_ALTO varredura dm: "
+                      f"{resumo_dm['erro']}", flush=True)
+            if eventos:
+                loja.atender_eventos(
+                    atendente.cfg,
+                    {"object": "instagram",
+                     "entry": [{"messaging": eventos}]})
+            if ids_dm:
+                atendente.gravar_dm_vistos(ids_dm)
+        except Exception as exc:
+            print(f"[webhook] ERRO_ALTO varredura dm: {exc}",
+                  flush=True)
+            traceback.print_exc()
         dormir(espera)
 
 

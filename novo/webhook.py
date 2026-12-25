@@ -33,10 +33,12 @@ import unicodedata
 import urllib.parse
 import urllib.request
 import uuid
+from datetime import datetime, timedelta, timezone
 
 _TRAVA = threading.Lock()
 OBJETO_VISTOS = "webhook-comentarios-vistos.json"
 OBJETO_MORTAS = "webhook-medias-mortas.json"
+OBJETO_DM_VISTOS = "webhook-dm-vistos.json"
 
 # Palavras fixas por série (ordem do dono 21/12/2026): sempre as
 # mesmas, nunca mudam. Tabela palavra -> série -> ação no direct:
@@ -274,6 +276,7 @@ class Atendente:
         self.registro = registro
         self.arquivo_vistos = cfg.data_dir / OBJETO_VISTOS
         self.arquivo_mortas = cfg.data_dir / OBJETO_MORTAS
+        self.arquivo_dm_vistos = cfg.data_dir / OBJETO_DM_VISTOS
         self.ultima_varredura = {}
 
     def _vistos(self):
@@ -449,6 +452,7 @@ class Atendente:
                 raise RuntimeError("IG_ID/IG_ACCESS_TOKEN ausente")
             comentarios = []
             erros = []
+            mortas_erro = []
             mortas = {str(m) for m in
                       self.fila._ler_objeto(OBJETO_MORTAS,
                                             self.arquivo_mortas,
@@ -471,7 +475,7 @@ class Atendente:
                         self.fila._gravar_objeto(
                             OBJETO_MORTAS, self.arquivo_mortas,
                             sorted(mortas)[-200:])
-                        erros.append(f"{media_id}: midia morta, fora")
+                        mortas_erro.append(media_id)
                     else:
                         erros.append(f"{media_id}: {exc}")
             resumo["comentarios"] = len(comentarios)
@@ -488,3 +492,84 @@ class Atendente:
                                  f"varredura: {exc}")
         self.ultima_varredura = resumo
         return resumo
+
+    def varrer_dms(self, limite_conversas=15, janela_min=360):
+        """Plano B do direct: a Meta nem sempre entrega `messaging` no
+        webhook (25/12/2026: reply do dono no direct ficou mudo com a
+        assinatura aparentemente ok). Lê as conversas pela Graph API e
+        devolve eventos sintéticos pro mesmo caminho da loja.
+
+        Devolve (eventos, ids_para_gravar, resumo): quem chama roda
+        loja.atender_eventos e SÓ DEPOIS grava os ids — mensagem cujo
+        atendimento falhou volta a ser vista na próxima volta.
+        Mensagens mais velhas que `janela_min` são só marcadas como
+        vistas: histórico não vira spam retroativo."""
+        resumo = {"conversas": 0, "mensagens": 0, "novas": 0, "erro": ""}
+        try:
+            if not self.cfg.ig_id or not self.cfg.ig_token:
+                raise RuntimeError("IG_ID/IG_ACCESS_TOKEN ausente")
+            url = (f"{self.cfg.graph_url}/{self.cfg.ig_id}/conversations"
+                   "?platform=instagram&fields=messages{message,"
+                   "created_time,from{id},id}"
+                   f"&limit={limite_conversas}")
+            req = urllib.request.Request(
+                url, headers={"Authorization":
+                              f"Bearer {self.cfg.ig_token}"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                dados = json.loads(r.read().decode("utf-8") or "{}")
+            vistos = {str(i) for i in self.fila._ler_objeto(
+                OBJETO_DM_VISTOS, self.arquivo_dm_vistos, opcional=True)}
+            limite_tempo = (datetime.now(timezone.utc)
+                            - timedelta(minutes=janela_min))
+            todos = set(vistos)
+            eventos = []
+            for conversa in dados.get("data") or []:
+                resumo["conversas"] += 1
+                mensagens = (conversa.get("messages") or {}).get("data") or []
+                for msg in mensagens:
+                    resumo["mensagens"] += 1
+                    mid = str(msg.get("id") or "")
+                    if not mid or mid in vistos:
+                        continue
+                    todos.add(mid)
+                    remetente = str((msg.get("from") or {}).get("id") or "")
+                    if not remetente or remetente == str(self.cfg.ig_id):
+                        continue
+                    texto = str(msg.get("message") or "").strip()
+                    if not texto:
+                        continue
+                    try:
+                        quando = datetime.fromisoformat(
+                            str(msg.get("created_time") or "")
+                            .replace("Z", "+00:00"))
+                    except Exception:
+                        continue
+                    if quando.tzinfo is None:
+                        quando = quando.replace(tzinfo=timezone.utc)
+                    if quando < limite_tempo:
+                        continue
+                    eventos.append({
+                        "sender": {"id": remetente},
+                        "recipient": {"id": str(self.cfg.ig_id)},
+                        "timestamp": int(quando.timestamp() * 1000),
+                        "message": {"mid": mid, "text": texto},
+                    })
+            resumo["novas"] = len(eventos)
+            return eventos, sorted(todos)[-1500:], resumo
+        except Exception as exc:
+            resumo["erro"] = str(exc)[:300]
+            self.registro.gravar("webhook", "ERRO_ALTO",
+                                 f"varredura dm: {exc}")
+            return [], [], resumo
+
+    def gravar_dm_vistos(self, ids):
+        """Persiste os ids de DM depois do atendimento tentado."""
+        if not ids:
+            return
+        with _TRAVA:
+            atuais = {str(i) for i in self.fila._ler_objeto(
+                OBJETO_DM_VISTOS, self.arquivo_dm_vistos, opcional=True)}
+            atuais.update(str(i) for i in ids)
+            self.fila._gravar_objeto(
+                OBJETO_DM_VISTOS, self.arquivo_dm_vistos,
+                sorted(atuais)[-1500:])
