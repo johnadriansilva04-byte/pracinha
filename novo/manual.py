@@ -18,7 +18,7 @@ import json
 import urllib.error
 import urllib.request
 
-from . import grade
+from . import grade, legenda
 from .config import Config
 from .fila import Fila
 from .registro import Registro
@@ -53,9 +53,8 @@ def produzir_pedido(serie, quando, roteiro, cfg=None):
         raise RuntimeError(f"motor recusou {chave}: HTTP {exc.code} {detalhe}")
     if episodio.get("chave") != chave or not episodio.get("video"):
         raise RuntimeError(f"motor devolveu episódio inválido: {episodio}")
-    episodio["legenda"] = (
-        f"{roteiro['tema']}\n\n{roteiro['roteiro']}\n\n"
-        f"#{serie} #pracinha")
+    episodio["legenda"] = legenda.montar(
+        roteiro["tema"], roteiro["roteiro"], serie, quando)
     registro.gravar("produzir", "PRONTO_MANUAL",
                     f"{chave} {episodio.get('duracao_s')}s", chave)
     fila.enfileirar(episodio)

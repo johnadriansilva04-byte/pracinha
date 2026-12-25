@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
-from . import grade, roteiros
+from . import grade, legenda, roteiros
 from .config import Config
 from .fila import Fila
 from .registro import Registro
@@ -87,9 +87,8 @@ class Cerebro:
             raise RuntimeError(f"motor recusou {chave}: HTTP {exc.code} {detalhe}")
         if episodio.get("chave") != chave or not episodio.get("video"):
             raise RuntimeError(f"motor devolveu episódio inválido: {episodio}")
-        episodio["legenda"] = (
-            f"{roteiro['tema']}\n\n{roteiro['roteiro']}\n\n"
-            f"#{serie} #pracinha")
+        episodio["legenda"] = legenda.montar(
+            roteiro["tema"], roteiro["roteiro"], serie, vaga.get("quando", ""))
         self.registro.gravar("produzir", "PRONTO",
                              f"{chave} {episodio.get('duracao_s')}s", chave)
         return episodio
