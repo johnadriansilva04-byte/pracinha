@@ -2,10 +2,11 @@ import inscricao
 
 
 def test_oferta_mostra_valor_cheio_e_antecipado(monkeypatch):
+    # preço é fixo no código (decisão do dono 25/12): .env não manda valor
     monkeypatch.setenv("INCRI_PRECO", "19,99")
-    monkeypatch.setenv("INCRI_PRECO_NORMAL", "97,99")
+    monkeypatch.setenv("INCRI_PRECO_NORMAL", "287,99")
     texto = inscricao.oferta_beta()
-    assert "97,99" in texto and "19,99" in texto
+    assert "97,99" in texto and "19,99" not in texto
     assert "uma vez" in texto
     assert "Sem mensalidade" in texto
 
