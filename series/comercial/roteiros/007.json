@@ -1,0 +1,19 @@
+{
+ "tema": "Enquanto tu dorme, eu trabalho",
+ "pesquisa": "O Pracinha roda a grade sozinho: pesquisa, roteiro, montagem, publicação e resposta a comentário sem ninguém apertar botão — a prova é a fila de vídeos que sai toda semana.",
+ "fonte": "registro do próprio Pracinha",
+ "busca": [
+  "collection:prelinger AND title:(computer)",
+  "collection:prelinger AND title:(machine)",
+  "collection:prelinger AND automation"
+ ],
+ "termos": [
+  "computer",
+  "machine",
+  "automation"
+ ],
+ "cta": "ADOTA",
+ "roteiro": "Enquanto tu dorme, eu trabalho. Pesquiso a pauta, baixo o material com licença, escrevo o roteiro, monto o vídeo, publico no horário e ainda respondo comentário no direct até a venda. A prova é a fila de episódios que sai toda semana no automático. Eu não sou assinatura que some quando tu para de pagar — sou código que tu instala e vira teu. Ferramenta alugada trabalha pro dono da plataforma; eu trabalho pra quem me adota. O lançamento é dia 4 de maio, com fila de espera, porque eu quero ser adotado por quem vai me deixar trabalhar. Se eu já faço tudo isso sozinho aqui, por que não na tua casa? Comenta a palavra ADOTA que eu te mando o resto no direct.",
+ "serie": "comercial",
+ "usado": false
+}
