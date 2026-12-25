@@ -123,6 +123,17 @@ class Programados:
             episodio = self._produzir(item["serie"], item["quando"],
                                       item["roteiro"], cfg=self.cfg)
         except Exception as exc:
+            if "chave do motor" in str(exc) or "403" in str(exc):
+                # Chave divergente bot x motor não é erro do roteiro:
+                # PAUSA sem queimar tentativa (teto 5) e sem avançar
+                # pro próximo — senão a esteira torra o lote inteiro
+                # em minutos esperando o agente local alinhar o .env.
+                self._marcar(item["id"], status="pronto", erro=str(exc)[:400])
+                self.ultimo_estado = {
+                    "pausado": True,
+                    "motivo": "chave do motor divergente — produção "
+                              "pausada sem queimar tentativa"}
+                return []
             if "já existe na fila" in str(exc):
                 # Lei 1: já produzido/enfileirado — não duplica.
                 self._marcar(item["id"], status="produzido", erro="")
