@@ -702,6 +702,18 @@ def servir():
                 else:
                     self._responder(status, {"ok": False, "erro": "link invalido ou expirado"})
                 return
+            if caminho == "/fila/checkout":
+                # O motor gera o link: checkout Mercado Pago da fila do
+                # Código Pracinha (preço cheio, R$ 97,99) criado na hora
+                # pela API com o token da máquina do dono. Sem login de
+                # ninguém no meio; falhou, volta pra página da fila.
+                import pagamento
+                link = pagamento.criar_link_codigo("site", "fila")
+                if link:
+                    self._redirecionar(link)
+                else:
+                    self._redirecionar("https://pracinha.online/codigo")
+                return
             if caminho.startswith("/codigo/"):
                 token = caminho.rsplit("/", 1)[-1]
                 params = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
