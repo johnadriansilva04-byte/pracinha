@@ -75,6 +75,20 @@ class Programados:
             self._gravar(itens)
         return item, True
 
+    def remover(self, rid: str) -> bool:
+        """Exclui um roteiro programado não produzido (ordem do dono:
+        substituto direto publicado fora não pode duplicar quando a
+        máquina voltar). Produzido nunca é mexido (Lei 1)."""
+        with self._trava:
+            itens = self._ler()
+            restantes = [i for i in itens
+                         if not (i.get("id") == rid
+                                 and i.get("status") != "produzido")]
+            if len(restantes) == len(itens):
+                return False
+            self._gravar(restantes)
+            return True
+
     def listar(self) -> list:
         return sorted(self._ler(), key=lambda i: i.get("quando") or "")
 

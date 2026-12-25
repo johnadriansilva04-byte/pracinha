@@ -530,6 +530,14 @@ class Extensao:
                 return 503, {"ok": False, "erro": "formato longo desligado"}
             return 200, self.longo.disparar_agora(
                 str(corpo.get("id") or ""))
+        if caminho == "/muse/programados/remover":
+            prog = self.cerebro.programados
+            rid = str(corpo.get("id") or corpo.get("chave") or "")
+            if not rid:
+                return 422, {"ok": False, "erro": "remover precisa de id"}
+            removido = prog.remover(rid)
+            return (200 if removido else 404), {
+                "ok": removido, "id": rid, "resumo": prog.resumo()}
         if caminho == "/muse/programados":
             prog = self.cerebro.programados
             lote = corpo.get("roteiros")
