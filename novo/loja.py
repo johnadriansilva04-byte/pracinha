@@ -352,10 +352,21 @@ def _capa_url() -> str:
 
 
 async def _mandar_oferta(platform: str, sender: str, link: str) -> None:
-    capa = _capa_url()
-    if capa:
-        await send_imagem(platform, sender, capa)
-    await send_botao(platform, sender, "Aqui está o link do pagamento, companheiro.", [("Comprar o manual", link)])
+    # Um passo quebrado não pode derrubar a venda inteira: imagem é
+    # enfeite, o link é o produto. Qualquer falha de rede cai pro
+    # texto puro com o link dentro.
+    try:
+        capa = _capa_url()
+        if capa:
+            await send_imagem(platform, sender, capa)
+    except Exception as exc:
+        print(f"[oferta] imagem falhou: {exc}", flush=True)
+    try:
+        await send_botao(platform, sender, "Aqui está o link do pagamento, companheiro.", [("Comprar o manual", link)])
+    except Exception as exc:
+        print(f"[oferta] botao falhou, mando link puro: {exc}", flush=True)
+        await _enviar(platform, sender,
+                      f"Aqui está o link do pagamento, companheiro: {link}")
 
 
 async def _oferecer_auditoria(platform: str, sender: str) -> None:
