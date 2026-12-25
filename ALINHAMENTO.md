@@ -789,3 +789,16 @@ Para o agente do outro lado não cobrar nem anunciar valor errado:
   `CORTES_CHAVE` do `.env` do bot e do motor (igual nos dois, sem
   espaço no fim) e reiniciar os dois; depois o assistente dispara
   o longo de novo pela extensão. Não mexer na fila de pequenos.
+
+## URGENTE 25/12 14:52 — grade nova inserida, produção queimando tentativa
+
+- Dono mandou apagar a grade velha (memes/leis fora de vez). Fila
+  zerada e inseridos SÓ roteiros do assistente: 38 curtos
+  (25/12 15h/18h/20h até 01/01/2027, 5/dia, 6 séries girando) via
+  POST /muse/programados + 7 longos novos (26/12 a 01/01, 22h) via
+  POST /muse/longo, além do agi-mundo-simulado de hoje.
+- BLOQUEIO segue o mesmo: produção do personagens-2026-12-25-1500
+  devolve `motor recusou: HTTP 403 chave do motor não confere` e já
+  está em 4/5 tentativas. Alinhar CORTES_CHAVE igual nos dois .env
+  e reiniciar bot+motor AGORA, senão a esteira queima as tentativas
+  de todos os roteiros programados e nada publica hoje.
