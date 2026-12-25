@@ -41,3 +41,7 @@ entradas.json
 # Chave privada da Oracle: nunca entra no git (a pasta fica, o conteúdo não)
 oracle/chaves/*
 !oracle/chaves/.gitkeep
+
+# log local do bot: o estado de verdade fica no cofre; sujo no git
+# trava o vigia ("alteracoes locais nao commitadas")
+dados/
