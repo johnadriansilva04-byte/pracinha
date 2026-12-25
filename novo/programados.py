@@ -212,9 +212,26 @@ class Programados:
                      .isoformat(timespec="seconds"))
         self.registro.gravar("programados", "PRODUZIU",
                              item["id"], item["id"])
-        aviso.avisar_produzido(dict(episodio, serie=item.get("serie"),
-                                    quando=item.get("quando")))
+        self._avisar_grade_se_cheia(item)
         return [episodio]
+
+    def _avisar_grade_se_cheia(self, item):
+        """Grade do dia inteira produzida = um aviso pequeno só
+        (ordem do dono em 25/12/2026), nada de aviso por vídeo."""
+        dia = str(item.get("quando") or "")[:10]
+        if not dia:
+            return
+        do_dia = [i for i in self.listar()
+                  if str(i.get("quando") or "")[:10] == dia]
+        horas = {str(i.get("quando"))[11:16] for i in do_dia
+                 if i.get("status") == "produzido"}
+        if not set(grade.VAGAS_HORAS) <= horas:
+            return
+        vagas = [(h, grade.NOME.get(
+            next(i["serie"] for i in do_dia
+                 if str(i.get("quando"))[11:16] == h), "?"))
+            for h in grade.VAGAS_HORAS]
+        aviso.avisar_grade_preenchida(dia, vagas)
 
     def _marcar(self, rid: str, **campos):
         with self._trava:
