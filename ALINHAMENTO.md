@@ -769,3 +769,23 @@ Para o agente do outro lado não cobrar nem anunciar valor errado:
 - Preço quem decide é o dono. Não inventar oferta nem valor; se algum
   texto, legenda, DM ou página mostrar outro número, está errado e
   deve ser corrigido para os valores acima.
+
+## Longo 3-5 min + programados + CORTES_CHAVE divergente (25/12 13:40)
+
+- Ordem do dono: longo de 3-5 min com 6-7 cenas às 22h (5 pequenos
+  + 1 grande), ciclo sexta a sexta. Esteira automática SÓ a partir
+  dos roteiros programados pelo assistente (`POST /muse/programados`,
+  estoque `roteiros-programados.json`); acabaram, a máquina PAUSA
+  (`resumo.pausado=true`), não inventa tema/roteiro. Longo idem.
+- Roteiro novo já inserido e conferido: `agi-mundo-simulado`,
+  7 cenas, 732 palavras, status pronto. Mesmo id agora substitui
+  roteiro não publicado; disparo aceita `{"id": ...}`.
+- BLOQUEIO na máquina do dono: disparo devolve
+  `motor /longo HTTP 403: chave do motor não confere` (3 tentativas,
+  não repetir até alinhar — teto é 5). Pós-deploy das 13:21 o bot
+  voltou sem env por ~7 min (cofre ilegível, PRODUCAO_AUTO=true,
+  chave do Muse 403) e depois normalizou, mas bot e motor ficaram
+  com `CORTES_CHAVE` divergente. Agente local: alinhar o
+  `CORTES_CHAVE` do `.env` do bot e do motor (igual nos dois, sem
+  espaço no fim) e reiniciar os dois; depois o assistente dispara
+  o longo de novo pela extensão. Não mexer na fila de pequenos.
