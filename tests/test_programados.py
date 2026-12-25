@@ -70,7 +70,7 @@ def test_motor_ocupado_409_pausa_sem_queimar_tentativa(monkeypatch):
     def ocupado(*a, **k):
         raise RuntimeError("motor recusou: HTTP 409 motor ocupado")
     mgr, itens = _mgr(monkeypatch, produzir=ocupado)
-    mgr.adicionar("guerra", "2026-12-25T18:00:00-03:00", _roteiro())
+    mgr.adicionar("brasil", "2026-12-25T18:00:00-03:00", _roteiro())
     for _ in range(7):
         assert mgr.tick() == []
     assert itens[0]["status"] == "pronto"
