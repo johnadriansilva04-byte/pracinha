@@ -451,7 +451,8 @@ class Atendente:
             erros = []
             mortas = {str(m) for m in
                       self.fila._ler_objeto(OBJETO_MORTAS,
-                                            self.arquivo_mortas)}
+                                            self.arquivo_mortas,
+                                            opcional=True)}
             for item in self.fila.publicados()[-limite_medias:]:
                 media_id = str((item.get("recibos") or {})
                                .get("instagram") or "")
