@@ -512,7 +512,8 @@ class Extensao:
         if caminho == "/muse/longo/disparar":
             if self.longo is None:
                 return 503, {"ok": False, "erro": "formato longo desligado"}
-            return 200, self.longo.disparar_agora()
+            return 200, self.longo.disparar_agora(
+                str(corpo.get("id") or ""))
         if caminho == "/muse/achadinho":
             from . import achadinhos
             return 202, {"ok": True, **achadinhos.agendar(corpo)}

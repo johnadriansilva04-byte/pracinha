@@ -170,3 +170,35 @@ def test_disparo_manual_tenta_de_novo_no_mesmo_dia(monkeypatch):
     # o dono, não
     assert mgr.disparar_agora()["ok"] is True
     assert itens[0]["status"] == "producao"
+
+
+def test_adicionar_mesmo_id_substitui_roteiro_nao_publicado(monkeypatch):
+    """Roteiro velho reprovado não bloqueia: mesmo id troca o texto."""
+    itens = []
+    monkeypatch.setattr(nl.cofre, "ler", lambda *a, **k: list(itens))
+    monkeypatch.setattr(nl.cofre, "gravar",
+                        lambda c, o, d: itens.clear() or itens.extend(d) or True)
+    mgr = nl.Longo(_Cfg(), _Reg())
+    mgr.adicionar(_roteiro(), "historia-1")
+    itens[0].update(tentativas=4, erro="motor caiu")
+    novo_roteiro = _roteiro()
+    novo_roteiro["titulo"] = "Titulo novo"
+    item, novo = mgr.adicionar(novo_roteiro, "historia-1")
+    assert not novo and len(itens) == 1
+    assert item["titulo"] == "Titulo novo"
+    assert item["tentativas"] == 0 and item["erro"] == ""
+    assert item["status"] == "pronto"
+
+
+def test_adicionar_nao_mexe_em_publicado(monkeypatch):
+    itens = []
+    monkeypatch.setattr(nl.cofre, "ler", lambda *a, **k: list(itens))
+    monkeypatch.setattr(nl.cofre, "gravar",
+                        lambda c, o, d: itens.clear() or itens.extend(d) or True)
+    mgr = nl.Longo(_Cfg(), _Reg())
+    mgr.adicionar(_roteiro(), "historia-1")
+    itens[0].update(status="publicado", youtube="https://youtu.be/x")
+    outro = _roteiro(); outro["titulo"] = "Outro"
+    item, _ = mgr.adicionar(outro, "historia-1")
+    assert item["status"] == "publicado"
+    assert item["titulo"] != "Outro"

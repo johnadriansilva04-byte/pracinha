@@ -54,7 +54,13 @@ class Longo:
         return None
 
     def adicionar(self, roteiro: dict, roteiro_id: str = "") -> tuple[dict, bool]:
-        """Guarda um roteiro pronto pra fila diária. Idempotente por id."""
+        """Guarda um roteiro pronto pra fila diária. Idempotente por id.
+
+        Mesmo id com roteiro novo SUBSTITUI o antigo quando ele ainda
+        não publicou (pronto/erro): roteiro velho reprovado pelo dono
+        não pode bloquear a fila pra sempre sem rota de troca. Item em
+        produção ou publicado nunca é mexido (Lei 1: não duplicar).
+        """
         roteiro = dict(roteiro or {})
         titulo = str(roteiro.get("titulo") or "").strip()
         cenas = roteiro.get("cenas")
@@ -74,6 +80,19 @@ class Longo:
             itens = self._ler()
             for item in itens:
                 if item.get("id") == rid:
+                    if item.get("status") in ("producao", "publicado"):
+                        return item, False
+                    if item.get("roteiro") == roteiro:
+                        return item, False
+                    item.update(
+                        titulo=titulo,
+                        tema=str(roteiro.get("tema") or ""),
+                        descricao=str(roteiro.get("descricao") or ""),
+                        roteiro=roteiro, status="pronto",
+                        tentativas=0, erro="", ultimo_disparo="",
+                        atualizado_em=datetime.now(grade.FUSO)
+                        .isoformat(timespec="seconds"))
+                    self._gravar(itens)
                     return item, False
             item = {
                 "id": rid,
@@ -154,7 +173,8 @@ class Longo:
             if mudou:
                 self._gravar(itens)
 
-    def _reservar(self, agora: datetime, manual: bool = False):
+    def _reservar(self, agora: datetime, manual: bool = False,
+                  roteiro_id: str = ""):
         """Pega o próximo pronto e já marca produção, na mesma trava.
 
         Tick do relógio e disparo do Muse podem chegar juntos: conferir
@@ -169,6 +189,8 @@ class Longo:
             itens = self._ler()
             for item in itens:
                 if item.get("status") != "pronto":
+                    continue
+                if roteiro_id and item.get("id") != roteiro_id:
                     continue
                 if not manual and \
                         (item.get("ultimo_disparo") or "")[:10] == hoje:
@@ -215,9 +237,10 @@ class Longo:
         estado.update(disparou=item["id"], motivo="disparado")
         return estado
 
-    def disparar_agora(self) -> dict:
+    def disparar_agora(self, roteiro_id: str = "") -> dict:
         """Disparo manual (Muse/dono): ignora o horário, respeita
-        uma produção por vez e o teto de tentativas."""
+        uma produção por vez e o teto de tentativas. Com id, dispara
+        aquele roteiro — nunca o primeiro da fila por engano."""
         agora = datetime.now(grade.FUSO)
         self._resgatar_travadas(agora)
         with self._trava:
@@ -226,7 +249,8 @@ class Longo:
                        or i.get("id") in self._vivos]
         if rodando:
             return {"ok": False, "erro": "produção em andamento"}
-        item = self._reservar(agora, manual=True)
+        item = self._reservar(agora, manual=True,
+                              roteiro_id=str(roteiro_id or ""))
         if not item:
             return {"ok": False, "erro": "sem roteiro pronto"}
         self._disparar(item)
