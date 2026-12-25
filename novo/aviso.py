@@ -80,11 +80,20 @@ def avisar_produzido(episodio, enviar=None):
 
 
 def texto_grade_preenchida(dia, vagas):
-    """Mensagem pequena (ordem do dono em 25/12/2026): só quando a
-    grade inteira do dia estiver preenchida, com os horários."""
-    linhas = [f"✅ <b>Grade de {dia} preenchida</b>"]
+    """Mensagem pequena e bonita (ordem do dono em 25/12/2026): só
+    quando a grade inteira do dia estiver preenchida, com os
+    horários certinhos."""
+    try:
+        a, m, d = dia.split("-")
+        dia = f"{d}/{m}"
+    except Exception:
+        pass
+    icones = {"CIÊNCIA": "🔬", "PERSONAGENS": "🎭", "GUERRA": "🪖",
+              "COMERCIAL": "🛒", "MÁQUINAS": "🤖", "BRASIL": "🇧🇷"}
+    linhas = [f"🐍 <b>Grade de {dia} preenchida</b> ✅", ""]
     for hora, serie in vagas:
-        linhas.append(f"{hora} {_esc(serie)}")
+        linhas.append(f"{icones.get(serie, '🎬')} <b>{hora}</b> {_esc(serie)}")
+    linhas += ["", "Sai tudo sozinho, na hora marcada. 🚀"]
     return "\n".join(linhas)
 
 
