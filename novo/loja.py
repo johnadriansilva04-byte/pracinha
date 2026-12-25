@@ -351,10 +351,14 @@ def _capa_url() -> str:
     return f"{base}/capa.png" if base else ""
 
 
-async def _mandar_oferta(platform: str, sender: str, link: str) -> None:
+async def _mandar_oferta(platform: str, sender: str, link: str,
+                         item: dict | None = None) -> None:
     # Um passo quebrado não pode derrubar a venda inteira: imagem é
     # enfeite, o link é o produto. Qualquer falha de rede cai pro
     # texto puro com o link dentro.
+    nome = ((item or {}).get("nome") or "material").split("(")[0].strip()
+    valor = vendas.preco(item) if item else ""
+    oferta = f"{nome}{f' — {valor}' if valor else ''}"
     try:
         capa = _capa_url()
         if capa:
@@ -362,11 +366,13 @@ async def _mandar_oferta(platform: str, sender: str, link: str) -> None:
     except Exception as exc:
         print(f"[oferta] imagem falhou: {exc}", flush=True)
     try:
-        await send_botao(platform, sender, "Aqui está o link do pagamento, companheiro.", [("Comprar o manual", link)])
+        await send_botao(platform, sender,
+                         f"Aqui está o link do pagamento: {oferta}, companheiro.",
+                         [("Comprar", link)])
     except Exception as exc:
         print(f"[oferta] botao falhou, mando link puro: {exc}", flush=True)
         await _enviar(platform, sender,
-                      f"Aqui está o link do pagamento, companheiro: {link}")
+                      f"Aqui está o link do pagamento: {oferta}, companheiro: {link}")
 
 
 async def _oferecer_auditoria(platform: str, sender: str) -> None:
@@ -759,10 +765,12 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
         turns.append({"role": "assistant", "content": reply})
         print(f"[{platform}] respondido: {reply}", flush=True)
         if assunto_da_vez == "venda" and vendas.item_para_link(text) and pagamento.configurado():
+            chave_link = vendas.item_para_link(text)
             link = pagamento.criar_link_para_item(
-                vendas.item_para_link(text), platform, sender)
+                chave_link, platform, sender)
             if link:
-                await _mandar_oferta(platform, sender, link)
+                await _mandar_oferta(platform, sender, link,
+                                     vendas._item(chave_link))
                 if sender not in _esperando_zap:
                     _esperar_zap(cfg, sender, platform)
                     await _enviar(platform, sender, ZAP_PEDIDO)
