@@ -315,7 +315,6 @@ cx.font="18px monospace";cx.fillStyle="#2ecc5f";
 for(var i=0;i<gotas.length;i++){var g=gotas[i];
 cx.fillText(CH[Math.floor(Math.random()*CH.length)],g.x,g.y);
 g.y+=17*g.s;if(g.y>H){g.y=0;g.x=Math.random()*W;}}},50);
-setInterval(function(){if(document.visibilityState==="visible")location.reload();},8000);
 """
 
 
@@ -420,11 +419,9 @@ def pagina_hub(cfg=None) -> str:
 <a class="voltar" href="/painel">← PAINEL</a>
 <h1>REDES</h1>
 <div class="grid">{''.join(cards)}</div>
-<div class="thumbs">{''.join(
-        f'<a href="/redes/ver/{_esc(i.get("id"))}">'
-        f'<img src="{_esc(i.get("capa") or "")}" alt="" loading="lazy">'
-        f'<div class="t"><b>{_esc(i.get("tema") or i.get("serie"))}</b></div></a>'
-        for i in _fila_prontos())}</div>
+<a class="acao" style="display:block;text-align:center;width:100%;
+margin-top:14px;padding:14px;border-radius:12px;box-sizing:border-box;
+letter-spacing:2px" href="/redes/videos">VER VÍDEOS</a>
 <form method="post" action="/redes/postar">
 <input type="hidden" name="canal" value="todos">
 <button class="acao" style="width:100%;margin-top:16px;padding:15px;
@@ -434,6 +431,19 @@ font-family:inherit;box-shadow:0 0 14px rgba(0,204,51,.35)"
 {rodando}>PUBLICAR EM TODOS</button></form>
 {_msg_postagem()}"""
     return _casca("Redes — Pracinha", "canais da emissora", corpo)
+
+
+def pagina_videos() -> str:
+    """/redes/videos: grade completa dos episódios prontos."""
+    corpo = f"""
+<a class="voltar" href="/redes">← REDES</a>
+<h1>VÍDEOS</h1>
+<div class="thumbs">{''.join(
+        f'<a href="/redes/ver/{_esc(i.get("id"))}">'
+        f'<img src="{_esc(i.get("capa") or "")}" alt="" loading="lazy">'
+        f'<div class="t"><b>{_esc(i.get("tema") or i.get("serie"))}</b></div></a>'
+        for i in _fila_prontos(limite=60))}</div>"""
+    return _casca("Vídeos — Pracinha", "episódios prontos", corpo)
 
 
 def pagina_canal(canal: str, cfg=None) -> str:

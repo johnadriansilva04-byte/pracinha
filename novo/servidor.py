@@ -830,6 +830,8 @@ def servir():
                 alvo = caminho[len("/redes"):].strip("/") or "hub"
                 if alvo.startswith("ver/"):
                     pagina = redes.pagina_ver(alvo[4:])
+                elif alvo == "videos":
+                    pagina = redes.pagina_videos()
                 else:
                     pagina = (redes.pagina_hub() if alvo == "hub"
                               else redes.pagina_canal(alvo))
