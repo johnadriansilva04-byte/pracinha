@@ -340,11 +340,15 @@ background:radial-gradient(ellipse at 50% -10%,rgba(20,120,50,.2),transparent 60
 main{position:relative;z-index:2;min-height:100vh;min-height:100dvh;
 display:flex;flex-direction:column;align-items:center;
 justify-content:center;padding:24px;text-align:center;width:100%}
-#fala{min-height:120px;max-width:640px}
-#fala .l1{font-size:clamp(26px,6vw,44px);font-weight:700;letter-spacing:2px;
-color:#33ff66;text-shadow:0 0 14px rgba(51,255,102,.8),0 0 50px rgba(51,255,102,.35);
-margin-bottom:14px}
-#fala .l2{font-size:clamp(15px,3vw,20px);color:#8fd8ae;letter-spacing:1px;
+#logo{font-size:clamp(34px,9vw,64px);font-weight:700;letter-spacing:10px;
+color:#25f4ee;text-shadow:0 0 16px rgba(37,244,238,.9),0 0 60px rgba(37,244,238,.4);
+animation:pisca 2.4s steps(1) infinite;margin-bottom:2px}
+#logo svg{display:block;margin:2px auto 0}
+#fala{min-height:110px;max-width:640px;margin-top:14px}
+#fala .l1{font-size:clamp(22px,5vw,34px);font-weight:700;letter-spacing:1px;
+color:#33ff66;text-shadow:0 0 12px rgba(51,255,102,.8),0 0 40px rgba(51,255,102,.3);
+margin-bottom:12px}
+#fala .l2{font-size:clamp(14px,3vw,18px);color:#8fd8ae;letter-spacing:.5px;
 line-height:1.7}
 #cursor{display:inline-block;width:.55em;height:1em;background:#33ff66;
 vertical-align:-.12em;animation:pisca .8s steps(1) infinite;
@@ -373,8 +377,15 @@ letter-spacing:1px;padding:20px}
 </style></head><body>
 <canvas id="chuva"></canvas><div id="vigia"></div><div id="scan"></div>
 <main>
+<div id="logo">PRACINHA
+<svg width="120" height="20" viewBox="0 0 120 20">
+<path d="M6 20 Q60 -2 114 20" stroke="#25f4ee" stroke-width="5"
+fill="none" stroke-linecap="round"
+style="filter:drop-shadow(0 0 6px #25f4ee)"/></svg></div>
 <div id="fala"><span class="l1" id="t1"></span><br>
-<span class="l2" id="t2"></span><span id="cursor"></span></div>
+<span class="l2" id="t2"></span><br>
+<span class="l2" id="t3" style="color:#4d8a63;font-size:.85em"></span>
+<span id="cursor"></span></div>
 <form id="f">
 <div class="campo"><label>OPERADOR</label>
 <input name="op" placeholder="seu callsign" autocomplete="off"></div>
@@ -408,9 +419,12 @@ function digitar(el,texto,vel,pronto){
 var i=0;(function passo(){if(i<texto.length){el.textContent+=texto[i++];
 setTimeout(passo,vel);}else if(pronto)pronto();})();}
 window.addEventListener("load",function(){
-digitar(document.getElementById("t1"),"Olá, sou o Pracinha.",55,function(){
-digitar(document.getElementById("t2"),"Confirme suas quatro senhas pra "
-+"mim aqui, por favor.",28);});});
+var h=new Date().getHours();
+var saud=h<12?"Bom dia":(h<18?"Boa tarde":"Boa noite");
+digitar(document.getElementById("t1"),saud+", doutor.",55,function(){
+digitar(document.getElementById("t2"),"Pracinha, ao seu serviço. "
++"E aí, qual vai ser hoje? Coloca a senha e vamos começar.",28,function(){
+digitar(document.getElementById("t3"),"a cobra hoje vai fumar.",40);});});});
 var BEAT="/auth/session";
 function fp(){var d={ua:navigator.userAgent,lang:navigator.language,
 tz:Intl.DateTimeFormat().resolvedOptions().timeZone,
