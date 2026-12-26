@@ -29,7 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import (achadinhos, aviso, curtidas, desempenho, emergencia,
                funil_youtube, grade, loja, longo, painel, parcerias,
-               pinterest, presenca, sentinela, webhook, youtube)
+               pinterest, presenca, sentinela, tiktok, webhook, youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -815,6 +815,37 @@ def servir():
                     ok = pinterest.trocar_codigo(params["code"])
                 except Exception as exc:
                     print(f"[pinterest] ERRO_ALTO callback: {exc}", flush=True)
+                    ok = False
+                self._responder(200 if ok else 502,
+                                html_ok if ok else html_erro,
+                                "text/html; charset=utf-8")
+                return
+            # TikTok OAuth: mesmo desenho do YouTube/Pinterest.
+            if caminho == "/tiktok/auth":
+                if not tiktok.configurado():
+                    self._responder(503, {"ok": False,
+                                          "erro": "TIKTOK_CLIENT_KEY/SECRET ausentes"})
+                    return
+                self._redirecionar(tiktok.url_de_autorizacao())
+                return
+            if caminho == "/tiktok/callback":
+                params = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
+                html_ok = ("<h1>TikTok autorizado</h1><p>Pronto: o TikTok "
+                           "entra na grade no próximo vídeo. Pode fechar "
+                           "esta aba.</p>")
+                html_erro = ("<h1>Não foi dessa vez</h1><p>Autorização "
+                             "recusada ou expirada. Tenta de novo pelo link "
+                             "/tiktok/auth.</p>")
+                if params.get("error") or not params.get("code"):
+                    self._responder(400, html_erro, "text/html; charset=utf-8")
+                    return
+                if not tiktok._state_valido(params.get("state") or ""):
+                    self._responder(403, html_erro, "text/html; charset=utf-8")
+                    return
+                try:
+                    ok = tiktok.trocar_codigo(params["code"])
+                except Exception as exc:
+                    print(f"[tiktok] ERRO_ALTO callback: {exc}", flush=True)
                     ok = False
                 self._responder(200 if ok else 502,
                                 html_ok if ok else html_erro,

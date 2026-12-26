@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
-from . import aviso, grade, trava, youtube, pinterest
+from . import aviso, grade, trava, tiktok, youtube, pinterest
 
 
 def _post(url, dados, cabecalhos=None, teto=180):
@@ -71,6 +71,14 @@ class Publicador:
             print(f"[publicador] ERRO_ALTO pinterest fora da lista: {exc}",
                   flush=True)
             aviso.avisar_falha("canal", "pinterest", exc)
+        # TikTok idem: só depois do /tiktok/auth do dono.
+        try:
+            if tiktok.autorizado():
+                canais.append("tiktok")
+        except Exception as exc:
+            print(f"[publicador] ERRO_ALTO tiktok fora da lista: {exc}",
+                  flush=True)
+            aviso.avisar_falha("canal", "tiktok", exc)
         return canais
 
     def publicar_devidos(self, agora=None):
@@ -140,6 +148,8 @@ class Publicador:
                     marca = self._youtube(item)
                 elif canal == "pinterest":
                     marca = self._pinterest(item)
+                elif canal == "tiktok":
+                    marca = self._tiktok(item)
                 else:
                     marca = self._pagina(item)
                 feitos.add(canal)
@@ -272,6 +282,11 @@ class Publicador:
         link = str((item.get("recibos") or {}).get("youtube") or "")
         return pinterest.publicar(item.get("capa") or "", titulo,
                                   item.get("legenda") or "", link=link)
+
+    def _tiktok(self, item):
+        """Mesmo episódio, via Content Posting API (PULL_FROM_URL)."""
+        return tiktok.publicar(item["imagem"],
+                               item.get("legenda") or "")
 
     def _pagina(self, item):
         dados = {
