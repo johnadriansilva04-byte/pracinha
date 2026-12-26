@@ -255,6 +255,11 @@ class Longo:
             return estado
         self._resgatar_travadas(agora)
         self._reviver_erro_de_codigo()
+        for item in self._ler():
+            if item.get("status") == "publicado" and not item.get("youtube"):
+                self._marcar(item["id"], status="pronto", tentativas=0,
+                             publicado_em="", vaga="",
+                             erro="publicado sem youtube, volta pra fila")
         itens = self._ler()
         if any(i.get("status") == "producao"
                or i.get("id") in self._vivos for i in itens):
@@ -369,7 +374,7 @@ class Longo:
                 self.registro.gravar("longo", "ESTOQUE_PRONTO",
                                      rid, rid)
                 return
-            if not resultado.get("ok") and not resultado.get("youtube"):
+            if not resultado.get("youtube"):
                 raise RuntimeError(
                     f"motor devolveu sem youtube: {str(resultado)[:300]}")
             self._marcar(
