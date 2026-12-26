@@ -6,6 +6,7 @@ Lei 1: chave estável por episódio; retry confere antes de repetir.
 """
 import json
 import threading
+import time
 import urllib.request
 import uuid
 from datetime import datetime
@@ -30,14 +31,32 @@ class Fila:
         return {"apikey": self.cfg.supabase_key,
                 "Authorization": f"Bearer {self.cfg.supabase_key}"}
 
+    def _com_retry(self, fazer):
+        """Consegue de primeira: retry interno imediato com backoff
+        curto antes de declarar ilegivel (ordem do dono 25/12).
+        So depois de esgotar e erro real."""
+        ultimo = None
+        for espera in (0, 0.5, 1.5, 3.0):
+            if espera:
+                time.sleep(espera)
+            try:
+                return fazer()
+            except Exception as exc:
+                ultimo = exc
+                if "400" in str(exc) or "404" in str(exc):
+                    raise
+        raise ultimo
+
     def _ler_objeto(self, objeto, arquivo, opcional=False):
         if self.cfg.cofre_ligado:
             try:
                 url = (f"{self.cfg.supabase_url}/storage/v1/object/"
                        f"{self.cfg.posts_bucket}/{objeto}?t={uuid.uuid4().hex}")
-                req = urllib.request.Request(url, headers=self._cabecalhos())
-                with urllib.request.urlopen(req, timeout=15) as r:
-                    dados = json.loads(r.read().decode("utf-8"))
+                def _ler():
+                    req = urllib.request.Request(url, headers=self._cabecalhos())
+                    with urllib.request.urlopen(req, timeout=30) as r:
+                        return json.loads(r.read().decode("utf-8"))
+                dados = self._com_retry(_ler)
                 if isinstance(dados, list):
                     return [i for i in dados if isinstance(i, dict)]
             except Exception as exc:
@@ -77,7 +96,7 @@ class Fila:
             url, data=corpo, method="POST",
             headers={**self._cabecalhos(), "Content-Type": "application/json",
                      "x-upsert": "true"})
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with self._com_retry(lambda: urllib.request.urlopen(req, timeout=30)) as r:
             if r.status >= 300:
                 raise RuntimeError(f"cofre recusou {objeto}: HTTP {r.status}")
 
@@ -93,9 +112,11 @@ class Fila:
             try:
                 url = (f"{self.cfg.supabase_url}/storage/v1/object/"
                        f"{self.cfg.posts_bucket}/{objeto}?t={uuid.uuid4().hex}")
-                req = urllib.request.Request(url, headers=self._cabecalhos())
-                with urllib.request.urlopen(req, timeout=15) as r:
-                    dados = json.loads(r.read().decode("utf-8"))
+                def _ler():
+                    req = urllib.request.Request(url, headers=self._cabecalhos())
+                    with urllib.request.urlopen(req, timeout=30) as r:
+                        return json.loads(r.read().decode("utf-8"))
+                dados = self._com_retry(_ler)
                 if isinstance(dados, dict):
                     return dados
             except Exception as exc:

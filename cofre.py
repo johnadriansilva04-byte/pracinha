@@ -7,6 +7,7 @@ pedido (ou o `padrao` que o módulo já tinha em memória).
 
 import json
 import os
+import time
 import threading
 import uuid
 
@@ -51,7 +52,7 @@ def _e_nao_existe(resposta) -> bool:
         or corpo.get("statusCode") == 404
 
 
-def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None, timeout: float = 15):
+def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None, timeout: float = 30):
     """O JSON do objeto, ou `padrao` quando a nuvem não responde."""
     vazio = padrao if padrao is not None else tipo()
     url, chave_ = chave()
@@ -78,7 +79,7 @@ def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None, timeout: float 
     return vazio
 
 
-def gravar(cofre: str, objeto: str, dados, timeout: float = 15) -> bool:
+def gravar(cofre: str, objeto: str, dados, timeout: float = 30) -> bool:
     """Sobe o JSON. `True` quando a nuvem aceitou; sem nuvem, `False`."""
     url, chave_ = chave()
     if not (url and chave_):
