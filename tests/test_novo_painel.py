@@ -148,14 +148,14 @@ def test_aba_de_entrada_e_producao(monkeypatch):
     assert "PAINEL" not in pagina
 
 
-def test_metricas_somam_todas_as_plataformas(monkeypatch):
-    """Views/likes/comentários do topo são a soma de todas as redes."""
+def test_metrica_aparece_uma_vez_so(monkeypatch):
+    """Ordem do dono (26/12): o total em cima e a rede embaixo repetiam o
+    mesmo número. Menos informação: o número mora só no card da rede."""
     pagina = _painel_com_numeros(monkeypatch)
-    assert "173,6 mil" in pagina      # 128.400 + 45.210
-    assert "11,6 mil" in pagina       # 9.421 + 2.140
-    assert "800" in pagina            # 613 + 187
-    assert "DOCUMENTÁRIOS" in pagina
-    assert "EPISÓDIOS NO AR" in pagina
+    producao = pagina.split('id="aba-redes"')[0]
+    assert "MÉTRICAS" not in pagina
+    assert producao.count("128,4k") == 1
+    assert "173,6 mil" not in producao and "173,6k" not in producao
 
 
 def test_cada_rede_mostra_os_proprios_numeros(monkeypatch):

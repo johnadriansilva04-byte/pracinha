@@ -156,21 +156,6 @@ def _faltam(iso):
     return f"sai em {horas}h{minutos:02d}" if horas else f"sai em {minutos}min"
 
 
-def _milhar(valor):
-    """Número curto pra métrica grande: "1,2 mil", "3,4M"."""
-    if valor is None:
-        return "—"
-    try:
-        n = float(valor or 0)
-    except (TypeError, ValueError):
-        return "—"
-    if n >= 1_000_000:
-        return f"{n / 1_000_000:.1f}M".replace(".", ",")
-    if n >= 1000:
-        return f"{n / 1000:.1f} mil".replace(".", ",")
-    return str(int(n))
-
-
 def _curto(valor):
     """Número de cartão de rede: cabe em 35px de largura."""
     if valor is None:
@@ -298,12 +283,6 @@ def pagina(estado, fila, vagas, series, svg=""):
     numeros = _metricas_canais()
     longos = _resumo_longos()
 
-    views = sum(int((d or {}).get("views") or 0) for d in numeros.values())
-    likes = sum(int((d or {}).get("likes") or 0) for d in numeros.values())
-    comentarios = sum(int((d or {}).get("comments") or 0)
-                      for d in numeros.values())
-    documentos = int((longos.get("por_status") or {}).get("publicado") or 0)
-
     cards_canal = "".join(
         _card_canal(c["canal"], c["nome"], c["cor"], c["rotulo"],
                     c["classe"], numeros.get(c["canal"]))
@@ -424,17 +403,6 @@ def pagina(estado, fila, vagas, series, svg=""):
     corpo = f"""
 <div class="aba on{" com-erro" if erro else ""}" id="aba-producao">
 {card_erro}
-<section class="card metricas" aria-label="métricas">
-<h2>MÉTRICAS · TODAS AS PLATAFORMAS</h2>
-<div class="numGrande">
-<div><b>{_esc(_milhar(views))}</b><span>VIEWS</span></div>
-<div><b>{_esc(_milhar(likes))}</b><span>LIKES</span></div>
-<div><b>{_esc(_milhar(comentarios))}</b><span>COMENTÁRIOS</span></div>
-<div><b>{_esc(_milhar(len(publicados)))}</b><span>EPISÓDIOS NO AR</span></div>
-<div><b>{_esc(_milhar(documentos))}</b><span>DOCUMENTÁRIOS</span></div>
-</div>
-</section>
-
 <div class="painelGrid">
 <section class="card destaque" aria-label="próxima vaga">
 <h2>PRÓXIMA VAGA</h2>

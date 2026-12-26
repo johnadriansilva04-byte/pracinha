@@ -202,15 +202,7 @@ grid-auto-rows:auto;height:auto;overflow-y:auto;overscroll-behavior:contain}
 }
 /* ---------- produção: métricas e fluxo ---------- */
 #aba-producao{display:grid;gap:10px;min-height:0;overflow:hidden;
-grid-template-rows:auto minmax(0,1fr) auto}
-.metricas{min-height:0}
-.numGrande{display:grid;gap:8px;
-grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
-.numGrande>div{padding:9px 8px;border:1px solid var(--linha);border-radius:12px;
-text-align:center;background:linear-gradient(180deg,rgba(49,255,168,.07),transparent)}
-.numGrande b{display:block;font-size:clamp(17px,2.3vw,25px);line-height:1.1;
-color:#eafff2;text-shadow:0 0 14px rgba(49,255,168,.5);font-weight:700}
-.numGrande span{font-size:8px;letter-spacing:.14em;color:var(--fraco)}
+grid-template-rows:minmax(0,1fr) auto}
 .fluxo{display:grid;gap:7px;min-height:0;overflow-y:auto;
 overscroll-behavior:contain}
 .etapa{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;
@@ -253,6 +245,7 @@ justify-content:center}
 .nums b{display:block;font-size:10px;color:#f2fff2}
 .nums span{font-size:7px;letter-spacing:.04em}
 #aba-redes.soltinho{grid-template-rows:auto minmax(0,1fr) auto;height:100%}
+#aba-producao.com-erro{grid-template-rows:auto minmax(0,1fr) auto}
 #aba-producao.com-erro .painelGrid{height:auto;min-height:0}
 .card.erro p{margin:0;font-size:11px;line-height:1.5;color:#ffb3b3;
 word-break:break-word;max-height:3.1em;overflow:hidden}
@@ -372,8 +365,6 @@ height:auto;overflow:visible}
 .painelGrid{grid-auto-rows:max-content}
 .card{height:auto}
 .fluxo{overflow:visible}
-.numGrande{grid-template-columns:repeat(2,minmax(0,1fr))}
-.numGrande b{font-size:19px;white-space:nowrap}
 .canais{grid-template-columns:repeat(2,minmax(0,1fr))}
 .canalNum b{font-size:12px}
 .canalNum em{display:none}
