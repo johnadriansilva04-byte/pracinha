@@ -29,8 +29,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import (achadinhos, aviso, curtidas, desempenho, emergencia,
                funil_youtube, grade, loja, longo, painel, parcerias,
-               demo_tiktok, pinterest, presenca, sentinela, tiktok,
-               webhook, youtube)
+               pinterest, presenca, redes, sentinela,
+               tiktok, webhook, youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -770,11 +770,8 @@ def servir():
                 return
             if caminho == "/youtube/callback":
                 params = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
-                html_ok = ("<h1>YouTube autorizado</h1><p>Pronto: o canal entra "
-                           "na grade no próximo vídeo. Pode fechar esta aba.</p>")
-                html_erro = ("<h1>Não foi dessa vez</h1><p>Autorização "
-                             "recusada ou expirada. Tenta de novo pelo link "
-                             "/youtube/auth.</p>")
+                html_ok = redes.pagina_ok("YOUTUBE")
+                html_erro = redes.pagina_erro("youtube")
                 if params.get("error") or not params.get("code"):
                     self._responder(400, html_erro, "text/html; charset=utf-8")
                     return
@@ -800,12 +797,8 @@ def servir():
                 return
             if caminho == "/pinterest/callback":
                 params = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
-                html_ok = ("<h1>Pinterest autorizado</h1><p>Pronto: o "
-                           "Pinterest entra na grade no próximo vídeo. "
-                           "Pode fechar esta aba.</p>")
-                html_erro = ("<h1>Não foi dessa vez</h1><p>Autorização "
-                             "recusada ou expirada. Tenta de novo pelo link "
-                             "/pinterest/auth.</p>")
+                html_ok = redes.pagina_ok("PINTEREST")
+                html_erro = redes.pagina_erro("pinterest")
                 if params.get("error") or not params.get("code"):
                     self._responder(400, html_erro, "text/html; charset=utf-8")
                     return
@@ -821,36 +814,20 @@ def servir():
                                 html_ok if ok else html_erro,
                                 "text/html; charset=utf-8")
                 return
-            # Painel do TikTok: botão Entrar (OAuth) e botão Produzir
-            # (pausa o render, espera o motor e dispara o episódio-demo).
+            # Hub de redes: /redes lista os canais, /redes/<canal> é a
+            # página do canal (status, números, Entrar e Postar).
+            if caminho == "/redes" or caminho.startswith("/redes/"):
+                alvo = caminho[len("/redes"):].strip("/") or "hub"
+                pagina = (redes.pagina_hub() if alvo == "hub"
+                          else redes.pagina_canal(alvo))
+                if not pagina:
+                    self._redirecionar("/redes")
+                    return
+                self._responder(200, pagina, "text/html; charset=utf-8")
+                return
+            # Atalho antigo: /tiktok agora é a página do canal no hub.
             if caminho == "/tiktok":
-                st = demo_tiktok.status()
-                if st.get("ultimo"):
-                    estado = f"último post: {st['ultimo']}"
-                elif st.get("rodando"):
-                    estado = "produzindo o episódio-demo…"
-                else:
-                    estado = "pronto para postar"
-                html = f"""<!doctype html><html lang="pt-BR"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pracinha × TikTok</title>
-<style>body{{font-family:system-ui;background:#0f0f13;color:#eee;
-display:flex;min-height:100vh;align-items:center;justify-content:center}}
-.card{{background:#1a1a22;border-radius:16px;padding:40px;max-width:520px;
-text-align:center}}h1{{font-size:28px}}p{{font-size:18px;color:#bbb}}
-button,a.btn{{display:block;width:100%;margin:14px 0;padding:18px;
-font-size:20px;border:0;border-radius:12px;cursor:pointer;
-background:#fe2c55;color:#fff;text-decoration:none;box-sizing:border-box}}
-.sec{{background:#25f4ee;color:#000}}</style></head><body><div class="card">
-<h1>Pracinha × TikTok</h1>
-<p><b>{estado}</b></p>
-<p><a class="btn sec" href="/tiktok/auth">Entrar no TikTok</a></p>
-<form method="post" action="/tiktok/produzir">
-<button type="submit">Postar no TikTok agora</button></form>
-<p style="font-size:14px">Posta na hora um episódio que já está pronto,
-<strong>só no TikTok</strong>. O Entrar autoriza uma vez — faz primeiro.</p>
-</div></body></html>"""
-                self._responder(200, html, "text/html; charset=utf-8")
+                self._redirecionar("/redes/tiktok")
                 return
             # TikTok OAuth: mesmo desenho do YouTube/Pinterest.
             if caminho == "/tiktok/auth":
@@ -862,12 +839,8 @@ background:#fe2c55;color:#fff;text-decoration:none;box-sizing:border-box}}
                 return
             if caminho == "/tiktok/callback":
                 params = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
-                html_ok = ("<h1>TikTok autorizado</h1><p>Pronto: o TikTok "
-                           "entra na grade no próximo vídeo. Pode fechar "
-                           "esta aba.</p>")
-                html_erro = ("<h1>Não foi dessa vez</h1><p>Autorização "
-                             "recusada ou expirada. Tenta de novo pelo link "
-                             "/tiktok/auth.</p>")
+                html_ok = redes.pagina_ok("TIKTOK")
+                html_erro = redes.pagina_erro("tiktok")
                 if params.get("error") or not params.get("code"):
                     self._responder(400, html_erro, "text/html; charset=utf-8")
                     return
@@ -882,6 +855,12 @@ background:#fe2c55;color:#fff;text-decoration:none;box-sizing:border-box}}
                 self._responder(200 if ok else 502,
                                 html_ok if ok else html_erro,
                                 "text/html; charset=utf-8")
+                return
+            # Hub de redes também responde em /instagram etc.: atalhos
+            # diretos pras páginas de canal.
+            if caminho in ("/instagram", "/youtube", "/pinterest",
+                           "/pagina"):
+                self._redirecionar(f"/redes/{caminho[1:]}")
                 return
             # Agente do PC busca comandos aqui (cara de edge agent).
             if caminho == "/edge/agent":
@@ -1039,18 +1018,37 @@ background:#fe2c55;color:#fff;text-decoration:none;box-sizing:border-box}}
                     "POST", caminho, dados, self._chave_muse())
                 self._responder(status, resposta)
                 return
-            if caminho == "/tiktok/produzir":
-                try:
-                    marca, item_id = demo_tiktok.postar_agora()
-                    msg = f"postado no TikTok: {marca} (episódio {item_id})"
-                except Exception as exc:
-                    print(f"[tiktok] ERRO_ALTO postar_agora: {exc}", flush=True)
-                    msg = f"não postou: {exc}"
+            # Postar sob demanda: /redes/postar dispara o canal (ou
+            # "todos") em thread e volta pra página, que se atualiza
+            # sozinha até o recibo chegar.
+            if caminho == "/redes/postar":
+                tamanho = int(self.headers.get("Content-Length") or 0)
+                bruto = self.rfile.read(min(tamanho, 65536)) \
+                    if tamanho else b""
+                canal = ""
+                for parte in bruto.decode("utf-8", "replace").split("&"):
+                    if parte.startswith("canal="):
+                        canal = urllib.parse.unquote_plus(
+                            parte.split("=", 1)[1])
+                canal = canal if canal in redes.CANAIS or canal == "todos" \
+                    else ""
+                destino = ("/redes" if canal == "todos"
+                           else f"/redes/{canal or 'hub'}")
+                if canal and redes.postar(canal):
+                    self._redirecionar(destino)
+                    return
                 self._responder(
                     200,
-                    f"<!doctype html><meta charset='utf-8'><meta http-equiv='refresh' content='3;url=/tiktok'>"
-                    f"<p style='font-family:system-ui;font-size:20px;padding:40px'>{msg}</p>",
+                    f"<!doctype html><meta charset='utf-8'>"
+                    f"<meta http-equiv='refresh' content='3;url={destino}'>"
+                    f"<p style='font-family:system-ui;font-size:20px;"
+                    f"padding:40px'>já tem uma postagem rodando — "
+                    f"acompanha na página.</p>",
                     "text/html; charset=utf-8")
+                return
+            # Atalho antigo do botão Produzir do TikTok.
+            if caminho == "/tiktok/produzir":
+                self._redirecionar("/redes/tiktok")
                 return
             if caminho == "/telegram":
                 tamanho = int(self.headers.get("Content-Length") or 0)

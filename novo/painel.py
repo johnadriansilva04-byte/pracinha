@@ -199,6 +199,12 @@ def pagina(estado, fila, vagas, series, svg=""):
         f'<div class="grade">{linhas_parceria}</div></details>'
         if total_cliques else "")
 
+    card_redes = """<a class="card redes" href="/redes">
+<h2>REDES</h2>
+<p style="color:#8fd8ae;font-size:13px;margin:0">Instagram · YouTube ·
+TikTok · Pinterest · Página — status, números e postagem na hora.</p>
+</a>"""
+
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -279,6 +285,10 @@ li img{{width:54px;height:72px;object-fit:cover;border-radius:8px;flex:0 0 54px;
 border:1px solid #14532d}}
 li small{{display:block;color:#8fd8ae;margin:2px 0;font-size:11px}}
 a{{color:#7be7ff}}
+a.card.redes{{display:block;text-decoration:none;color:inherit}}
+a.card.redes:hover{{border-color:#25f4ee;
+box-shadow:0 0 22px rgba(37,244,238,.25)}}
+a.card.redes::before{{background:linear-gradient(#25f4ee,transparent)}}
 .acoes{{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}}
 .acoes a{{border:1px solid #14532d;border-radius:8px;padding:9px 16px;
 text-decoration:none;font-weight:700;letter-spacing:1px;color:#33ff66;
@@ -346,6 +356,7 @@ aria-selected="false">SISTEMA</a>
 
 <div class="aba on" id="aba-painel">
 <div class="coluna coluna-esq">
+{card_redes}
 {card_erro}
 
 <section class="card proximo">
