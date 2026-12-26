@@ -317,6 +317,15 @@ class Longo:
             self.registro.gravar("longo", "PUBLICOU",
                                  resultado.get("youtube") or "", rid)
         except Exception as exc:
+            texto = str(exc).lower()
+            if ("409" in texto or "motor ocupado" in texto
+                    or "timed out" in texto or "timeout" in texto
+                    or "chave do motor" in texto or "403" in texto):
+                # Espera/chave não é erro do roteiro: pausa sem queimar
+                # tentativa (25/12/2026 o longo torrou a lista no 409).
+                self._marcar(rid, status="pronto", erro=str(exc)[:400])
+                self.registro.gravar("longo", "PAUSA", f"{rid}: {exc}", rid)
+                return
             tentativas = int(item.get("tentativas") or 0) + 1
             status = "erro" if tentativas >= MAX_TENTATIVAS else "pronto"
             self._marcar(rid, status=status, tentativas=tentativas,
