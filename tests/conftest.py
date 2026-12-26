@@ -92,6 +92,19 @@ def fila_em_temporario(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def aviso_estado_em_temporario(tmp_path, monkeypatch):
+    """O dedupe de falhas do aviso não pode vazar entre testes nem
+    escrever em /data do host — sem isso a marca de um teste apaga
+    o alerta do próximo."""
+    monkeypatch.setenv("AVISO_ESTADO_LOCAL",
+                       str(tmp_path / "avisos-falhas.json"))
+    # Mesmo motivo: o dedupe semanal da presença mora em /data e
+    # sobreviveria entre testes (e entre rodadas no host Windows).
+    monkeypatch.setenv("PRESENCA_DEDUPE_PATH",
+                       str(tmp_path / "presenca-envios.json"))
+
+
+@pytest.fixture(autouse=True)
 def conversa_de_agenda_limpa():
     """Estado do agendamento não vaza de um teste para o outro."""
     import reunioes
