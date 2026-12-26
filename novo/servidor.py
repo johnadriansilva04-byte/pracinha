@@ -1087,8 +1087,8 @@ def servir():
                     candidatas = [str(s or "") for s in dados["senhas"]]
                 elif dados.get("p"):
                     candidatas = [str(dados["p"])]
-                if candidatas and len(candidatas) > 1 and not all(
-                        c.strip() for c in candidatas):
+                candidatas = [c.strip() for c in candidatas]
+                if candidatas and len(candidatas) > 1 and not all(candidatas):
                     candidatas = []
                 acertou = next(
                     (c for c in candidatas if sentinela.chave_ok(c)), "")
