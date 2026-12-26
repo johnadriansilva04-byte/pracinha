@@ -241,29 +241,29 @@ text-shadow:0 0 12px rgba(51,255,102,.7),0 0 40px rgba(51,255,102,.3)}
 a{color:#7be7ff;text-decoration:none}
 .voltar{display:inline-block;margin-bottom:14px;color:#55aaff;
 font-size:12px;letter-spacing:2px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));
-gap:14px}
-.canal{display:block;border:1px solid #14532d;border-radius:14px;
-padding:18px;background:rgba(4,14,8,.88);position:relative;
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));
+gap:10px}
+.canal{display:block;border:1px solid #14532d;border-radius:12px;
+padding:14px 12px;background:rgba(4,14,8,.88);position:relative;
 transition:box-shadow .25s,border-color .25s,transform .25s}
 .canal:hover{border-color:#1f8f4d;transform:translateY(-2px);
-box-shadow:0 0 22px rgba(51,255,102,.22)}
+box-shadow:0 0 18px rgba(51,255,102,.2)}
 .canal::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
 border-radius:3px 0 0 3px;background:var(--cor,#33ff66);
 box-shadow:0 0 12px var(--cor,#33ff66);opacity:.8}
-.canal b{font-size:15px;letter-spacing:3px;color:var(--cor,#33ff66);
-text-shadow:0 0 10px var(--cor,#33ff66)}
-.estado{display:inline-block;margin-top:10px;padding:3px 10px;
-border-radius:4px;font-size:10px;font-weight:700;letter-spacing:2px;
+.canal b{font-size:13px;letter-spacing:2px;color:var(--cor,#33ff66);
+text-shadow:0 0 8px var(--cor,#33ff66)}
+.estado{display:inline-block;margin-top:8px;padding:2px 8px;
+border-radius:4px;font-size:9px;font-weight:700;letter-spacing:1px;
 border:1px solid #14532d;color:#8fd8ae}
 .estado.ok{color:#33ff66;border-color:#14532d;background:#03130a}
 .estado.pendente{color:#ffb84d;border-color:#5a3d10;background:#170f02}
 .estado.fora{color:#ff6b6b;border-color:#5a1f1f;background:#170505}
-.num{display:flex;gap:16px;margin-top:12px;flex-wrap:wrap}
-.num div{text-align:center}
-.num b{display:block;font-size:20px;color:#f2fff2;
+.num{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.num div{text-align:center;flex:1}
+.num b{display:block;font-size:15px;color:#f2fff2;
 text-shadow:0 0 8px rgba(51,255,102,.4)}
-.num span{font-size:9px;letter-spacing:2px;color:#5f8a6e}
+.num span{font-size:8px;letter-spacing:1px;color:#5f8a6e}
 .btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
 .btns a,.btns button{flex:1;min-width:140px;text-align:center;padding:13px;
 border-radius:10px;font-weight:700;letter-spacing:2px;font-size:13px;
@@ -413,42 +413,24 @@ def pagina_hub(cfg=None) -> str:
             f'href="/redes/{chave}">'
             f'<b>{info["nome"]}</b>'
             f'<span class="estado {classe}">{rotulo}</span>'
-            f'{_numeros_html(nums)}'
-            f'<div class="btns" style="pointer-events:none">'
-            f'<span style="flex:1;text-align:center;padding:10px;'
-            f'border:1px solid #14532d;border-radius:10px;font-size:11px;'
-            f'letter-spacing:2px;color:#55aaff">ABRIR →</span></div></a>')
+            f'{_numeros_html(nums)}</a>')
     job = status_postagem()
     rodando = ('disabled' if job["estado"] == "postando" else "")
-    thumbs = []
-    for item in _fila_prontos():
-        capa = str(item.get("capa") or "")
-        img = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
-               if capa.startswith("https://") else "")
-        thumbs.append(
-            f'<a href="/redes/ver/{_esc(item.get("id"))}">'
-            f'{img}<div class="t"><b>{_esc(item.get("tema") or item.get("serie"))}</b>'
-            f'<span>{_esc(str(item.get("serie") or "").upper())} · '
-            f'{_esc(str(item.get("quando") or "")[:16].replace("T", " "))}'
-            f'</span></div></a>')
-    grade_videos = ('<div class="thumbs">' + "".join(thumbs) + '</div>'
-                    if thumbs else
-                    '<p style="color:#5f8a6e;font-size:12px">'
-                    'Nenhum episódio pronto na fila ainda.</p>')
     corpo = f"""
 <a class="voltar" href="/painel">← PAINEL</a>
 <h1>REDES</h1>
-<p class="sub">CANAIS DA EMISSORA · {_esc(str(len(conectados)))} DE
-{len(CANAIS)} NO AR</p>
 <div class="grid">{''.join(cards)}</div>
-<h2>FILA DE VÍDEOS</h2>
-{grade_videos}
-<h2>AÇÃO</h2>
+<div class="thumbs">{''.join(
+        f'<a href="/redes/ver/{_esc(i.get("id"))}">'
+        f'<img src="{_esc(i.get("capa") or "")}" alt="" loading="lazy">'
+        f'<div class="t"><b>{_esc(i.get("tema") or i.get("serie"))}</b></div></a>'
+        for i in _fila_prontos())}</div>
 <form method="post" action="/redes/postar">
 <input type="hidden" name="canal" value="todos">
-<button class="acao" style="width:100%;padding:16px;border-radius:12px;
-border:1px solid #0c3;background:#0c3;color:#021207;font-weight:700;
-letter-spacing:3px;font-size:15px;cursor:pointer;font-family:inherit"
+<button class="acao" style="width:100%;margin-top:16px;padding:15px;
+border-radius:12px;border:1px solid #0c3;background:#0c3;color:#021207;
+font-weight:700;letter-spacing:3px;font-size:14px;cursor:pointer;
+font-family:inherit;box-shadow:0 0 14px rgba(0,204,51,.35)"
 {rodando}>PUBLICAR EM TODOS</button></form>
 {_msg_postagem()}"""
     return _casca("Redes — Pracinha", "canais da emissora", corpo)
@@ -476,20 +458,14 @@ def pagina_canal(canal: str, cfg=None) -> str:
     if not botoes:
         botoes.append('<span style="color:#5f8a6e;font-size:12px;'
                       'letter-spacing:1px">Canal sem credencial no servidor.</span>')
-    grade = '<div class="grade">' + "".join(
-        f'<a class="{"on" if c == canal else ""}" href="/redes/{c}">'
-        f'{CANAIS[c]["nome"]}</a>' for c in CANAIS) + '</div>'
     corpo = f"""
 <a class="voltar" href="/redes">← REDES</a>
-<h1 style="color:{info['cor']};text-shadow:0 0 14px {info['cor']}">
+<h1 style="color:{info['cor']};text-shadow:0 0 14px {info['cor']};font-size:22px">
 {info['nome']}</h1>
-<p class="sub">STATUS · <span class="estado {classe}">{rotulo}</span></p>
-<h2>ALCANCE RECENTE</h2>
+<p class="sub"><span class="estado {classe}">{rotulo}</span></p>
 {_numeros_html(nums)}
-<h2>AÇÕES</h2>
 <div class="btns">{''.join(botoes)}</div>
-{_msg_postagem()}
-<h2>CANAIS</h2>{grade}"""
+{_msg_postagem()}"""
     return _casca(f"{info['nome']} — Pracinha", info["nome"].lower(), corpo)
 
 
