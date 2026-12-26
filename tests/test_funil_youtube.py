@@ -117,3 +117,21 @@ def test_sem_bullet_e_sem_duplicar_fecho():
         "", "")
     assert "-" not in saida.split(".")[0]
     assert saida.lower().count("direct") == 1
+
+
+LEGENDA_BRASILIA = (
+    "Brasília construída no cerrado\n\nBrasília nasceu no meio do "
+    "cerrado. O desenho era moderno, mas quem construiu veio de "
+    "longe e morou em acampamento improvisado. Me diz: uma cidade "
+    "pode ser planejada no papel e ainda nascer desigual? Comenta "
+    "a palavra CIDADE que eu te mando o resto no direct.")
+
+
+def test_incognita_do_episodio_nao_generica():
+    # 26/12: comentou CORRUPÇÃO no Brasília -> incógnita daquele
+    # vídeo (cidade planejada/desigual), pesquisar junto, sem venda.
+    texto = fy.resposta_para("cta", palavra="CIDADE",
+                             legenda=LEGENDA_BRASILIA)
+    assert "nascer desigual" in texto
+    assert "pesquisar comigo" in texto and "direct" in texto
+    assert "http" not in texto and "R$" not in texto

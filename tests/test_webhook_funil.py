@@ -104,3 +104,23 @@ def test_palavra_comum_em_frase_nao_dispara_sozinha():
     assert webhook.casou_cta("amo o brasil", "") == ""
     assert webhook.casou_cta("BRASIL", "") == "BRASIL"
     assert webhook.casou_cta("guerra é triste", "") == ""
+
+
+def test_incognita_coerente_com_episodio_e_serie():
+    # Pergunta de fecho do próprio vídeo vira a incógnita.
+    legenda = ("Ada Lovelace viu o programa\n\nEla enxergou o que "
+               "quase ninguém viu. Se ela viu o futuro no papel, "
+               "quanta gente boa está sendo ignorada hoje por "
+               "falta de carimbo? Comenta a palavra CODIGO que "
+               "eu te mando o resto no direct.")
+    publico, _ = webhook.montar_funil(
+        {"id": "c2", "autor": "fulana"}, "CODIGO", legenda)
+    assert "ignorada hoje" in publico
+    assert "pesquisar comigo" in publico and "direct" in publico
+    assert "http" not in publico and "R$" not in publico
+    # Sem pergunta na legenda: gatilho próprio de cada série.
+    gatilhos = {webhook.incognita(f"Tema X\n\ncorpo.", p)
+                for p in ("BRASIL", "PERSONAGENS", "GUERRA",
+                          "CIENCIA", "MAQUINAS", "METODO")}
+    assert len(gatilhos) == 6
+    assert all("Tema X" in g and g.endswith("?") for g in gatilhos)

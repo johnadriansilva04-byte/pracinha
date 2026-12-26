@@ -866,3 +866,17 @@ no direct, quando ela chamar — direct com material/oferta não sai
 sozinho mais. Junto com a tabelinha de comentaristas (quem comentou,
 vídeo/palavra/resposta), pra reconhecer a pessoa quando ela chamar
 no Instagram/Telegram e não repetir oferta.
+
+## Funil: incógnita do episódio, gatilho por série (26/12/2026)
+Refino do dono: vendemos um método de enfrentamento de teses e o
+gatilho é a incógnita — injustiça/corrupção é só o exemplo. Cada
+série (Ciência, Personagens, Guerra, Comercial, Máquinas, Brasil)
+tem seu próprio gatilho. Quando a pessoa comentar (ex.: CORRUPÇÃO
+no vídeo de Brasília), a resposta pública é uma pergunta-incógnita
+coerente com o tema DAQUELE vídeo publicado — primeiro a pergunta
+de fecho da própria legenda, senão o gatilho da série sobre o tema
+do episódio, nunca pergunta genérica — chamando pra pesquisar junto
+e ver a prova, sem entregar a resposta. Sem a resposta, converte
+pra seguir + chamar no Instagram/direct. Sem oferta/preço/link em
+público; fecho seguir+direct garantido por código (YouTube e
+Instagram).

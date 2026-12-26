@@ -180,6 +180,68 @@ FUNIL = {
 # não recebia o material da série.
 CTA_PALAVRA = ofertas.CTA_PALAVRA
 
+# Gatilho de cada série (ordem do dono 26/12/2026): vendemos um
+# método de enfrentamento de teses; injustiça/corrupção é só o
+# exemplo — cada série tem sua incógnita própria, coerente com o
+# tema DAQUELE vídeo, chamando a pessoa pra pesquisar junto e ver
+# a prova. Sem resposta, converte pra seguir + chamar no direct.
+_GATILHO_SERIE = {
+    "BRASIL": "por que o desenho no papel e a vida real contam "
+              "histórias tão diferentes?",
+    "PERSONAGENS": "por que quem fez a diferença demorou tanto "
+                   "pra ter o crédito reconhecido?",
+    "GUERRA": "quem lembra pelo nome, e quem só conhece a versão "
+              "resumida da história?",
+    "CIENCIA": "o que explica isso sem ser mágica — tu arrisca "
+               "um palpite antes de ver a prova?",
+    "MAQUINAS": "quem tá no comando de verdade, a máquina ou "
+                "quem programou ela?",
+    "METODO": "se a prova tá na mão, por que a resposta às "
+              "vezes não vem?",
+    "ADOTA": "quanto do teu dia isso resolveria sem tu apertar "
+             "botão nenhum?",
+    "FORMA": "por que o papel vale mais que a pessoa quando ela "
+             "não sabe preencher?",
+    "MEME": "por que a gente ri justamente do que já viveu?",
+    "LEI": "qual erro escondido aí dentro só aparece quando "
+           "quebra?",
+}
+
+
+def _tema_legenda(legenda):
+    for linha in str(legenda or "").splitlines():
+        linha = linha.strip()
+        if linha and not linha.startswith("#") \
+                and not linha.startswith("Pracinha ·"):
+            return linha.rstrip(".")
+    return ""
+
+
+def incognita(legenda="", palavra=""):
+    """Pergunta-incógnita coerente com o episódio publicado.
+
+    Primeiro a pergunta de fecho que o próprio vídeo já fez na
+    legenda (é a incógnita daquele tema); sem ela, o gatilho da
+    série sobre o tema do episódio; sem legenda, a pergunta fixa
+    da série. Nunca pergunta genérica solta do vídeo.
+    """
+    corpo = re.split(r"[Cc]omenta (?:a palavra )?[A-ZÀ-Ý]{3,}",
+                     str(legenda or ""))[0]
+    perguntas = [q.strip() for q in
+                 re.findall(r"[^.!?\n]*\?", corpo)
+                 if len(q.strip()) >= 25
+                 and "comenta" not in q.lower()]
+    if perguntas:
+        q = re.sub(r"^(me diz|e aí|pensa comigo|olha só)[:,]?\s*",
+                   "", perguntas[-1].strip(), flags=re.I)
+        return q[:1].upper() + q[1:]
+    chave = palavra if palavra in FUNIL else CTA_PALAVRA.get(palavra, "")
+    tema = _tema_legenda(legenda)
+    if tema and chave in _GATILHO_SERIE:
+        return f"Sobre {tema}: {_GATILHO_SERIE[chave]}"
+    dados = FUNIL.get(chave) or {}
+    return dados.get("pergunta") or "O que disso bateu mais contigo?"
+
 
 def _variante(opcoes, chave):
     return opcoes[sum(chave.encode()) % len(opcoes)]
@@ -203,11 +265,16 @@ def montar_funil(comentario, palavra, legenda=""):
     # resposta pública NÃO vende — pergunta do tema primeiro,
     # manda seguir e chamar no direct. Oferta/link/preço só no
     # direct, quando a pessoa chamar (loja.py entrega o direct).
-    publico = (f"@{autor} {pergunta} Segue aqui e me chama no "
-               "direct que eu te mando o resto."
+    # Incógnita do episódio + pesquisar junto: a pessoa sem a
+    # resposta segue e chama no direct (conversão do funil).
+    inc = incognita(legenda, palavra)
+    publico = (f"@{autor} {inc} Vem pesquisar comigo e ver a "
+               "prova. Segue aqui e me chama no direct que eu "
+               "te mando o resto."
                if autor else
-               f"{pergunta} Segue aqui e me chama no direct que "
-               "eu te mando o resto.")
+               f"{inc} Vem pesquisar comigo e ver a prova. "
+               "Segue aqui e me chama no direct que eu te "
+               "mando o resto.")
     direct = (
         f"Oi{', ' + nome if nome else ''}! Tu comentou {palavra}, "
         f"então direto ao ponto: {material}\n\n{pergunta}")

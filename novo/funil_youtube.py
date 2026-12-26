@@ -41,7 +41,12 @@ _PERGUNTA_TIPO = {
 }
 
 
-def _pergunta(palavra: str = "", tipo: str = "") -> str:
+def _pergunta(palavra: str = "", tipo: str = "",
+              legenda: str = "") -> str:
+    # Incógnita coerente com o tema DAQUELE vídeo (legenda do
+    # episódio), gatilho próprio de cada série — nunca genérica.
+    if legenda:
+        return webhook.incognita(legenda, palavra)
     dados = webhook.FUNIL.get(palavra) or webhook.FUNIL.get(
         webhook.CTA_PALAVRA.get(palavra, ""))
     if dados and dados.get("pergunta"):
@@ -116,9 +121,11 @@ def classificar(texto: str) -> tuple[str, str]:
     return "", ""
 
 
-def resposta_para(tipo: str, link: str = "", palavra: str = "") -> str:
+def resposta_para(tipo: str, link: str = "", palavra: str = "",
+                  legenda: str = "") -> str:
     # link fica fora de propósito: público não recebe oferta/link.
-    return (f"{_pergunta(palavra, tipo)} Segue o Pracinha no "
+    return (f"{_pergunta(palavra, tipo, legenda)} Vem pesquisar "
+            "comigo e ver a prova. Segue o Pracinha no "
             f"Instagram @{_instagram()} e me chama no direct "
             "que eu te mando o resto.")
 
@@ -134,16 +141,18 @@ _FRASES_FRACAS = (
 )
 
 
-def _fecho(tipo: str, link: str, palavra: str = "") -> str:
-    """Fecho garantido por código: pergunta do tema + seguir +
-    chamar no direct. Oferta só no direct, quando ela chamar."""
-    return (f"{_pergunta(palavra, tipo)} Segue o Pracinha no "
+def _fecho(tipo: str, link: str, palavra: str = "",
+           legenda: str = "") -> str:
+    """Fecho garantido por código: incógnita do episódio +
+    pesquisar junto + seguir + direct. Oferta só no direct."""
+    return (f"{_pergunta(palavra, tipo, legenda)} Vem pesquisar "
+            "comigo e ver a prova. Segue o Pracinha no "
             f"Instagram @{_instagram()} e me chama no direct "
             "que eu te mando o resto.")
 
 
 def _fechar_resposta(texto: str, tipo: str, link: str,
-                     palavra: str = "") -> str:
+                     palavra: str = "", legenda: str = "") -> str:
     """Confere a saída do cérebro: sem bullet, sem frase fraca
     sozinha e com o fecho do funil sempre presente."""
     limpo = " ".join(
@@ -156,19 +165,23 @@ def _fechar_resposta(texto: str, tipo: str, link: str,
         limpo.lower()))
     if not limpo or vendeu or any(
             f in limpo.lower() for f in _FRASES_FRACAS):
-        return resposta_para(tipo, link, palavra)
-    fecho = _fecho(tipo, link, palavra)
+        return resposta_para(tipo, link, palavra, legenda)
+    fecho = _fecho(tipo, link, palavra, legenda)
     baixo = limpo.lower()
     if "direct" in baixo and "segue" in baixo and "?" in limpo:
+        if "pesquisar" not in baixo:
+            limpo += " Vem pesquisar comigo e ver a prova."
         return limpo
     if "direct" in baixo:  # completa sem repetir o direct
-        return (f"{limpo} {_pergunta(palavra, tipo)} "
+        return (f"{limpo} {_pergunta(palavra, tipo, legenda)} "
+                "Vem pesquisar comigo e ver a prova. "
                 f"Segue o Pracinha no Instagram @{_instagram()}.")
     return f"{limpo} {fecho}"
 
 
 def _responder_texto(texto: str, tipo: str, link: str,
-                     cta: str = "", palavra: str = "") -> str:
+                     cta: str = "", palavra: str = "",
+                     legenda: str = "") -> str:
     """Lê o comentário e responde o que ele falou (cérebro da casa).
 
     Sem modelo ou com falha, cai na resposta de funil de sempre —
@@ -181,8 +194,15 @@ def _responder_texto(texto: str, tipo: str, link: str,
              "'concordo plenamente', 'tema importante', 'posso te "
              "ajudar' e qualquer frase que sirva pra qualquer "
              "comentário. Primeira frase toma posição sobre o que "
-             "ela falou; depois faça UMA pergunta específica do "
-             "tema pra ela responder. PROIBIDO vender em público: "
+             "ela falou; depois faça UMA pergunta-incógnita "
+             "coerente com o tema DAQUELE vídeo publicado (não "
+             "genérica): vendemos um método de enfrentamento de "
+             "teses e cada série tem seu gatilho — injustiça/"
+             "corrupção é só o exemplo; Ciência, Personagens, "
+             "Guerra, Comercial, Máquinas e Brasil têm a sua. "
+             "Chame a pessoa pra pesquisar junto e ver a prova, "
+             "sem entregar a resposta pronta. PROIBIDO vender "
+             "em público: "
              "nada de oferta, preço, link ou empurrar o Método — "
              "a oferta só vem no direct, quando ela chamar. "
              "Feche mandando seguir e chamar no direct do "
@@ -202,17 +222,23 @@ def _responder_texto(texto: str, tipo: str, link: str,
                   "e feche mandando seguir e chamar no direct do "
                   f"Instagram @{_instagram()}, onde o resto chega. ")
     else:
-        extra += ("Nada de oferta: pergunta do tema, seguir e "
-                  "chamar no direct. ")
+        extra += ("Nada de oferta: incógnita do tema, pesquisar "
+                  "junto, seguir e chamar no direct. ")
+    if legenda:
+        extra += ("Tema/legenda do episódio publicado (base da "
+                  "incógnita, não copie a legenda inteira): "
+                  + " ".join(str(legenda).split())[:600] + " ")
     try:
         bruto = asyncio.run(brain.generate_reply(
             texto, channel="youtube", extra=extra,
-            recent=[resposta_para(tipo, link, palavra)] if tipo else None))
-        return _fechar_resposta(bruto, tipo, link, palavra)
+            recent=[resposta_para(tipo, link, palavra, legenda)]
+            if tipo else None))
+        return _fechar_resposta(bruto, tipo, link, palavra, legenda)
     except Exception as exc:
         print(f"[ytfunil] cérebro falhou, caindo no fixo: {exc}",
               flush=True)
-        return resposta_para(tipo, link, palavra) if tipo else ""
+        return (resposta_para(tipo, link, palavra, legenda)
+                if tipo else "")
 
 
 class FunilYoutube:
@@ -382,8 +408,9 @@ class FunilYoutube:
                 tipo = "cta"
                 palavra_cta = palavra
                 cta = self._material_cta(palavra, legenda)
-            resposta = _responder_texto(texto, tipo, link,
-                                        cta=cta, palavra=palavra_cta)
+            resposta = _responder_texto(
+                texto, tipo, link, cta=cta, palavra=palavra_cta,
+                legenda=legenda)
             if not resposta:
                 resumo["ignorados"] += 1
                 continue
