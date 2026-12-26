@@ -130,24 +130,65 @@ def _opcoes_privacidade(token: str) -> list:
 
 
 def _privacidade(token: str) -> str:
-    """Pega a primeira opção que o criador aceita; sandbox costuma ser SELF_ONLY."""
-    for op in _opcoes_privacidade(token):
+    """App não auditado só posta privado: prefere SELF_ONLY; se o
+    criador não oferecer, cai na primeira opção ou SELF_ONLY."""
+    opcoes = _opcoes_privacidade(token)
+    lista = []
+    for op in opcoes:
         if isinstance(op, str) and op:
-            return op
-        if isinstance(op, dict):
-            ops = op.get("options") or []
-            if ops:
-                return str(ops[0])
-            nivel = op.get("privacy_level")
-            if nivel:
-                return str(nivel)
-    return "SELF_ONLY"
+            lista.append(op)
+        elif isinstance(op, dict):
+            lista.extend(str(x) for x in (op.get("options") or []))
+            if op.get("privacy_level"):
+                lista.append(str(op["privacy_level"]))
+    if "SELF_ONLY" in lista:
+        return "SELF_ONLY"
+    return lista[0] if lista else "SELF_ONLY"
+
+
+def _plano_upload(tamanho: int) -> tuple:
+    """(chunk_size, total_chunk_count) nas regras do TikTok:
+    até 64MB vai inteiro num chunk só; acima disso o último chunk
+    absorve o resto (até 128MB) e o count é floor(size/chunk)."""
+    if tamanho <= 64 * 1024 * 1024:
+        return tamanho, 1
+    maximo = 64 * 1024 * 1024
+    count = (tamanho + maximo - 1) // maximo
+    return tamanho // count, count
+
+
+def _enviar_arquivo(upload_url: str, video: bytes,
+                    chunk_size: int, count: int) -> None:
+    """Sobe o mp4 em blocos pro upload_url que o init devolveu."""
+    total = len(video)
+    for i in range(count):
+        ini = i * chunk_size
+        fim = total if i == count - 1 else min(ini + chunk_size, total)
+        pedaco = video[ini:fim]
+        r = httpx.put(upload_url, content=pedaco, timeout=600,
+                      headers={"Content-Type": "video/mp4",
+                               "Content-Length": str(len(pedaco)),
+                               "Content-Range":
+                                   f"bytes {ini}-{fim - 1}/{total}"})
+        if r.status_code not in (200, 201, 204, 206):
+            raise RuntimeError(
+                f"tiktok upload bloco {i} HTTP {r.status_code}: "
+                f"{r.text[:200]}")
 
 
 def publicar(video_url: str, legenda: str) -> str:
-    """PULL_FROM_URL: o TikTok baixa o mp4 da URL pública e agenda."""
+    """FILE_UPLOAD: baixa o mp4 do bucket e empurra pro TikTok.
+
+    PULL_FROM_URL exigiria verificar o domínio do Supabase no portal —
+    domínio que não é nosso. O upload direto não depende de DNS.
+    """
     token = _access_token()
+    video = httpx.get(video_url, timeout=300,
+                      follow_redirects=True).content
+    if not video:
+        raise RuntimeError("tiktok: vídeo vazio")
     titulo = (legenda or "Pracinha").replace("\n", " ")[:2200]
+    chunk_size, count = _plano_upload(len(video))
     corpo = {
         "post_info": {
             "title": titulo,
@@ -158,8 +199,10 @@ def publicar(video_url: str, legenda: str) -> str:
             "is_aigc": True,
         },
         "source_info": {
-            "source": "PULL_FROM_URL",
-            "video_url": video_url,
+            "source": "FILE_UPLOAD",
+            "video_size": len(video),
+            "chunk_size": chunk_size,
+            "total_chunk_count": count,
         },
     }
     r = httpx.post(f"{API}/post/publish/video/init/",
@@ -167,9 +210,44 @@ def publicar(video_url: str, legenda: str) -> str:
                             "Content-Type": "application/json; charset=UTF-8"},
                    json=corpo, timeout=60)
     dados = r.json()
-    if r.status_code != 200 or dados.get("error", {}).get("code") not in (None, "ok"):
+    erro = dados.get("error") or {}
+    if (r.status_code == 403
+            and erro.get("code") == "unaudited_client_can_only_post_to_private_accounts"):
+        # App sem auditoria e conta pública: post direto é barrado.
+        # Cai pro rascunho — o vídeo cai na caixa do TikTok e o dono
+        # termina de postar pelo app. Mesmo escopo, mesma API.
+        return _rascunho(token, video, chunk_size, count)
+    if r.status_code != 200 or erro.get("code") not in (None, "ok"):
         raise RuntimeError(f"tiktok init HTTP {r.status_code}: {str(dados)[:300]}")
-    pid = (dados.get("data") or {}).get("publish_id")
-    if not pid:
-        raise RuntimeError(f"tiktok init sem publish_id: {str(dados)[:300]}")
+    info = dados.get("data") or {}
+    pid = info.get("publish_id")
+    upload_url = info.get("upload_url")
+    if not pid or not upload_url:
+        raise RuntimeError(f"tiktok init sem publish_id/upload_url: {str(dados)[:300]}")
+    _enviar_arquivo(upload_url, video, chunk_size, count)
     return f"tiktok:{pid}"
+
+
+def _rascunho(token: str, video: bytes, chunk_size: int,
+              count: int) -> str:
+    """video.upload: manda o mp4 pro inbox do TikTok como rascunho."""
+    corpo = {"source_info": {
+        "source": "FILE_UPLOAD",
+        "video_size": len(video),
+        "chunk_size": chunk_size,
+        "total_chunk_count": count,
+    }}
+    r = httpx.post(f"{API}/post/publish/inbox/video/init/",
+                   headers={"Authorization": f"Bearer {token}",
+                            "Content-Type": "application/json; charset=UTF-8"},
+                   json=corpo, timeout=60)
+    dados = r.json()
+    if r.status_code != 200 or (dados.get("error") or {}).get("code") not in (None, "ok"):
+        raise RuntimeError(f"tiktok rascunho HTTP {r.status_code}: {str(dados)[:300]}")
+    info = dados.get("data") or {}
+    pid = info.get("publish_id")
+    upload_url = info.get("upload_url")
+    if not pid or not upload_url:
+        raise RuntimeError(f"tiktok rascunho sem ids: {str(dados)[:300]}")
+    _enviar_arquivo(upload_url, video, chunk_size, count)
+    return f"tiktok:rascunho:{pid}"
