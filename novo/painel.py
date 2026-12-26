@@ -337,6 +337,30 @@ main{{max-width:1280px}}
 .coluna .card{{margin-top:14px}}
 .coluna-esq .card.proximo{{margin-top:0}}
 }}
+/* Celular: fonte e respiro maiores — o painel é pra olhar de longe,
+   não pra caçar letra miúda empilhada no topo. */
+@media (max-width:640px){{
+body{{font-size:15px}}
+main{{padding:12px 10px 24px}}
+.personagem{{width:64px;height:64px;flex-basis:64px;border-radius:14px}}
+h1{{font-size:24px;letter-spacing:3px}}
+.sub{{font-size:12px;letter-spacing:2px}}
+.selo{{font-size:12px;padding:4px 14px}}
+.meta{{font-size:13px}}
+.aba.on{{padding:4px 0}}
+.card{{padding:18px;margin-top:16px;border-radius:16px}}
+.card h2{{font-size:14px;letter-spacing:2px}}
+.chip{{font-size:13px;padding:8px 14px}}
+li{{padding:13px 0}}
+li img{{width:60px;height:80px;flex-basis:60px}}
+li small{{font-size:12px}}
+.redes-sub{{font-size:13px;line-height:1.7}}
+.redes-seta{{font-size:12px}}
+.acoes a{{padding:12px 18px;font-size:14px}}
+footer{{font-size:12px}}
+.abas a{{padding:11px 18px;font-size:13px}}
+iframe.logs{{min-height:60dvh}}
+}}
 </style>
 </head>
 <body>
