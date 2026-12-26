@@ -322,8 +322,17 @@ class Longo:
                     or "timed out" in texto or "timeout" in texto
                     or "chave do motor" in texto or "403" in texto):
                 # Espera/chave não é erro do roteiro: pausa sem queimar
-                # tentativa (25/12/2026 o longo torrou a lista no 409).
-                self._marcar(rid, status="pronto", erro=str(exc)[:400])
+                # tentativa E sem marcar o dia (correção do dono em
+                # 25/12/2026: 409/timeout/chave não é disparo; o
+                # relógio retenta sozinho no próximo ciclo, no mesmo
+                # dia, até o motor liberar — nada de disparo manual
+                # como solução nem de torrar a lista um por ciclo).
+                # ultimo_disparo só fica quando o motor aceitou de
+                # verdade (publicou ou erro real do roteiro). Lei 1:
+                # a chave é o id; se o motor já produziu num timeout,
+                # ele devolve o resultado gravado sem subir de novo.
+                self._marcar(rid, status="pronto", ultimo_disparo="",
+                             erro=str(exc)[:400])
                 self.registro.gravar("longo", "PAUSA", f"{rid}: {exc}", rid)
                 return
             tentativas = int(item.get("tentativas") or 0) + 1

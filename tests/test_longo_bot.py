@@ -217,3 +217,59 @@ def test_tick_antes_das_22h_nao_dispara_e_sem_roteiro_pausa(monkeypatch):
     assert estado["disparou"] == ""
     assert estado["motivo"] == "sem roteiro pronto"
     assert mgr.resumo()["pausado"] is True
+
+
+def test_ocupado_retenta_no_mesmo_dia_e_aceito_nao_repete(monkeypatch):
+    """409 motor ocupado não marca o dia: relógio retenta sozinho no
+    próximo ciclo, no mesmo roteiro, sem torrar a lista. Motor
+    aceitou/publicou: não dispara de novo (Lei 1)."""
+    from datetime import datetime
+    itens = [
+        {"id": "historia-1", "titulo": "Um", "status": "pronto",
+         "tentativas": 0, "ultimo_disparo": "", "roteiro": _roteiro()},
+        {"id": "historia-2", "titulo": "Dois", "status": "pronto",
+         "tentativas": 0, "ultimo_disparo": "", "roteiro": _roteiro()},
+    ]
+    monkeypatch.setattr(nl.cofre, "ler",
+                        lambda *a, **k: [dict(i) for i in itens])
+    monkeypatch.setattr(
+        nl.cofre, "gravar",
+        lambda c, o, d: itens.clear() or itens.extend(d) or True)
+    monkeypatch.setattr(nl.youtube, "autorizado", lambda: True)
+    mgr = nl.Longo(_Cfg(), _Reg())
+    chamadas = []
+
+    def motor_ocupado(dados):
+        chamadas.append(dados["chave"])
+        raise RuntimeError('motor /longo HTTP 409: {"erro": "motor ocupado"}')
+
+    mgr._motor = motor_ocupado
+    # thread roda na hora, pra prova ser determinística
+    class ThreadNaHora:
+        def __init__(self, target=None, args=(), daemon=False):
+            self._t, self._a = target, args
+        def start(self):
+            self._t(*self._a)
+    monkeypatch.setattr(nl.threading, "Thread", ThreadNaHora)
+    agora = datetime(2026, 12, 25, 22, 1, tzinfo=nl.grade.FUSO)
+    mgr.tick(agora)
+    mgr.tick(agora)  # próximo ciclo, mesmo dia: retenta o MESMO
+    assert chamadas == ["historia-1", "historia-1"]
+    um = [i for i in itens if i["id"] == "historia-1"][0]
+    assert um["status"] == "pronto" and not um.get("ultimo_disparo")
+    assert um["tentativas"] == 0
+    dois = [i for i in itens if i["id"] == "historia-2"][0]
+    assert not dois.get("ultimo_disparo")  # lista não torrou
+
+    def motor_aceita(dados):
+        chamadas.append(dados["chave"])
+        return {"ok": True, "youtube": "https://youtu.be/x",
+                "video_id": "x", "duracao_s": 240}
+    mgr._motor = motor_aceita
+    monkeypatch.setattr(nl.aviso, "avisar_longo_publicado",
+                        lambda *a, **k: ("", ""))
+    mgr.tick(agora)
+    mgr.tick(agora)  # publicado não repete; próximo é o historia-2
+    assert chamadas[-2:] == ["historia-1", "historia-2"]
+    um = [i for i in itens if i["id"] == "historia-1"][0]
+    assert um["status"] == "publicado"
