@@ -165,10 +165,8 @@ def test_disparo_manual_tenta_de_novo_no_mesmo_dia(monkeypatch):
     monkeypatch.setattr(nl.threading, "Thread", ThreadFalsa)
     mgr = nl.Longo(_Cfg(), _Reg())
 
-    # o relógio respeita o um por dia
-    assert mgr.tick(hoje)["motivo"] == "sem roteiro pronto"
-    # o dono, não
-    assert mgr.disparar_agora()["ok"] is True
+    # desenho novo: relógio produz estoque mesmo já tendo disparado
+    assert mgr.tick(hoje)["disparou"] == "historia-1"
     assert itens[0]["status"] == "producao"
 
 
@@ -211,7 +209,8 @@ def test_tick_antes_das_22h_nao_dispara_e_sem_roteiro_pausa(monkeypatch):
     monkeypatch.setattr(nl.youtube, "autorizado", lambda: True)
     mgr = nl.Longo(_Cfg(), _Reg())
     antes = datetime(2026, 12, 25, 21, 59, tzinfo=grade.FUSO)
-    assert mgr.tick(antes)["motivo"] == "antes do horário"
+    # desenho novo: antes das 22h produz estoque; sem roteiro, pausa
+    assert mgr.tick(antes)["motivo"] == "sem roteiro pronto"
     depois = datetime(2026, 12, 25, 22, 1, tzinfo=grade.FUSO)
     estado = mgr.tick(depois)
     assert estado["disparou"] == ""
@@ -262,14 +261,26 @@ def test_ocupado_retenta_no_mesmo_dia_e_aceito_nao_repete(monkeypatch):
     assert not dois.get("ultimo_disparo")  # lista não torrou
 
     def motor_aceita(dados):
-        chamadas.append(dados["chave"])
+        chamadas.append((dados["chave"], dados.get("publicar")))
+        if not dados.get("publicar"):
+            return {"ok": True, "pronto": True, "duracao_s": 240}
         return {"ok": True, "youtube": "https://youtu.be/x",
                 "video_id": "x", "duracao_s": 240}
     mgr._motor = motor_aceita
     monkeypatch.setattr(nl.aviso, "avisar_longo_publicado",
                         lambda *a, **k: ("", ""))
+    # de manhã produz estoque, sem publicar
+    manha = datetime(2026, 12, 25, 9, 0, tzinfo=nl.grade.FUSO)
+    mgr.tick(manha)
+    um = [i for i in itens if i["id"] == "historia-1"][0]
+    assert um["status"] == "aguardando" and um["pronto_em"]
+    mgr.tick(manha)  # estoque pronto espera, não produz outro
+    assert chamadas[-1] == ("historia-1", False)
+    # às 22h só publica o que já está pronto
     mgr.tick(agora)
-    mgr.tick(agora)  # publicado não repete; próximo é o historia-2
-    assert chamadas[-2:] == ["historia-1", "historia-2"]
+    assert chamadas[-1] == ("historia-1", True)
     um = [i for i in itens if i["id"] == "historia-1"][0]
     assert um["status"] == "publicado"
+    # depois de publicar, produz o de amanhã em estoque
+    mgr.tick(agora)
+    assert chamadas[-1] == ("historia-2", False)

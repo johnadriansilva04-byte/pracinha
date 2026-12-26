@@ -184,7 +184,6 @@ class Longo:
         `manual` ignora a regra de um por dia: o dono clicando é para
         tentar de novo agora, não amanhã.
         """
-        hoje = agora.date().isoformat()
         with self._trava:
             itens = self._ler()
             for item in itens:
@@ -192,19 +191,28 @@ class Longo:
                     continue
                 if roteiro_id and item.get("id") != roteiro_id:
                     continue
-                if not manual and \
-                        (item.get("ultimo_disparo") or "")[:10] == hoje:
-                    continue
-                item.update(status="producao",
+                # Vaga: hoje se ainda não publicou hoje; senão amanhã.
+                # Produzir é antecipado (estoque), publicar é na vaga.
+                hoje = agora.date()
+                publicou_hoje = any(
+                    (i.get("publicado_em") or "")[:10]
+                    == hoje.isoformat() for i in itens)
+                from datetime import timedelta
+                vaga = hoje + timedelta(days=1) if publicou_hoje else hoje
+                item.update(status="producao", vaga=vaga.isoformat(),
                             disparado_em=agora.isoformat(timespec="seconds"),
-                            ultimo_disparo=agora.isoformat(timespec="seconds"),
                             erro="")
                 self._gravar(itens)
                 return dict(item)
         return None
 
     def tick(self, agora: datetime | None = None) -> dict:
-        """Uma volta do relógio: dispara no máximo um longo por dia."""
+        """Relógio do longo (correção do dono em 25/12/2026): às 22h
+        o vídeo tem que estar PRONTO, não começar a produzir.
+        Roteiro inserido produz na primeira janela livre do motor,
+        horas antes, e fica em estoque (`aguardando`); às 22h só
+        publica. Ocupado/timeout/chave retenta sozinho sem torrar.
+        Às 20h sem estoque pronto pra vaga de hoje = erro real."""
         agora = agora or datetime.now(grade.FUSO)
         estado = {"disparou": "", "motivo": ""}
         self.ultimo_estado = estado
@@ -218,23 +226,44 @@ class Longo:
         except Exception as exc:
             estado["motivo"] = f"youtube: {exc}"[:200]
             return estado
-        if agora < self._hora_limite(agora):
-            estado["motivo"] = "antes do horário"
-            return estado
         self._resgatar_travadas(agora)
-        with self._trava:
-            rodando = [i for i in self._ler()
-                       if i.get("status") == "producao"
-                       or i.get("id") in self._vivos]
-        if rodando:
+        itens = self._ler()
+        if any(i.get("status") == "producao"
+               or i.get("id") in self._vivos for i in itens):
             estado["motivo"] = "produção em andamento"
             return estado
+        hoje = agora.date().isoformat()
+        aguardando = next((i for i in itens
+                           if i.get("status") == "aguardando"), None)
+        if aguardando:
+            vaga = aguardando.get("vaga") or hoje
+            if vaga <= hoje and agora >= self._hora_limite(agora):
+                item = self._marcar(aguardando["id"], status="producao",
+                                    disparado_em=agora.isoformat(
+                                        timespec="seconds"), erro="")
+                self._disparar(item, publicar=True)
+                estado.update(disparou=item["id"], motivo="publicando")
+                return estado
+            estado["motivo"] = f"estoque pronto, vaga {vaga} 22h"
+            return estado
+        # alerta das 20h: vaga de hoje sem estoque pronto
+        publicou_hoje = any((i.get("publicado_em") or "")[:10] == hoje
+                            for i in itens)
+        if (agora.hour >= 20 and not publicou_hoje
+                and any(i.get("status") == "pronto" for i in itens)):
+            try:
+                aviso.avisar_falha(
+                    "longo", "estoque-20h",
+                    "20h e o longo de hoje ainda não está pronto em "
+                    "estoque; produzindo agora, publicação pode atrasar")
+            except Exception:
+                pass  # alerta nunca derruba o relógio
         item = self._reservar(agora)
         if not item:
             estado["motivo"] = "sem roteiro pronto"
             return estado
-        self._disparar(item)
-        estado.update(disparou=item["id"], motivo="disparado")
+        self._disparar(item, publicar=False)
+        estado.update(disparou=item["id"], motivo="produzindo estoque")
         return estado
 
     def disparar_agora(self, roteiro_id: str = "") -> dict:
@@ -249,19 +278,29 @@ class Longo:
                        or i.get("id") in self._vivos]
         if rodando:
             return {"ok": False, "erro": "produção em andamento"}
+        aguardando = next(
+            (i for i in self._ler() if i.get("status") == "aguardando"
+             and (not roteiro_id or i.get("id") == roteiro_id)), None)
+        if aguardando:
+            item = self._marcar(aguardando["id"], status="producao",
+                                erro="")
+            self._disparar(item, publicar=True)
+            return {"ok": True, "id": item["id"],
+                    "titulo": item.get("titulo")}
         item = self._reservar(agora, manual=True,
                               roteiro_id=str(roteiro_id or ""))
         if not item:
             return {"ok": False, "erro": "sem roteiro pronto"}
-        self._disparar(item)
+        self._disparar(item, publicar=False)
         return {"ok": True, "id": item["id"],
                 "titulo": item.get("titulo")}
 
-    def _disparar(self, item: dict) -> None:
+    def _disparar(self, item: dict, publicar: bool = False) -> None:
         """Só sobe a thread: o item já vem reservado por `_reservar`."""
         rid = item["id"]
         self._vivos.add(rid)
-        threading.Thread(target=self._produzir, args=(item,),
+        threading.Thread(target=self._produzir,
+                         args=(item, publicar),
                          daemon=True).start()
         self.registro.gravar("longo", "DISPAROU",
                              f"{rid} {item.get('titulo')}", rid)
@@ -283,7 +322,7 @@ class Longo:
         except Exception as exc:
             raise RuntimeError(f"motor /longo não respondeu: {exc}")
 
-    def _produzir(self, item: dict) -> None:
+    def _produzir(self, item: dict, publicar: bool = False) -> None:
         rid = item["id"]
         try:
             resultado = self._motor({
@@ -291,7 +330,17 @@ class Longo:
                 "chave": rid,
                 "serie": "documentario",
                 "titulo": item.get("titulo") or "",
+                "publicar": publicar,
             })
+            if resultado.get("pronto") and not publicar:
+                self._marcar(
+                    rid, status="aguardando",
+                    duracao_s=resultado.get("duracao_s"),
+                    pronto_em=datetime.now(grade.FUSO)
+                    .isoformat(timespec="seconds"), erro="")
+                self.registro.gravar("longo", "ESTOQUE_PRONTO",
+                                     rid, rid)
+                return
             if not resultado.get("ok") and not resultado.get("youtube"):
                 raise RuntimeError(
                     f"motor devolveu sem youtube: {str(resultado)[:300]}")
@@ -331,8 +380,10 @@ class Longo:
                 # verdade (publicou ou erro real do roteiro). Lei 1:
                 # a chave é o id; se o motor já produziu num timeout,
                 # ele devolve o resultado gravado sem subir de novo.
-                self._marcar(rid, status="pronto", ultimo_disparo="",
-                             erro=str(exc)[:400])
+                self._marcar(
+                    rid,
+                    status="aguardando" if publicar else "pronto",
+                    ultimo_disparo="", erro=str(exc)[:400])
                 self.registro.gravar("longo", "PAUSA", f"{rid}: {exc}", rid)
                 return
             tentativas = int(item.get("tentativas") or 0) + 1
