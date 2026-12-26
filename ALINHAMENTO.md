@@ -835,3 +835,21 @@ Para o agente do outro lado não cobrar nem anunciar valor errado:
 
 ## Comercial: mostrar trabalhando (ordem do dono 26/12/2026)
 Comercial flopa falando "sou um robô". Novo formato: Pracinha acordando/começando o expediente, narrando a missão do dia ("vou te mostrar como é meu trabalho sendo uma IA", "hoje recebi a missão de publicar um vídeo sobre..."), citando o vídeo real publicado mais cedo naquele dia, mostrando ele trabalhando (pegar foto/vídeo, cortar, montar legenda, conferir, publicar, responder comentário). Personagem oficial, fofinho sem falar que é, tela mudando, um CTA só (ADOTA), link nunca na legenda. Exemplos são só exemplos: variações sem fim de missão/abertura/dia, cada Comercial uma cena nova, nunca repetir roteiro.
+
+## Imagem do motor na palavra (ordem do dono 26/12/2026)
+Vale pra todos os vídeos e séries: filme engaja e continua, mas nos
+cortes de cena entra imagem grande do motor contextualizando
+exatamente o que a fala diz naquele trecho — exemplo dele: pessoa na
+pia mostrando o copo de cabeça pra baixo, surpreendida, quando a
+fala diz isso. Cada cena do roteiro (`cenas[].descricao`) casa com a
+frase que fala daquele assunto e a imagem entra na janela daquela
+frase, intercalada com filme atual em movimento; abertura e fecho
+filme, imagem nunca domina (só-foto não passa). Roteiro novo nasce
+com `cenas` descrevendo o que a fala diz em cada trecho. Conserto no
+motor (`pracinha-cortes`): produção do curto nunca chamava o gerador
+de imagem; agora chama, com espera pelo limite gratuito de
+1 imagem/45s.
+Roteiro novo: cada cena leva também `prompt` curto em inglês
+descrevendo a imagem daquele trecho (o gerador entende inglês e
+prompt longo em português sai fora do assunto); `descricao` segue
+em português pra conferência humana.
