@@ -826,6 +826,9 @@ def servir():
                 return
             # Hub de redes: /redes lista os canais, /redes/<canal> é a
             # página do canal (status, números, Entrar e Postar).
+            if caminho == "/redes/postagem.json":
+                self._responder(200, redes.status_postagem())
+                return
             if caminho == "/redes" or caminho.startswith("/redes/"):
                 alvo = caminho[len("/redes"):].strip("/") or "hub"
                 if alvo.startswith("ver/"):
@@ -995,7 +998,8 @@ def servir():
                     painel.pagina(
                         estado, fila,
                         grade.vagas(datetime.now(grade.FUSO))[:7],
-                        grade.SERIES, _svg_personagem()),
+                        grade.grade_do_dia(datetime.now(grade.FUSO)),
+                        _svg_personagem()),
                     "text/html; charset=utf-8")
                 return
             if rota == "healthz":
@@ -1049,7 +1053,18 @@ def servir():
                     else ""
                 destino = ("/redes" if canal == "todos"
                            else f"/redes/{canal or 'hub'}")
-                if canal and redes.postar(canal):
+                pedido_fetch = (self.headers.get("X-Pedido") or "") == "fetch"
+                iniciou = bool(canal) and redes.postar(canal)
+                if pedido_fetch:
+                    self._responder(200, {
+                        "ok": iniciou,
+                        "canal": canal,
+                        "msg": "" if iniciou else
+                               ("escolhe um canal" if not canal else
+                                "já tem uma postagem rodando"),
+                        "estado": redes.status_postagem()})
+                    return
+                if iniciou:
                     self._redirecionar(destino)
                     return
                 self._responder(

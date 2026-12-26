@@ -11,7 +11,7 @@ import html
 import threading
 import time
 
-from . import pinterest, tiktok, youtube
+from . import estilo, pinterest, tiktok, youtube
 from .config import Config
 from .fila import Fila
 from .publicador import Publicador
@@ -65,6 +65,18 @@ def _conectados(cfg=None) -> list:
 # ---------- números: alcance grande na cara ----------
 
 _NUM_CACHE = {}
+
+
+def estado_canais(cfg=None) -> list:
+    """Bolinha de cada canal pro painel: nome, cor, status. Sem API."""
+    cfg = cfg or _cfg()
+    saida = []
+    for chave, info in CANAIS.items():
+        rotulo, classe = _status_canal(chave, cfg)
+        saida.append({"canal": chave, "nome": info["nome"],
+                      "cor": info["cor"], "rotulo": rotulo,
+                      "classe": classe})
+    return saida
 
 
 def _numeros_instagram(cfg) -> dict:
@@ -146,12 +158,24 @@ _JOB_TRAVA = threading.Lock()
 
 
 def _item_pronto():
+    """Episódio da vez: o mais próximo que ainda tem canal faltando.
+
+    Antes pegava o `max` por horário (o último do dia) e exigia só
+    `imagem`; com a fila de amanhã pronta, o botão postava o vídeo
+    errado — e quando nada casava, dizia "fila sem vídeo pronto" sem
+    dizer por quê.
+    """
     cfg = _cfg()
     fila = Fila(cfg, Registro(cfg.data_dir))
-    itens = [i for i in fila.itens() if i.get("imagem")]
-    if not itens:
+    canais = set(_conectados(cfg))
+    prontos = [i for i in fila.itens()
+               if str(i.get("imagem") or "").startswith("http")]
+    if not prontos:
         return None, fila, cfg
-    return max(itens, key=lambda i: str(i.get("quando") or "")), fila, cfg
+    pendentes = [i for i in prontos
+                 if canais - set(i.get("canais_ok") or [])]
+    escolha = min(pendentes or prontos, key=lambda i: str(i.get("quando") or ""))
+    return escolha, fila, cfg
 
 
 def _rodar_postagem(canal: str):
@@ -222,112 +246,16 @@ def status_postagem() -> dict:
 
 # ---------- páginas ----------
 
-_CSS = """
-*{box-sizing:border-box}
-html{background:#020604}
-body{margin:0;background:#020604;color:#dcffeb;position:relative;
-overflow-x:hidden;
-font-family:'Cascadia Code',Consolas,'Courier New',monospace;font-size:14px}
-#chuva{position:fixed;inset:0;z-index:0;opacity:.4;pointer-events:none}
-#scan{position:fixed;inset:0;z-index:5;pointer-events:none;
-background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.22) 2px 4px)}
-#vigia{position:fixed;inset:0;z-index:0;pointer-events:none;
-background:radial-gradient(ellipse at 50% -10%,rgba(20,120,50,.2),transparent 60%)}
-main{max-width:900px;margin:0 auto;padding:20px 16px 40px;position:relative;
-z-index:2;width:100%}
-h1{margin:0;font-size:26px;letter-spacing:4px;color:#33ff66;
-text-shadow:0 0 12px rgba(51,255,102,.7),0 0 40px rgba(51,255,102,.3)}
-.sub{color:#8fd8ae;margin:4px 0 18px;letter-spacing:3px;font-size:11px}
-a{color:#7be7ff;text-decoration:none}
-.voltar{display:inline-block;margin-bottom:14px;color:#55aaff;
-font-size:12px;letter-spacing:2px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));
-gap:10px}
-.canal{display:block;border:1px solid #14532d;border-radius:12px;
-padding:14px 12px;background:rgba(4,14,8,.88);position:relative;
-transition:box-shadow .25s,border-color .25s,transform .25s}
-.canal:hover{border-color:#1f8f4d;transform:translateY(-2px);
-box-shadow:0 0 18px rgba(51,255,102,.2)}
-.canal::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
-border-radius:3px 0 0 3px;background:var(--cor,#33ff66);
-box-shadow:0 0 12px var(--cor,#33ff66);opacity:.8}
-.canal b{font-size:13px;letter-spacing:2px;color:var(--cor,#33ff66);
-text-shadow:0 0 8px var(--cor,#33ff66)}
-.estado{display:inline-block;margin-top:8px;padding:2px 8px;
-border-radius:4px;font-size:9px;font-weight:700;letter-spacing:1px;
-border:1px solid #14532d;color:#8fd8ae}
-.estado.ok{color:#33ff66;border-color:#14532d;background:#03130a}
-.estado.pendente{color:#ffb84d;border-color:#5a3d10;background:#170f02}
-.estado.fora{color:#ff6b6b;border-color:#5a1f1f;background:#170505}
-.num{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
-.num div{text-align:center;flex:1}
-.num b{display:block;font-size:15px;color:#f2fff2;
-text-shadow:0 0 8px rgba(51,255,102,.4)}
-.num span{font-size:8px;letter-spacing:1px;color:#5f8a6e}
-.btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
-.btns a,.btns button{flex:1;min-width:140px;text-align:center;padding:13px;
-border-radius:10px;font-weight:700;letter-spacing:2px;font-size:13px;
-border:1px solid #14532d;background:rgba(3,19,10,.7);color:#33ff66;
-cursor:pointer;font-family:inherit;transition:box-shadow .2s}
-.btns a:hover,.btns button:hover{box-shadow:0 0 16px rgba(51,255,102,.4)}
-.btns .acao{background:#0c3;border-color:#0c3;color:#021207;
-box-shadow:0 0 14px rgba(0,204,51,.35)}
-.msg{margin-top:14px;padding:12px 14px;border:1px solid #14532d;
-border-radius:10px;color:#b9f4d2;background:rgba(3,19,10,.6);
-font-size:12px;letter-spacing:.5px}
-.msg.erro{border-color:#7a1f1f;color:#ff9d9d;background:#170505}
-h2{font-size:12px;letter-spacing:3px;color:#2bff9e;margin:26px 0 10px;
-text-shadow:0 0 8px rgba(43,255,158,.5)}
-.grade{display:flex;gap:8px;flex-wrap:wrap}
-.grade a{border:1px solid #14532d;border-radius:8px;padding:8px 14px;
-font-size:11px;font-weight:700;letter-spacing:1px;color:#8fd8ae}
-.grade a.on{background:#0c3;color:#021207;border-color:#0c3}
-.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));
-gap:12px;margin-top:12px}
-.thumbs a{display:block;border:1px solid #14532d;border-radius:12px;
-overflow:hidden;background:rgba(4,14,8,.88);transition:box-shadow .25s,
-transform .25s;text-decoration:none;color:inherit}
-.thumbs a:hover{border-color:#25f4ee;transform:translateY(-2px);
-box-shadow:0 0 18px rgba(37,244,238,.3)}
-.thumbs img{width:100%;aspect-ratio:9/16;object-fit:cover;display:block;
-background:#03130a}
-.thumbs .t{padding:9px 10px}
-.thumbs .t b{display:block;font-size:11px;color:#f2fff2;
-letter-spacing:.5px;line-height:1.4;min-height:2.6em}
-.thumbs .t span{font-size:9px;letter-spacing:1px;color:#5f8a6e;
-display:block;margin-top:4px}
-.player{width:100%;max-width:480px;margin:16px auto 0;display:block;
-border-radius:14px;border:1px solid #14532d;background:#000;
-box-shadow:0 0 24px rgba(0,0,0,.7)}
-.legenda{max-width:640px;margin:18px auto 0;color:#b9f4d2;
-font-size:14px;line-height:1.7;white-space:pre-wrap;text-align:left}
-"""
-
-_JS = """
-var CHUVA=document.getElementById("chuva"),cx=CHUVA.getContext("2d");
-var CH="アカサタナハマヤラワ01<>/=+*PRACINHA";
-var gotas=[];var W,H;
-function tam(){W=CHUVA.width=innerWidth;H=CHUVA.height=innerHeight;
-gotas=[];for(var i=0;i<80;i++)gotas.push({x:Math.random()*W,y:Math.random()*H,s:.6+Math.random()});}
-addEventListener("resize",tam);tam();
-setInterval(function(){cx.fillStyle="rgba(2,6,4,.08)";cx.fillRect(0,0,W,H);
-cx.font="18px monospace";cx.fillStyle="#2ecc5f";
-for(var i=0;i<gotas.length;i++){var g=gotas[i];
-cx.fillText(CH[Math.floor(Math.random()*CH.length)],g.x,g.y);
-g.y+=17*g.s;if(g.y>H){g.y=0;g.x=Math.random()*W;}}},50);
-"""
-
-
-def _casca(titulo: str, sub: str, corpo: str) -> str:
-    return f"""<!DOCTYPE html>
-<html lang="pt-BR"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#020604">
-<title>{_esc(titulo)} — Pracinha</title>
-<style>{_CSS}</style></head><body>
-<canvas id="chuva"></canvas><div id="vigia"></div><div id="scan"></div>
-<main>{corpo}</main><script>{_JS}</script></body></html>"""
+def _casca(titulo: str, sub: str, corpo: str, ativo: str = "redes") -> str:
+    """Casca única do app (mesma chuva, mesmo topo do painel)."""
+    cabecalho = f"""
+<header><div class="marca"><div>
+<h1>{_esc(sub or "PRACINHA")}</h1>
+<p class="sub">{_esc(titulo)}</p></div></div>
+<a class="selo" style="text-decoration:none" href="/painel">← PAINEL</a>
+</header>"""
+    return estilo.casca(titulo, corpo, ativo=ativo, cabecalho=cabecalho,
+                        itens_nav=[("painel", "PAINEL"), ("redes", "REDES")])
 
 
 def _fmt_num(n) -> str:
@@ -348,15 +276,13 @@ def _status_canal(canal: str, cfg) -> tuple:
     if _autorizado(canal, cfg):
         return "NO AR", "ok"
     if info["oauth"]:
-        return "AGUARDANDO AUTORIZAÇÃO", "pendente"
-    return "SEM CREDENCIAL", "fora"
+        return "AUTORIZAR", "pendente"
+    return "SEM CHAVE", "fora"
 
 
-def _numeros_html(nums: dict) -> str:
+def _numeros_html(nums: dict, vazio: str = "") -> str:
     if not nums:
-        return ('<div class="num"><div><b>—</b><span>VIEWS</span></div>'
-                '<div><b>—</b><span>LIKES</span></div>'
-                '<div><b>—</b><span>COMENTÁRIOS</span></div></div>')
+        return vazio
     return ('<div class="num">'
             f'<div><b>{_fmt_num(nums.get("views"))}</b><span>VIEWS</span></div>'
             f'<div><b>{_fmt_num(nums.get("likes"))}</b><span>LIKES</span></div>'
@@ -399,55 +325,158 @@ def _item_por_id(item_id: str):
     return None
 
 
+def _botao_postar(canal: str) -> str:
+    """Botão que fala com o servidor por fetch e mostra o recibo na tela."""
+    rotulo = "PUBLICAR EM TODOS" if canal == "todos" else "POSTAR AGORA"
+    return (f'<button class="forte" type="button" data-postar="{_esc(canal)}">'
+            f"{rotulo}</button>")
+
+
+def _js_postar() -> str:
+    return """
+(function(){
+var msg=document.getElementById("msgPostar");
+function escrever(t,c){if(!msg)return;msg.textContent=t;msg.className="msg"+(c?" "+c:"");}
+function acompanhar(){
+  fetch("/redes/postagem.json",{headers:{"X-Pedido":"fetch"}})
+    .then(function(r){return r.json();})
+    .then(function(j){
+      var b=document.querySelectorAll("[data-postar]");
+      if(j.estado==="postando"){
+        b.forEach(function(x){x.disabled=true;});
+        escrever("🤖 "+j.msg,"");setTimeout(acompanhar,1200);return;}
+      b.forEach(function(x){x.disabled=false;});
+      escrever((j.estado==="erro"?"✕ ":"✓ ")+j.msg,
+               j.estado==="erro"?"erro":"ok");
+      if(j.estado==="pronto")setTimeout(function(){location.reload();},2200);
+    })
+    .catch(function(){escrever("✕ sem resposta do servidor","erro");});
+}
+document.querySelectorAll("[data-postar]").forEach(function(b){
+  b.addEventListener("click",function(){
+    b.disabled=true;escrever("enviando o pedido…","");
+    fetch("/redes/postar",{method:"POST",
+      headers:{"Content-Type":"application/x-www-form-urlencoded","X-Pedido":"fetch"},
+      body:"canal="+encodeURIComponent(b.getAttribute("data-postar"))})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        if(!j.ok){b.disabled=false;b.forEach=null;escrever("✕ "+(j.msg||"não iniciou"),"erro");return;}
+        acompanhar();})
+      .catch(function(){b.disabled=false;escrever("✕ sem resposta","erro");});
+  });});
+})();
+"""
+
+
+def _grade_videos(limite=12) -> str:
+    cartoes = []
+    for item in _fila_prontos(limite):
+        capa = str(item.get("capa") or "")
+        video = str(item.get("imagem") or "")
+        poster = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
+                  if capa.startswith("https://") else "")
+        cartoes.append(
+            f'<button class="video" type="button" '
+            f'data-video="{_esc(item.get("id"))}" '
+            f'data-url="{_esc(video)}" '
+            f'data-tema="{_esc(item.get("tema") or item.get("serie"))}">'
+            f'<span class="poster">{poster}<span class="play">▶</span></span>'
+            f'<span class="info"><b>{_esc(item.get("tema") or item.get("serie"))}</b>'
+            f'<span>{_esc(str(item.get("serie") or "").upper())} · '
+            f'{_esc(str(item.get("quando") or "")[:16].replace("T", " "))}'
+            f"</span></span></button>")
+    if not cartoes:
+        return ('<p class="vazio">Nenhum episódio pronto na fila ainda.'
+                "</p>")
+    return '<div class="gradeVideos">' + "".join(cartoes) + "</div>"
+
+
+def _card_canal(chave: str, cfg) -> str:
+    info = CANAIS[chave]
+    rotulo, classe = _status_canal(chave, cfg)
+    nums = numeros(chave) if classe == "ok" else {}
+    numeros_html = _numeros_html(nums).replace('class="num"',
+                                               'class="nums"')
+    return (f'<a class="canal" style="--cor:{info["cor"]}" '
+            f'href="/redes/{chave}"><span class="ponto"></span>'
+            f'<span class="nome">{info["nome"]}</span>'
+            f'<span class="est {classe}">{rotulo}</span>'
+            f'{numeros_html}</a>')
+
+
 def pagina_hub(cfg=None) -> str:
-    """/redes: um card por canal + grade de vídeos + publicar em todos."""
+    """/redes: canal por canal, o publicar em todos e o atalho do arquivo."""
     cfg = cfg or _cfg()
-    conectados = set(_conectados(cfg))
-    cards = []
-    for chave, info in CANAIS.items():
-        rotulo, classe = _status_canal(chave, cfg)
-        nums = numeros(chave) if chave in conectados else {}
-        cards.append(
-            f'<a class="canal" style="--cor:{info["cor"]}" '
-            f'href="/redes/{chave}">'
-            f'<b>{info["nome"]}</b>'
-            f'<span class="estado {classe}">{rotulo}</span>'
-            f'{_numeros_html(nums)}</a>')
+    conectados = _conectados(cfg)
+    cards = "".join(_card_canal(c, cfg) for c in CANAIS)
+    prontos = len(_fila_prontos(60))
     job = status_postagem()
-    rodando = ('disabled' if job["estado"] == "postando" else "")
+    rodando = " disabled" if job["estado"] == "postando" else ""
     corpo = f"""
-<a class="voltar" href="/painel">← PAINEL</a>
-<h1>REDES</h1>
-<div class="grid">{''.join(cards)}</div>
-<a class="acao" style="display:block;text-align:center;width:100%;
-margin-top:14px;padding:14px;border-radius:12px;box-sizing:border-box;
-letter-spacing:2px" href="/redes/videos">VER VÍDEOS</a>
-<form method="post" action="/redes/postar">
-<input type="hidden" name="canal" value="todos">
-<button class="acao" style="width:100%;margin-top:16px;padding:15px;
-border-radius:12px;border:1px solid #0c3;background:#0c3;color:#021207;
-font-weight:700;letter-spacing:3px;font-size:14px;cursor:pointer;
-font-family:inherit;box-shadow:0 0 14px rgba(0,204,51,.35)"
-{rodando}>PUBLICAR EM TODOS</button></form>
-{_msg_postagem()}"""
-    return _casca("Redes — Pracinha", "canais da emissora", corpo)
+<div class="aba on soltinho" id="aba-redes">
+<section class="card">
+<h2>CANAIS · {_esc(str(len(conectados)))} DE {len(CANAIS)} NO AR</h2>
+<div class="canais">{cards}</div>
+</section>
+<section class="card curto">
+<h2>AÇÃO · {prontos} VÍDEO{"S" if prontos != 1 else ""} NA FILA</h2>
+<div class="acoes">
+<button class="forte" type="button" data-postar="todos"{rodando}>PUBLICAR EM TODOS</button>
+<a class="chip" href="/redes/videos">VER VÍDEOS</a>
+</div>
+<p class="msg" id="msgPostar">{_esc(job["msg"]) if job["estado"] == "erro" else ""}</p>
+</section>
+</div>"""
+    return estilo.casca("Redes", corpo, ativo="redes",
+                        cabecalho=_topo("REDES", "canais da emissora"),
+                        rodape=_rodape(), extra_js=_js_postar(),
+                        itens_nav=_NAV_REDES)
 
 
 def pagina_videos() -> str:
-    """/redes/videos: grade completa dos episódios prontos."""
+    """/redes/videos: arquivo completo dos episódios prontos."""
     corpo = f"""
-<a class="voltar" href="/redes">← REDES</a>
-<h1>VÍDEOS</h1>
-<div class="thumbs">{''.join(
-        f'<a href="/redes/ver/{_esc(i.get("id"))}">'
-        f'<img src="{_esc(i.get("capa") or "")}" alt="" loading="lazy">'
-        f'<div class="t"><b>{_esc(i.get("tema") or i.get("serie"))}</b></div></a>'
-        for i in _fila_prontos(limite=60))}</div>"""
-    return _casca("Vídeos — Pracinha", "episódios prontos", corpo)
+<div class="aba on soltinho" id="aba-redes">
+<section class="card">
+<h2>VÍDEOS PRONTOS</h2>
+{_grade_videos(60)}
+</section>
+</div>"""
+    return estilo.casca("Vídeos", corpo, ativo="redes",
+                        cabecalho=_topo("VÍDEOS", "episódios prontos"),
+                        rodape=_rodape(), extra_js=_js_postar(),
+                        itens_nav=_NAV_REDES)
+
+
+def pagina_ver(item_id: str) -> str:
+    """/redes/ver/<id>: link direto do episódio, tocando dentro do app."""
+    item = _item_por_id(item_id)
+    if not item:
+        return ""
+    video = str(item.get("imagem") or "")
+    if not video.startswith("http"):
+        return ""
+    tema = _esc(item.get("tema") or item.get("serie"))
+    corpo = f"""
+<div class="aba on soltinho" id="aba-redes">
+<section class="card">
+<h2>{tema}</h2>
+<video class="player" src="{_esc(video)}" controls autoplay playsinline
+preload="metadata"></video>
+<p class="legenda">{_esc(item.get("legenda") or "")}</p>
+<div class="acoes" style="margin-top:10px">
+<a class="chip" href="/redes/videos">← VÍDEOS</a>
+</div>
+</section>
+</div>"""
+    return estilo.casca(f"{tema}", corpo, ativo="redes",
+                        cabecalho=_topo(str(item.get("serie") or "VÍDEO"
+                                            ).upper(), "episódio"),
+                        rodape=_rodape(), itens_nav=_NAV_REDES)
 
 
 def pagina_canal(canal: str, cfg=None) -> str:
-    """/redes/<canal>: status, números e os botões Entrar/Postar."""
+    """/redes/<canal>: status, números e o botão Entrar/Postar."""
     cfg = cfg or _cfg()
     info = CANAIS.get(canal)
     if not info:
@@ -455,48 +484,54 @@ def pagina_canal(canal: str, cfg=None) -> str:
     rotulo, classe = _status_canal(canal, cfg)
     conectado = classe == "ok"
     nums = numeros(canal) if conectado else {}
-    botoes = []
+    acoes = []
     if info["oauth"] and not conectado:
-        botoes.append(f'<a class="acao" href="{info["oauth"]}">'
-                      'ENTRAR / AUTORIZAR</a>')
+        acoes.append(f'<a href="{info["oauth"]}">ENTRAR / AUTORIZAR</a>')
     if conectado:
-        botoes.append(
-            f'<form method="post" action="/redes/postar" '
-            f'style="flex:1;min-width:140px">'
-            f'<input type="hidden" name="canal" value="{canal}">'
-            f'<button class="acao">POSTAR AGORA</button></form>')
-    if not botoes:
-        botoes.append('<span style="color:#5f8a6e;font-size:12px;'
-                      'letter-spacing:1px">Canal sem credencial no servidor.</span>')
+        acoes.append(_botao_postar(canal))
+    if not acoes:
+        acoes.append('<span class="vazio">Canal sem credencial no servidor.</span>')
+    grade = "".join(
+        f'<a class="{"toca" if c == canal else ""}" href="/redes/{c}" '
+        f'style="text-decoration:none">{CANAIS[c]["nome"]}</a>' for c in CANAIS)
     corpo = f"""
-<a class="voltar" href="/redes">← REDES</a>
-<h1 style="color:{info['cor']};text-shadow:0 0 14px {info['cor']};font-size:22px">
-{info['nome']}</h1>
-<p class="sub"><span class="estado {classe}">{rotulo}</span></p>
+<div class="aba on soltinho" id="aba-redes">
+<section class="card">
+<h2 style="color:{info['cor']}">{info['nome']} · {_esc(rotulo)}</h2>
 {_numeros_html(nums)}
-<div class="btns">{''.join(botoes)}</div>
-{_msg_postagem()}"""
-    return _casca(f"{info['nome']} — Pracinha", info["nome"].lower(), corpo)
+<div class="acoes" style="margin-top:10px">{''.join(acoes)}</div>
+<p class="msg" id="msgPostar"></p>
+</section>
+<section class="card">
+<h2>EPISÓDIOS PRONTOS</h2>
+{_grade_videos(8)}
+</section>
+<section class="card">
+<h2>OUTROS CANAIS</h2>
+<div class="chips">{grade}</div>
+</section>
+</div>"""
+    return estilo.casca(f"{info['nome']}", corpo, ativo="redes",
+                        cabecalho=_topo(info["nome"], "canal da emissora"),
+                        rodape=_rodape(), extra_js=_js_postar(),
+                        itens_nav=_NAV_REDES)
 
 
-def pagina_ver(item_id: str) -> str:
-    """/redes/ver/<id>: episódio toca dentro do app, sem aba nova."""
-    item = _item_por_id(item_id)
-    if not item:
-        return ""
-    video = str(item.get("imagem") or "")
-    if not video.startswith("http"):
-        return ""
-    legenda = str(item.get("legenda") or "")
-    corpo = f"""
-<a class="voltar" href="/redes">← REDES</a>
-<h1 style="font-size:20px">{_esc(item.get("tema") or item.get("serie"))}</h1>
-<p class="sub">{_esc(str(item.get("serie") or "").upper())} ·
-{_esc(str(item.get("quando") or "")[:16].replace("T", " "))}</p>
-<video class="player" src="{_esc(video)}" controls autoplay
-playsinline preload="metadata"></video>
-<p class="legenda">{_esc(legenda)}</p>"""
-    return _casca("Vídeo — Pracinha", "episódio", corpo)
+_NAV_REDES = [("painel", "PAINEL", "/painel"), ("redes", "REDES", "/redes")]
+
+
+def _topo(titulo: str, sub: str) -> str:
+    return f"""
+<header><div class="marca"><div>
+<h1 style="font-size:clamp(16px,4vw,22px)">{_esc(titulo)}</h1>
+<p class="sub">{_esc(sub)}</p></div></div>
+<a class="selo" style="text-decoration:none" href="/painel">← PAINEL</a>
+</header>"""
+
+
+def _rodape() -> str:
+    return ('<footer>Postar roda aqui no bot · a página acompanha o '
+            "recibo sozinha</footer>")
 
 
 def pagina_ok(nome: str) -> str:

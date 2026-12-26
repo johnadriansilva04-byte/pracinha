@@ -15,6 +15,8 @@ painel mostra. /healthz, /estado e /webhook não mudam.
 import html
 from datetime import datetime
 
+from . import estilo
+
 
 def rota(caminho):
     """Nome da rota GET, ou None pra rota que não existe."""
@@ -203,274 +205,193 @@ def pagina(estado, fila, vagas, series, svg=""):
 — status, números e postagem na hora.</p>
 </a>"""
 
-    return f"""<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#020604">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="manifest" href="/manifest.json">
-<link rel="apple-touch-icon" href="/icone-192.png">
-<title>Pracinha — emissora autônoma</title>
-<style>
-*{{box-sizing:border-box}}
-html{{background:#020604}}
-body{{margin:0;background:#020604;color:#dcffeb;position:relative;
-overflow-x:hidden;
-font-family:'Cascadia Code',Consolas,'Courier New',monospace;font-size:13px}}
-#chuva{{position:fixed;inset:0;z-index:0;opacity:.34;pointer-events:none}}
-#scan{{position:fixed;inset:0;z-index:5;pointer-events:none;
-background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.22) 2px 4px)}}
-#vigia{{position:fixed;inset:0;z-index:0;pointer-events:none;
-background:radial-gradient(ellipse at 50% -10%,rgba(20,120,50,.18),transparent 60%)}}
-main{{max-width:760px;margin:0 auto;padding:16px 14px 28px;position:relative;z-index:2}}
-header{{display:flex;gap:14px;align-items:center}}
-.personagem{{width:92px;height:92px;flex:0 0 92px;border-radius:18px;
-overflow:hidden;border:1px solid #1d4d33;
-box-shadow:0 0 18px rgba(51,255,102,.25)}}
-.personagem svg{{width:100%;height:100%;display:block}}
-h1{{margin:0;font-size:30px;letter-spacing:4px;color:#33ff66;
-text-shadow:0 0 12px rgba(51,255,102,.7),0 0 40px rgba(51,255,102,.3);
-animation:brilho 3s ease-in-out infinite}}
-@keyframes brilho{{0%,100%{{text-shadow:0 0 12px rgba(51,255,102,.7),0 0 40px rgba(51,255,102,.3)}}
-50%{{text-shadow:0 0 18px rgba(51,255,102,.95),0 0 60px rgba(51,255,102,.45)}}}}
-.sub{{color:#8fd8ae;margin:2px 0 8px;letter-spacing:3px;font-size:11px}}
-.selo{{display:inline-block;padding:3px 12px;border-radius:4px;
-font-size:11px;font-weight:700;letter-spacing:2px;
-box-shadow:0 0 12px currentColor}}
-.selo.ok{{background:#03130a;color:#33ff66;border:1px solid #14532d}}
-.selo.erro{{background:#1a0505;color:#ff5555;border:1px solid #7a1f1f;
-animation:pisca 1s steps(1) infinite}}
-@keyframes pisca{{50%{{opacity:.4}}}}
-.meta{{color:#8fd8ae;font-size:12px;margin-top:6px;letter-spacing:.5px}}
-.card{{background:rgba(4,14,8,.88);border:1px solid #14532d;border-radius:14px;
-padding:16px;margin-top:14px;position:relative;
-box-shadow:0 0 0 rgba(51,255,102,0),inset 0 0 30px rgba(10,60,25,.25);
-transition:box-shadow .3s,border-color .3s}}
-.card:hover{{border-color:#1f8f4d;
-box-shadow:0 0 18px rgba(51,255,102,.18),inset 0 0 30px rgba(10,60,25,.3)}}
-.card::before{{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
-background:linear-gradient(#33ff66,transparent);border-radius:3px 0 0 3px;
-opacity:.7}}
-.card h2{{margin:0 0 8px;font-size:12px;letter-spacing:3px;color:#2bff9e;
-text-shadow:0 0 8px rgba(43,255,158,.5)}}
-.card.erro{{border-color:#7a1f1f;background:#150707;
-box-shadow:0 0 18px rgba(255,60,60,.12)}}
-.card.erro h2{{color:#ff6b6b}}
-.proximo b{{font-size:20px;display:block;color:#f2fff2}}
-.proximo .quando{{color:#7be7ff;font-weight:700;font-size:14px;
-text-shadow:0 0 8px rgba(123,231,255,.5)}}
-.capa{{width:100%;max-height:300px;object-fit:cover;border-radius:10px;
-margin-top:10px;display:block;border:1px solid #14532d;
-box-shadow:0 0 20px rgba(0,0,0,.6)}}
-.chip{{display:inline-block;border:1px solid #14532d;border-radius:6px;
-padding:6px 12px;margin:3px 2px;font-size:12px;color:#b9f4d2;
-background:rgba(3,19,10,.6);letter-spacing:.5px;
-transition:box-shadow .2s,transform .2s}}
-.chip:hover{{box-shadow:0 0 12px rgba(51,255,102,.35);transform:translateY(-1px)}}
-.chip b{{color:#7be7ff}}
-details.card summary{{cursor:pointer;font-weight:700;letter-spacing:2px;
-color:#2bff9e;list-style:none}}
-details.card summary::before{{content:"&#9656; ";color:#55aaff}}
-details.card[open] summary::before{{content:"&#9662; "}}
-ul{{list-style:none;margin:12px 0 0;padding:0}}
-li{{display:flex;gap:12px;align-items:center;padding:10px 0;
-border-top:1px solid #0f3d1c;transition:background .2s}}
-li:hover{{background:rgba(20,60,30,.15)}}
-li img{{width:54px;height:72px;object-fit:cover;border-radius:8px;flex:0 0 54px;
-border:1px solid #14532d}}
-li small{{display:block;color:#8fd8ae;margin:2px 0;font-size:11px}}
-a{{color:#7be7ff}}
-a.card.redes{{display:block;text-decoration:none;color:inherit}}
-a.card.redes:hover{{border-color:#25f4ee;
-box-shadow:0 0 26px rgba(37,244,238,.3),inset 0 0 30px rgba(10,60,25,.3)}}
-a.card.redes::before{{background:linear-gradient(#25f4ee,#33ff66,transparent)}}
-.redes-topo{{display:flex;justify-content:space-between;align-items:center}}
-.redes-seta{{font-size:11px;letter-spacing:2px;color:#25f4ee;
-text-shadow:0 0 8px rgba(37,244,238,.6)}}
-.redes-dots{{display:flex;gap:8px;margin:12px 0 8px}}
-.redes-dots i{{width:12px;height:12px;border-radius:50%;display:block;
-box-shadow:0 0 10px currentColor}}
-.redes-sub{{color:#8fd8ae;font-size:12px;margin:0;letter-spacing:.5px;
-line-height:1.6}}
-.acoes{{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}}
-.acoes a{{border:1px solid #14532d;border-radius:8px;padding:9px 16px;
-text-decoration:none;font-weight:700;letter-spacing:1px;color:#33ff66;
-background:rgba(3,19,10,.6);transition:box-shadow .2s}}
-.acoes a:hover{{box-shadow:0 0 14px rgba(51,255,102,.4)}}
-footer{{color:#3d6a4d;font-size:11px;margin-top:18px;letter-spacing:.5px}}
-.abas{{display:flex;gap:8px;margin:14px 0 0;flex-wrap:wrap;
-position:sticky;top:0;z-index:5;padding:8px 0;
-background:linear-gradient(#020604 70%,transparent)}}
-.abas a:focus-visible,details summary:focus-visible{{outline:2px solid #2bff9e;
-outline-offset:3px;border-radius:8px}}
-.abas a{{border:1px solid #14532d;border-radius:8px;padding:9px 18px;
-text-decoration:none;font-weight:700;color:#8fd8ae;font-size:12px;
-letter-spacing:2px;background:rgba(3,19,10,.6);transition:all .2s}}
-.abas a:hover{{color:#33ff66;box-shadow:0 0 12px rgba(51,255,102,.3)}}
-.abas a.on{{background:#0c3;color:#021207;border-color:#0c3;
-box-shadow:0 0 16px rgba(0,204,51,.5)}}
-.aba{{display:none}}
-.aba.on{{display:block;animation:dig .4s ease-out}}
-@keyframes dig{{from{{opacity:0;transform:translateY(6px)}}to{{opacity:1;transform:none}}}}
-iframe.logs{{width:100%;height:calc(100dvh - 190px);min-height:320px;
-border:1px solid #14532d;border-radius:14px;background:#020604;
-box-shadow:0 0 20px rgba(0,0,0,.6)}}
-@media (min-width:820px){{iframe.logs{{height:calc(100dvh - 210px)}}}}
-.sysgrid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
-gap:10px;margin-top:14px}}
-.sysgrid a{{display:block;border:1px solid #14532d;border-radius:10px;
-padding:16px;text-align:center;text-decoration:none;font-weight:700;
-color:#33ff66;letter-spacing:2px;background:rgba(3,19,10,.6);
-transition:box-shadow .2s}}
-.sysgrid a:hover{{box-shadow:0 0 16px rgba(51,255,102,.4)}}
-::-webkit-scrollbar{{width:6px}}
-::-webkit-scrollbar-thumb{{background:#14532d;border-radius:3px}}
-@media(min-width:1024px){{
-main{{max-width:1280px}}
-#aba-painel.aba.on{{display:flex;gap:18px;align-items:flex-start}}
-.coluna{{flex:1 1 0;min-width:0}}
-.coluna-esq{{flex:1.2 1 0}}
-.coluna .card{{margin-top:14px}}
-.coluna-esq .card.proximo{{margin-top:0}}
-}}
-/* Celular: fonte e respiro maiores — o painel é pra olhar de longe,
-   não pra caçar letra miúda empilhada no topo. */
-@media (max-width:640px){{
-body{{font-size:15px}}
-main{{padding:12px 10px 24px}}
-.personagem{{width:64px;height:64px;flex-basis:64px;border-radius:14px}}
-h1{{font-size:24px;letter-spacing:3px}}
-.sub{{font-size:12px;letter-spacing:2px}}
-.selo{{font-size:12px;padding:4px 14px}}
-.meta{{font-size:13px}}
-.aba.on{{padding:4px 0}}
-.card{{padding:18px;margin-top:16px;border-radius:16px}}
-.card h2{{font-size:14px;letter-spacing:2px}}
-.chip{{font-size:13px;padding:8px 14px}}
-li{{padding:13px 0}}
-li img{{width:60px;height:80px;flex-basis:60px}}
-li small{{font-size:12px}}
-.redes-sub{{font-size:13px;line-height:1.7}}
-.redes-seta{{font-size:12px}}
-.acoes a{{padding:12px 18px;font-size:14px}}
-footer{{font-size:12px}}
-.abas a{{padding:11px 18px;font-size:13px}}
-iframe.logs{{min-height:60dvh}}
-}}
-</style>
-</head>
-<body>
-<canvas id="chuva"></canvas><div id="vigia"></div><div id="scan"></div>
-<main>
+    # Canal de cada rede: status vem de fora (redes.estado_canais é
+    # barato; números de verdade pedem API e ficam na aba REDES).
+    try:
+        from . import redes as redes_mod
+
+        canais = redes_mod.estado_canais()
+    except Exception:
+        canais = []
+    bolinhas = "".join(
+        f'<a class="canal" style="--cor:{_esc(c["cor"])}" href="/redes">'
+        f'<span class="ponto"></span>'
+        f'<span class="nome">{_esc(c["nome"])}</span>'
+        f'<span class="est {_esc(c["classe"])}">{_esc(c["rotulo"])}</span>'
+        f"</a>" for c in canais)
+
+    # Grade de vídeos: cada cartão abre o player aqui dentro.
+    cartoes = []
+    for item in fila:
+        capa = str(item.get("capa") or "")
+        video = str(item.get("imagem") or "")
+        poster = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
+                  if capa.startswith("https://") else "")
+        cartoes.append(
+            f'<button class="video" type="button" '
+            f'data-video="{_esc(item.get("id"))}" '
+            f'data-url="{_esc(video)}" '
+            f'data-tema="{_esc(item.get("tema") or item.get("serie"))}">'
+            f'<span class="poster">{poster}<span class="play">▶</span></span>'
+            f'<span class="info"><b>{_esc(item.get("tema") or item.get("serie"))}</b>'
+            f'<span>{_esc(str(item.get("serie") or "").upper())} · '
+            f'{_esc(_quando(item.get("quando")))}</span></span></button>')
+    grade_videos = ("".join(cartoes)
+                    or '<p class="vazio">Nenhum vídeo pronto ainda.</p>')
+
+    linhas = []
+    for item in fila[:6]:
+        capa = str(item.get("capa") or "")
+        video = str(item.get("imagem") or "")
+        thumb = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
+                 if capa.startswith("https://")
+                 else '<span class="vazioThumb">sem<br>capa</span>')
+        toca = (f'<button class="toca" type="button" '
+                f'data-video="{_esc(item.get("id"))}" '
+                f'data-url="{_esc(video)}" '
+                f'data-tema="{_esc(item.get("tema") or item.get("serie"))}">'
+                f"VER</button>" if video.startswith("https://") else "")
+        linhas.append(
+            f'<div class="linha">{thumb}<div>'
+            f'<b>{_esc(item.get("tema") or item.get("serie"))}</b>'
+            f'<small>{_esc(str(item.get("serie") or "").upper())} · '
+            f'{_esc(_quando(item.get("quando")))} · '
+            f'{_esc(item.get("status") or "fila")}</small></div>{toca}</div>')
+    lista_fila = "".join(linhas) or '<p class="vazio">Nenhum vídeo pronto.</p>'
+
+    # O antigo card "PRÓXIMO VÍDEO" saiu: poluía o painel e a fila
+    # já mostra o mesmo com data e status.
+    erro = estado.get("ultimo_erro") or ""
+    card_erro = (f'<section class="card erro" role="alert">'
+                 f'<h2>ÚLTIMO ERRO</h2><p>{_esc(erro)}</p></section>'
+                 if erro else "")
+    personagem = f'<div class="avatar">{svg}</div>' if svg else ""
+    try:
+        import parcerias as parcerias_mod
+
+        contagem = parcerias_mod.cliques()
+        linhas_parceria = "".join(
+            f'<span class="chip">{_esc(parcerias_mod.OFERTAS[slug]["nome"])} '
+            f'<b>{int(contagem.get(slug) or 0)}</b></span>'
+            for slug in sorted(parcerias_mod.ofertas()))
+    except Exception:
+        linhas_parceria = ""
+    total_cliques = sum(int(contagem.get(s) or 0)
+                        for s in parcerias_mod.ofertas()) \
+        if linhas_parceria else 0
+    card_parcerias = (
+        f'<section class="card"><h2>PARCERIAS · {total_cliques} '
+        f'CLIQUE{"S" if total_cliques != 1 else ""}</h2>'
+        f'<div class="chips">{linhas_parceria}</div></section>'
+        if total_cliques else "")
+
+    proxima = vagas[0] if vagas else {}
+    por_vaga = {(i.get("serie"), str(i.get("quando") or "")[:16]): i
+                for i in fila}
+    proximo = por_vaga.get(
+        (proxima.get("serie"), str(proxima.get("quando") or "")[:16]), {})
+    cabecalho = f"""
 <header>
+<div class="marca">
 {personagem}
 <div>
 <h1>PRACINHA</h1>
-<p class="sub">emissora autônoma</p>
+<p class="sub">emissora autônoma · {_esc(len(fila))} na fila</p>
+</div>
+</div>
 <span class="selo {classe_selo}">{selo}</span>
-<div class="meta">{len(fila)} vídeo{"s" if len(fila) != 1 else ""} pronto{"s" if len(fila) != 1 else ""} na fila ·
-última volta {_esc(_quando(estado.get("ultima_volta")) or "—")}</div>
-</div>
-</header>
+</header>"""
 
-<nav class="abas" role="tablist" aria-label="Seções do painel">
-<a href="#painel" data-aba="painel" class="on" role="tab"
-aria-selected="true">PAINEL</a>
-<a href="#logs" data-aba="logs" role="tab" aria-selected="false">LOGS AO VIVO</a>
-<a href="#sistema" data-aba="sistema" role="tab"
-aria-selected="false">SISTEMA</a>
-</nav>
+    capa_proximo = str(proximo.get("capa") or "")
+    capa_html = (f'<img src="{_esc(capa_proximo)}" alt="" loading="lazy">'
+                 if capa_proximo.startswith("https://")
+                 else '<span>capa chega junto com o vídeo</span>')
 
-<div class="aba on" id="aba-painel">
-<div class="coluna coluna-esq">
-{card_redes}
+    corpo = f"""
+<div class="aba on{" com-erro" if erro else ""}" id="aba-painel">
 {card_erro}
+<div class="painelGrid">
+<section class="card destaque" aria-label="próxima vaga">
+<h2>PRÓXIMA VAGA</h2>
+<span class="quando">{_esc(proxima.get("nome") or "—")} · {_esc(_quando(proxima.get("quando")))}</span>
+<b class="tema">{_esc(proximo.get("tema") or "ainda produzindo")}</b>
+<div class="capaGrande">{capa_html}</div>
+<span class="meta">última volta {_esc(_quando(estado.get("ultima_volta")) or "—")}</span>
+</section>
 
-{card_parcerias}
+<section class="card" aria-label="fila pronta">
+<h2>FILA PRONTA · {len(fila)}</h2>
+<div class="pilha rola">{lista_fila}</div>
+</section>
+
+<section class="card" aria-label="redes">
+<h2>REDES · <a href="/redes" style="color:inherit;text-decoration:none">ABRIR →</a></h2>
+<div class="canais">{bolinhas or '<p class="vazio">sem leitura dos canais</p>'}</div>
+</section>
+
+<section class="card" aria-label="grade do dia">
+<h2>GRADE DO DIA</h2>
+<div class="chips">{grade}</div>
+</section>
+</div>
 </div>
 
-<div class="coluna coluna-dir">
-<details class="card">
-<summary>FILA PRONTA ({len(fila)})</summary>
-<ul>{lista_fila}</ul>
-</details>
+<div class="aba" id="aba-videos">
+<section class="card" aria-label="vídeos prontos">
+<h2>VÍDEOS · TOQUE PRA ASSISTIR</h2>
+<div class="gradeVideos">{grade_videos}</div>
+</section>
+</div>
 
-<details class="card">
-<summary>GRADE FIXA · {len(series or [])} VÍDEOS POR DIA</summary>
-{grade}
-</details>
+<div class="aba" id="aba-redes">
+<div class="pilha">
+<a class="card" href="/redes" style="text-decoration:none;color:inherit">
+<h2>REDES · ABRIR →</h2>
+<div class="canais">{bolinhas or '<p class="vazio">sem leitura dos canais</p>'}</div>
+<p class="vazio" style="margin-top:8px">Status, números e postagem na hora.</p>
+</a>
+{card_parcerias}
 </div>
 </div>
 
 <div class="aba" id="aba-logs">
+<section class="card" style="min-height:0">
+<h2>LOGS AO VIVO</h2>
 <iframe class="logs" src="/auth/console" title="console de logs"
 loading="lazy"></iframe>
-<p style="color:#5f8a6e;font-size:12px;margin-top:8px">Console ao vivo:
-cliques, passagens, logins e alertas. Pede a senha do painel na
-primeira vez e fica guardada no aparelho.</p>
-</div>
-
-<div class="aba" id="aba-sistema">
-<div class="sysgrid">
-<a href="/healthz">SAÚDE</a>
-<a href="/estado">ESTADO JSON<br><small style="color:#5f8a6e;font-weight:400">pede a senha do console</small></a>
-<a href="/manifest.json">MANIFEST</a>
-<a href="/auth/console">CONSOLE CHEIO</a>
-<a href="/painel">ATUALIZAR</a>
-</div>
-<section class="card"><h2>SOBRE</h2>
-<p style="color:#8fd8ae;font-size:13px">Bot e motor rodam na máquina do
-dono via Docker. Este painel só mostra; quem decide é a automação.</p>
 </section>
 </div>
 
-<footer>Atualiza sozinho a cada minuto. Quem produz e publica é a
-máquina do dono; este painel só mostra.<br>
-<a href="/termos">Termos de Serviço</a> ·
-<a href="/privacidade">Política de Privacidade</a></footer>
-</main>
-<script>
-var CHUVA=document.getElementById("chuva"),cx=CHUVA.getContext("2d");
-var CH="アカサタナハマヤラワ01<>/=+*PRACINHA";
-var gotas=[];var W,H;
-function tam(){{W=CHUVA.width=innerWidth;H=CHUVA.height=innerHeight;
-gotas=[];for(var i=0;i<70;i++)gotas.push({{x:Math.random()*W,y:Math.random()*H,s:.6+Math.random()}});}}
-addEventListener("resize",tam);tam();
-setInterval(function(){{cx.fillStyle="rgba(2,6,4,.08)";cx.fillRect(0,0,W,H);
-cx.font="18px monospace";cx.fillStyle="#2ecc5f";
-for(var i=0;i<gotas.length;i++){{var g=gotas[i];
-cx.fillText(CH[Math.floor(Math.random()*CH.length)],g.x,g.y);
-g.y+=17*g.s;if(g.y>H){{g.y=0;g.x=Math.random()*W;}}}}}},50);
-function aba(id){{
-document.querySelectorAll(".aba").forEach(function(e){{
-e.classList.toggle("on",e.id==="aba-"+id);}});
-document.querySelectorAll(".abas a").forEach(function(e){{
-var on=e.dataset.aba===id;
-e.classList.toggle("on",on);
-e.setAttribute("aria-selected",on?"true":"false");}});
-document.body.dataset.aba=id;}}
-document.querySelectorAll(".abas a").forEach(function(e){{
-e.onclick=function(ev){{ev.preventDefault();aba(e.dataset.aba);
-history.replaceState(null,"","#"+e.dataset.aba);}};}});
-var h=(location.hash||"#painel").slice(1);
-aba(document.getElementById("aba-"+h)?h:"painel");
-window.addEventListener("scroll",function(){{
-sessionStorage.setItem("rolagem",window.scrollY);}},{{passive:true}});
-var guardado=sessionStorage.getItem("rolagem");
-if(guardado)window.scrollTo(0,+guardado);
-// Só o painel se atualiza sozinho: recarregar com o console aberto
-// derrubava a leitura no meio.
-setInterval(function(){{
+<div class="aba" id="aba-sistema">
+<div class="pilha">
+<div class="sysgrid">
+<a href="/healthz">SAÚDE<small>healthz</small></a>
+<a href="/estado">ESTADO<small>json · senha</small></a>
+<a href="/auth/console">CONSOLE<small>senha</small></a>
+<a href="/painel">ATUALIZAR<small>recarrega</small></a>
+</div>
+<section class="card"><h2>SOBRE</h2>
+<p class="vazio">Bot e motor rodam na máquina do dono via Docker.
+Este painel só mostra; quem decide é a automação.</p></section>
+</div>
+</div>
+"""
+
+    extra_js = """
+// Só o painel se atualiza sozinho, e só quando está visível: recarregar
+// com o console aberto derrubava a leitura no meio.
+setInterval(function(){
 if(document.body.dataset.aba!=="painel")return;
 if(document.visibilityState!=="visible")return;
-location.reload();}},60000);
-if("serviceWorker" in navigator){{
-navigator.serviceWorker.register("/sw.js").catch(function(){{}});}}
-</script>
-</body>
-</html>
+if(document.getElementById("tela").classList.contains("on"))return;
+location.reload();},60000);
+if("serviceWorker" in navigator){
+navigator.serviceWorker.register("/sw.js").catch(function(){});}
 """
+    rodape = ('<footer>Atualiza sozinho a cada minuto · quem produz e publica '
+              "é a máquina do dono · "
+              '<a href="/termos">Termos</a> · '
+              '<a href="/privacidade">Privacidade</a></footer>')
+    return estilo.casca("Painel", corpo, ativo="painel",
+                        cabecalho=cabecalho, rodape=rodape,
+                        extra_js=extra_js)

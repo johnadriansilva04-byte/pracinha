@@ -330,50 +330,61 @@ PAGINA_LOGIN = """<!doctype html><html lang="pt-BR"><head>
 <title>Pracinha</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;background:#020604;color:#dcffeb;overflow-x:hidden;
-font-family:'Cascadia Code',Consolas,'Courier New',monospace}
+html,body{margin:0;height:100%;overflow:hidden;background:#020604;
+color:#dcffeb;font-family:'Cascadia Code',Consolas,'Courier New',monospace}
 #chuva{position:fixed;inset:0;z-index:0;opacity:.4;pointer-events:none}
 #scan{position:fixed;inset:0;z-index:5;pointer-events:none;
 background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.22) 2px 4px)}
 #vigia{position:fixed;inset:0;z-index:0;pointer-events:none;
 background:radial-gradient(ellipse at 50% -10%,rgba(20,120,50,.2),transparent 60%)}
-main{position:relative;z-index:2;min-height:100vh;min-height:100dvh;
-display:flex;flex-direction:column;align-items:center;
-justify-content:center;padding:24px;text-align:center;width:100%}
-#logo{font-size:clamp(34px,9vw,64px);font-weight:700;letter-spacing:10px;
-color:#25f4ee;text-shadow:0 0 16px rgba(37,244,238,.9),0 0 60px rgba(37,244,238,.4);
-animation:pisca 2.4s steps(1) infinite;margin-bottom:2px}
-#logo svg{display:block;margin:2px auto 0}
-#fala{min-height:110px;max-width:640px;margin-top:14px}
-#fala .l1{font-size:clamp(22px,5vw,34px);font-weight:700;letter-spacing:1px;
+main{position:relative;z-index:2;height:100dvh;display:flex;
+flex-direction:column;align-items:center;justify-content:center;
+padding:max(10px,env(safe-area-inset-top)) 14px
+max(8px,env(safe-area-inset-bottom));text-align:center;width:100%;
+overflow:hidden}
+#logo{font-size:clamp(26px,7vw,46px);font-weight:700;letter-spacing:8px;
+color:#25f4ee;text-shadow:0 0 14px rgba(37,244,238,.9),0 0 50px rgba(37,244,238,.4);
+animation:brilho 3.2s ease-in-out infinite;margin-bottom:0;line-height:1}
+@keyframes brilho{0%,100%{opacity:1}50%{opacity:.72}}
+#logo svg{display:block;margin:0 auto;height:clamp(10px,2.4vw,16px);width:auto}
+#fala{max-width:640px;min-height:0;margin-top:8px}
+#fala .l1{font-size:clamp(16px,4.4vw,26px);font-weight:700;letter-spacing:1px;
 color:#33ff66;text-shadow:0 0 12px rgba(51,255,102,.8),0 0 40px rgba(51,255,102,.3);
-margin-bottom:12px}
-#fala .l2{font-size:clamp(14px,3vw,18px);color:#8fd8ae;letter-spacing:.5px;
-line-height:1.7}
+display:block;margin-bottom:4px}
+#fala .l2{font-size:clamp(10px,2.8vw,14px);color:#8fd8ae;letter-spacing:.5px;
+line-height:1.4}
 #cursor{display:inline-block;width:.55em;height:1em;background:#33ff66;
 vertical-align:-.12em;animation:pisca .8s steps(1) infinite;
 box-shadow:0 0 10px #33ff66}
 @keyframes pisca{50%{opacity:0}}
-form{margin-top:34px;width:min(400px,92vw);text-align:left}
-.campo{margin-bottom:12px}
-.campo label{display:block;font-size:10px;letter-spacing:3px;
-color:#5f8a6e;margin-bottom:6px}
-.campo input{width:100%;background:rgba(3,19,10,.8);border:1px solid #14532d;
-border-radius:8px;color:#33ff66;padding:12px 14px;font-family:inherit;
-font-size:15px;letter-spacing:2px;outline:none;transition:box-shadow .2s}
-.campo input:focus{box-shadow:0 0 14px rgba(51,255,102,.35);border-color:#1f8f4d}
-.campo input::placeholder{color:#2d5a3d;letter-spacing:1px}
-button{width:100%;margin-top:8px;padding:14px;border:0;border-radius:10px;
+form{margin-top:12px;width:min(430px,100%);text-align:left;display:grid;
+grid-template-columns:1fr 1fr;gap:8px 10px}
+.campo{min-width:0}
+.campo label{display:block;font-size:9px;letter-spacing:2px;
+color:#7fd8a5;margin-bottom:4px}
+.campo input{width:100%;background:rgba(6,32,19,.96);border:1px solid #1f8f4d;
+border-radius:9px;color:#7dffb0;padding:11px 12px;font-family:inherit;
+font-size:16px;letter-spacing:2px;outline:none;transition:box-shadow .2s;
+caret-color:#33ff66}
+.campo input:focus{box-shadow:0 0 14px rgba(51,255,102,.45);border-color:#33ff66;
+background:rgba(8,44,26,.98)}
+.campo input::placeholder{color:#3f7f5c;letter-spacing:1px}
+.campo.largo{grid-column:1 / -1}
+button{grid-column:1 / -1;width:100%;padding:12px;border:0;border-radius:10px;
 background:#0c3;color:#021207;font-family:inherit;font-weight:700;
-font-size:14px;letter-spacing:3px;cursor:pointer;
+font-size:13px;letter-spacing:3px;cursor:pointer;
 box-shadow:0 0 16px rgba(0,204,51,.35);transition:box-shadow .2s}
 button:hover{box-shadow:0 0 26px rgba(0,204,51,.55)}
-#msg{margin-top:16px;color:#ff8a8a;font-size:12px;letter-spacing:1px;
-min-height:18px}
-#spin{display:none;margin-top:16px;color:#8fd8ae;font-size:12px;
+#msg{grid-column:1 / -1;color:#ff8a8a;font-size:11px;letter-spacing:1px;
+min-height:14px;margin:0}
+#spin{display:none;grid-column:1 / -1;color:#8fd8ae;font-size:11px;
 letter-spacing:2px}
-footer{position:relative;z-index:2;color:#3d6a4d;font-size:10px;
-letter-spacing:1px;padding:20px}
+footer{position:relative;z-index:2;color:#3d6a4d;font-size:9px;
+letter-spacing:1px;padding:10px 0 0}
+@media (max-width:430px){
+form{grid-template-columns:1fr 1fr;gap:7px 8px}
+.campo input{padding:10px;font-size:16px}
+}
 </style></head><body>
 <canvas id="chuva"></canvas><div id="vigia"></div><div id="scan"></div>
 <main>
@@ -387,7 +398,7 @@ style="filter:drop-shadow(0 0 6px #25f4ee)"/></svg></div>
 <span class="l2" id="t3" style="color:#4d8a63;font-size:.85em"></span>
 <span id="cursor"></span></div>
 <form id="f">
-<div class="campo"><label>OPERADOR</label>
+<div class="campo largo"><label>OPERADOR</label>
 <input name="op" placeholder="seu callsign" autocomplete="off"></div>
 <div class="campo"><label>SENHA 1</label>
 <input name="s1" type="password" required autocomplete="new-password"

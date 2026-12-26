@@ -51,6 +51,17 @@ def vagas(agora: datetime, dias=4):
     return sorted(saida, key=lambda v: v["quando"])
 
 
+def grade_do_dia(agora: datetime):
+    """As 5 vagas do dia com a série que caiu em cada uma, pro painel.
+
+    `SERIES` é só compat e repete 09:00 em todas as linhas — quem mostra
+    horário na tela precisa vir daqui."""
+    dia = agora.date()
+    return [(serie, NOME[serie], hora)
+            for slot, hora in enumerate(VAGAS_HORAS)
+            for serie in [_serie_da_vaga(dia, slot)]]
+
+
 def chave_episodio(serie: str, quando: str) -> str:
     """Chave única e estável do episódio (Lei 1): mesma em toda retentativa."""
     return f"{serie}-{quando[:10]}-{quando[11:16].replace(':', '')}"

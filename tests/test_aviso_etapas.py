@@ -12,7 +12,8 @@ def _telegram(monkeypatch):
     return enviados
 
 
-def test_video_pronto_avisa_com_serie_tema_e_duracao(monkeypatch):
+def test_video_pronto_nao_avisa(monkeypatch):
+    """Ordem do dono (25/12): Telegram só de publicação e de falha real."""
     enviados = _telegram(monkeypatch)
 
     recibo, erro = aviso.avisar_produzido(
@@ -20,12 +21,8 @@ def test_video_pronto_avisa_com_serie_tema_e_duracao(monkeypatch):
          "duracao_s": 38.4, "palavras": 104},
         enviar=lambda texto: enviados.append(texto) or "1")
 
-    assert (recibo, erro) == ("1", "")
-    texto = enviados[0]
-    assert "guerra" in texto
-    assert "A ponte de 1944" in texto
-    assert "38s" in texto
-    assert "104" in texto
+    assert (recibo, erro) == ("", "")
+    assert enviados == []
 
 
 def test_falha_avisa_etapa_chave_e_motivo(monkeypatch):

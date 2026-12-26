@@ -38,15 +38,15 @@ def _item(**extra):
     return base
 
 
-def test_produziu_avisa_com_serie_e_vaga(monkeypatch):
-    p, avisos, _ = _esteira(monkeypatch, [_item()],
-                            produzir=lambda *a, **k: {"video": "v.mp4", "duracao_s": 38})
+def test_produziu_nao_manda_mensagem(monkeypatch):
+    """Ordem do dono: vídeo pronto na fila não vira mensagem no celular."""
+    p, avisos, guardado = _esteira(
+        monkeypatch, [_item()],
+        produzir=lambda *a, **k: {"video": "v.mp4", "duracao_s": 38})
 
-    p.tick()
-
-    assert avisos["produzido"]
-    assert avisos["produzido"][0]["serie"] == "guerra"
-    assert avisos["produzido"][0]["quando"] == "2026-12-25T18:00"
+    assert len(p.tick()) == 1
+    assert avisos["produzido"] == []
+    assert guardado["itens"][0]["status"] == "produzido"
 
 
 def test_erro_de_producao_avisa_com_motivo(monkeypatch):
@@ -81,8 +81,10 @@ def test_roteiro_preso_em_producao_volta_pra_fila(monkeypatch):
     def entrega(*a, **k):
         return {"video": "v.mp4", "duracao_s": 38}
 
+    # TRAVADO_MIN = 150: render lento no hardware fraco não pode ser roubado
     velho = (programados.datetime.now(grade.FUSO)
-             - timedelta(minutes=90)).isoformat(timespec="seconds")
+             - timedelta(minutes=programados.TRAVADO_MIN + 30)
+             ).isoformat(timespec="seconds")
     p, avisos, guardado = _esteira(
         monkeypatch,
         [_item(status="producao", disparado_em=velho, tentativas=1)],
