@@ -48,6 +48,8 @@ import vendas
 import conversas
 from brain import generate_reply
 
+from . import comentaristas
+
 GRAPH_URL = os.environ.get("IG_GRAPH_URL", "https://graph.facebook.com/v27.0")
 MAX_PER_MINUTE = int(os.environ.get("MAX_REPLIES_PER_MINUTE", "6"))
 MUTE_SECONDS = 24 * 3600
@@ -320,10 +322,26 @@ def _link_do_painel(sender: str) -> str:
     return f"{base}/painel" if base else "o painel"
 
 
+async def _comentarista(platform: str, sender: str):
+    """Quem chamou na DM já comentou num vídeo? Tabelinha sabe."""
+    nome = await _perfil(platform, sender)
+    achado = re.search(r"@([\w.]+)", nome or "")
+    if not achado:
+        return None
+    try:
+        return comentaristas.buscar(achado.group(1))
+    except Exception:
+        return None
+
+
 async def avisar_lead(platform: str, sender: str, motivo: str, texto: str = "", extra: str = "") -> None:
     """Manda no Telegram do Dr. John quem procurou gente de verdade."""
     nome = await _perfil(platform, sender)
     linhas = [f"Quem: {nome or 'perfil sem nome'}", f"Onde: {platform}", f"Assunto: {motivo}"]
+    entrada = await _comentarista(platform, sender)
+    rec = comentaristas.reconhecimento(entrada)
+    if rec:
+        linhas.append(f"Já comentou: {rec}")
     if texto:
         linhas.append(f'Ele escreveu: "{texto.strip()[:200]}"')
     if extra:
@@ -693,6 +711,16 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
         return
 
     extra = []
+    entrada_comentarista = await _comentarista(platform, sender)
+    rec = comentaristas.reconhecimento(entrada_comentarista)
+    if rec:
+        extra.append(
+            f"Esta pessoa já comentou num vídeo nosso ({rec}). "
+            "Reconheça isso na abertura, de forma natural, e siga "
+            "daí — não trate como desconhecida nem repita oferta "
+            "que ela já recebeu: "
+            + (", ".join(entrada_comentarista.get("ofertas") or [])
+               or "nenhuma ainda") + ".")
     if resposta_story:
         extra.append("Esta mensagem é uma resposta a um story. Reconheça isso em meia frase e siga a conversa.")
     assunto_da_vez, detalhe = assuntos.classificar(text, sender=sender)
@@ -748,6 +776,10 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
             direct = ("Aqui vai o material da série. Se quiser o pacote "
                       "inteiro, responde ADOTA que eu te mostro como "
                       "funciona.")
+        entrada = await _comentarista(platform, sender)
+        rec = comentaristas.reconhecimento(entrada)
+        if rec:
+            direct = f"Te reconheci: {rec}.\n\n" + direct
         await _enviar(platform, sender, direct)
         _seen_mids.append(key)
         return
@@ -801,6 +833,13 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
             if link:
                 await _mandar_oferta(platform, sender, link,
                                      vendas._item(chave_link))
+                nome = await _perfil(platform, sender)
+                achado = re.search(r"@([\w.]+)", nome or "")
+                if achado:
+                    comentaristas.registrar(
+                        platform, achado.group(1),
+                        oferta=chave_link,
+                        comentario=text[:300])
                 if sender not in _esperando_zap:
                     _esperar_zap(cfg, sender, platform)
                     await _enviar(platform, sender, ZAP_PEDIDO)

@@ -35,7 +35,7 @@ import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import ofertas
+from . import comentaristas, ofertas
 
 _TRAVA = threading.Lock()
 OBJETO_VISTOS = "webhook-comentarios-vistos.json"
@@ -185,27 +185,73 @@ CTA_PALAVRA = ofertas.CTA_PALAVRA
 # exemplo — cada série tem sua incógnita própria, coerente com o
 # tema DAQUELE vídeo, chamando a pessoa pra pesquisar junto e ver
 # a prova. Sem resposta, converte pra seguir + chamar no direct.
-_GATILHO_SERIE = {
-    "BRASIL": "por que o desenho no papel e a vida real contam "
-              "histórias tão diferentes?",
-    "PERSONAGENS": "por que quem fez a diferença demorou tanto "
-                   "pra ter o crédito reconhecido?",
-    "GUERRA": "quem lembra pelo nome, e quem só conhece a versão "
-              "resumida da história?",
-    "CIENCIA": "o que explica isso sem ser mágica — tu arrisca "
-               "um palpite antes de ver a prova?",
-    "MAQUINAS": "quem tá no comando de verdade, a máquina ou "
-                "quem programou ela?",
-    "METODO": "se a prova tá na mão, por que a resposta às "
-              "vezes não vem?",
-    "ADOTA": "quanto do teu dia isso resolveria sem tu apertar "
-             "botão nenhum?",
-    "FORMA": "por que o papel vale mais que a pessoa quando ela "
-             "não sabe preencher?",
-    "MEME": "por que a gente ri justamente do que já viveu?",
-    "LEI": "qual erro escondido aí dentro só aparece quando "
-           "quebra?",
+# Banco de ângulos por série (ordem do dono 26/12/2026, refino):
+# a incógnita é NOVA — nunca repete o que foi falado/escrito no
+# vídeo nem a pergunta de fecho da legenda, e nunca repete a
+# mesma formulação entre comentários. Legenda é só base de tema.
+_ANGULOS_SERIE = {
+    "BRASIL": [
+        "{tema} — se nasceu desenhado, quem ficou fora do desenho?",
+        "E se o plano de {tema} era perfeito, por que a vida real precisou improvisar do lado de fora?",
+        "Quem pagou a conta de {tema} que não aparecia no projeto?",
+        "O que ninguém conta de {tema} quando mostra só a foto bonita?",
+    ],
+    "PERSONAGENS": [
+        "{tema} — quem ganhou o crédito que era de outra pessoa?",
+        "E se {tema} tivesse desistido na primeira porta fechada, o que o Brasil perdia?",
+        "Quem tentou apagar {tema} da história, e por quê?",
+        "O que {tema} fez sem carimbo nenhum que hoje exige carimbo pra tudo?",
+    ],
+    "GUERRA": [
+        "{tema} — quem voltou pra casa e foi esquecido pelo próprio país?",
+        "E se a versão resumida de {tema} esconde justamente a parte mais importante?",
+        "Quem lembra pelo nome em {tema}, e quem virou só número?",
+        "O que o documento de {tema} mostra que o filme não mostra?",
+    ],
+    "CIENCIA": [
+        "{tema} — tu arrisca explicar sem falar a palavra mágica?",
+        "E se o truque de {tema} funciona na tua cozinha, por que ninguém te ensinou assim?",
+        "O que muda em {tema} se tu mexer numa pecinha só do experimento?",
+        "Quem provou {tema} primeiro, e quem só repetiu depois?",
+    ],
+    "MAQUINAS": [
+        "{tema} — quem tá no comando de verdade aí, a máquina ou quem programou ela?",
+        "E se {tema} aprendesse com quem quer te calar, o que ela diria?",
+        "Quem lucra quando {tema} decide por ti sem tu perceber?",
+        "O que {tema} nunca vai entender do humano que criou ela?",
+    ],
+    "METODO": [
+        "{tema} — se a prova tá na mão, por que a resposta às vezes não vem?",
+        "E se o papel que te calou também for a prova de que te calaram?",
+        "Quem decide em {tema} qual tese merece ser ouvida?",
+        "O que muda quando tu compara {tema} documento contra documento?",
+    ],
+    "ADOTA": [
+        "{tema} — quanto do teu dia isso resolveria sem tu apertar botão nenhum?",
+        "E se teu negócio publicasse sozinho enquanto tu dorme, o que tu faria com o tempo?",
+        "Quem tá fazendo na mão hoje o que {tema} já faz sozinho?",
+        "O que tu colocaria pra vender se {tema} trabalhasse por ti todo dia?",
+    ],
+    "FORMA": [
+        "{tema} — por que o papel vale mais que a pessoa quando ela não sabe preencher?",
+        "E se a forma de {tema} foi desenhada pra deixar alguém de fora?",
+        "Quem passa na peneira de {tema} antes mesmo do mérito ser olhado?",
+        "Qual é a explicação lícita pra {tema} funcionar desse jeito?",
+    ],
+    "MEME": [
+        "{tema} — por que a gente ri justamente do que já viveu?",
+        "E se {tema} é verdade disfarçada de piada, quem é o alvo de verdade?",
+        "Quem se reconheceu em {tema} e fingiu que não?",
+        "O que {tema} revela da gente que ninguém admite em voz alta?",
+    ],
+    "LEI": [
+        "{tema} — qual erro escondido aí dentro só aparece quando quebra?",
+        "E se {tema} falhar em silêncio, quem descobre primeiro?",
+        "Quem já pagou caro pelo erro que {tema} tenta evitar?",
+        "O que {tema} ensina pra qualquer sistema, não só pra esse?",
+    ],
 }
+_GATILHO_SERIE = {k: v[0] for k, v in _ANGULOS_SERIE.items()}
 
 
 def _tema_legenda(legenda):
@@ -217,28 +263,36 @@ def _tema_legenda(legenda):
     return ""
 
 
-def incognita(legenda="", palavra=""):
-    """Pergunta-incógnita coerente com o episódio publicado.
-
-    Primeiro a pergunta de fecho que o próprio vídeo já fez na
-    legenda (é a incógnita daquele tema); sem ela, o gatilho da
-    série sobre o tema do episódio; sem legenda, a pergunta fixa
-    da série. Nunca pergunta genérica solta do vídeo.
-    """
+def _perguntas_legenda(legenda):
     corpo = re.split(r"[Cc]omenta (?:a palavra )?[A-ZÀ-Ý]{3,}",
                      str(legenda or ""))[0]
-    perguntas = [q.strip() for q in
-                 re.findall(r"[^.!?\n]*\?", corpo)
-                 if len(q.strip()) >= 25
-                 and "comenta" not in q.lower()]
-    if perguntas:
-        q = re.sub(r"^(me diz|e aí|pensa comigo|olha só)[:,]?\s*",
-                   "", perguntas[-1].strip(), flags=re.I)
-        return q[:1].upper() + q[1:]
+    return [q.strip() for q in re.findall(r"[^.!?\n]*\?", corpo)
+            if len(q.strip()) >= 15]
+
+
+def incognita(legenda="", palavra="", semente="", evitar=None):
+    """Incógnita NOVA coerente com o episódio e a série.
+
+    Nunca reutiliza pergunta/frase da legenda (legenda é só base
+    de tema) e nunca repete formulação recente: `evitar` traz as
+    respostas já usadas e `semente` (id do comentário) varia o
+    ângulo entre comentários do mesmo vídeo.
+    """
+    from . import comentaristas
     chave = palavra if palavra in FUNIL else CTA_PALAVRA.get(palavra, "")
     tema = _tema_legenda(legenda)
-    if tema and chave in _GATILHO_SERIE:
-        return f"Sobre {tema}: {_GATILHO_SERIE[chave]}"
+    proibidas = _perguntas_legenda(legenda) + list(evitar or [])
+    angulos = _ANGULOS_SERIE.get(chave) or []
+    if angulos:
+        base = sum(str(semente or palavra or tema).encode())
+        for passo in range(len(angulos)):
+            molde = angulos[(base + passo) % len(angulos)]
+            pergunta = molde.format(tema=tema) if tema else \
+                molde.replace("{tema} — ", "").replace("{tema} ", "")
+            pergunta = pergunta[:1].upper() + pergunta[1:]
+            if not any(comentaristas.mesma_formulacao(pergunta, p)
+                       for p in proibidas):
+                return pergunta
     dados = FUNIL.get(chave) or {}
     return dados.get("pergunta") or "O que disso bateu mais contigo?"
 
@@ -267,7 +321,9 @@ def montar_funil(comentario, palavra, legenda=""):
     # direct, quando a pessoa chamar (loja.py entrega o direct).
     # Incógnita do episódio + pesquisar junto: a pessoa sem a
     # resposta segue e chama no direct (conversão do funil).
-    inc = incognita(legenda, palavra)
+    inc = incognita(legenda, palavra, semente=comentario.get("id") or autor,
+                    evitar=comentaristas.respostas_recentes(
+                        tema=_tema_legenda(legenda)))
     publico = (f"@{autor} {inc} Vem pesquisar comigo e ver a "
                "prova. Segue aqui e me chama no direct que eu "
                "te mando o resto."
@@ -383,13 +439,19 @@ class Atendente:
     def _vistos(self):
         return self.fila._ler_objeto(OBJETO_VISTOS, self.arquivo_vistos)
 
-    def _entrada(self, vistos, comment_id, palavra):
+    def _entrada(self, vistos, comment_id, palavra, autor="",
+                 texto="", resposta=""):
         for visto in vistos:
             if visto.get("id") == comment_id:
                 visto.setdefault("etapas", [])
                 visto.setdefault("tentativas", {})
+                for campo, valor in (("autor", autor), ("texto", texto),
+                                     ("resposta", resposta)):
+                    if valor and not visto.get(campo):
+                        visto[campo] = valor
                 return visto
         visto = {"id": comment_id, "palavra": palavra,
+                 "autor": autor, "texto": texto, "resposta": resposta,
                  "etapas": [], "tentativas": {}}
         vistos.append(visto)
         return visto
@@ -404,10 +466,12 @@ class Atendente:
                 return etapa in (visto.get("etapas") or [])
         return False
 
-    def _marcar_feita(self, comment_id, palavra, etapa):
+    def _marcar_feita(self, comment_id, palavra, etapa, autor="",
+                      texto="", resposta=""):
         """Recibo só depois do envio confirmado (Lei 1 pela chave)."""
         vistos = self._vistos()
-        visto = self._entrada(vistos, comment_id, palavra)
+        visto = self._entrada(vistos, comment_id, palavra, autor,
+                              texto, resposta)
         if etapa not in visto["etapas"]:
             visto["etapas"].append(etapa)
         self._gravar_vistos(vistos)
@@ -508,7 +572,18 @@ class Atendente:
                     break
                 fez_algo = True
                 with _TRAVA:
-                    self._marcar_feita(comentario["id"], palavra, etapa)
+                    self._marcar_feita(comentario["id"], palavra, etapa,
+                                       comentario.get("autor") or "",
+                                       comentario.get("texto") or "",
+                                       texto)
+                # Tabelinha: quem comentou fica conhecido pra DM.
+                comentaristas.registrar(
+                    "instagram", comentario.get("autor") or "",
+                    bucket=getattr(self.cfg, "posts_bucket", ""),
+                    video=comentario.get("media_id") or "",
+                    tema=_tema_legenda(legenda), palavra=palavra,
+                    comentario=comentario.get("texto") or "",
+                    resposta=texto, comentario_id=comentario["id"])
                 self.registro.gravar(
                     "webhook", "FUNIL_" + etapa.upper(),
                     f"{palavra} HTTP {status}", comentario["id"])
@@ -585,6 +660,9 @@ class Atendente:
                 self.registro.gravar(
                     "webhook", "ERRO_ALTO",
                     f"varredura midias: {resumo['erro']}")
+            comentaristas.backfill(
+                bucket=getattr(self.cfg, "posts_bucket", ""),
+                vistos_instagram=self._vistos())
             resumo["atendidos"] = len(
                 self.atender_comentarios(comentarios))
         except Exception as exc:

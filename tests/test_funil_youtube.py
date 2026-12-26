@@ -128,10 +128,11 @@ LEGENDA_BRASILIA = (
 
 
 def test_incognita_do_episodio_nao_generica():
-    # 26/12: comentou CORRUPÇÃO no Brasília -> incógnita daquele
-    # vídeo (cidade planejada/desigual), pesquisar junto, sem venda.
+    # 26/12: comentou CORRUPÇÃO no Brasília -> incógnita NOVA
+    # daquele vídeo, sem repetir a legenda, pesquisar junto.
     texto = fy.resposta_para("cta", palavra="CIDADE",
                              legenda=LEGENDA_BRASILIA)
-    assert "nascer desigual" in texto
+    assert "nascer desigual" not in texto
+    assert "Brasília" in texto
     assert "pesquisar comigo" in texto and "direct" in texto
     assert "http" not in texto and "R$" not in texto

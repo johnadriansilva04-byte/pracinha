@@ -880,3 +880,18 @@ e ver a prova, sem entregar a resposta. Sem a resposta, converte
 pra seguir + chamar no Instagram/direct. Sem oferta/preço/link em
 público; fecho seguir+direct garantido por código (YouTube e
 Instagram).
+
+## Funil: incógnita NOVA + tabelinha (26/12/2026, aprovado pelo dono)
+Correção do dono: a incógnita NÃO pode repetir o que foi falado/
+escrito no vídeo nem a pergunta de fecho da legenda — tem que ser
+criativa, nova a cada comentário, sem repetir formulação entre
+comentários do mesmo vídeo (banco de ângulos por série + semente
+pelo id do comentário + memória das respostas recentes; cérebro
+que copiar legenda/formulação recente é descartado por código).
+Tabelinha de comentaristas implementada (novo/comentaristas.py,
+cofre comentaristas.json): grava nos dois funis após resposta
+confirmada, backfill automático dos recibos antigos, consultada
+na DM (reconhece quem comentou, não repete oferta) e no aviso ao
+dono no Telegram. Longos mortos agi/Henrietta: causas
+musica_audivel_stem e fontes somaram nas causas corrigidas
+(commit 49753e4) pra reviverem sozinhos no deploy.

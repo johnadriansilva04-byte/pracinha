@@ -63,7 +63,8 @@ def test_publico_pergunta_da_serie_todas_as_series():
     for palavra in list(webhook.FUNIL):
         publico, _ = webhook.montar_funil(
             {"id": "c1", "autor": "a"}, palavra)
-        assert webhook.FUNIL[palavra]["pergunta"] in publico
+        # incógnita nova da série, nunca a pergunta fixa repetida
+        assert "?" in publico
         assert "Segue" in publico and "direct" in publico
         assert "http" not in publico and "R$" not in publico
 
@@ -107,7 +108,7 @@ def test_palavra_comum_em_frase_nao_dispara_sozinha():
 
 
 def test_incognita_coerente_com_episodio_e_serie():
-    # Pergunta de fecho do próprio vídeo vira a incógnita.
+    # Incógnita NOVA do tema: nunca repete a pergunta da legenda.
     legenda = ("Ada Lovelace viu o programa\n\nEla enxergou o que "
                "quase ninguém viu. Se ela viu o futuro no papel, "
                "quanta gente boa está sendo ignorada hoje por "
@@ -115,7 +116,8 @@ def test_incognita_coerente_com_episodio_e_serie():
                "eu te mando o resto no direct.")
     publico, _ = webhook.montar_funil(
         {"id": "c2", "autor": "fulana"}, "CODIGO", legenda)
-    assert "ignorada hoje" in publico
+    assert "ignorada hoje" not in publico
+    assert "Ada Lovelace" in publico
     assert "pesquisar comigo" in publico and "direct" in publico
     assert "http" not in publico and "R$" not in publico
     # Sem pergunta na legenda: gatilho próprio de cada série.

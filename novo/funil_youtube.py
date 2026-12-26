@@ -23,7 +23,7 @@ import cofre
 import vendas
 import vitrine
 
-from . import grade, ofertas, webhook, youtube
+from . import comentaristas, grade, ofertas, webhook, youtube
 
 OBJETO = "youtube-comentarios.json"
 RESPOSTA_MAX_DIA = 60          # teto de respostas/dia: spam é ban
@@ -42,11 +42,15 @@ _PERGUNTA_TIPO = {
 
 
 def _pergunta(palavra: str = "", tipo: str = "",
-              legenda: str = "") -> str:
-    # Incógnita coerente com o tema DAQUELE vídeo (legenda do
-    # episódio), gatilho próprio de cada série — nunca genérica.
+              legenda: str = "", semente: str = "") -> str:
+    # Incógnita NOVA coerente com o tema DAQUELE vídeo, gatilho
+    # próprio de cada série — nunca repete a legenda nem as
+    # formulações recentes (ordem do dono 26/12/2026).
     if legenda:
-        return webhook.incognita(legenda, palavra)
+        return webhook.incognita(
+            legenda, palavra, semente=semente,
+            evitar=comentaristas.respostas_recentes(
+                tema=webhook._tema_legenda(legenda)))
     dados = webhook.FUNIL.get(palavra) or webhook.FUNIL.get(
         webhook.CTA_PALAVRA.get(palavra, ""))
     if dados and dados.get("pergunta"):
@@ -122,9 +126,9 @@ def classificar(texto: str) -> tuple[str, str]:
 
 
 def resposta_para(tipo: str, link: str = "", palavra: str = "",
-                  legenda: str = "") -> str:
+                  legenda: str = "", semente: str = "") -> str:
     # link fica fora de propósito: público não recebe oferta/link.
-    return (f"{_pergunta(palavra, tipo, legenda)} Vem pesquisar "
+    return (f"{_pergunta(palavra, tipo, legenda, semente)} Vem pesquisar "
             "comigo e ver a prova. Segue o Pracinha no "
             f"Instagram @{_instagram()} e me chama no direct "
             "que eu te mando o resto.")
@@ -142,17 +146,18 @@ _FRASES_FRACAS = (
 
 
 def _fecho(tipo: str, link: str, palavra: str = "",
-           legenda: str = "") -> str:
+           legenda: str = "", semente: str = "") -> str:
     """Fecho garantido por código: incógnita do episódio +
     pesquisar junto + seguir + direct. Oferta só no direct."""
-    return (f"{_pergunta(palavra, tipo, legenda)} Vem pesquisar "
+    return (f"{_pergunta(palavra, tipo, legenda, semente)} Vem pesquisar "
             "comigo e ver a prova. Segue o Pracinha no "
             f"Instagram @{_instagram()} e me chama no direct "
             "que eu te mando o resto.")
 
 
 def _fechar_resposta(texto: str, tipo: str, link: str,
-                     palavra: str = "", legenda: str = "") -> str:
+                     palavra: str = "", legenda: str = "",
+                     semente: str = "") -> str:
     """Confere a saída do cérebro: sem bullet, sem frase fraca
     sozinha e com o fecho do funil sempre presente."""
     limpo = " ".join(
@@ -163,17 +168,24 @@ def _fechar_resposta(texto: str, tipo: str, link: str,
     vendeu = bool(re.search(
         r"https?://|r\$\s*\d|checkout|compre|comprar agora",
         limpo.lower()))
-    if not limpo or vendeu or any(
+    # Cérebro copiou a legenda/pergunta de fecho ou repetiu
+    # formulação recente: descarta e cai na incógnita nova.
+    proibidas = webhook._perguntas_legenda(legenda) + \
+        comentaristas.respostas_recentes(
+            tema=webhook._tema_legenda(legenda))
+    copiou = any(comentaristas.mesma_formulacao(limpo, p)
+                 for p in proibidas if p)
+    if not limpo or vendeu or copiou or any(
             f in limpo.lower() for f in _FRASES_FRACAS):
-        return resposta_para(tipo, link, palavra, legenda)
-    fecho = _fecho(tipo, link, palavra, legenda)
+        return resposta_para(tipo, link, palavra, legenda, semente)
+    fecho = _fecho(tipo, link, palavra, legenda, semente)
     baixo = limpo.lower()
     if "direct" in baixo and "segue" in baixo and "?" in limpo:
         if "pesquisar" not in baixo:
             limpo += " Vem pesquisar comigo e ver a prova."
         return limpo
     if "direct" in baixo:  # completa sem repetir o direct
-        return (f"{limpo} {_pergunta(palavra, tipo, legenda)} "
+        return (f"{limpo} {_pergunta(palavra, tipo, legenda, semente)} "
                 "Vem pesquisar comigo e ver a prova. "
                 f"Segue o Pracinha no Instagram @{_instagram()}.")
     return f"{limpo} {fecho}"
@@ -181,7 +193,7 @@ def _fechar_resposta(texto: str, tipo: str, link: str,
 
 def _responder_texto(texto: str, tipo: str, link: str,
                      cta: str = "", palavra: str = "",
-                     legenda: str = "") -> str:
+                     legenda: str = "", semente: str = "") -> str:
     """Lê o comentário e responde o que ele falou (cérebro da casa).
 
     Sem modelo ou com falha, cai na resposta de funil de sempre —
@@ -225,19 +237,27 @@ def _responder_texto(texto: str, tipo: str, link: str,
         extra += ("Nada de oferta: incógnita do tema, pesquisar "
                   "junto, seguir e chamar no direct. ")
     if legenda:
-        extra += ("Tema/legenda do episódio publicado (base da "
-                  "incógnita, não copie a legenda inteira): "
-                  + " ".join(str(legenda).split())[:600] + " ")
+        extra += ("Tema do episódio publicado (base da incógnita; "
+                  "PROIBIDO repetir o que foi falado/escrito no "
+                  "vídeo ou a pergunta de fecho da legenda — a "
+                  "incógnita tem que ser nova e criativa): "
+                  + webhook._tema_legenda(legenda) + " ")
+        recentes = comentaristas.respostas_recentes(
+            tema=webhook._tema_legenda(legenda))
+        if recentes:
+            extra += ("Não repita estas formulações já usadas: "
+                      + " | ".join(r[:120] for r in recentes[:4])
+                      + " ")
     try:
         bruto = asyncio.run(brain.generate_reply(
             texto, channel="youtube", extra=extra,
             recent=[resposta_para(tipo, link, palavra, legenda)]
             if tipo else None))
-        return _fechar_resposta(bruto, tipo, link, palavra, legenda)
+        return _fechar_resposta(bruto, tipo, link, palavra, legenda, semente)
     except Exception as exc:
         print(f"[ytfunil] cérebro falhou, caindo no fixo: {exc}",
               flush=True)
-        return (resposta_para(tipo, link, palavra, legenda)
+        return (resposta_para(tipo, link, palavra, legenda, semente)
                 if tipo else "")
 
 
@@ -374,6 +394,10 @@ class FunilYoutube:
             return resumo
         nossos = self._ids_nossos()
         recibos = self._ler()
+        # Backfill: comentários já respondidos (os de hoje
+        # inclusive) entram na tabelinha sozinhos.
+        comentaristas.backfill(bucket=self.cfg.posts_bucket,
+                               recibos_youtube=recibos)
         respondidos_hoje = self._respostas_hoje()
         for thread in threads:
             resumo["comentarios"] += 1
@@ -410,7 +434,7 @@ class FunilYoutube:
                 cta = self._material_cta(palavra, legenda)
             resposta = _responder_texto(
                 texto, tipo, link, cta=cta, palavra=palavra_cta,
-                legenda=legenda)
+                legenda=legenda, semente=cid)
             if not resposta:
                 resumo["ignorados"] += 1
                 continue
@@ -430,8 +454,18 @@ class FunilYoutube:
                 "thread_id": tid, "video_id": vid, "tipo": tipo,
                 "autor": thread.get("autor") or "",
                 "texto": (thread.get("texto") or "")[:300],
+                "palavra": palavra_cta, "resposta": resposta[:500],
+                "tema": webhook._tema_legenda(legenda),
                 "quando": datetime.now(grade.FUSO)
                 .isoformat(timespec="seconds")}
+            # Tabelinha: quem comentou fica conhecido pra DM.
+            comentaristas.registrar(
+                "youtube", thread.get("autor") or "",
+                bucket=self.cfg.posts_bucket, video=vid,
+                tema=webhook._tema_legenda(legenda),
+                palavra=palavra_cta,
+                comentario=thread.get("texto") or "",
+                resposta=resposta, comentario_id=cid)
             respondidos_hoje += 1
             resumo["respondidos"] += 1
             self.registro.gravar("ytfunil", "RESPONDEU",
