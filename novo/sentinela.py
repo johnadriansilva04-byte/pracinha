@@ -390,13 +390,13 @@ style="filter:drop-shadow(0 0 6px #25f4ee)"/></svg></div>
 <div class="campo"><label>OPERADOR</label>
 <input name="op" placeholder="seu callsign" autocomplete="off"></div>
 <div class="campo"><label>SENHA 1</label>
-<input name="s1" type="password" required autocomplete="off"></div>
+<input name="s1" type="password" autocomplete="off"></div>
 <div class="campo"><label>SENHA 2</label>
-<input name="s2" type="password" required autocomplete="off"></div>
+<input name="s2" type="password" autocomplete="off"></div>
 <div class="campo"><label>SENHA 3</label>
-<input name="s3" type="password" required autocomplete="off"></div>
+<input name="s3" type="password" autocomplete="off"></div>
 <div class="campo"><label>SENHA 4</label>
-<input name="s4" type="password" required autocomplete="off"></div>
+<input name="s4" type="password" autocomplete="off"></div>
 <button type="submit">CONFIRMAR ACESSO</button>
 </form>
 <div id="spin">VERIFICANDO CREDENCIAIS…</div>

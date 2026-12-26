@@ -94,6 +94,7 @@ def _loop_produzir(cerebro, espera=60, voltas=None, dormir=time.sleep):
     while voltas is None or feitas < voltas:
         feitas += 1
         try:
+            ESTADO["produzindo"] = True
             cerebro.acordar(quantidade=1)
             ESTADO["ultima_producao"] = datetime.now(
                 grade.FUSO).isoformat()
@@ -104,6 +105,8 @@ def _loop_produzir(cerebro, espera=60, voltas=None, dormir=time.sleep):
             traceback.print_exc()
             aviso.avisar_falha("produzir", "ciclo", exc)
             espera_atual = min(espera * 4, 900)
+        finally:
+            ESTADO["produzindo"] = False
         dormir(espera_atual)
 
 
@@ -1081,15 +1084,14 @@ def servir():
                     return
                 # A tela pede quatro senhas e a certa pode estar em
                 # qualquer uma — pro invasor nunca dá pra saber qual
-                # campo conferiu. Todas precisam vir preenchidas.
+                # campo conferiu. Os outros podem ficar vazios: exigir
+                # os quatro preenchidos quebrou o login do dono (26/12).
                 candidatas = []
                 if isinstance(dados.get("senhas"), list):
                     candidatas = [str(s or "") for s in dados["senhas"]]
                 elif dados.get("p"):
                     candidatas = [str(dados["p"])]
-                candidatas = [c.strip() for c in candidatas]
-                if candidatas and len(candidatas) > 1 and not all(candidatas):
-                    candidatas = []
+                candidatas = [c.strip() for c in candidatas if c.strip()]
                 acertou = next(
                     (c for c in candidatas if sentinela.chave_ok(c)), "")
                 token = sentinela.sessao(acertou) if acertou else ""

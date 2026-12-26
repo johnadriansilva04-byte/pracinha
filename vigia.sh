@@ -75,6 +75,14 @@ motor_livre() {
 
 # Ocupado de verdade (corpo diz ocupado:true) e diferente de sem resposta:
 # sem resposta quem trata e o restart do compose/healthz, nao o watchdog.
+# Bot no meio da producao (esperando o motor) tambem nao pode ser
+# trocado: matar a espera vira "roteiro preso, retomado" (26/12).
+bot_produzindo() {
+  corpo="$(wget -q -T 5 -O - http://bot:8000/healthz 2>/dev/null)" || return 1
+  case "$corpo" in *'"produzindo": true'*|*'"produzindo":true'*) return 0 ;; esac
+  return 1
+}
+
 motor_ocupado() {
   corpo="$(wget -q -T 5 -O - http://motor:8000/saude 2>/dev/null)" || return 1
   case "$corpo" in *'"ocupado": true'*|*'"ocupado":true'*) return 0 ;; esac
@@ -151,6 +159,10 @@ deploy() {
     log "$servico: motor entrou em producao, deploy adiado sem interromper render"
     return 2
   fi
+  if [ "$forcar" != "forcar" ] && bot_produzindo; then
+    log "$servico: bot produzindo, deploy adiado sem interromper producao"
+    return 2
+  fi
   log "$servico: buildando imagem nova (servico atual segue no ar)"
   if ! $COMPOSE build "$servico"; then
     log "$servico: build falhou, servico velho CONTINUA no ar"
@@ -161,6 +173,10 @@ deploy() {
   # andamento mata a espera do bot e o episodio volta como "retomado".
   if [ "$forcar" != "forcar" ] && ! motor_livre; then
     log "$servico: imagem pronta, mas motor renderizando; troca adiada, render intacto"
+    return 2
+  fi
+  if [ "$forcar" != "forcar" ] && bot_produzindo; then
+    log "$servico: imagem pronta, mas bot produzindo; troca adiada, producao intacta"
     return 2
   fi
   log "$servico: imagem pronta, trocando so ele"

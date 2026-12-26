@@ -13,6 +13,7 @@ import json
 import os
 import re
 import threading
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -219,6 +220,36 @@ def _marcar(dados: dict, novo_estado: str, **campos) -> dict:
     return estado()
 
 
+
+# Dedupe local persistente: cofre ilegivel (DNS/env errada em 26/12)
+# fazia _ler() voltar vazio a cada volta e a conferencia semanal
+# saia duplicada. O registro local sobrevive restart/deploy (volume
+# /data do bot) e e gravado ANTES do envio: crash no meio nao duplica.
+def _dedupe_path() -> Path:
+    return Path(os.environ.get("PRESENCA_DEDUPE_PATH")
+                or "/data/presenca-envios.json")
+
+def _dedupe_ler() -> dict:
+    try:
+        return json.loads(_dedupe_path().read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+def _dedupe_registrar(chave: str) -> bool:
+    """True se pode enviar (e ja registra); False se ja saiu nesta semana."""
+    dados = _dedupe_ler()
+    ultimo = _quando(dados.get(chave))
+    if ultimo and (_agora() - ultimo).days < 6:
+        return False
+    dados[chave] = _iso(_agora())
+    try:
+        caminho = _dedupe_path()
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text(json.dumps(dados), encoding="utf-8")
+    except Exception:
+        pass
+    return True
+
 def verificar() -> dict | None:
     """Manda a conferência semanal e abre o ciclo."""
     with _TRAVA:
@@ -228,6 +259,8 @@ def verificar() -> dict | None:
         ciclo = dados.get("ciclo") or {}
         if ciclo.get("mensagem_id"):
             return None  # ciclo aberto: lembrete/aumento cuidam
+        if not _dedupe_registrar("verificacao"):
+            return None  # ja saiu nesta semana, mesmo com cofre fora
         dados["ciclo"] = {"iniciado": _iso(_agora()), "envios": 1,
                           "ultimo_envio": _iso(_agora()),
                           "aguardando_detalhe": False}
