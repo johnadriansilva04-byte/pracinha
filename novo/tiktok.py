@@ -132,9 +132,15 @@ def _opcoes_privacidade(token: str) -> list:
 def _privacidade(token: str) -> str:
     """Pega a primeira opção que o criador aceita; sandbox costuma ser SELF_ONLY."""
     for op in _opcoes_privacidade(token):
-        ops = op.get("options") or []
-        if ops:
-            return ops[0]
+        if isinstance(op, str) and op:
+            return op
+        if isinstance(op, dict):
+            ops = op.get("options") or []
+            if ops:
+                return str(ops[0])
+            nivel = op.get("privacy_level")
+            if nivel:
+                return str(nivel)
     return "SELF_ONLY"
 
 
