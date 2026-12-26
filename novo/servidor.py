@@ -825,17 +825,12 @@ def servir():
             # (pausa o render, espera o motor e dispara o episódio-demo).
             if caminho == "/tiktok":
                 st = demo_tiktok.status()
-                estado = {
-                    "parado": "parado — pode clicar",
-                    "iniciando": "iniciando…",
-                    "pausando render em curso": "pausando o vídeo longo…",
-                    "produzindo episódio": "produzindo o episódio…",
-                    "pronto": f"pronto: {st.get('fim')}",
-                    "erro": f"erro: {st.get('erro')}",
-                }.get(st.get("etapa"), st.get("etapa") or "parado")
-                botao = ("<button disabled>Produzir (rodando…)</button>"
-                         if st.get("rodando") else
-                         '<button type="submit">Produzir</button>')
+                if st.get("ultimo"):
+                    estado = f"último post: {st['ultimo']}"
+                elif st.get("rodando"):
+                    estado = "produzindo o episódio-demo…"
+                else:
+                    estado = "pronto para postar"
                 html = f"""<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pracinha × TikTok</title>
@@ -846,14 +841,14 @@ text-align:center}}h1{{font-size:28px}}p{{font-size:18px;color:#bbb}}
 button,a.btn{{display:block;width:100%;margin:14px 0;padding:18px;
 font-size:20px;border:0;border-radius:12px;cursor:pointer;
 background:#fe2c55;color:#fff;text-decoration:none;box-sizing:border-box}}
-button:disabled{{background:#444;cursor:default}}.sec{{background:#25f4ee;
-color:#000}}</style></head><body><div class="card">
+.sec{{background:#25f4ee;color:#000}}</style></head><body><div class="card">
 <h1>Pracinha × TikTok</h1>
 <p><b>{estado}</b></p>
-<p><a class="btn" href="/tiktok/auth">Entrar no TikTok</a></p>
-<form method="post" action="/tiktok/produzir">{botao}</form>
-<p style="font-size:14px">O Produzir pausa o vídeo longo, espera o motor
-liberar e renderiza o episódio-demo. O longo retoma depois.</p>
+<p><a class="btn sec" href="/tiktok/auth">Entrar no TikTok</a></p>
+<form method="post" action="/tiktok/produzir">
+<button type="submit">Postar no TikTok agora</button></form>
+<p style="font-size:14px">Posta na hora um episódio que já está pronto,
+<strong>só no TikTok</strong>. O Entrar autoriza uma vez — faz primeiro.</p>
 </div></body></html>"""
                 self._responder(200, html, "text/html; charset=utf-8")
                 return
@@ -1045,10 +1040,12 @@ liberar e renderiza o episódio-demo. O longo retoma depois.</p>
                 self._responder(status, resposta)
                 return
             if caminho == "/tiktok/produzir":
-                disparou = demo_tiktok.disparar()
-                msg = ("disparado — acompanhe na página /tiktok"
-                       if disparou else
-                       "já tem um Produzir rodando — acompanhe na página /tiktok")
+                try:
+                    marca, item_id = demo_tiktok.postar_agora()
+                    msg = f"postado no TikTok: {marca} (episódio {item_id})"
+                except Exception as exc:
+                    print(f"[tiktok] ERRO_ALTO postar_agora: {exc}", flush=True)
+                    msg = f"não postou: {exc}"
                 self._responder(
                     200,
                     f"<!doctype html><meta charset='utf-8'><meta http-equiv='refresh' content='3;url=/tiktok'>"
