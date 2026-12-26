@@ -29,7 +29,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import (achadinhos, aviso, curtidas, desempenho, emergencia,
                funil_youtube, grade, loja, longo, painel, parcerias,
-               pinterest, presenca, sentinela, tiktok, webhook, youtube)
+               demo_tiktok, pinterest, presenca, sentinela, tiktok,
+               webhook, youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -820,6 +821,42 @@ def servir():
                                 html_ok if ok else html_erro,
                                 "text/html; charset=utf-8")
                 return
+            # Painel do TikTok: botão Entrar (OAuth) e botão Produzir
+            # (pausa o render, espera o motor e dispara o episódio-demo).
+            if caminho == "/tiktok":
+                st = demo_tiktok.status()
+                estado = {
+                    "parado": "parado — pode clicar",
+                    "iniciando": "iniciando…",
+                    "pausando render em curso": "pausando o vídeo longo…",
+                    "produzindo episódio": "produzindo o episódio…",
+                    "pronto": f"pronto: {st.get('fim')}",
+                    "erro": f"erro: {st.get('erro')}",
+                }.get(st.get("etapa"), st.get("etapa") or "parado")
+                botao = ("<button disabled>Produzir (rodando…)</button>"
+                         if st.get("rodando") else
+                         '<button type="submit">Produzir</button>')
+                html = f"""<!doctype html><html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pracinha × TikTok</title>
+<style>body{{font-family:system-ui;background:#0f0f13;color:#eee;
+display:flex;min-height:100vh;align-items:center;justify-content:center}}
+.card{{background:#1a1a22;border-radius:16px;padding:40px;max-width:520px;
+text-align:center}}h1{{font-size:28px}}p{{font-size:18px;color:#bbb}}
+button,a.btn{{display:block;width:100%;margin:14px 0;padding:18px;
+font-size:20px;border:0;border-radius:12px;cursor:pointer;
+background:#fe2c55;color:#fff;text-decoration:none;box-sizing:border-box}}
+button:disabled{{background:#444;cursor:default}}.sec{{background:#25f4ee;
+color:#000}}</style></head><body><div class="card">
+<h1>Pracinha × TikTok</h1>
+<p><b>{estado}</b></p>
+<p><a class="btn" href="/tiktok/auth">Entrar no TikTok</a></p>
+<form method="post" action="/tiktok/produzir">{botao}</form>
+<p style="font-size:14px">O Produzir pausa o vídeo longo, espera o motor
+liberar e renderiza o episódio-demo. O longo retoma depois.</p>
+</div></body></html>"""
+                self._responder(200, html, "text/html; charset=utf-8")
+                return
             # TikTok OAuth: mesmo desenho do YouTube/Pinterest.
             if caminho == "/tiktok/auth":
                 if not tiktok.configurado():
@@ -1006,6 +1043,17 @@ def servir():
                 status, resposta = extensao.responder(
                     "POST", caminho, dados, self._chave_muse())
                 self._responder(status, resposta)
+                return
+            if caminho == "/tiktok/produzir":
+                disparou = demo_tiktok.disparar()
+                msg = ("disparado — acompanhe na página /tiktok"
+                       if disparou else
+                       "já tem um Produzir rodando — acompanhe na página /tiktok")
+                self._responder(
+                    200,
+                    f"<!doctype html><meta charset='utf-8'><meta http-equiv='refresh' content='3;url=/tiktok'>"
+                    f"<p style='font-family:system-ui;font-size:20px;padding:40px'>{msg}</p>",
+                    "text/html; charset=utf-8")
                 return
             if caminho == "/telegram":
                 tamanho = int(self.headers.get("Content-Length") or 0)
