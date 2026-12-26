@@ -450,7 +450,7 @@ fetch("/auth/login",{method:"POST",
 headers:{"Content-Type":"application/json"},
 body:JSON.stringify({senhas:senhas,operador:f.op.value})})
 .then(function(r){
-if(r.ok){location.href="/auth/console";return;}
+if(r.ok){location.href="/painel";return;}
 document.getElementById("spin").style.display="none";
 document.getElementById("msg").textContent=
 "acesso negado — credenciais não conferem";});
