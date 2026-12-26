@@ -199,8 +199,15 @@ def montar_funil(comentario, palavra, legenda=""):
                   "isso aqui tem um resto que não cabe no comentário")
         material = tema or "Aqui vai o resto que o vídeo prometeu."
         pergunta = "O que disso bateu mais contigo?"
-    publico = (f"@{autor} {gancho}. Te chamei no direct — olha lá 👀"
-               if autor else f"{gancho}. Te chamei no direct — olha lá 👀")
+    # Regra do dono 26/12/2026, todas as séries sem exceção:
+    # resposta pública NÃO vende — pergunta do tema primeiro,
+    # manda seguir e chamar no direct. Oferta/link/preço só no
+    # direct, quando a pessoa chamar (loja.py entrega o direct).
+    publico = (f"@{autor} {pergunta} Segue aqui e me chama no "
+               "direct que eu te mando o resto."
+               if autor else
+               f"{pergunta} Segue aqui e me chama no direct que "
+               "eu te mando o resto.")
     direct = (
         f"Oi{', ' + nome if nome else ''}! Tu comentou {palavra}, "
         f"então direto ao ponto: {material}\n\n{pergunta}")
@@ -395,21 +402,23 @@ class Atendente:
                     comentario["autor_id"] == str(self.cfg.ig_id):
                 continue
             # Nossa própria resposta pública nunca vira gatilho.
-            if "te chamei no direct" in comentario["texto"].lower():
+            if ("te chamei no direct" in comentario["texto"].lower()
+                    or "me chama no direct que eu te mando"
+                    in comentario["texto"].lower()):
                 continue
             legenda = self._legenda_da_media(comentario["media_id"])
             palavra = casou_cta(comentario["texto"], legenda)
             if not palavra:
                 continue
-            publico, direct = montar_funil(comentario, palavra, legenda)
-            # Direct primeiro: o gancho público só diz "te chamei"
-            # depois que a chamada saiu. Etapa feita nunca repete;
-            # etapa que errou tenta de novo na próxima varredura.
+            publico, _direct = montar_funil(comentario, palavra, legenda)
+            # Só a etapa pública: pergunta + seguir + chamar no
+            # direct. O direct com material/oferta NÃO sai sozinho
+            # (regra do dono 26/12/2026) — sai quando a pessoa
+            # chamar, pelo fluxo de DM da loja.
             completo = True
             fez_algo = False
             for etapa, texto, enviar in (
-                    ("direct", direct, self._responder_privado),
-                    ("publico", publico, self._responder_publico)):
+                    ("publico", publico, self._responder_publico),):
                 with _TRAVA:
                     if self._etapa_feita(comentario["id"], etapa):
                         continue

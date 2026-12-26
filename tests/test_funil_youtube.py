@@ -36,9 +36,24 @@ def test_resposta_produto_direciona_instagram():
     assert "http" not in texto  # checkout não sai em comentário
 
 
-def test_resposta_vitrine_traz_link():
-    texto = fy.resposta_para("vitrine", "https://loja.exemplo/x")
-    assert "https://loja.exemplo/x" in texto
+def test_resposta_publica_nao_vende_pergunta_segue_direct():
+    # Regra do dono 26/12/2026, todas as séries: pergunta do tema
+    # + seguir + chamar no direct; oferta/link/preço só no direct.
+    for tipo in ("vitrine", "curso", "ebook", "produto", "cta", ""):
+        texto = fy.resposta_para(tipo, "https://loja.exemplo/x")
+        assert "?" in texto and "Segue" in texto
+        assert "direct" in texto.lower()
+        assert "http" not in texto and "R$" not in texto
+    texto = fy.resposta_para("cta", palavra="BRASIL")
+    assert "Brasil" in texto  # pergunta específica da série
+
+
+def test_cerebro_que_vende_em_publico_e_descartado():
+    saida = fy._fechar_resposta(
+        "Compra o Método por R$ 49,99 aqui: https://pracinha.online/metodo",
+        "ebook", "https://pracinha.online/metodo")
+    assert "http" not in saida and "R$" not in saida
+    assert "?" in saida and "direct" in saida.lower()
 
 
 def test_responder_usa_id_do_comentario_nao_do_thread(monkeypatch):

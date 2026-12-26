@@ -39,27 +39,33 @@ def _atendente():
 def test_funil_tem_gancho_direct_pergunta_e_adocao():
     publico, direct = webhook.montar_funil(
         {"id": "c1", "autor": "manoel.teste"}, "FORMA", LEGENDA)
+    # público: pergunta do tema + seguir + chamar no direct, sem venda
     assert "@manoel.teste" in publico and "direct" in publico
+    assert "?" in publico and "Segue" in publico
+    assert "http" not in publico and "R$" not in publico
     assert "Manoel" in direct and "FORMA" in direct
     assert "?" in direct and "adotado" in direct
     assert "Responde ADOTA" in direct
     assert "pesquisa inteira" not in direct
 
 
-def test_atender_duas_etapas_uma_vez_so():
+def test_atender_so_publico_direct_so_quando_chamar():
+    # Regra 26/12/2026: direct com oferta não sai sozinho.
     atendente = _atendente()
     assert atendente.atender(_payload()) == ["c1"]
-    assert atendente.fila.vistos[0]["etapas"] == ["direct", "publico"]
+    assert atendente.fila.vistos[0]["etapas"] == ["publico"]
     # Mesmo comentário de novo: nada repete, sem spam.
     assert atendente.atender(_payload()) == []
     assert len(atendente.fila.vistos) == 1
 
 
-def test_gancho_varia_sem_frase_pronta():
-    ganchos = {
-        webhook.montar_funil({"id": f"c{i}", "autor": "a"}, "FORMA")[0]
-        for i in range(12)}
-    assert len(ganchos) > 1
+def test_publico_pergunta_da_serie_todas_as_series():
+    for palavra in list(webhook.FUNIL):
+        publico, _ = webhook.montar_funil(
+            {"id": "c1", "autor": "a"}, palavra)
+        assert webhook.FUNIL[palavra]["pergunta"] in publico
+        assert "Segue" in publico and "direct" in publico
+        assert "http" not in publico and "R$" not in publico
 
 
 LEGENDA_METODO = "Tu já ficou sem resposta com a prova na mão? Comenta MÉTODO que eu te conto como funciona."
@@ -74,7 +80,8 @@ def test_metodo_reconhece_com_e_sem_acento_e_caixa():
 def test_metodo_publico_instiga_e_direct_leva_link_sem_adocao():
     publico, direct = webhook.montar_funil(
         {"id": "c9", "autor": "fulana"}, "METODO", LEGENDA_METODO)
-    assert "direct" in publico
+    assert "direct" in publico and "?" in publico
+    assert "http" not in publico and "R$" not in publico
     assert "https://pracinha.online/metodo" in direct
     assert "R$ 49,99" in direct and "ADOTA" not in direct
 

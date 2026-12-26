@@ -1,11 +1,9 @@
 """Funil de comentários do YouTube: palavra-gatilho, resposta pública.
 
-No YouTube não existe direct: quem comenta a palavra recebe a
-resposta no próprio comentário, com o link liberado na hora. As
-mesmas gatilhas do Instagram valem — vitrine pela palavra dela,
-curso grátis pelo tema, produto pelo catálogo de vendas. Produto
-com checkout Mercado Pago não solta link em comentário: o funil
-direciona pro direct do Instagram, onde o checkout fecha.
+Regra do dono 26/12/2026, todas as séries sem exceção: resposta
+pública NÃO vende. Primeiro pergunta específica do tema, engaja,
+manda seguir e chamar no direct do Instagram — oferta, preço e
+link só vêm depois, no direct, quando a pessoa chamar.
 
 Recibo por comentário no cofre (youtube-comentarios.json): thread
 já respondida ou já registrada nunca recebe de novo (Lei 1).
@@ -31,33 +29,24 @@ OBJETO = "youtube-comentarios.json"
 RESPOSTA_MAX_DIA = 60          # teto de respostas/dia: spam é ban
 VARREDURA_SEG = 300
 
-_RESPOSTAS_VITRINE = (
-    "Vitrine liberada: {link}\nGarimpo de achadinho todo dia — e no "
-    "Instagram @{ig} rola mais coisa.",
-    "Toma o link da vitrine: {link}\nSeguindo o Pracinha no "
-    "Instagram @{ig} você não perde nada.",
-)
-_RESPOSTAS_CURSOS = (
-    "Curso grátis dos hackers do bem: {link}\nQuem quiser ir além, "
-    "o Instagram @{ig} tem o resto.",
-)
-_RESPOSTAS_EBOOK = (
-    "Ebook na mão: {link}\nO Método Pracinha — análise, conformidade "
-    "e leitura de disputas. No Instagram @{ig} tem o bastidor.",
-    "Tá aqui o ebook: {link}\nMétodo Pracinha completo. E no "
-    "Instagram @{ig} rola conteúdo todo dia.",
-)
-_RESPOSTAS_PRODUTO = (
-    "Boa! O checkout fecha no direct do Instagram — segue "
-    "@{ig}, me chama lá e eu te mando o link de pagamento na hora.",
-    "Quase lá: compra fecha no direct do Instagram. Segue @{ig} "
-    "e escreve que eu já te mando o link.",
-)
-_RESPOSTAS_GENERICO = (
-    "Boa — é esse tipo de contradição que eu caço aqui todo dia. "
-    "Quer o resto? Me chama no direct do Instagram @{ig} que eu "
-    "te mando.",
-)
+# Resposta fixa de reserva: pergunta do tema + seguir + chamar no
+# direct. Sem oferta, preço ou link em público (regra 26/12/2026).
+_PERGUNTA_TIPO = {
+    "vitrine": "O que tu tá procurando pra resolver primeiro?",
+    "curso": "Tu quer aprender isso pra usar onde?",
+    "ebook": "Tu já ficou sem resposta com a prova na mão?",
+    "produto": "O que tu colocaria pra vender ou defender todo dia?",
+    "cta": "O que disso bateu mais contigo?",
+    "": "O que disso bateu mais contigo?",
+}
+
+
+def _pergunta(palavra: str = "", tipo: str = "") -> str:
+    dados = webhook.FUNIL.get(palavra) or webhook.FUNIL.get(
+        webhook.CTA_PALAVRA.get(palavra, ""))
+    if dados and dados.get("pergunta"):
+        return dados["pergunta"]
+    return _PERGUNTA_TIPO.get(tipo, _PERGUNTA_TIPO[""])
 
 
 def _instagram() -> str:
@@ -127,18 +116,11 @@ def classificar(texto: str) -> tuple[str, str]:
     return "", ""
 
 
-def resposta_para(tipo: str, link: str = "") -> str:
-    ig = _instagram()
-    if tipo == "vitrine":
-        return random.choice(_RESPOSTAS_VITRINE).format(
-            link=link, ig=ig)
-    if tipo == "curso":
-        return random.choice(_RESPOSTAS_CURSOS).format(link=link, ig=ig)
-    if tipo == "ebook":
-        return random.choice(_RESPOSTAS_EBOOK).format(link=link, ig=ig)
-    if tipo == "produto":
-        return random.choice(_RESPOSTAS_PRODUTO).format(ig=ig)
-    return random.choice(_RESPOSTAS_GENERICO).format(ig=ig)
+def resposta_para(tipo: str, link: str = "", palavra: str = "") -> str:
+    # link fica fora de propósito: público não recebe oferta/link.
+    return (f"{_pergunta(palavra, tipo)} Segue o Pracinha no "
+            f"Instagram @{_instagram()} e me chama no direct "
+            "que eu te mando o resto.")
 
 
 # Frases de robô genérico que o cérebro soltava (26/12: "concordo
@@ -152,34 +134,36 @@ _FRASES_FRACAS = (
 )
 
 
-def _fecho(tipo: str, link: str) -> str:
-    """Fecho garantido por código: o cérebro não decide se chama
-    pro direct — quem comentou a palavra recebe o próximo passo."""
-    ig = _instagram()
-    if tipo in ("vitrine", "curso") and link:
-        return f"Tá aqui: {link} — e no Instagram @{ig} tem mais."
-    if tipo == "ebook":
-        return (f"O Método tá aqui: {link or 'https://pracinha.online/metodo'} "
-                f"— ou me chama no direct do Instagram @{ig}.")
-    if tipo in ("produto", "cta"):
-        return (f"Me chama no direct do Instagram @{ig} que eu te "
-                "mando o link e fecho contigo por lá. Quer que eu "
-                "te mande?")
-    return (f"Quer o resto? Me chama no direct do Instagram @{ig} "
-            "que eu te mando.")
+def _fecho(tipo: str, link: str, palavra: str = "") -> str:
+    """Fecho garantido por código: pergunta do tema + seguir +
+    chamar no direct. Oferta só no direct, quando ela chamar."""
+    return (f"{_pergunta(palavra, tipo)} Segue o Pracinha no "
+            f"Instagram @{_instagram()} e me chama no direct "
+            "que eu te mando o resto.")
 
 
-def _fechar_resposta(texto: str, tipo: str, link: str) -> str:
+def _fechar_resposta(texto: str, tipo: str, link: str,
+                     palavra: str = "") -> str:
     """Confere a saída do cérebro: sem bullet, sem frase fraca
     sozinha e com o fecho do funil sempre presente."""
     limpo = " ".join(
         linha.strip().lstrip("-• ").strip()
         for linha in str(texto or "").splitlines() if linha.strip())
-    if not limpo or any(f in limpo.lower() for f in _FRASES_FRACAS):
-        return resposta_para(tipo, link)
-    fecho = _fecho(tipo, link)
-    if _instagram().lower() in limpo.lower() or (link and link in limpo):
+    # Cérebro vendeu em público (link/preço/oferta): descarta e cai
+    # no formato certo. Público nunca recebe oferta.
+    vendeu = bool(re.search(
+        r"https?://|r\$\s*\d|checkout|compre|comprar agora",
+        limpo.lower()))
+    if not limpo or vendeu or any(
+            f in limpo.lower() for f in _FRASES_FRACAS):
+        return resposta_para(tipo, link, palavra)
+    fecho = _fecho(tipo, link, palavra)
+    baixo = limpo.lower()
+    if "direct" in baixo and "segue" in baixo and "?" in limpo:
         return limpo
+    if "direct" in baixo:  # completa sem repetir o direct
+        return (f"{limpo} {_pergunta(palavra, tipo)} "
+                f"Segue o Pracinha no Instagram @{_instagram()}.")
     return f"{limpo} {fecho}"
 
 
@@ -197,35 +181,38 @@ def _responder_texto(texto: str, tipo: str, link: str,
              "'concordo plenamente', 'tema importante', 'posso te "
              "ajudar' e qualquer frase que sirva pra qualquer "
              "comentário. Primeira frase toma posição sobre o que "
-             "ela falou; a última é pergunta respondível ou o "
-             "chamado pro direct. ")
-    if tipo == "vitrine" and link:
-        extra += f"Ela pediu vitrine/produto: mande este link {link}. "
+             "ela falou; depois faça UMA pergunta específica do "
+             "tema pra ela responder. PROIBIDO vender em público: "
+             "nada de oferta, preço, link ou empurrar o Método — "
+             "a oferta só vem no direct, quando ela chamar. "
+             "Feche mandando seguir e chamar no direct do "
+             f"Instagram @{_instagram()}. ")
+    if tipo == "vitrine":
+        extra += "Ela pediu vitrine: NÃO mande link; pergunte o que ela procura e chame pro direct. "
     elif tipo == "ebook":
-        extra += "Ela pediu o método/ebook: preço R$ 49,99, checkout no Instagram. "
+        extra += "Ela pediu o método: NÃO venda nem fale preço; pergunte do tema e chame pro direct. "
     elif tipo == "curso":
-        extra += f"Ela pediu o curso: mande este link {link}. "
+        extra += "Ela pediu o curso: NÃO mande link; pergunte pra que ela quer e chame pro direct. "
     elif tipo == "produto":
-        extra += "Ela quer comprar: checkout no Instagram, nunca solta link de pagamento em comentário. "
+        extra += "Ela quer comprar: NÃO venda em público; pergunte do tema e chame pro direct. "
     elif tipo == "cta":
         extra += (f"Ela comentou '{palavra}', a palavra que o vídeo "
-                  f"pediu. A promessa era mandar isto: '{cta}'. No "
-                  "YouTube não existe direct: entregue o material "
-                  "direto na resposta, em no máximo 3 frases, e "
-                  f"feche apontando o Instagram @{_instagram()} ou o "
-                  "Método. ")
+                  f"pediu. NÃO entregue material nem oferta em "
+                  "público: faça uma pergunta específica desse tema "
+                  "e feche mandando seguir e chamar no direct do "
+                  f"Instagram @{_instagram()}, onde o resto chega. ")
     else:
-        extra += ("Se fizer sentido no fim, ofereça o Método Pracinha "
-                  "ou a vitrine; se não fizer, responda só o comentário. ")
+        extra += ("Nada de oferta: pergunta do tema, seguir e "
+                  "chamar no direct. ")
     try:
         bruto = asyncio.run(brain.generate_reply(
             texto, channel="youtube", extra=extra,
-            recent=[resposta_para(tipo, link)] if tipo else None))
-        return _fechar_resposta(bruto, tipo, link)
+            recent=[resposta_para(tipo, link, palavra)] if tipo else None))
+        return _fechar_resposta(bruto, tipo, link, palavra)
     except Exception as exc:
         print(f"[ytfunil] cérebro falhou, caindo no fixo: {exc}",
               flush=True)
-        return resposta_para(tipo, link) if tipo else ""
+        return resposta_para(tipo, link, palavra) if tipo else ""
 
 
 class FunilYoutube:

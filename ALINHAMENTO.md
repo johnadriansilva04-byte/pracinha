@@ -856,3 +856,13 @@ em português pra conferência humana.
 
 ## Pinterest × afiliado Mercado Livre (26/12/2026)
 Dono é afiliado do Mercado Livre e quer pin de produto no Pinterest. Regras: divulgação #publi no começo da descrição, link especial completo sem encurtar direto pro produto, só mídia cadastrada no programa (cadastrar o Pinterest antes), imagem real do produto, título pesquisável, nada publica sem aprovação do lote. Lote inicial em ~/workspace/your_files/lote-pins-mercado-livre-pinterest.md, links marcados pra ele colar.
+
+## Funil de comentário: pergunta primeiro (ordem do dono 26/12/2026)
+Vale pra TODAS as séries, sem exceção, YouTube e Instagram: quando a
+pessoa comentar, NÃO vender o Método (nem nada) na resposta pública.
+Primeiro pergunta específica do tema pra engajar, mandar seguir e
+chamar no direct do Instagram. Oferta, preço e link só vêm depois,
+no direct, quando ela chamar — direct com material/oferta não sai
+sozinho mais. Junto com a tabelinha de comentaristas (quem comentou,
+vídeo/palavra/resposta), pra reconhecer a pessoa quando ela chamar
+no Instagram/Telegram e não repetir oferta.

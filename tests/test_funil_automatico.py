@@ -26,24 +26,24 @@ def novo():
 
 COM={"id":"c1","texto":"MEME","autor":"fulano","autor_id":"42","media_id":"111"}
 
-# 1 varredura atende sem webhook, direct antes do publico
+# 1 varredura atende sem webhook, só publico (direct só quando chamar)
 at,fila,reg,env=novo()
 at._comentarios_da_media=lambda mid:[dict(COM)]
 r=at.varrer(); assert r=={"medias":1,"comentarios":1,"atendidos":1,"erro":""},r
-assert env==[("direct","c1"),("publico","c1")],env
+assert env==[("publico","c1")],env
 # 2 varredura de novo nao duplica
-r=at.varrer(); assert len(env)==2,env
+r=at.varrer(); assert len(env)==1,env
 # 3 erro nao queima etapa: falha 1x, proxima varredura entrega
 at,fila,reg,env=novo()
 falhas=[1]
-def privado(cid,txt):
+def publico(cid,txt):
     if falhas[0]: falhas[0]-=1; raise RuntimeError("Meta 400")
-    env.append(("direct",cid)); return 200,{}
-at._responder_privado=privado
+    env.append(("publico",cid)); return 200,{}
+at._responder_publico=publico
 at._comentarios_da_media=lambda mid:[dict(COM)]
 at.varrer(); assert env==[],env
-assert fila.vistos[0]["etapas"]==[] and fila.vistos[0]["tentativas"]["direct"]==1,fila.vistos
-at.varrer(); assert env==[("direct","c1"),("publico","c1")],env
+assert fila.vistos[0]["etapas"]==[] and fila.vistos[0]["tentativas"]["publico"]==1,fila.vistos
+at.varrer(); assert env==[("publico","c1")],env
 # 4 propria resposta nao dispara; palavra errada nao dispara
 at,fila,reg,env=novo()
 at.atender_comentarios([{"id":"c2","texto":"@x gancho. Te chamei no direct","autor":"el","autor_id":"999","media_id":"111"},
