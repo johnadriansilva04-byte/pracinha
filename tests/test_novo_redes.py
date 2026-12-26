@@ -68,9 +68,12 @@ def test_canal_conectado_oferece_postar(monkeypatch):
 def test_item_da_vez_e_o_proximo_da_fila(monkeypatch):
     """Antes pegava o último do dia: postar agora publicava o vídeo errado."""
     itens = [
-        {"id": "c", "quando": "2026-12-26T18:00", "imagem": "https://v/3"},
-        {"id": "a", "quando": "2026-12-25T07:00", "imagem": "https://v/1"},
-        {"id": "b", "quando": "2026-12-25T15:00", "imagem": "https://v/2"},
+        {"id": "c", "serie": "guerra", "status": "fila",
+         "quando": "2026-12-26T18:00", "imagem": "https://v/3"},
+        {"id": "a", "serie": "brasil", "status": "fila",
+         "quando": "2026-12-25T09:00", "imagem": "https://v/1"},
+        {"id": "b", "serie": "ciencia", "status": "fila",
+         "quando": "2026-12-25T15:00", "imagem": "https://v/2"},
     ]
     _fila(monkeypatch, itens)
     item, _fila_obj, cfg = redes._item_pronto()
@@ -79,9 +82,11 @@ def test_item_da_vez_e_o_proximo_da_fila(monkeypatch):
 
 def test_item_da_vez_pula_o_que_ja_foi_em_todos_os_canais(monkeypatch):
     itens = [
-        {"id": "velho", "quando": "2026-12-25T07:00", "imagem": "https://v/1",
+        {"id": "velho", "serie": "brasil", "status": "fila",
+         "quando": "2026-12-25T09:00", "imagem": "https://v/1",
          "canais_ok": ["instagram", "pagina"]},
-        {"id": "novo", "quando": "2026-12-25T15:00", "imagem": "https://v/2",
+        {"id": "novo", "serie": "ciencia", "status": "fila",
+         "quando": "2026-12-25T15:00", "imagem": "https://v/2",
          "canais_ok": ["instagram"]},
     ]
     _fila(monkeypatch, itens)
@@ -121,3 +126,27 @@ def test_grade_recolhida_e_so_video_atual(monkeypatch):
         assert "TOQUE PRA VER" in pagina
         assert "Vídeo feio do passado" not in pagina
         assert "Episódio de hoje" in pagina
+
+
+def test_pin_pega_atual_com_capa_nao_passado_duplicado(monkeypatch):
+    """Duas grades na fila: passado publicado sem capa e resto da
+    grade velha não entram; pin escolhe o atual com capa."""
+    itens = [
+        {"id": "passado", "serie": "memes", "status": "publicado",
+         "quando": "2026-12-22T18:00", "imagem": "https://v/velho"},
+        {"id": "grade-velha", "serie": "brasil", "status": "fila",
+         "quando": "2026-12-28T07:00", "imagem": "https://v/velha",
+         "capa": "https://v/velha.jpg"},
+        {"id": "atual-sem-capa", "serie": "personagens", "status": "fila",
+         "quando": "2026-12-26T18:00", "imagem": "https://v/1"},
+        {"id": "atual", "serie": "guerra", "status": "fila",
+         "quando": "2026-12-26T20:00", "imagem": "https://v/2",
+         "capa": "https://v/2.jpg"},
+        {"id": "atual", "serie": "guerra", "status": "fila",
+         "quando": "2026-12-26T20:00", "imagem": "https://v/2"},
+    ]
+    _fila(monkeypatch, itens)
+    item, _f, _c = redes._item_pronto("pinterest")
+    assert item["id"] == "atual" and item["capa"]
+    assert [i["id"] for i in redes._atuais(itens)] == \
+        ["atual-sem-capa", "atual"]

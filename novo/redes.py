@@ -11,7 +11,7 @@ import html
 import threading
 import time
 
-from . import estilo, pinterest, tiktok, youtube
+from . import estilo, grade, pinterest, tiktok, youtube
 from .config import Config
 from .fila import Fila
 from .publicador import Publicador
@@ -157,31 +157,71 @@ _JOB = {"canal": "", "estado": "parado", "msg": "", "inicio": 0.0}
 _JOB_TRAVA = threading.Lock()
 
 
-def _item_pronto():
-    """Episódio da vez: o mais próximo que ainda tem canal faltando.
+def _atuais(itens):
+    """Só a grade vigente, sem duplicado: o mais atual e mais potente.
 
-    Antes pegava o `max` por horário (o último do dia) e exigia só
-    `imagem`; com a fila de amanhã pronta, o botão postava o vídeo
-    errado — e quando nada casava, dizia "fila sem vídeo pronto" sem
-    dizer por quê.
+    A fila guarda duas grades ao mesmo tempo: publicado antigo que
+    continua no arquivo e resto da grade velha (02h/07h, Memes/Leis)
+    ainda com status fila. O botão de postar pegava o pendente mais
+    antigo dessa mistura e o pin caía em episódio do passado, sem
+    capa (ordem do dono 26/12). Aqui só entra episódio da grade
+    vigente (série e hora atuais, status fila/publicando), um por
+    vaga e por id — duplicado fica o mais completo (capa, canais,
+    criação mais nova). O acervo não é apagado, só sai da ação e
+    da exibição.
+    """
+    melhores = {}
+    for i in itens:
+        if str(i.get("status") or "fila") not in ("fila", "publicando"):
+            continue
+        if i.get("serie") not in grade.FILA:
+            continue
+        if str(i.get("quando") or "")[11:16] not in grade.VAGAS_HORAS:
+            continue
+        if not str(i.get("imagem") or "").startswith("http"):
+            continue
+        for chave in (("id", str(i.get("id") or "")),
+                      ("vaga", str(i.get("quando") or ""))):
+            atual = melhores.get(chave)
+            peso = (bool(i.get("capa")), len(i.get("canais_ok") or []),
+                    str(i.get("criado_em") or ""))
+            if atual is None or peso >= atual[0]:
+                melhores[chave] = (peso, i)
+    unicos, vistos = [], set()
+    for _peso, i in melhores.values():
+        if id(i) not in vistos:
+            vistos.add(id(i)); unicos.append(i)
+    return sorted(unicos, key=lambda i: str(i.get("quando") or ""))
+
+
+def _item_pronto(canal=None):
+    """Episódio da vez: o atual mais próximo que falta no canal.
+
+    Pin exige capa: episódio atual sem capa não entra na escolha do
+    Pinterest em vez de estourar "sem capa pra virar pin".
     """
     cfg = _cfg()
     fila = Fila(cfg, Registro(cfg.data_dir))
     canais = set(_conectados(cfg))
-    prontos = [i for i in fila.itens()
-               if str(i.get("imagem") or "").startswith("http")]
+    prontos = _atuais(fila.itens())
+    if canal == "pinterest":
+        prontos = [i for i in prontos if i.get("capa")]
     if not prontos:
         return None, fila, cfg
-    pendentes = [i for i in prontos
-                 if canais - set(i.get("canais_ok") or [])]
-    escolha = min(pendentes or prontos, key=lambda i: str(i.get("quando") or ""))
+    if canal and canal != "todos":
+        pendentes = [i for i in prontos
+                     if canal not in set(i.get("canais_ok") or [])]
+    else:
+        pendentes = [i for i in prontos
+                     if canais - set(i.get("canais_ok") or [])]
+    escolha = (pendentes or prontos)[0]
     return escolha, fila, cfg
 
 
 def _rodar_postagem(canal: str):
     global _JOB
     try:
-        item, fila, cfg = _item_pronto()
+        item, fila, cfg = _item_pronto(canal)
         if item is None:
             raise RuntimeError("fila sem vídeo pronto")
         registro = Registro(cfg.data_dir)
@@ -310,13 +350,7 @@ def _fila_prontos(limite=12):
     try:
         cfg = _cfg()
         fila = Fila(cfg, Registro(cfg.data_dir))
-        itens = [i for i in fila.itens()
-                 if i.get("imagem")
-                 and str(i.get("imagem")).startswith("http")
-                 and str(i.get("status") or "fila")
-                 in ("fila", "publicando")]
-        itens.sort(key=lambda i: str(i.get("quando") or ""))
-        return itens[:limite]
+        return _atuais(fila.itens())[:limite]
     except Exception as exc:
         print(f"[redes] ERRO_ALTO fila prontos: {exc}", flush=True)
         return []
