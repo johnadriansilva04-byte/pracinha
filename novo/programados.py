@@ -13,7 +13,9 @@ Status: pronto -> producao -> produzido/erro (5 tentativas).
 Mesma chave (série+horário) com roteiro novo substitui o antigo
 enquanto não produziu; produzido nunca é mexido (Lei 1).
 """
+import json
 import threading
+import urllib.request
 from datetime import datetime, timedelta
 
 import cofre
@@ -23,10 +25,12 @@ from .roteiros import aprovar
 
 OBJETO = "roteiros-programados.json"
 MAX_TENTATIVAS = 5
-# Render do motor tem teto de 30 min. Passou disso, o roteiro que ficou
-# em "producao" é resto de processo morto (deploy, queda, reinício) e
-# precisa voltar pra fila — senão a esteira pausa pra sempre.
-TRAVADO_MIN = 45
+# O bot espera o motor por ate 60 min (teto_trabalho) e o render no
+# hardware fraco passa disso. Recuperar aos 45 min declarava "preso"
+# um render VIVO: alerta de retomado + producao duplicada do zero
+# (26/12/2026). So e resto de processo morto bem depois do teto, e
+# mesmo assim so se o motor nao estiver ocupado renderizando.
+TRAVADO_MIN = 150
 
 
 class Programados:
@@ -111,8 +115,20 @@ class Programados:
                 "ultimo_programado": (itens[-1].get("quando")
                                       if itens else "")}
 
+    def _motor_ocupado(self) -> bool:
+        """Motor renderizando = producao viva, nao roteiro preso."""
+        try:
+            with urllib.request.urlopen(
+                    f"{self.cfg.cortes_url}/saude", timeout=5) as r:
+                return bool(json.loads(r.read().decode("utf-8"))
+                            .get("ocupado"))
+        except Exception:
+            return False
+
     def _recuperar_travados(self, itens, agora) -> bool:
         """Devolve pra fila o que ficou preso em produção por processo morto."""
+        if self._motor_ocupado():
+            return False
         mudou = False
         for item in itens:
             if item.get("status") != "producao":

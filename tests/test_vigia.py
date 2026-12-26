@@ -69,3 +69,28 @@ def test_watchdog_nao_reinicia_render_normal_nem_vira_ciclo(tmp_path):
     # liberou: zera a contagem
     saida, compose, desde_f, _ = _rodar(tmp_path, ocupado=False, desde=1)
     assert compose == "" and not desde_f.exists()
+
+
+def test_deploy_nao_troca_com_motor_renderizando(tmp_path):
+    # Causa dos "roteiro preso, retomado" em sequência (26/12/2026):
+    # deploy trocava o serviço com render em andamento. Agora deploy
+    # com motor ocupado adia sem buildar nem trocar nada.
+    bin_dir = tmp_path / "bin"; bin_dir.mkdir(exist_ok=True)
+    (bin_dir / "wget").write_text("#!/bin/sh\necho '{\"ocupado\": true}'\n")
+    log_compose = tmp_path / "compose.log"
+    (bin_dir / "compose-stub").write_text(
+        f'#!/bin/sh\necho "$@" >> {log_compose.as_posix()}\n')
+    for f in bin_dir.iterdir():
+        f.chmod(0o755)
+    env = {**os.environ, "HOME": str(tmp_path),
+           "PATH": f"{bin_dir}:{os.environ['PATH']}",
+           "VIGIA_SO_FUNCOES": "1",
+           "VIGIA_COMPOSE": str(bin_dir / "compose-stub"),
+           "BOT_DIR": str(tmp_path), "MOTOR_DIR": str(tmp_path)}
+    r = subprocess.run(
+        ["sh", "-c", f'. "{VIGIA}"; deploy bot; echo "rc=$?"'],
+        capture_output=True, text=True, env=env, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert "rc=2" in r.stdout
+    assert "sem interromper render" in r.stdout
+    assert not log_compose.exists()  # nem build, nem troca

@@ -128,7 +128,7 @@ vigiar_motor_travado() {
 
 # Cooldown: merge atras de merge de madrugada virava queda atras de
 # queda. No maximo um deploy por servico a cada 10 min; o resto espera.
-COOLDOWN="${VIGIA_COOLDOWN_SEG:-600}"
+COOLDOWN="${VIGIA_COOLDOWN_SEG:-900}"
 pode_deployar() {
   marca="/tmp/ultimo-deploy-$1"
   [ -f "$marca" ] || return 0
@@ -144,10 +144,24 @@ deploy() {
     log "$servico: deploy segurado pelo cooldown (${COOLDOWN}s), fica pro proximo ciclo"
     return 2
   fi
+  # Producao comecou entre a checagem e agora? Nao builda pesado nem
+  # troca: deploy espera o render terminar (causa dos "retomado" em
+  # sequencia em 26/12/2026 — push atras de push reiniciando no meio).
+  if [ "$forcar" != "forcar" ] && ! motor_livre; then
+    log "$servico: motor entrou em producao, deploy adiado sem interromper render"
+    return 2
+  fi
   log "$servico: buildando imagem nova (servico atual segue no ar)"
   if ! $COMPOSE build "$servico"; then
     log "$servico: build falhou, servico velho CONTINUA no ar"
     return 1
+  fi
+  # Build leva minutos no hardware fraco: producao pode ter comecado
+  # durante o build. Recheca NA HORA da troca — trocar com render em
+  # andamento mata a espera do bot e o episodio volta como "retomado".
+  if [ "$forcar" != "forcar" ] && ! motor_livre; then
+    log "$servico: imagem pronta, mas motor renderizando; troca adiada, render intacto"
+    return 2
   fi
   log "$servico: imagem pronta, trocando so ele"
   if $COMPOSE up -d --no-build --no-deps "$servico"; then
@@ -211,7 +225,9 @@ while true; do
     else
       falhas=$((falhas + 1))
       log "bot: healthz nao respondeu ($falhas/3)"
-      if [ "$falhas" -ge 3 ] && pode_deployar bot; then
+      # Bot esperando render nao e bot travado: nunca reinicia o bot
+      # com o motor ocupado, senao mata a producao em andamento.
+      if [ "$falhas" -ge 3 ] && pode_deployar bot && motor_livre; then
         log "bot: travado, reiniciando so ele"
         $COMPOSE restart bot && agora > /tmp/ultimo-deploy-bot
         falhas=0
