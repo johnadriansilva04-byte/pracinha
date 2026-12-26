@@ -414,20 +414,20 @@ def pagina(estado, fila, vagas, series, svg=""):
 <span class="meta">última volta {_esc(_quando(estado.get("ultima_volta")) or "—")}</span>
 </section>
 
-<section class="card" aria-label="fluxo da produção">
-<h2>FLUXO DA PRODUÇÃO</h2>
+<details class="card recolhido">
+<summary>FLUXO DA PRODUÇÃO · TOQUE PRA VER</summary>
 {_fluxo(fila, publicados, longos, vagas)}
-</section>
+</details>
 
-<section class="card" aria-label="fila pronta">
-<h2>FILA PRONTA · {len(fila)}</h2>
+<details class="card recolhido">
+<summary>FILA PRONTA · {len(fila)} · TOQUE PRA VER</summary>
 <div class="pilha rola">{lista_fila}</div>
-</section>
+</details>
 
-<section class="card" aria-label="no ar">
-<h2>NO AR · {len(publicados)}</h2>
+<details class="card recolhido">
+<summary>NO AR · {len(publicados)} · TOQUE PRA VER</summary>
 <div class="pilha rola">{lista_no_ar}</div>
-</section>
+</details>
 </div>
 
 <section class="card" aria-label="redes">
