@@ -118,6 +118,26 @@ def autorizado() -> bool:
     return bool(_tokens().get("refresh_token") or _tokens().get("access_token"))
 
 
+def _opcoes_privacidade(token: str) -> list:
+    """Query Creator Info: a API só aceita privacy_level que o criador listou."""
+    r = httpx.post(f"{API}/post/publish/creator_info/query/",
+                   headers={"Authorization": f"Bearer {token}"},
+                   timeout=30)
+    dados = r.json()
+    if r.status_code != 200 or dados.get("error", {}).get("code") not in (None, "ok"):
+        raise RuntimeError(f"tiktok creator_info HTTP {r.status_code}: {str(dados)[:300]}")
+    return ((dados.get("data") or {}).get("privacy_level_options") or [])
+
+
+def _privacidade(token: str) -> str:
+    """Pega a primeira opção que o criador aceita; sandbox costuma ser SELF_ONLY."""
+    for op in _opcoes_privacidade(token):
+        ops = op.get("options") or []
+        if ops:
+            return ops[0]
+    return "SELF_ONLY"
+
+
 def publicar(video_url: str, legenda: str) -> str:
     """PULL_FROM_URL: o TikTok baixa o mp4 da URL pública e agenda."""
     token = _access_token()
@@ -125,7 +145,7 @@ def publicar(video_url: str, legenda: str) -> str:
     corpo = {
         "post_info": {
             "title": titulo,
-            "privacy_level": "PUBLIC_TO_EVERYONE",
+            "privacy_level": _privacidade(token),
             "disable_duet": False,
             "disable_comment": False,
             "disable_stitch": False,
@@ -136,7 +156,7 @@ def publicar(video_url: str, legenda: str) -> str:
             "video_url": video_url,
         },
     }
-    r = httpx.post(f"{API}/post/publish/content/init/",
+    r = httpx.post(f"{API}/post/publish/video/init/",
                    headers={"Authorization": f"Bearer {token}",
                             "Content-Type": "application/json; charset=UTF-8"},
                    json=corpo, timeout=60)
