@@ -330,16 +330,16 @@ PAGINA_LOGIN = """<!doctype html><html lang="pt-BR"><head>
 <title>Pracinha</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;background:#020604;color:#dcffeb;
+html,body{margin:0;background:#020604;color:#dcffeb;overflow-x:hidden;
 font-family:'Cascadia Code',Consolas,'Courier New',monospace}
 #chuva{position:fixed;inset:0;z-index:0;opacity:.4;pointer-events:none}
 #scan{position:fixed;inset:0;z-index:5;pointer-events:none;
 background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.22) 2px 4px)}
 #vigia{position:fixed;inset:0;z-index:0;pointer-events:none;
 background:radial-gradient(ellipse at 50% -10%,rgba(20,120,50,.2),transparent 60%)}
-main{position:relative;z-index:2;min-height:100vh;display:flex;
-flex-direction:column;align-items:center;justify-content:center;
-padding:24px;text-align:center}
+main{position:relative;z-index:2;min-height:100vh;min-height:100dvh;
+display:flex;flex-direction:column;align-items:center;
+justify-content:center;padding:24px;text-align:center;width:100%}
 #fala{min-height:120px;max-width:640px}
 #fala .l1{font-size:clamp(26px,6vw,44px);font-weight:700;letter-spacing:2px;
 color:#33ff66;text-shadow:0 0 14px rgba(51,255,102,.8),0 0 50px rgba(51,255,102,.35);

@@ -140,12 +140,6 @@ def pagina(estado, fila, vagas, series, svg=""):
     """HTML do painel a partir do estado vivo da emissora."""
     estado = estado or {}
     fila = [i for i in (fila or []) if isinstance(i, dict)]
-    vagas = [v for v in (vagas or []) if isinstance(v, dict)]
-    por_vaga = {(i.get("serie"), str(i.get("quando") or "")[:16]): i
-                for i in fila}
-    proxima = vagas[0] if vagas else {}
-    proximo = por_vaga.get(
-        (proxima.get("serie"), str(proxima.get("quando") or "")[:16]), {})
     de_pe = bool(estado.get("ok", True)) and not estado.get("ultimo_erro")
     selo = "DE PÉ" if de_pe else "COM ERRO"
     classe_selo = "ok" if de_pe else "erro"
@@ -170,11 +164,8 @@ def pagina(estado, fila, vagas, series, svg=""):
             f'{_esc(item.get("status") or "fila")}</small>{ver}</div></li>')
     lista_fila = "".join(itens) or "<li>Nenhum vídeo pronto ainda.</li>"
 
-    capa_proximo = str(proximo.get("capa") or "")
-    thumb_proximo = (
-        f'<img class="capa" src="{_esc(capa_proximo)}" alt="">'
-        if capa_proximo.startswith("https://") else "")
-    tema_proximo = proximo.get("tema") or "ainda produzindo"
+    # O antigo card "PRÓXIMO VÍDEO" saiu: poluía o painel e a fila
+    # já mostra o mesmo com data e status.
     erro = estado.get("ultimo_erro") or ""
     card_erro = (f'<section class="card erro" role="alert">'
                  f'<h2>ÚLTIMO ERRO</h2><p>{_esc(erro)}</p></section>'
@@ -200,9 +191,14 @@ def pagina(estado, fila, vagas, series, svg=""):
         if total_cliques else "")
 
     card_redes = """<a class="card redes" href="/redes">
-<h2>REDES</h2>
-<p style="color:#8fd8ae;font-size:13px;margin:0">Instagram · YouTube ·
-TikTok · Pinterest · Página — status, números e postagem na hora.</p>
+<div class="redes-topo"><h2>REDES</h2>
+<span class="redes-seta">ABRIR →</span></div>
+<div class="redes-dots">
+<i style="background:#ff5c8a"></i><i style="background:#ff4444"></i>
+<i style="background:#25f4ee"></i><i style="background:#ff7b54"></i>
+<i style="background:#55aaff"></i></div>
+<p class="redes-sub">Instagram · YouTube · TikTok · Pinterest · Página
+— status, números e postagem na hora.</p>
 </a>"""
 
     return f"""<!DOCTYPE html>
@@ -221,6 +217,7 @@ TikTok · Pinterest · Página — status, números e postagem na hora.</p>
 *{{box-sizing:border-box}}
 html{{background:#020604}}
 body{{margin:0;background:#020604;color:#dcffeb;position:relative;
+overflow-x:hidden;
 font-family:'Cascadia Code',Consolas,'Courier New',monospace;font-size:13px}}
 #chuva{{position:fixed;inset:0;z-index:0;opacity:.34;pointer-events:none}}
 #scan{{position:fixed;inset:0;z-index:5;pointer-events:none;
@@ -287,8 +284,16 @@ li small{{display:block;color:#8fd8ae;margin:2px 0;font-size:11px}}
 a{{color:#7be7ff}}
 a.card.redes{{display:block;text-decoration:none;color:inherit}}
 a.card.redes:hover{{border-color:#25f4ee;
-box-shadow:0 0 22px rgba(37,244,238,.25)}}
-a.card.redes::before{{background:linear-gradient(#25f4ee,transparent)}}
+box-shadow:0 0 26px rgba(37,244,238,.3),inset 0 0 30px rgba(10,60,25,.3)}}
+a.card.redes::before{{background:linear-gradient(#25f4ee,#33ff66,transparent)}}
+.redes-topo{{display:flex;justify-content:space-between;align-items:center}}
+.redes-seta{{font-size:11px;letter-spacing:2px;color:#25f4ee;
+text-shadow:0 0 8px rgba(37,244,238,.6)}}
+.redes-dots{{display:flex;gap:8px;margin:12px 0 8px}}
+.redes-dots i{{width:12px;height:12px;border-radius:50%;display:block;
+box-shadow:0 0 10px currentColor}}
+.redes-sub{{color:#8fd8ae;font-size:12px;margin:0;letter-spacing:.5px;
+line-height:1.6}}
 .acoes{{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}}
 .acoes a{{border:1px solid #14532d;border-radius:8px;padding:9px 16px;
 text-decoration:none;font-weight:700;letter-spacing:1px;color:#33ff66;
@@ -358,14 +363,6 @@ aria-selected="false">SISTEMA</a>
 <div class="coluna coluna-esq">
 {card_redes}
 {card_erro}
-
-<section class="card proximo">
-<h2>PRÓXIMO VÍDEO</h2>
-<span class="quando">{_esc(proxima.get("nome") or "—")} ·
-{_esc(_quando(proxima.get("quando")))}</span>
-<b>{_esc(tema_proximo)}</b>
-{thumb_proximo}
-</section>
 
 {card_parcerias}
 </div>

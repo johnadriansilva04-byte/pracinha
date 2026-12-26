@@ -226,20 +226,22 @@ _CSS = """
 *{box-sizing:border-box}
 html{background:#020604}
 body{margin:0;background:#020604;color:#dcffeb;position:relative;
+overflow-x:hidden;
 font-family:'Cascadia Code',Consolas,'Courier New',monospace;font-size:14px}
 #chuva{position:fixed;inset:0;z-index:0;opacity:.4;pointer-events:none}
 #scan{position:fixed;inset:0;z-index:5;pointer-events:none;
 background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.22) 2px 4px)}
 #vigia{position:fixed;inset:0;z-index:0;pointer-events:none;
 background:radial-gradient(ellipse at 50% -10%,rgba(20,120,50,.2),transparent 60%)}
-main{max-width:900px;margin:0 auto;padding:20px 16px 40px;position:relative;z-index:2}
+main{max-width:900px;margin:0 auto;padding:20px 16px 40px;position:relative;
+z-index:2;width:100%}
 h1{margin:0;font-size:26px;letter-spacing:4px;color:#33ff66;
 text-shadow:0 0 12px rgba(51,255,102,.7),0 0 40px rgba(51,255,102,.3)}
 .sub{color:#8fd8ae;margin:4px 0 18px;letter-spacing:3px;font-size:11px}
 a{color:#7be7ff;text-decoration:none}
 .voltar{display:inline-block;margin-bottom:14px;color:#55aaff;
 font-size:12px;letter-spacing:2px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));
 gap:14px}
 .canal{display:block;border:1px solid #14532d;border-radius:14px;
 padding:18px;background:rgba(4,14,8,.88);position:relative;
