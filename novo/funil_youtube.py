@@ -54,8 +54,9 @@ _RESPOSTAS_PRODUTO = (
     "e escreve que eu já te mando o link.",
 )
 _RESPOSTAS_GENERICO = (
-    "Valeu pelo comentário! Mais conteúdo toda semana no canal — "
-    "e no Instagram @{ig} tem o bastidor.",
+    "Boa — é esse tipo de contradição que eu caço aqui todo dia. "
+    "Quer o resto? Me chama no direct do Instagram @{ig} que eu "
+    "te mando.",
 )
 
 
@@ -140,6 +141,48 @@ def resposta_para(tipo: str, link: str = "") -> str:
     return random.choice(_RESPOSTAS_GENERICO).format(ig=ig)
 
 
+# Frases de robô genérico que o cérebro soltava (26/12: "concordo
+# plenamente", "tema importante", "posso te ajudar a encontrar
+# informações") — resposta assim não converte ninguém.
+_FRASES_FRACAS = (
+    "concordo plenamente", "tema importante", "posso te ajudar",
+    "posso ajudar", "obrigado pelo comentário",
+    "vale pelo comentário", "valeu pelo comentário",
+    "engenharia social por trás",
+)
+
+
+def _fecho(tipo: str, link: str) -> str:
+    """Fecho garantido por código: o cérebro não decide se chama
+    pro direct — quem comentou a palavra recebe o próximo passo."""
+    ig = _instagram()
+    if tipo in ("vitrine", "curso") and link:
+        return f"Tá aqui: {link} — e no Instagram @{ig} tem mais."
+    if tipo == "ebook":
+        return (f"O Método tá aqui: {link or 'https://pracinha.online/metodo'} "
+                f"— ou me chama no direct do Instagram @{ig}.")
+    if tipo in ("produto", "cta"):
+        return (f"Me chama no direct do Instagram @{ig} que eu te "
+                "mando o link e fecho contigo por lá. Quer que eu "
+                "te mande?")
+    return (f"Quer o resto? Me chama no direct do Instagram @{ig} "
+            "que eu te mando.")
+
+
+def _fechar_resposta(texto: str, tipo: str, link: str) -> str:
+    """Confere a saída do cérebro: sem bullet, sem frase fraca
+    sozinha e com o fecho do funil sempre presente."""
+    limpo = " ".join(
+        linha.strip().lstrip("-• ").strip()
+        for linha in str(texto or "").splitlines() if linha.strip())
+    if not limpo or any(f in limpo.lower() for f in _FRASES_FRACAS):
+        return resposta_para(tipo, link)
+    fecho = _fecho(tipo, link)
+    if _instagram().lower() in limpo.lower() or (link and link in limpo):
+        return limpo
+    return f"{limpo} {fecho}"
+
+
 def _responder_texto(texto: str, tipo: str, link: str,
                      cta: str = "", palavra: str = "") -> str:
     """Lê o comentário e responde o que ele falou (cérebro da casa).
@@ -150,7 +193,12 @@ def _responder_texto(texto: str, tipo: str, link: str,
     extra = ("Você está respondendo PUBLICAMENTE a um comentário no "
              "YouTube, em nome do Pracinha. Regras: 1 a 3 frases, "
              "tom da casa, responda ao que a pessoa disse de verdade, "
-             "sem inventar fato, preço ou link. ")
+             "sem inventar fato, preço ou link. Proibido: bullet, "
+             "'concordo plenamente', 'tema importante', 'posso te "
+             "ajudar' e qualquer frase que sirva pra qualquer "
+             "comentário. Primeira frase toma posição sobre o que "
+             "ela falou; a última é pergunta respondível ou o "
+             "chamado pro direct. ")
     if tipo == "vitrine" and link:
         extra += f"Ela pediu vitrine/produto: mande este link {link}. "
     elif tipo == "ebook":
@@ -170,9 +218,10 @@ def _responder_texto(texto: str, tipo: str, link: str,
         extra += ("Se fizer sentido no fim, ofereça o Método Pracinha "
                   "ou a vitrine; se não fizer, responda só o comentário. ")
     try:
-        return asyncio.run(brain.generate_reply(
+        bruto = asyncio.run(brain.generate_reply(
             texto, channel="youtube", extra=extra,
             recent=[resposta_para(tipo, link)] if tipo else None))
+        return _fechar_resposta(bruto, tipo, link)
     except Exception as exc:
         print(f"[ytfunil] cérebro falhou, caindo no fixo: {exc}",
               flush=True)

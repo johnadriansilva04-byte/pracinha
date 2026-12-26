@@ -74,3 +74,31 @@ def test_responder_usa_id_do_comentario_nao_do_thread(monkeypatch):
     resumo = funil.varrer()
     assert chamadas == ["COMMENT456"]
     assert resumo["respondidos"] == 1
+
+
+def test_fecho_garante_direct_quando_cerebro_esquece():
+    """26/12: comentário com CÓDIGO recebeu só concordância
+    genérica, sem direct nem oferta. O fecho é do código."""
+    saida = fy._fechar_resposta(
+        "A Ada foi apagada da história por ser mulher.",
+        "produto", "")
+    assert "@el_john_john04" in saida
+    assert "direct" in saida.lower()
+
+
+def test_frase_fraca_cai_na_resposta_de_funil():
+    saida = fy._fechar_resposta(
+        "Concordo plenamente, é um tema importante. "
+        "Posso te ajudar a encontrar informações.",
+        "produto", "")
+    assert "concordo plenamente" not in saida.lower()
+    assert "@el_john_john04" in saida
+
+
+def test_sem_bullet_e_sem_duplicar_fecho():
+    saida = fy._fechar_resposta(
+        "- Brasília nasceu torta e segue torta.\n"
+        "- Me chama no direct do Instagram @el_john_john04.",
+        "", "")
+    assert "-" not in saida.split(".")[0]
+    assert saida.lower().count("direct") == 1
