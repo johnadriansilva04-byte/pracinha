@@ -30,7 +30,8 @@ def configurado():
 
 
 NOMES_CANAL = {"instagram": "Instagram", "pagina": "Facebook",
-               "youtube": "YouTube", "pinterest": "Pinterest"}
+               "youtube": "YouTube", "pinterest": "Pinterest",
+               "tiktok": "TikTok"}
 
 
 def _esc(valor) -> str:
@@ -289,11 +290,36 @@ def avisar_publicado(item, enviar=None):
     return recibo, ""
 
 
+def _motivo_canal(erro):
+    """Motivo de gente pro canal que faltou, sem despejar JSON cru."""
+    texto = str(erro or "")
+    baixo = texto.lower()
+    if "boards:write" in baixo:
+        return "sem permissão de board no token — reautorizar em /pinterest/auth"
+    if "spam_risk" in baixo:
+        return "TikTok barrou por spam_risk (app ainda sem auditoria)"
+    if "sem capa" in baixo:
+        return "episódio sem capa pra virar Pin"
+    if "401" in texto or "403" in texto:
+        return "token recusado (401/403) — reautorizar o canal"
+    return texto.split(": ", 1)[-1][:120] or "erro sem detalhe"
+
+
 def texto_parcial(item, falhos):
-    """Saiu em parte: o que foi ao ar e o que faltou, com nome de gente."""
+    """Saiu em parte: o que foi ao ar, o que faltou e POR QUE faltou.
+
+    `falhos` aceita "canal: erro" (motivo registrado) ou so o canal.
+    Sem o motivo o dono so via "Faltou: Pinterest, tiktok" e nao
+    tinha como agir (26/12: era escopo boards:write + spam_risk).
+    """
     canais = ", ".join(NOMES_CANAL.get(c, c)
                        for c in (item.get("canais_ok") or [])) or "?"
-    faltou = ", ".join(NOMES_CANAL.get(c, c) for c in falhos) or "?"
+    partes = []
+    for f in falhos or []:
+        canal, _, resto = str(f).partition(":")
+        nome = NOMES_CANAL.get(canal.strip(), canal.strip())
+        partes.append(f"{nome} ({_motivo_canal(f)})" if resto else nome)
+    faltou = ", ".join(partes) or "?"
     linhas = ["⚠️ <b>Saiu em parte</b>", "",
               f"✅ <b>Foi ao ar:</b> {_esc(canais)}",
               f"⏳ <b>Faltou:</b> {_esc(faltou)}",

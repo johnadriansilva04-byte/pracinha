@@ -258,7 +258,17 @@ def pagina(estado, fila, vagas, series, svg=""):
     número de cada rede vem no card dela.
     """
     estado = estado or {}
-    fila = [i for i in (fila or []) if isinstance(i, dict)]
+    # So a grade vigente na tela: publicado/fila da grade velha
+    # (07h/21h30, Memes/Leis) misturado parecia duas grades (26/12).
+    def _vigente(i):
+        if not isinstance(i, dict):
+            return False
+        if i.get("serie") in ("achadinhos", "proprios"):
+            return True
+        return (i.get("serie") in grade.FILA
+                and str(i.get("quando") or "")[11:16] in grade.VAGAS_HORAS)
+
+    fila = [i for i in (fila or []) if _vigente(i)]
     de_pe = bool(estado.get("ok", True)) and not estado.get("ultimo_erro")
     selo = "DE PÉ" if de_pe else "COM ERRO"
     classe_selo = "ok" if de_pe else "erro"
@@ -279,7 +289,7 @@ def pagina(estado, fila, vagas, series, svg=""):
     except Exception as exc:
         print(f"[painel] ERRO_ALTO estado: {exc}", flush=True)
         publicados, canais = [], []
-    publicados = [i for i in publicados if isinstance(i, dict)]
+    publicados = [i for i in publicados if _vigente(i)]
     numeros = _metricas_canais()
     longos = _resumo_longos()
 

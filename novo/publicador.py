@@ -171,7 +171,7 @@ class Publicador:
             if feitos:
                 recibo, erro_aviso = aviso.avisar_parcial(
                     dict(item, canais_ok=sorted(feitos)),
-                    [str(e).split(":")[0] for e in erros])
+                    erros)
                 if recibo:
                     self.fila.atualizar(item["id"], aviso_parcial=recibo)
                 if erro_aviso:

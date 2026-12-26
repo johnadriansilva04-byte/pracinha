@@ -31,6 +31,13 @@ MAX_TENTATIVAS = 5
 # (26/12/2026). So e resto de processo morto bem depois do teto, e
 # mesmo assim so se o motor nao estiver ocupado renderizando.
 TRAVADO_MIN = 150
+# Producao sem thread viva neste processo = orfa de deploy/queda:
+# mesmo desenho do longo (TRAVA_ORFA_MIN). Sem isto o roteiro
+# ficava preso 150 min e o aviso pingava o dono (26/12).
+ORFA_MIN = 15
+# Retomada que se cura sozinha com a vaga longe nao pinga: so
+# avisa se a vaga esta perto/passada e ha risco real de faltar.
+AVISO_RISCO_H = 2
 
 
 class Programados:
@@ -44,6 +51,7 @@ class Programados:
             from .manual import produzir_pedido
             produzir = produzir_pedido
         self._produzir = produzir
+        self._vivos = set()
 
     def _ler(self) -> list:
         dados = cofre.ler(self.cfg.posts_bucket, OBJETO, list, padrao=[],
@@ -138,7 +146,10 @@ class Programados:
                 marcado = datetime.fromisoformat(str(item.get("disparado_em") or ""))
             except ValueError:
                 marcado = None
-            if marcado is not None and (agora - marcado).total_seconds() < TRAVADO_MIN * 60:
+            idade_min = ((agora - marcado).total_seconds() / 60
+                         if marcado is not None else TRAVADO_MIN + 1)
+            orfa = item.get("id") not in self._vivos and idade_min > ORFA_MIN
+            if idade_min < TRAVADO_MIN and not orfa:
                 continue
             item.update(status="pronto", erro="",
                         disparado_em="",
@@ -146,9 +157,16 @@ class Programados:
             self.registro.gravar(
                 "programados", "RETOMOU",
                 f"{item['id']}: produção anterior não terminou", item["id"])
-            aviso.avisar_recuperado(
-                item["id"], "a produção anterior não terminou (deploy ou queda); "
-                            "o roteiro voltou pra fila")
+            try:
+                vaga = datetime.fromisoformat(str(item.get("quando") or ""))
+            except ValueError:
+                vaga = None
+            if vaga is not None and vaga.tzinfo is None:
+                vaga = vaga.replace(tzinfo=grade.FUSO)
+            if vaga is None or (vaga - agora).total_seconds() <= AVISO_RISCO_H * 3600:
+                aviso.avisar_recuperado(
+                    item["id"], "a produção anterior não terminou (deploy ou queda); "
+                                "o roteiro voltou pra fila")
             mudou = True
         return mudou
 
@@ -188,6 +206,7 @@ class Programados:
                         disparado_em=agora.isoformat(timespec="seconds"),
                         erro="")
             self._gravar(itens)
+            self._vivos.add(item["id"])
             item = dict(item)
         self.ultimo_estado = {"pausado": False,
                               "motivo": f"produzindo {item['id']}"}
@@ -274,6 +293,7 @@ class Programados:
         aviso.avisar_grade_preenchida(dia, vagas)
 
     def _marcar(self, rid: str, **campos):
+        self._vivos.discard(rid)
         with self._trava:
             itens = self._ler()
             for item in itens:

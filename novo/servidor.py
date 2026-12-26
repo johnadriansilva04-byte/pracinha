@@ -36,7 +36,32 @@ from .config import RAIZ, Config
 from .extensao import Extensao
 from .publicador import Publicador
 
-ESTADO = {"ok": True, "ultima_volta": "", "ultimo_erro": "", "fila": 0}
+ESTADO = {"ok": True, "ultima_volta": "", "ultimo_erro": "", "fila": 0,
+          "produzindo": False}
+_PRODUZINDO_N = [0]
+_PRODUZINDO_TRAVA = threading.Lock()
+
+
+class _produzindo:
+    """Marca producao viva pro vigia nao trocar o bot no meio.
+
+    Vale pra TODOS os lacos que produzem (curto, longo, achadinhos):
+    antes so o curto marcava e deploy durante o longo matava a
+    espera do motor (26/12). Contador: laco que termina nao apaga
+    a marca do outro que segue produzindo.
+    """
+
+    def __enter__(self):
+        with _PRODUZINDO_TRAVA:
+            _PRODUZINDO_N[0] += 1
+            ESTADO["produzindo"] = True
+        return self
+
+    def __exit__(self, *exc):
+        with _PRODUZINDO_TRAVA:
+            _PRODUZINDO_N[0] = max(_PRODUZINDO_N[0] - 1, 0)
+            ESTADO["produzindo"] = _PRODUZINDO_N[0] > 0
+        return False
 _SVG = None
 _FILA_PAINEL = {"quando": 0.0, "fila": []}
 
@@ -94,8 +119,8 @@ def _loop_produzir(cerebro, espera=60, voltas=None, dormir=time.sleep):
     while voltas is None or feitas < voltas:
         feitas += 1
         try:
-            ESTADO["produzindo"] = True
-            cerebro.acordar(quantidade=1)
+            with _produzindo():
+                cerebro.acordar(quantidade=1)
             ESTADO["ultima_producao"] = datetime.now(
                 grade.FUSO).isoformat()
             espera_atual = espera
@@ -105,8 +130,6 @@ def _loop_produzir(cerebro, espera=60, voltas=None, dormir=time.sleep):
             traceback.print_exc()
             aviso.avisar_falha("produzir", "ciclo", exc)
             espera_atual = min(espera * 4, 900)
-        finally:
-            ESTADO["produzindo"] = False
         dormir(espera_atual)
 
 
@@ -161,7 +184,8 @@ def _loop_longo(longo_mgr, espera=60, voltas=None, dormir=time.sleep):
     while voltas is None or feitas < voltas:
         feitas += 1
         try:
-            estado = longo_mgr.tick()
+            with _produzindo():
+                estado = longo_mgr.tick()
             ESTADO["longo"] = {
                 **estado,
                 "resumo": longo_mgr.resumo(),
@@ -237,7 +261,8 @@ def _loop_achadinhos(cfg, publicador, registro, espera=60, voltas=None,
     while voltas is None or feitas < voltas:
         feitas += 1
         try:
-            estado = achadinhos.tick(cfg, publicador, registro)
+            with _produzindo():
+                estado = achadinhos.tick(cfg, publicador, registro)
             ESTADO["achadinhos"] = {
                 **estado,
                 "pendentes": achadinhos.pendentes(),

@@ -78,7 +78,12 @@ motor_livre() {
 # Bot no meio da producao (esperando o motor) tambem nao pode ser
 # trocado: matar a espera vira "roteiro preso, retomado" (26/12).
 bot_produzindo() {
-  corpo="$(wget -q -T 5 -O - http://bot:8000/healthz 2>/dev/null)" || return 1
+  # Healthz lento/sem resposta NAO e "livre": build pesado e render
+  # deixam o bot mudo por segundos e o deploy trocava no meio da
+  # producao (26/12: dois episodios em producao ao mesmo tempo).
+  # Sem prova de livre, assume produzindo e o deploy espera; bot
+  # morto de verdade quem revive e o watchdog abaixo.
+  corpo="$(wget -q -T 10 -O - http://bot:8000/healthz 2>/dev/null)" || return 0
   case "$corpo" in *'"produzindo": true'*|*'"produzindo":true'*) return 0 ;; esac
   return 1
 }

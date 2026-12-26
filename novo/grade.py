@@ -3,7 +3,7 @@
 5 janelas fortes por dia (9h, 12h, 15h, 18h, 20h). São mais séries que
 horários: cada vaga puxa a próxima da FILA e a rotação avança sozinha —
 todo dia uma série diferente folga e a fila nunca trava. O formato
-longo do YouTube corre por conta própria às 19h30 (novo/longo.py)."""
+longo do YouTube corre por conta própria às 22h (novo/longo.py)."""
 from datetime import datetime, timedelta, timezone
 
 FUSO = timezone(timedelta(hours=-3))

@@ -242,6 +242,11 @@ class Fila:
     def devidos(self, agora):
         saida = []
         for item in self.prontos():
+            # Resto da grade velha (Memes/Leis, fora em 25/12) nao
+            # publica: so a grade vigente 5+1 vale (ordem do dono
+            # 26/12, duas grades convivendo). Acervo fica guardado.
+            if item.get("serie") in ("memes", "leis"):
+                continue
             try:
                 quando = datetime.fromisoformat(item["quando"])
             except Exception:

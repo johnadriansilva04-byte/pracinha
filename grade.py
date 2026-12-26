@@ -1,3 +1,11 @@
+"""GRADE VELHA (8/dia) — NAO E A VIGENTE.
+
+A grade que vale e novo/grade.py: 5 curtos/dia (9/12/15/18/20h,
+6 series girando) + 1 longo as 22h (ordem do dono 25/12/2026).
+Este modulo so resta pros caminhos antigos da Voz das Maquinas
+(series.py); nada novo deve ler horario daqui (26/12: o dono
+viu duas grades convivendo).
+"""
 """A grade do dia: oito publicações, cada série no seu horário.
 
 O relógio é fixo e o público já sabe:

@@ -895,3 +895,16 @@ na DM (reconhece quem comentou, não repete oferta) e no aviso ao
 dono no Telegram. Longos mortos agi/Henrietta: causas
 musica_audivel_stem e fontes somaram nas causas corrigidas
 (commit 49753e4) pra reviverem sozinhos no deploy.
+
+## Deploy x producao + grade unica (26/12/2026 18:20, ordem do dono)
+Causa dos avisos: deploy trocava o bot no meio da producao (healthz
+lento/mudo era lido como "livre" pelo vigia; longo/achadinhos nao
+marcavam produzindo) — dois episodios em producao ao mesmo tempo e
+roteiro orfao preso 150 min pingando o dono. Conserto: vigia assume
+produzindo sem prova de livre, contador de producao em todos os
+lacos, orfao de deploy recupera em 15 min e retomada com vaga longe
+nao pinga (so risco real). Canal que falta no aviso parcial agora
+diz o motivo (Pinterest era escopo boards:write, TikTok spam_risk;
+escopo corrigido, dono reautoriza /pinterest/auth). Grade unica:
+vigente e 5+1 (novo/grade.py); grade velha da raiz marcada morta,
+painel so mostra vigente e resto Memes/Leis nao publica.
