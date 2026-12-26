@@ -138,8 +138,140 @@ def _quando(iso):
         return str(iso or "")
 
 
+def _faltam(iso):
+    """Quanto falta pra vaga sair: "sai em 1h43". Vazio se não der pra ler."""
+    try:
+        alvo = datetime.fromisoformat(str(iso))
+    except (TypeError, ValueError):
+        return ""
+    if alvo.tzinfo is None:
+        return ""
+    segundos = int((alvo - datetime.now(alvo.tzinfo)).total_seconds())
+    if segundos < 0:
+        return "na hora"
+    horas, minutos = divmod(segundos // 60, 60)
+    if horas >= 24:
+        dias, horas = divmod(horas, 24)
+        return f"sai em {dias}d{horas}h"
+    return f"sai em {horas}h{minutos:02d}" if horas else f"sai em {minutos}min"
+
+
+def _milhar(valor):
+    """Número curto pra métrica grande: "1,2 mil", "3,4M"."""
+    if valor is None:
+        return "—"
+    try:
+        n = float(valor or 0)
+    except (TypeError, ValueError):
+        return "—"
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.1f}M".replace(".", ",")
+    if n >= 1000:
+        return f"{n / 1000:.1f} mil".replace(".", ",")
+    return str(int(n))
+
+
+def _curto(valor):
+    """Número de cartão de rede: cabe em 35px de largura."""
+    if valor is None:
+        return "—"
+    try:
+        n = float(valor or 0)
+    except (TypeError, ValueError):
+        return "—"
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.1f}".replace(".", ",") + "M"
+    if n >= 1000:
+        return f"{n / 1000:.1f}".replace(".", ",") + "k"
+    return str(int(n))
+
+
+def _metricas_canais():
+    """Números de cada canal pro painel: só cache, nunca espera a rede."""
+    try:
+        from . import redes as redes_mod
+
+        return redes_mod.numeros_prontos()
+    except Exception as exc:
+        print(f"[painel] ERRO_ALTO métricas: {exc}", flush=True)
+        return {}
+
+
+def _resumo_longos():
+    """Quantos documentários estão em cada etapa (cofre pode faltar)."""
+    try:
+        from . import longo
+        from .config import Config
+        from .registro import Registro
+
+        return longo.Longo(Config(), Registro(Config().data_dir)).resumo()
+    except Exception as exc:
+        print(f"[painel] ERRO_ALTO longos: {exc}", flush=True)
+        return {}
+
+
+def _fluxo(fila, publicados, longos, vagas):
+    """As quatro etapas da emissora, só com o que veio do motor.
+
+    Cada linha mostra o quanto tem e a próxima coisa que vai acontecer:
+    é o mapa de "onde o vídeo está" sem precisar caçar card.
+    """
+    roteiros = int((longos.get("por_status") or {}).get("pronto") or 0)
+    produzindo = int((longos.get("por_status") or {}).get("producao") or 0)
+    produzindo += len([i for i in fila if i.get("status") == "publicando"])
+    na_fila = len([i for i in fila if i.get("status") != "publicando"])
+    no_ar = len(publicados)
+    proxima = vagas[0] if vagas else {}
+    doc_proximo = str(longos.get("proximo") or "")
+    etapas = [
+        ("roteiro", "ROTEIROS",
+         f"{roteiros} prontos · {int((longos.get('por_status') or {}).get('erro') or 0)} com erro",
+         roteiros, doc_proximo or "Muse ainda não mandou"),
+        ("forno", "EM PRODUÇÃO",
+         "motor montando agora" if produzindo else "motor livre",
+         produzindo, "próxima vaga " + str(proxima.get("nome") or "—")),
+        ("fila", "NA FILA",
+         "esperando a hora de sair", na_fila,
+         str(fila[0].get("tema") or "—") if fila else "fila vazia"),
+        ("noar", "NO AR", "publicado de verdade", no_ar,
+         str(publicados[0].get("tema") or "—") if publicados else "nada ainda"),
+    ]
+    html_etapas = "".join(
+        f'<div class="etapa {chave}"><span class="ponto"></span>'
+        f"<div><b>{rotulo}</b><small>{_esc(detalhe)}</small>"
+        f'<small>{_esc(amostra)}</small></div>'
+        f'<span class="n">{n}</span></div>'
+        for chave, rotulo, detalhe, n, amostra in etapas)
+    return f'<div class="fluxo">{html_etapas}</div>'
+
+
+def _card_canal(chave, nome, cor, rotulo, classe, numero):
+    """Cartão de rede com os três números: olho, curtida e comentário."""
+    nums = numero or {}
+
+    def celula(chave_num, icone, etiqueta):
+        valor = nums.get(chave_num) if nums else None
+        return (f"<div><b>{_esc(_curto(valor) if valor is not None else '—')}"
+                f"</b><span><i>{icone}</i><em>{etiqueta}</em></span></div>")
+
+    return (f'<a class="canal" style="--cor:{_esc(cor)}" href="/redes/{_esc(chave)}">'
+            f'<span class="ponto"></span>'
+            f'<span class="nome">{_esc(nome)}</span>'
+            f'<span class="est {_esc(classe)}">{_esc(rotulo)}</span>'
+            f'<div class="canalNum">'
+            f'{celula("views", "👁", "VIEWS")}'
+            f'{celula("likes", "❤", "LIKES")}'
+            f'{celula("comments", "💬", "COMENT")}'
+            f"</div></a>")
+
+
 def pagina(estado, fila, vagas, series, svg=""):
-    """HTML do painel a partir do estado vivo da emissora."""
+    """HTML da aba PRODUÇÃO: métricas em cima, redes no meio, fluxo embaixo.
+
+    Ordem do dono (26/12): a página abre na produção, sem poluição de
+    publicação; o total de todas as plataformas fica na cara e o
+    número de cada rede vem no card dela.
+    """
     estado = estado or {}
     fila = [i for i in (fila or []) if isinstance(i, dict)]
     de_pe = bool(estado.get("ok", True)) and not estado.get("ultimo_erro")
@@ -148,99 +280,38 @@ def pagina(estado, fila, vagas, series, svg=""):
 
     grade = "".join(
         f'<span class="chip">{_esc(nome)} <b>{_esc(hora)}</b></span>'
-        for _serie, nome, hora in (series or []))
+        for _serie, nome, hora in (series or ()))
 
-    itens = []
-    for item in fila:
-        capa = str(item.get("capa") or "")
-        video = str(item.get("imagem") or "")
-        thumb = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
-                 if capa.startswith("https://") else "")
-        if video.startswith("https://") and item.get("id"):
-            ver = (f'<a href="/redes/ver/{_esc(item.get("id"))}">'
-                   f'ver vídeo</a>')
-        else:
-            ver = ""
-        itens.append(
-            f'<li>{thumb}<div><b>{_esc(item.get("tema") or item.get("serie"))}</b>'
-            f'<small>{_esc(str(item.get("serie") or "").upper())} · '
-            f'{_esc(_quando(item.get("quando")))} · '
-            f'{_esc(item.get("status") or "fila")}</small>{ver}</div></li>')
-    lista_fila = "".join(itens) or "<li>Nenhum vídeo pronto ainda.</li>"
-
-    # O antigo card "PRÓXIMO VÍDEO" saiu: poluía o painel e a fila
-    # já mostra o mesmo com data e status.
-    erro = estado.get("ultimo_erro") or ""
-    card_erro = (f'<section class="card erro" role="alert">'
-                 f'<h2>ÚLTIMO ERRO</h2><p>{_esc(erro)}</p></section>'
-                 if erro else "")
-    personagem = f'<div class="personagem">{svg}</div>' if svg else ""
-    try:
-        import parcerias as parcerias_mod
-
-        contagem = parcerias_mod.cliques()
-        linhas_parceria = "".join(
-            f'<span class="chip">{_esc(parcerias_mod.OFERTAS[slug]["nome"])} '
-            f'<b>{int(contagem.get(slug) or 0)}</b></span>'
-            for slug in sorted(parcerias_mod.ofertas()))
-    except Exception:
-        linhas_parceria = ""
-    total_cliques = sum(int(contagem.get(s) or 0)
-                        for s in parcerias_mod.ofertas()) \
-        if linhas_parceria else 0
-    card_parcerias = (
-        f'<details class="card"><summary>PARCERIAS · {total_cliques} '
-        f'CLIQUE{"S" if total_cliques != 1 else ""}</summary>'
-        f'<div class="grade">{linhas_parceria}</div></details>'
-        if total_cliques else "")
-
-    card_redes = """<a class="card redes" href="/redes">
-<div class="redes-topo"><h2>REDES</h2>
-<span class="redes-seta">ABRIR →</span></div>
-<div class="redes-dots">
-<i style="background:#ff5c8a"></i><i style="background:#ff4444"></i>
-<i style="background:#25f4ee"></i><i style="background:#ff7b54"></i>
-<i style="background:#55aaff"></i></div>
-<p class="redes-sub">Instagram · YouTube · TikTok · Pinterest · Página
-— status, números e postagem na hora.</p>
-</a>"""
-
-    # Canal de cada rede: status vem de fora (redes.estado_canais é
-    # barato; números de verdade pedem API e ficam na aba REDES).
     try:
         from . import redes as redes_mod
+        from .config import Config
+        from .fila import Fila
+        from .registro import Registro
 
-        canais = redes_mod.estado_canais()
-    except Exception:
-        canais = []
-    bolinhas = "".join(
-        f'<a class="canal" style="--cor:{_esc(c["cor"])}" href="/redes">'
-        f'<span class="ponto"></span>'
-        f'<span class="nome">{_esc(c["nome"])}</span>'
-        f'<span class="est {_esc(c["classe"])}">{_esc(c["rotulo"])}</span>'
-        f"</a>" for c in canais)
+        cfg = Config()
+        publicados = Fila(cfg, Registro(cfg.data_dir)).publicados()
+        canais = redes_mod.estado_canais(cfg)
+    except Exception as exc:
+        print(f"[painel] ERRO_ALTO estado: {exc}", flush=True)
+        publicados, canais = [], []
+    publicados = [i for i in publicados if isinstance(i, dict)]
+    numeros = _metricas_canais()
+    longos = _resumo_longos()
 
-    # Grade de vídeos: cada cartão abre o player aqui dentro.
-    cartoes = []
-    for item in fila:
-        capa = str(item.get("capa") or "")
-        video = str(item.get("imagem") or "")
-        poster = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
-                  if capa.startswith("https://") else "")
-        cartoes.append(
-            f'<button class="video" type="button" '
-            f'data-video="{_esc(item.get("id"))}" '
-            f'data-url="{_esc(video)}" '
-            f'data-tema="{_esc(item.get("tema") or item.get("serie"))}">'
-            f'<span class="poster">{poster}<span class="play">▶</span></span>'
-            f'<span class="info"><b>{_esc(item.get("tema") or item.get("serie"))}</b>'
-            f'<span>{_esc(str(item.get("serie") or "").upper())} · '
-            f'{_esc(_quando(item.get("quando")))}</span></span></button>')
-    grade_videos = ("".join(cartoes)
-                    or '<p class="vazio">Nenhum vídeo pronto ainda.</p>')
+    views = sum(int((d or {}).get("views") or 0) for d in numeros.values())
+    likes = sum(int((d or {}).get("likes") or 0) for d in numeros.values())
+    comentarios = sum(int((d or {}).get("comments") or 0)
+                      for d in numeros.values())
+    documentos = int((longos.get("por_status") or {}).get("publicado") or 0)
+
+    cards_canal = "".join(
+        _card_canal(c["canal"], c["nome"], c["cor"], c["rotulo"],
+                    c["classe"], numeros.get(c["canal"]))
+        for c in canais)
+    conectados = len([c for c in canais if c["classe"] == "ok"])
 
     linhas = []
-    for item in fila[:6]:
+    for item in fila[:8]:
         capa = str(item.get("capa") or "")
         video = str(item.get("imagem") or "")
         thumb = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
@@ -259,13 +330,51 @@ def pagina(estado, fila, vagas, series, svg=""):
             f'{_esc(item.get("status") or "fila")}</small></div>{toca}</div>')
     lista_fila = "".join(linhas) or '<p class="vazio">Nenhum vídeo pronto.</p>'
 
-    # O antigo card "PRÓXIMO VÍDEO" saiu: poluía o painel e a fila
-    # já mostra o mesmo com data e status.
+    no_ar = []
+    for item in publicados[:8]:
+        canais_ok = item.get("canais_ok") or {}
+        marcas = " · ".join(sorted(str(k) for k in canais_ok)) or "sem recibo"
+        capa = str(item.get("capa") or "")
+        thumb = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
+                 if capa.startswith("https://")
+                 else '<span class="vazioThumb">sem<br>capa</span>')
+        no_ar.append(
+            f'<div class="linha">{thumb}<div>'
+            f'<b>{_esc(item.get("tema") or item.get("serie"))}</b>'
+            f'<small>{_esc(marcas)} · '
+            f'{_esc(_quando(item.get("quando")))}</small></div></div>')
+    lista_no_ar = "".join(no_ar) or '<p class="vazio">Nada publicado ainda.</p>'
+
+    cartoes = []
+    for item in fila:
+        capa = str(item.get("capa") or "")
+        video = str(item.get("imagem") or "")
+        poster = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
+                  if capa.startswith("https://") else "")
+        cartoes.append(
+            f'<button class="video" type="button" '
+            f'data-video="{_esc(item.get("id"))}" '
+            f'data-url="{_esc(video)}" '
+            f'data-tema="{_esc(item.get("tema") or item.get("serie"))}">'
+            f'<span class="poster">{poster}<span class="play">▶</span></span>'
+            f'<span class="info"><b>{_esc(item.get("tema") or item.get("serie"))}</b>'
+            f'<span>{_esc(str(item.get("serie") or "").upper())} · '
+            f'{_esc(_quando(item.get("quando")))}</span></span></button>')
+    grade_videos = "".join(cartoes) + "".join(
+        f'<a class="video" href="/redes/ver/{_esc(i.get("id"))}">'
+        f'<span class="poster"><img src="{_esc(i.get("capa") or "")}" alt="" '
+        f'loading="lazy"><span class="play">▶</span></span>'
+        f'<span class="info"><b>{_esc(i.get("tema") or i.get("serie"))}</b>'
+        f'<span>NO AR</span></span></a>'
+        for i in publicados[:12] if i.get("id"))
+    grade_videos = grade_videos or '<p class="vazio">Nenhum vídeo pronto ainda.</p>'
+
     erro = estado.get("ultimo_erro") or ""
     card_erro = (f'<section class="card erro" role="alert">'
                  f'<h2>ÚLTIMO ERRO</h2><p>{_esc(erro)}</p></section>'
                  if erro else "")
-    personagem = f'<div class="avatar">{svg}</div>' if svg else ""
+    personagem = f'<div class="personagem">{svg}</div>' if svg else ""
+
     try:
         import parcerias as parcerias_mod
 
@@ -302,21 +411,44 @@ def pagina(estado, fila, vagas, series, svg=""):
 <span class="selo {classe_selo}">{selo}</span>
 </header>"""
 
+    proximas_html = "".join(
+        f'<span class="chip">{_esc(v.get("hora") or _quando(v.get("quando"))[6:])} '
+        f'{_esc(v.get("nome"))} <b>{_esc(_faltam(v.get("quando")).replace("sai em ", ""))}</b></span>'
+        for v in (vagas or ())[1:4])
+
     capa_proximo = str(proximo.get("capa") or "")
     capa_html = (f'<img src="{_esc(capa_proximo)}" alt="" loading="lazy">'
                  if capa_proximo.startswith("https://")
                  else '<span>capa chega junto com o vídeo</span>')
 
     corpo = f"""
-<div class="aba on{" com-erro" if erro else ""}" id="aba-painel">
+<div class="aba on{" com-erro" if erro else ""}" id="aba-producao">
 {card_erro}
+<section class="card metricas" aria-label="métricas">
+<h2>MÉTRICAS · TODAS AS PLATAFORMAS</h2>
+<div class="numGrande">
+<div><b>{_esc(_milhar(views))}</b><span>VIEWS</span></div>
+<div><b>{_esc(_milhar(likes))}</b><span>LIKES</span></div>
+<div><b>{_esc(_milhar(comentarios))}</b><span>COMENTÁRIOS</span></div>
+<div><b>{_esc(_milhar(len(publicados)))}</b><span>EPISÓDIOS NO AR</span></div>
+<div><b>{_esc(_milhar(documentos))}</b><span>DOCUMENTÁRIOS</span></div>
+</div>
+</section>
+
 <div class="painelGrid">
 <section class="card destaque" aria-label="próxima vaga">
 <h2>PRÓXIMA VAGA</h2>
 <span class="quando">{_esc(proxima.get("nome") or "—")} · {_esc(_quando(proxima.get("quando")))}</span>
+<span class="conta">{_esc(_faltam(proxima.get("quando")))}</span>
 <b class="tema">{_esc(proximo.get("tema") or "ainda produzindo")}</b>
 <div class="capaGrande">{capa_html}</div>
+<div class="segue">{proximas_html}</div>
 <span class="meta">última volta {_esc(_quando(estado.get("ultima_volta")) or "—")}</span>
+</section>
+
+<section class="card" aria-label="fluxo da produção">
+<h2>FLUXO DA PRODUÇÃO</h2>
+{_fluxo(fila, publicados, longos, vagas)}
 </section>
 
 <section class="card" aria-label="fila pronta">
@@ -324,16 +456,17 @@ def pagina(estado, fila, vagas, series, svg=""):
 <div class="pilha rola">{lista_fila}</div>
 </section>
 
-<section class="card" aria-label="redes">
-<h2>REDES · <a href="/redes" style="color:inherit;text-decoration:none">ABRIR →</a></h2>
-<div class="canais">{bolinhas or '<p class="vazio">sem leitura dos canais</p>'}</div>
-</section>
-
-<section class="card" aria-label="grade do dia">
-<h2>GRADE DO DIA</h2>
-<div class="chips">{grade}</div>
+<section class="card" aria-label="no ar">
+<h2>NO AR · {len(publicados)}</h2>
+<div class="pilha rola">{lista_no_ar}</div>
 </section>
 </div>
+
+<section class="card" aria-label="redes">
+<h2>REDES · {conectados} DE {len(canais)} NO AR</h2>
+<div class="canais">{cards_canal or '<p class="vazio">sem leitura dos canais</p>'}</div>
+<div class="gradeDia"><span class="rotulo">GRADE DO DIA</span>{grade}</div>
+</section>
 </div>
 
 <div class="aba" id="aba-videos">
@@ -347,8 +480,8 @@ def pagina(estado, fila, vagas, series, svg=""):
 <div class="pilha">
 <a class="card" href="/redes" style="text-decoration:none;color:inherit">
 <h2>REDES · ABRIR →</h2>
-<div class="canais">{bolinhas or '<p class="vazio">sem leitura dos canais</p>'}</div>
-<p class="vazio" style="margin-top:8px">Status, números e postagem na hora.</p>
+<div class="canais">{cards_canal or '<p class="vazio">sem leitura dos canais</p>'}</div>
+<p class="vazio" style="margin-top:8px">Autorizar, ver números e postar na hora.</p>
 </a>
 {card_parcerias}
 </div>
@@ -378,10 +511,10 @@ Este painel só mostra; quem decide é a automação.</p></section>
 """
 
     extra_js = """
-// Só o painel se atualiza sozinho, e só quando está visível: recarregar
+// Só a produção se atualiza sozinha, e só quando está visível: recarregar
 // com o console aberto derrubava a leitura no meio.
 setInterval(function(){
-if(document.body.dataset.aba!=="painel")return;
+if(document.body.dataset.aba!=="producao")return;
 if(document.visibilityState!=="visible")return;
 if(document.getElementById("tela").classList.contains("on"))return;
 location.reload();},60000);
@@ -392,6 +525,6 @@ navigator.serviceWorker.register("/sw.js").catch(function(){});}
               "é a máquina do dono · "
               '<a href="/termos">Termos</a> · '
               '<a href="/privacidade">Privacidade</a></footer>')
-    return estilo.casca("Painel", corpo, ativo="painel",
+    return estilo.casca("Produção", corpo, ativo="producao",
                         cabecalho=cabecalho, rodape=rodape,
                         extra_js=extra_js)

@@ -13,7 +13,7 @@ def _esc(valor):
 
 
 NAV = [
-    ("painel", "PAINEL"),
+    ("producao", "PRODUÇÃO"),
     ("videos", "VÍDEOS"),
     ("redes", "REDES"),
     ("logs", "LOGS"),
@@ -153,6 +153,8 @@ grid-auto-rows:min-content;flex:1 1 auto;min-height:0}
 .destaque .quando{color:var(--ciano);font-size:11px;letter-spacing:.12em;
 font-weight:700;text-shadow:0 0 10px rgba(94,241,255,.5)}
 .destaque b.tema{font-size:clamp(15px,4vw,20px);line-height:1.25;color:#f2fff2}
+.destaque .conta{font-size:11px;letter-spacing:.14em;color:var(--verde);
+text-shadow:0 0 12px rgba(49,255,168,.5)}
 .destaque .meta{font-size:10px;letter-spacing:.1em;color:var(--fraco)}
 
 /* ---------- redes ---------- */
@@ -182,8 +184,12 @@ letter-spacing:.04em;flex-wrap:wrap;justify-content:center}
 
 /* ---------- cockpit do painel ---------- */
 .painelGrid{display:grid;gap:10px;min-height:0;height:100%;
-grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
-grid-template-rows:minmax(0,1fr) auto}
+grid-template-columns:repeat(4,minmax(0,1fr));
+grid-template-rows:minmax(0,1fr)}
+@media (max-width:1199px){
+.painelGrid{grid-template-columns:repeat(2,minmax(0,1fr));
+grid-template-rows:repeat(2,minmax(0,1fr))}
+}
 .capaGrande{flex:1 1 auto;min-height:0;border-radius:10px;overflow:hidden;
 border:1px solid var(--linha);background:#04120c;display:grid;
 place-items:center}
@@ -194,6 +200,47 @@ place-items:center}
 grid-auto-rows:auto;height:auto;overflow-y:auto;overscroll-behavior:contain}
 .capaGrande{aspect-ratio:16/9;flex:0 0 auto}
 }
+/* ---------- produção: métricas e fluxo ---------- */
+#aba-producao{display:grid;gap:10px;min-height:0;overflow:hidden;
+grid-template-rows:auto minmax(0,1fr) auto}
+.metricas{min-height:0}
+.numGrande{display:grid;gap:8px;
+grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
+.numGrande>div{padding:9px 8px;border:1px solid var(--linha);border-radius:12px;
+text-align:center;background:linear-gradient(180deg,rgba(49,255,168,.07),transparent)}
+.numGrande b{display:block;font-size:clamp(17px,2.3vw,25px);line-height:1.1;
+color:#eafff2;text-shadow:0 0 14px rgba(49,255,168,.5);font-weight:700}
+.numGrande span{font-size:8px;letter-spacing:.14em;color:var(--fraco)}
+.fluxo{display:grid;gap:7px;min-height:0;overflow-y:auto;
+overscroll-behavior:contain}
+.etapa{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;
+align-items:center;padding:8px 10px;border:1px solid var(--linha);
+border-radius:12px;background:rgba(3,20,14,.55)}
+.etapa .ponto{width:8px;height:8px;border-radius:50%;background:currentColor;
+box-shadow:0 0 10px currentColor}
+.etapa b{display:block;font-size:11px;letter-spacing:.1em;color:#eafff2}
+.etapa small{display:block;font-size:9px;color:var(--fraco);margin-top:2px}
+.etapa .n{font-size:19px;font-weight:700;color:#31ffa8;line-height:1;
+text-shadow:0 0 12px rgba(49,255,168,.45)}
+.etapa.roteiro{color:#8f9dff}
+.etapa.forno{color:#ffb547}
+.etapa.fila{color:#31ffa8}
+.etapa.noar{color:#25f4ee}
+.gradeDia{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+margin-top:9px;border-top:1px solid rgba(49,255,168,.14);padding-top:8px}
+.gradeDia .rotulo{font-size:8px;letter-spacing:.16em;color:var(--fraco);
+white-space:nowrap}
+.canalNum{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;
+margin-top:7px;width:100%;border-top:1px solid rgba(49,255,168,.14);
+padding-top:6px}
+.canalNum div{text-align:center;min-width:0}
+.canalNum b{display:block;font-size:13px;color:#eafff2;line-height:1.15;
+overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.canalNum span{font-size:7.5px;letter-spacing:.06em;color:var(--fraco);
+white-space:nowrap}
+.canalNum i{font-style:normal}
+.canalNum em{font-style:normal;margin-left:2px}
+.segue{display:flex;flex-wrap:wrap;gap:5px}
 /* ---------- números ---------- */
 .num{display:flex;gap:18px;flex-wrap:wrap;margin:2px 0}
 .num div{text-align:center;min-width:56px}
@@ -206,8 +253,7 @@ justify-content:center}
 .nums b{display:block;font-size:10px;color:#f2fff2}
 .nums span{font-size:7px;letter-spacing:.04em}
 #aba-redes.soltinho{grid-template-rows:auto minmax(0,1fr) auto;height:100%}
-#aba-painel.com-erro{grid-template-rows:auto minmax(0,1fr)}
-#aba-painel.com-erro .painelGrid{height:auto;min-height:0}
+#aba-producao.com-erro .painelGrid{height:auto;min-height:0}
 .card.erro p{margin:0;font-size:11px;line-height:1.5;color:#ffb3b3;
 word-break:break-word;max-height:3.1em;overflow:hidden}
 @media (max-width:719px){
@@ -318,6 +364,27 @@ header{gap:8px}
 .video .info span{font-size:8px}
 .card h2{letter-spacing:.12em}
 footer{font-size:8.5px}
+/* Painel no celular: rola, mas nada cortado. */
+main{height:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.aba.on{grid-auto-rows:max-content}
+#aba-producao{grid-template-rows:none;grid-auto-rows:max-content;
+height:auto;overflow:visible}
+.painelGrid{grid-auto-rows:max-content}
+.card{height:auto}
+.fluxo{overflow:visible}
+.numGrande{grid-template-columns:repeat(2,minmax(0,1fr))}
+.numGrande b{font-size:19px;white-space:nowrap}
+.canais{grid-template-columns:repeat(2,minmax(0,1fr))}
+.canalNum b{font-size:12px}
+.canalNum em{display:none}
+.canal .est{font-size:6.5px}
+footer{white-space:normal;line-height:1.6;
+background:linear-gradient(180deg,transparent,rgba(3,8,10,.92) 45%)}
+}
+@media (max-height:850px){
+.etapa{padding:4px 8px;gap:6px}
+.etapa small+small{display:none}
+.etapa .n{font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){
 *{animation:none!important;transition:none!important}
@@ -427,7 +494,7 @@ def chuva_canvas():
             '<div id="scan" aria-hidden="true"></div>')
 
 
-def nav(ativo="painel", itens=None):
+def nav(ativo="producao", itens=None):
     """Abas do app: uma página só, troca sem recarregar e sem aba nova.
 
     Página fora do painel (ex.: /redes) passa hrefs de verdade: a aba
@@ -464,7 +531,7 @@ document.querySelectorAll("nav a[data-aba]").forEach(function(a){
 """
 
 
-def casca(titulo, corpo, ativo="painel", extra_css="", extra_js="",
+def casca(titulo, corpo, ativo="producao", extra_css="", extra_js="",
           itens_nav=None, mostra_nav=True, cabecalho="", rodape=""):
     """Documento completo: cabeça, fundo animado, casca e scripts.
 

@@ -132,6 +132,32 @@ def _numeros_youtube() -> dict:
     return {"views": views, "likes": likes, "comments": comments}
 
 
+def numeros_prontos() -> dict:
+    """Métricas de todos os canais pro painel, sem nunca esperar a rede.
+
+    Devolve o que estiver no cache (mesmo velho) e deixa o refresh
+    rodando em thread: o painel abre na hora e o número se atualiza
+    na próxima volta."""
+    agora = time.time()
+    saida = {}
+    for canal in ("instagram", "youtube"):
+        cache = _NUM_CACHE.get(canal) or {}
+        saida[canal] = cache.get("dados") or {}
+        velho = agora - float(cache.get("em") or 0)
+        if velho > 600 and not cache.get("buscando"):
+            cache["buscando"] = True
+            _NUM_CACHE[canal] = cache
+
+            def buscar(nome=canal):
+                try:
+                    numeros(nome)
+                finally:
+                    (_NUM_CACHE.get(nome) or {}).pop("buscando", None)
+
+            threading.Thread(target=buscar, daemon=True).start()
+    return saida
+
+
 def numeros(canal: str) -> dict:
     """Alcance do canal com cache de 10min — a página não pode
     pendurar esperando Graph/YouTube a cada abertura."""
@@ -292,10 +318,10 @@ def _casca(titulo: str, sub: str, corpo: str, ativo: str = "redes") -> str:
 <header><div class="marca"><div>
 <h1>{_esc(sub or "PRACINHA")}</h1>
 <p class="sub">{_esc(titulo)}</p></div></div>
-<a class="selo" style="text-decoration:none" href="/painel">← PAINEL</a>
+<a class="selo" style="text-decoration:none" href="/painel">← PRODUÇÃO</a>
 </header>"""
     return estilo.casca(titulo, corpo, ativo=ativo, cabecalho=cabecalho,
-                        itens_nav=[("painel", "PAINEL"), ("redes", "REDES")])
+                        itens_nav=[("producao", "PRODUÇÃO"), ("redes", "REDES")])
 
 
 def _fmt_num(n) -> str:
@@ -566,7 +592,8 @@ def pagina_canal(canal: str, cfg=None) -> str:
                         itens_nav=_NAV_REDES)
 
 
-_NAV_REDES = [("painel", "PAINEL", "/painel"), ("redes", "REDES", "/redes")]
+_NAV_REDES = [("producao", "PRODUÇÃO", "/painel"),
+              ("redes", "REDES", "/redes")]
 
 
 def _topo(titulo: str, sub: str) -> str:
@@ -574,7 +601,7 @@ def _topo(titulo: str, sub: str) -> str:
 <header><div class="marca"><div>
 <h1 style="font-size:clamp(16px,4vw,22px)">{_esc(titulo)}</h1>
 <p class="sub">{_esc(sub)}</p></div></div>
-<a class="selo" style="text-decoration:none" href="/painel">← PAINEL</a>
+<a class="selo" style="text-decoration:none" href="/painel">← PRODUÇÃO</a>
 </header>"""
 
 

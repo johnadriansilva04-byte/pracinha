@@ -120,3 +120,65 @@ def test_grade_do_dia_mostra_a_hora_de_cada_vaga():
         assert f"{hora}" in pagina
     assert len({hora for _s, _n, hora in pares}) == len(grade.VAGAS_HORAS)
     assert all(serie in grade.FILA for serie, _n, _h in pares)
+
+
+def _painel_com_numeros(monkeypatch, fila=None, publicados=None):
+    from novo import redes
+
+    monkeypatch.setattr(redes, "numeros_prontos", lambda: {
+        "instagram": {"views": 128400, "likes": 9421, "comments": 613},
+        "youtube": {"views": 45210, "likes": 2140, "comments": 187},
+    })
+    monkeypatch.setattr(painel, "_resumo_longos", lambda: {
+        "por_status": {"pronto": 4, "publicado": 2, "erro": 1},
+        "proximo": "A ponte de Baltimore",
+    })
+    monkeypatch.setattr("novo.fila.Fila.publicados",
+                        lambda self: publicados or [])
+    return painel.pagina({"ok": True}, fila or [],
+                         [{"serie": "comercial", "nome": "COMERCIAL",
+                           "quando": "2026-12-27T15:00:00-03:00"}], SERIES)
+
+
+def test_aba_de_entrada_e_producao(monkeypatch):
+    """Ordem do dono (26/12): a página abre em PRODUÇÃO, não em PAINEL."""
+    pagina = _painel_com_numeros(monkeypatch)
+    assert 'id="aba-producao"' in pagina
+    assert "PRODUÇÃO" in pagina
+    assert "PAINEL" not in pagina
+
+
+def test_metricas_somam_todas_as_plataformas(monkeypatch):
+    """Views/likes/comentários do topo são a soma de todas as redes."""
+    pagina = _painel_com_numeros(monkeypatch)
+    assert "173,6 mil" in pagina      # 128.400 + 45.210
+    assert "11,6 mil" in pagina       # 9.421 + 2.140
+    assert "800" in pagina            # 613 + 187
+    assert "DOCUMENTÁRIOS" in pagina
+    assert "EPISÓDIOS NO AR" in pagina
+
+
+def test_cada_rede_mostra_os_proprios_numeros(monkeypatch):
+    """Card da rede tem olho, curtida e comentário dela mesma."""
+    pagina = _painel_com_numeros(monkeypatch)
+    assert "128,4k" in pagina and "45,2k" in pagina
+    assert "👁" in pagina and "❤" in pagina and "💬" in pagina
+
+
+def test_fluxo_mostra_as_quatro_etapas(monkeypatch):
+    pagina = _painel_com_numeros(monkeypatch)
+    for etapa in ("ROTEIROS", "EM PRODUÇÃO", "NA FILA", "NO AR"):
+        assert etapa in pagina
+    assert "A ponte de Baltimore" in pagina
+
+
+def test_proxima_vaga_tem_contagem_regressiva(monkeypatch):
+    pagina = _painel_com_numeros(monkeypatch)
+    assert "sai em" in pagina or "na hora" in pagina
+
+
+def test_numero_curto_do_cartao():
+    assert painel._curto(613) == "613"
+    assert painel._curto(9421) == "9,4k"
+    assert painel._curto(1284000) == "1,3M"
+    assert painel._curto(None) == "—"
