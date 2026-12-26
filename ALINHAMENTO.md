@@ -832,3 +832,6 @@ Para o agente do outro lado não cobrar nem anunciar valor errado:
   produzir SÓ dos programados (true = caminho antigo inventa tema
   quando programado acaba). Depois: healthz ok, fila/longo reais
   de volta, vaga das 9h coberta. Não mexer na fila na mão.
+
+## Comercial: mostrar trabalhando (ordem do dono 26/12/2026)
+Comercial flopa falando "sou um robô". Novo formato: Pracinha acordando/começando o expediente, narrando a missão do dia ("vou te mostrar como é meu trabalho sendo uma IA", "hoje recebi a missão de publicar um vídeo sobre..."), citando o vídeo real publicado mais cedo naquele dia, mostrando ele trabalhando (pegar foto/vídeo, cortar, montar legenda, conferir, publicar, responder comentário). Personagem oficial, fofinho sem falar que é, tela mudando, um CTA só (ADOTA), link nunca na legenda. Exemplos são só exemplos: variações sem fim de missão/abertura/dia, cada Comercial uma cena nova, nunca repetir roteiro.
