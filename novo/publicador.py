@@ -1,9 +1,11 @@
 """Publicar no Instagram e na Página, mesmo caminho Graph de antes.
 
-Sem rótulo de IA (decisão do dono em 25/12/2026): vídeo é narração
-de fato que já aconteceu, sem pessoa realista fingindo ser alguém;
-o rótulo estava derrubando a entrega no Instagram/Facebook enquanto
-o mesmo roteiro voava no YouTube. Nada de frase na legenda. Recibo por canal gravado na hora: retry
+Rótulo de IA LIGADO (is_ai_generated): sem ele o Instagram avisa
+que o conteúdo "não pode ser recomendado para não seguidores
+porque precisa de um rótulo de IA" (notificação conferida pelo
+dono em 25/12/2026 23:09). Tirar o rótulo mata a recomendação;
+com ele, os topos entregaram 381-419 views. Nada de frase na
+legenda. Recibo por canal gravado na hora: retry
 confere o recibo antes de repetir (Lei 1), nunca duplica.
 """
 import json
@@ -199,6 +201,7 @@ class Publicador:
             "video_url": item["imagem"],
             "caption": (item.get("legenda") or "")[:2200],
             "share_to_feed": "true",
+            "is_ai_generated": "true",
         }
         variantes = [simples]
         if item.get("capa"):
@@ -276,7 +279,7 @@ class Publicador:
             "description": (item.get("legenda") or "")[:5000],
             "access_token": self._token_da_pagina(),
         }
-        for tentativa in (dados,):
+        for tentativa in ({**dados, "is_ai_generated": "true"}, dados):
             status, corpo = _post(
                 f"{self.cfg.graph_url}/{self.cfg.fb_page_id}/videos",
                 tentativa)
