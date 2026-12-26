@@ -76,7 +76,7 @@ def config() -> dict:
         "ssh": _chave_ssh(),
         "intervalo": _num("OCI_INTERVALO", 120.0),
         "jitter": _num("OCI_JITTER", 60.0),
-        "aviso_segundos": _num("OCI_AVISO_SEGUNDOS", 5 * 3600 + 40 * 60, int),
+        "aviso_segundos": _num("OCI_AVISO_SEGUNDOS", 24 * 3600, int),
         "telegram": (os.environ.get("TELEGRAM_TOKEN") or "").strip(),
         "chat": (os.environ.get("TELEGRAM_DONO") or "").strip(),
     }

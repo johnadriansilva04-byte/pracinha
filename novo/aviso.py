@@ -128,27 +128,63 @@ def _marca(etapa, chave, motivo):
         f"{etapa}|{chave}|{str(motivo or '')[:160]}".encode()).hexdigest()[:16]
 
 
-def _ja_avisou(marca, agora):
+def _arquivo_local():
+    return (os.environ.get("AVISO_ESTADO_LOCAL")
+            or "/data/avisos-falhas.json")
+
+
+def _ler_local() -> dict:
+    try:
+        with open(_arquivo_local(), encoding="utf-8") as f:
+            dados = json.load(f)
+        return dados if isinstance(dados, dict) else {}
+    except Exception:
+        return {}
+
+
+def _gravar_local(salvo: dict) -> None:
+    try:
+        caminho = _arquivo_local()
+        os.makedirs(os.path.dirname(caminho) or ".", exist_ok=True)
+        tmp = caminho + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(salvo, f)
+        os.replace(tmp, caminho)
+    except Exception:
+        pass
+
+
+def _ja_avisou(marca, agora, janela=_JANELA_S):
     visto = _FALHAS.get(marca)
-    if visto and agora - visto < _JANELA_S:
+    if visto and agora - visto < janela:
+        return True
+    # Arquivo local primeiro: sobrevive restart/deploy e cofre fora
+    # do ar não libera alerta duplicado (cobrado em 25/12 23:34).
+    quando = _ler_local().get(marca)
+    if quando and agora - float(quando) < janela:
         return True
     try:
         salvo = cofre.ler(_BUCKET, _OBJETO, dict, padrao={}) or {}
     except Exception:
         salvo = {}
     quando = salvo.get(marca)
-    return bool(quando) and agora - float(quando) < _JANELA_S
+    return bool(quando) and agora - float(quando) < janela
 
 
 def _lembrar(marca, agora):
     _FALHAS[marca] = agora
+    local = _ler_local()
+    local[marca] = agora
+    local = {k: v for k, v in local.items()
+             if agora - float(v) < 7 * 24 * 3600}
+    _gravar_local(local)
     try:
         salvo = cofre.ler(_BUCKET, _OBJETO, dict, padrao={}) or {}
     except Exception:
         salvo = {}
     salvo[marca] = agora
-    # Guarda só a janela viva: objeto pequeno no cofre.
-    salvo = {k: v for k, v in salvo.items() if agora - float(v) < _JANELA_S}
+    salvo = {k: v for k, v in salvo.items()
+             if agora - float(v) < 7 * 24 * 3600}
     try:
         cofre.gravar(_BUCKET, _OBJETO, salvo)
     except Exception:
@@ -170,8 +206,10 @@ def avisar_falha(etapa, chave, motivo, enviar=None, agora=None, nota=""):
     texto_motivo = str(motivo or "").lower()
     if not nota and any(t in texto_motivo for t in _TRANSITORIO):
         return "", ""
+    janela = 24 * 3600 if chave == "estoque-20h" else _JANELA_S
     return _uma_vez(etapa, chave, motivo,
-                    texto_falha(etapa, chave, motivo, nota), enviar, agora)
+                    texto_falha(etapa, chave, motivo, nota), enviar, agora,
+                    janela=janela)
 
 
 def texto_recuperado(chave, motivo):
@@ -188,10 +226,11 @@ def avisar_recuperado(chave, motivo, enviar=None, agora=None):
                     texto_recuperado(chave, motivo), enviar, agora)
 
 
-def _uma_vez(etapa, chave, motivo, texto, enviar=None, agora=None):
+def _uma_vez(etapa, chave, motivo, texto, enviar=None, agora=None,
+             janela=_JANELA_S):
     agora = time.time() if agora is None else agora
     marca = _marca(etapa, chave, motivo)
-    if _ja_avisou(marca, agora):
+    if _ja_avisou(marca, agora, janela):
         return "", ""
     if not configurado():
         return "", "TELEGRAM_TOKEN/TELEGRAM_DONO ausente no .env do bot"
