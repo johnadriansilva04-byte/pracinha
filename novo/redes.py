@@ -300,13 +300,22 @@ def _msg_postagem() -> str:
 
 
 def _fila_prontos(limite=12):
-    """Episódios prontos pra grade de vídeos do hub."""
+    """Só o atual: episódio pronto ainda na fila, nunca o passado.
+
+    Antes puxava todos os itens com vídeo — inclusive já publicados
+    antigos guardados no Supabase — e a grade dos canais virava
+    arquivo feio. Publicado/erro não entra; o acervo continua onde
+    está, só não é exibido. Ordem: próxima vaga primeiro.
+    """
     try:
         cfg = _cfg()
         fila = Fila(cfg, Registro(cfg.data_dir))
         itens = [i for i in fila.itens()
-                 if i.get("imagem") and str(i.get("imagem")).startswith("http")]
-        itens.sort(key=lambda i: str(i.get("quando") or ""), reverse=True)
+                 if i.get("imagem")
+                 and str(i.get("imagem")).startswith("http")
+                 and str(i.get("status") or "fila")
+                 in ("fila", "publicando")]
+        itens.sort(key=lambda i: str(i.get("quando") or ""))
         return itens[:limite]
     except Exception as exc:
         print(f"[redes] ERRO_ALTO fila prontos: {exc}", flush=True)
@@ -391,6 +400,18 @@ def _grade_videos(limite=12) -> str:
     return '<div class="gradeVideos">' + "".join(cartoes) + "</div>"
 
 
+def _grade_recolhida(titulo: str, limite=8) -> str:
+    """Grade escondida por padrão: só abre se o dono tocar.
+
+    Regra dele: painel limpo, celular mínimo, resto em card que
+    abre ao tocar — grade cheia na cara de cada canal é horrível.
+    """
+    total = len(_fila_prontos(limite))
+    return (f'<details class="card recolhido">'
+            f'<summary>{_esc(titulo)} · {total} · TOQUE PRA VER</summary>'
+            f'{_grade_videos(limite)}</details>')
+
+
 def _card_canal(chave: str, cfg) -> str:
     info = CANAIS[chave]
     rotulo, classe = _status_canal(chave, cfg)
@@ -437,10 +458,7 @@ def pagina_videos() -> str:
     """/redes/videos: arquivo completo dos episódios prontos."""
     corpo = f"""
 <div class="aba on soltinho" id="aba-redes">
-<section class="card">
-<h2>VÍDEOS PRONTOS</h2>
-{_grade_videos(60)}
-</section>
+{_grade_recolhida("VÍDEOS PRONTOS", 60)}
 </div>"""
     return estilo.casca("Vídeos", corpo, ativo="redes",
                         cabecalho=_topo("VÍDEOS", "episódios prontos"),
@@ -502,10 +520,7 @@ def pagina_canal(canal: str, cfg=None) -> str:
 <div class="acoes" style="margin-top:10px">{''.join(acoes)}</div>
 <p class="msg" id="msgPostar"></p>
 </section>
-<section class="card">
-<h2>EPISÓDIOS PRONTOS</h2>
-{_grade_videos(8)}
-</section>
+{_grade_recolhida("EPISÓDIOS PRONTOS", 8)}
 <section class="card">
 <h2>OUTROS CANAIS</h2>
 <div class="chips">{grade}</div>

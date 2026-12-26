@@ -215,6 +215,12 @@ word-break:break-word;max-height:3.1em;overflow:hidden}
 overflow-y:auto;height:auto}
 }
 /* ---------- vídeos ---------- */
+details.recolhido>summary{cursor:pointer;list-style:none;font-size:10px;
+letter-spacing:.24em;color:var(--ciano);padding:2px 0}
+details.recolhido>summary::-webkit-details-marker{display:none}
+details.recolhido>summary::before{content:"▸ ";color:var(--verde);
+text-shadow:0 0 10px var(--verde)}
+details.recolhido[open]>summary::before{content:"▾ "}
 .gradeVideos{display:grid;gap:12px;min-height:0;flex:1 1 auto;
 grid-template-columns:repeat(auto-fill,minmax(150px,196px));
 justify-content:center;align-content:start;overflow-y:auto;

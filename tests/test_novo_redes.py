@@ -99,3 +99,25 @@ def test_status_postagem_comeca_parado():
     estado = redes.status_postagem()
     assert estado["estado"] in ("parado", "postando", "pronto", "erro")
     assert isinstance(estado["msg"], str)
+
+
+def test_grade_recolhida_e_so_video_atual(monkeypatch):
+    """Ordem do dono: grade escondida, só abre ao tocar, e vídeo
+    antigo já publicado não aparece — só o atual da fila."""
+    monkeypatch.setattr(redes, "_autorizado", lambda canal, cfg=None: True)
+    monkeypatch.setattr(redes, "numeros", lambda canal, *a, **k: {})
+    _fila(monkeypatch, [
+        {"id": "velho", "serie": "guerra", "status": "publicado",
+         "quando": "2026-12-20T18:00", "tema": "Vídeo feio do passado",
+         "imagem": "https://exemplo/velho.mp4"},
+        {"id": "atual", "serie": "guerra", "status": "fila",
+         "quando": "2026-12-26T20:00", "tema": "Episódio de hoje",
+         "imagem": "https://exemplo/atual.mp4"},
+    ])
+    for pagina in (redes.pagina_canal("tiktok", Cfg()),
+                   redes.pagina_videos()):
+        assert '<details class="card recolhido">' in pagina
+        assert "<details open" not in pagina
+        assert "TOQUE PRA VER" in pagina
+        assert "Vídeo feio do passado" not in pagina
+        assert "Episódio de hoje" in pagina
