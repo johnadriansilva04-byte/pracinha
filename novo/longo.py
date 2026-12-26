@@ -82,7 +82,8 @@ class Longo:
                 if item.get("id") == rid:
                     if item.get("status") in ("producao", "publicado"):
                         return item, False
-                    if item.get("roteiro") == roteiro:
+                    if item.get("roteiro") == roteiro and \
+                            item.get("status") != "erro":
                         return item, False
                     item.update(
                         titulo=titulo,
