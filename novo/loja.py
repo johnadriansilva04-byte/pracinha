@@ -1036,6 +1036,51 @@ def privacidade_html() -> str:
     return PRIVACIDADE_HTML.replace("{email}", email)
 
 
+TERMOS_HTML = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Termos de Serviço</title>
+<style>body{{font-family:system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;line-height:1.6;color:#1B2A24}}
+h1{{color:#1F3A2E}}h2{{color:#1F3A2E;font-size:1.1rem;margin-top:1.6rem}}a{{color:#1F3A2E}}</style></head><body>
+<h1>Termos de Serviço</h1>
+<p>Última atualização: 26 de dezembro de 2026.</p>
+<p>Estes termos valem para o uso do site, do atendimento automático e dos
+materiais oferecidos por John Adrian da Silva do Rosário (Pracinha),
+em pracinha.online e app.pracinha.online.</p>
+<h2>1. O serviço</h2>
+<p>O Pracinha é um sistema automatizado que publica vídeos, responde
+comentários e atende mensagens diretas em redes sociais, além de
+oferecer materiais digitais (método, curso e adoção do código).</p>
+<h2>2. Conteúdo</h2>
+<p>Os vídeos e textos têm finalidade educativa e de entretenimento.
+As informações são gerais e não substituem orientação profissional,
+jurídica ou técnica especializada.</p>
+<h2>3. Compras</h2>
+<p>Pagamentos são processados pelo Mercado Pago. Após a confirmação,
+o material ou a vaga é liberado conforme a oferta descrita na página
+de compra. Arrependimento segue o Código de Defesa do Consumidor.</p>
+<h2>4. Conduta</h2>
+<p>É proibido usar o serviço para spam, fraude, coleta de dados de
+terceiros ou qualquer prática ilegal. O descumprimento pode levar ao
+bloqueio do atendimento.</p>
+<h2>5. Disponibilidade</h2>
+<p>O serviço é oferecido "como está". Podemos alterar, suspender ou
+interromper funcionalidades sem aviso prévio.</p>
+<h2>6. Propriedade</h2>
+<p>Textos, vídeos, marca e código do Pracinha são de propriedade do
+autor. É vedada a reprodução não autorizada.</p>
+<h2>7. Limitação de responsabilidade</h2>
+<p>Não nos responsabilizamos por danos indiretos decorrentes do uso
+do serviço ou de falhas de plataformas de terceiros (Meta, Mercado
+Pago, provedores de hospedagem).</p>
+<h2>8. Contato</h2>
+<p>Dúvidas sobre estes termos: {email}.</p>
+</body></html>"""
+
+
+def termos_html() -> str:
+    email = os.environ.get("PRIVACIDADE_EMAIL", "contato@pracinha.online")
+    return TERMOS_HTML.replace("{email}", email)
+
+
 def instalar_html() -> str:
     """Instalador público: um passo por vez, sem expor segredo nenhum."""
     import instalador

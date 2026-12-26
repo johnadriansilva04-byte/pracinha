@@ -755,6 +755,8 @@ def servir():
                 return
             if caminho == "/privacidade":
                 self._responder(200, loja.privacidade_html(), "text/html; charset=utf-8")
+            if caminho == "/termos":
+                self._responder(200, loja.termos_html(), "text/html; charset=utf-8")
                 return
             # YouTube OAuth: o dono autoriza uma vez; o callback guarda
             # o refresh token no cofre e o canal entra na grade.
