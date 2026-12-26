@@ -174,6 +174,32 @@ class Longo:
             if mudou:
                 self._gravar(itens)
 
+    # Erro cuja causa era código e já foi corrigido na main não pode
+    # travar o roteiro pra sempre esperando disparo manual (dono,
+    # 25/12/2026 23:55: voz edge com rate inválido queimou as 5
+    # tentativas). Revive sozinho pra produção em estoque, uma vez
+    # por causa: se falhar de novo pelo mesmo motivo, o contador
+    # volta a subir e o teto protege.
+    _CAUSAS_CORRIGIDAS = ("voz edge", "invalid rate", "validate_string_param")
+
+    def _reviver_erro_de_codigo(self) -> None:
+        with self._trava:
+            itens = self._ler()
+            mudou = False
+            for item in itens:
+                if item.get("status") != "erro":
+                    continue
+                erro = str(item.get("erro") or "").lower()
+                if any(c in erro for c in self._CAUSAS_CORRIGIDAS):
+                    item.update(status="pronto", tentativas=0, erro="",
+                                ultimo_disparo="")
+                    mudou = True
+                    self.registro.gravar(
+                        "longo", "REVIVEU", item.get("id") or "",
+                        item.get("id") or "")
+            if mudou:
+                self._gravar(itens)
+
     def _reservar(self, agora: datetime, manual: bool = False,
                   roteiro_id: str = ""):
         """Pega o próximo pronto e já marca produção, na mesma trava.
@@ -228,6 +254,7 @@ class Longo:
             estado["motivo"] = f"youtube: {exc}"[:200]
             return estado
         self._resgatar_travadas(agora)
+        self._reviver_erro_de_codigo()
         itens = self._ler()
         if any(i.get("status") == "producao"
                or i.get("id") in self._vivos for i in itens):
