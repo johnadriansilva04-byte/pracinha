@@ -14,7 +14,7 @@ Mesma chave (série+horário) com roteiro novo substitui o antigo
 enquanto não produziu; produzido nunca é mexido (Lei 1).
 """
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import cofre
 
@@ -155,6 +155,17 @@ class Programados:
                               "esperando roteiro do assistente"}
                 return []
             candidatos.sort(key=lambda i: i.get("quando") or "")
+            # Janela de estoque: curto só produz até 36h antes da
+            # vaga. Sem isso a esteira torra o motor em vídeo de
+            # depois de amanhã e o longo (vaga vencida) fica faminto
+            # no 409 pra sempre (25/12/2026 23:55).
+            limite = (agora + timedelta(hours=36)).isoformat()
+            if str(candidatos[0].get("quando") or "") > limite:
+                self.ultimo_estado = {
+                    "pausado": True,
+                    "motivo": "estoque cheio na janela de 36h — "
+                              "motor livre pro longo"}
+                return []
             item = candidatos[0]
             item.update(status="producao",
                         disparado_em=agora.isoformat(timespec="seconds"),
