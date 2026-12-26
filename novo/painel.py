@@ -429,7 +429,9 @@ dono via Docker. Este painel só mostra; quem decide é a automação.</p>
 </div>
 
 <footer>Atualiza sozinho a cada minuto. Quem produz e publica é a
-máquina do dono; este painel só mostra.</footer>
+máquina do dono; este painel só mostra.<br>
+<a href="/termos">Termos de Serviço</a> ·
+<a href="/privacidade">Política de Privacidade</a></footer>
 </main>
 <script>
 var CHUVA=document.getElementById("chuva"),cx=CHUVA.getContext("2d");
