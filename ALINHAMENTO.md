@@ -853,3 +853,6 @@ Roteiro novo: cada cena leva também `prompt` curto em inglês
 descrevendo a imagem daquele trecho (o gerador entende inglês e
 prompt longo em português sai fora do assunto); `descricao` segue
 em português pra conferência humana.
+
+## Pinterest × afiliado Mercado Livre (26/12/2026)
+Dono é afiliado do Mercado Livre e quer pin de produto no Pinterest. Regras: divulgação #publi no começo da descrição, link especial completo sem encurtar direto pro produto, só mídia cadastrada no programa (cadastrar o Pinterest antes), imagem real do produto, título pesquisável, nada publica sem aprovação do lote. Lote inicial em ~/workspace/your_files/lote-pins-mercado-livre-pinterest.md, links marcados pra ele colar.
