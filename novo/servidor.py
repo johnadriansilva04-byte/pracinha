@@ -1076,8 +1076,20 @@ def servir():
                 except Exception:
                     self._responder(400, {"ok": False, "erro": "json"})
                     return
-                senha = str(dados.get("p") or "")
-                token = sentinela.sessao(senha) if senha else ""
+                # A tela pede quatro senhas e a certa pode estar em
+                # qualquer uma — pro invasor nunca dá pra saber qual
+                # campo conferiu. Todas precisam vir preenchidas.
+                candidatas = []
+                if isinstance(dados.get("senhas"), list):
+                    candidatas = [str(s or "") for s in dados["senhas"]]
+                elif dados.get("p"):
+                    candidatas = [str(dados["p"])]
+                if candidatas and len(candidatas) > 1 and not all(
+                        c.strip() for c in candidatas):
+                    candidatas = []
+                acertou = next(
+                    (c for c in candidatas if sentinela.chave_ok(c)), "")
+                token = sentinela.sessao(acertou) if acertou else ""
                 if not token:
                     ip = self._ip_cliente()
                     _alerta_chave_errada(ip)

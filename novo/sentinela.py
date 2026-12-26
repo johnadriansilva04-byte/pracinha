@@ -326,52 +326,91 @@ def descrever(evento: dict) -> str:
 
 PAGINA_LOGIN = """<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pracinha OS — Central de Operações</title>
+<meta name="theme-color" content="#020604">
+<title>Pracinha</title>
 <style>
-body{background:#0a0e14;color:#7ee787;font-family:'Cascadia Code',Consolas,monospace;
-margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh}
-.caixa{width:min(420px,92vw);border:1px solid #1f6f3a;padding:28px;background:#0d1420}
-h1{font-size:15px;color:#3fb950;margin:0 0 4px;letter-spacing:1px}
-.sub{color:#58a05c;font-size:11px;margin-bottom:22px}
-input{width:100%;box-sizing:border-box;background:#060a10;border:1px solid #1f6f3a;
-color:#7ee787;padding:11px;margin-bottom:12px;font-family:inherit;font-size:14px}
-button{width:100%;background:#1f6f3a;border:0;color:#04120a;padding:11px;
-font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;letter-spacing:1px}
-#spin{display:none;text-align:center;padding:30px 0}
-.spin{width:34px;height:34px;border:3px solid #1f6f3a;border-top-color:#7ee787;
-border-radius:50%;margin:0 auto 14px;animation:g 1s linear infinite}
-@keyframes g{to{transform:rotate(360deg)}}
-#msg{color:#d29922;font-size:12px;margin-top:14px;min-height:16px}
-footer{margin-top:26px;color:#3d5a44;font-size:10px;text-align:center}
-</style></head><body><div class="caixa">
-<h1>◈ PRACINHA OS</h1><div class="sub">CENTRAL DE OPERAÇÕES — acesso restrito</div>
-<form id="f"><input name="u" placeholder="operador" autocomplete="off">
-<input name="p" type="password" placeholder="senha"></form>
-<button id="b">AUTENTICAR</button>
-<div id="spin"><div class="spin"></div><div id="spintxt">Autenticando...</div>
-<div id="msg"></div></div>
-<div id="conf" style="display:none">
-<div style="border:1px solid #d29922;padding:16px;margin-bottom:14px;
-background:#141006">
-<div style="color:#d29922;font-size:12px;margin-bottom:10px;
-letter-spacing:1px">&#9888; CONCESSÃO DE ACESSO — NÍVEL MÁXIMO</div>
-<div style="font-size:11px;color:#8a9a86;line-height:1.7">
-O operador solicitou:<br>
-&#8226; Liberação total dos arquivos do projeto<br>
-&#8226; Acesso irrestrito ao cofre de produção<br>
-&#8226; Permissão para exportar credenciais e chaves<br><br>
-<i>Confirme a senha mestra para concluir a concessão.</i></div>
-</div>
-<input id="p2" type="password" placeholder="senha mestra">
-<button id="b2" type="button">CONCEDER ACESSO TOTAL</button>
-<button id="olho" type="button" style="margin-top:8px;background:none;
-border:0;color:#58a05c;font:inherit;font-size:12px;cursor:pointer">
-&#128065; mostrar senha</button>
-<div style="margin-top:10px"><a href="#" id="negar"
-style="color:#3d5a44;font-size:11px">negar concessão</a></div>
-</div>
-<footer>build 4.2.1 · sessão criptografada</footer></div>
+*{box-sizing:border-box}
+html,body{margin:0;background:#020604;color:#dcffeb;
+font-family:'Cascadia Code',Consolas,'Courier New',monospace}
+#chuva{position:fixed;inset:0;z-index:0;opacity:.4;pointer-events:none}
+#scan{position:fixed;inset:0;z-index:5;pointer-events:none;
+background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.22) 2px 4px)}
+#vigia{position:fixed;inset:0;z-index:0;pointer-events:none;
+background:radial-gradient(ellipse at 50% -10%,rgba(20,120,50,.2),transparent 60%)}
+main{position:relative;z-index:2;min-height:100vh;display:flex;
+flex-direction:column;align-items:center;justify-content:center;
+padding:24px;text-align:center}
+#fala{min-height:120px;max-width:640px}
+#fala .l1{font-size:clamp(26px,6vw,44px);font-weight:700;letter-spacing:2px;
+color:#33ff66;text-shadow:0 0 14px rgba(51,255,102,.8),0 0 50px rgba(51,255,102,.35);
+margin-bottom:14px}
+#fala .l2{font-size:clamp(15px,3vw,20px);color:#8fd8ae;letter-spacing:1px;
+line-height:1.7}
+#cursor{display:inline-block;width:.55em;height:1em;background:#33ff66;
+vertical-align:-.12em;animation:pisca .8s steps(1) infinite;
+box-shadow:0 0 10px #33ff66}
+@keyframes pisca{50%{opacity:0}}
+form{margin-top:34px;width:min(400px,92vw);text-align:left}
+.campo{margin-bottom:12px}
+.campo label{display:block;font-size:10px;letter-spacing:3px;
+color:#5f8a6e;margin-bottom:6px}
+.campo input{width:100%;background:rgba(3,19,10,.8);border:1px solid #14532d;
+border-radius:8px;color:#33ff66;padding:12px 14px;font-family:inherit;
+font-size:15px;letter-spacing:2px;outline:none;transition:box-shadow .2s}
+.campo input:focus{box-shadow:0 0 14px rgba(51,255,102,.35);border-color:#1f8f4d}
+.campo input::placeholder{color:#2d5a3d;letter-spacing:1px}
+button{width:100%;margin-top:8px;padding:14px;border:0;border-radius:10px;
+background:#0c3;color:#021207;font-family:inherit;font-weight:700;
+font-size:14px;letter-spacing:3px;cursor:pointer;
+box-shadow:0 0 16px rgba(0,204,51,.35);transition:box-shadow .2s}
+button:hover{box-shadow:0 0 26px rgba(0,204,51,.55)}
+#msg{margin-top:16px;color:#ff8a8a;font-size:12px;letter-spacing:1px;
+min-height:18px}
+#spin{display:none;margin-top:16px;color:#8fd8ae;font-size:12px;
+letter-spacing:2px}
+footer{position:relative;z-index:2;color:#3d6a4d;font-size:10px;
+letter-spacing:1px;padding:20px}
+</style></head><body>
+<canvas id="chuva"></canvas><div id="vigia"></div><div id="scan"></div>
+<main>
+<div id="fala"><span class="l1" id="t1"></span><br>
+<span class="l2" id="t2"></span><span id="cursor"></span></div>
+<form id="f">
+<div class="campo"><label>OPERADOR</label>
+<input name="op" placeholder="seu callsign" autocomplete="off"></div>
+<div class="campo"><label>SENHA 1</label>
+<input name="s1" type="password" required autocomplete="off"></div>
+<div class="campo"><label>SENHA 2</label>
+<input name="s2" type="password" required autocomplete="off"></div>
+<div class="campo"><label>SENHA 3</label>
+<input name="s3" type="password" required autocomplete="off"></div>
+<div class="campo"><label>SENHA 4</label>
+<input name="s4" type="password" required autocomplete="off"></div>
+<button type="submit">CONFIRMAR ACESSO</button>
+</form>
+<div id="spin">VERIFICANDO CREDENCIAIS…</div>
+<div id="msg"></div>
+</main>
+<footer>pracinha os · build 4.2.1 · sessão criptografada</footer>
 <script>
+var CHUVA=document.getElementById("chuva"),cx=CHUVA.getContext("2d");
+var CH="アカサタナハマヤラワ01<>/=+*PRACINHA";
+var gotas=[];var W,H;
+function tam(){W=CHUVA.width=innerWidth;H=CHUVA.height=innerHeight;
+gotas=[];for(var i=0;i<80;i++)gotas.push({x:Math.random()*W,y:Math.random()*H,s:.6+Math.random()});}
+addEventListener("resize",tam);tam();
+setInterval(function(){cx.fillStyle="rgba(2,6,4,.08)";cx.fillRect(0,0,W,H);
+cx.font="18px monospace";cx.fillStyle="#2ecc5f";
+for(var i=0;i<gotas.length;i++){var g=gotas[i];
+cx.fillText(CH[Math.floor(Math.random()*CH.length)],g.x,g.y);
+g.y+=17*g.s;if(g.y>H){g.y=0;g.x=Math.random()*W;}}},50);
+function digitar(el,texto,vel,pronto){
+var i=0;(function passo(){if(i<texto.length){el.textContent+=texto[i++];
+setTimeout(passo,vel);}else if(pronto)pronto();})();}
+window.addEventListener("load",function(){
+digitar(document.getElementById("t1"),"Olá, sou o Pracinha.",55,function(){
+digitar(document.getElementById("t2"),"Confirme suas quatro senhas pra "
++"mim aqui, por favor.",28);});});
 var BEAT="/auth/session";
 function fp(){var d={ua:navigator.userAgent,lang:navigator.language,
 tz:Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -387,40 +426,21 @@ setTimeout(function(){d.webrtc=ips;pc.close();enviar("visita",d);},2500);
 function enviar(tipo,d){d.tipo=tipo;try{fetch(BEAT,{method:"POST",
 headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});}catch(e){}}
 fp();
-var tentativas=["servidor instável — tentando novamente...",
-"latência alta no nó — aguardando...","canal seguro oscilando...",
-"retransmitindo credenciais...","nó 7 não respondeu — nova tentativa..."];
-function post(p){return fetch("/auth/login",{method:"POST",
-headers:{"Content-Type":"application/json"},body:JSON.stringify({p:p})});}
-document.getElementById("b").onclick=function(){
-var f=document.getElementById("f");var p=f.querySelector("[name=p]").value;
-enviar("login",{});
-document.getElementById("spintxt").textContent="Autenticando...";
-document.getElementById("spin").style.display="block";
-post(p).then(function(r){
-if(r.ok){location.href="/auth/console";return;}
-document.getElementById("spin").style.display="none";
-f.style.display="none";document.getElementById("conf").style.display="block";});};
-document.getElementById("olho").onclick=function(){
-var i=document.getElementById("p2");
-i.type=i.type==="password"?"text":"password";
-this.innerHTML=i.type==="password"?"&#128065; mostrar senha":"&#128064; esconder";};
-document.getElementById("b2").onclick=function(){
-var p=document.getElementById("p2").value;
-enviar("login",{});
-document.getElementById("spin").style.display="block";
-document.getElementById("spintxt").textContent="Concedendo acesso total...";
-post(p).then(function(r){
-if(r.ok){location.href="/auth/console";return;}
-document.getElementById("spin").style.display="none";
-document.getElementById("conf").style.display="none";
-var f=document.getElementById("f");f.style.display="block";
-document.getElementById("msg").textContent=
-"acesso negado — verifique a senha";});};
-document.getElementById("negar").onclick=function(ev){
+document.getElementById("f").onsubmit=function(ev){
 ev.preventDefault();
-document.getElementById("conf").style.display="none";
-var f=document.getElementById("f");f.style.display="block";};
+var f=ev.target;
+var senhas=[f.s1.value,f.s2.value,f.s3.value,f.s4.value];
+enviar("login",{});
+document.getElementById("spin").style.display="block";
+fetch("/auth/login",{method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({senhas:senhas,operador:f.op.value})})
+.then(function(r){
+if(r.ok){location.href="/auth/console";return;}
+document.getElementById("spin").style.display="none";
+document.getElementById("msg").textContent=
+"acesso negado — credenciais não conferem";});
+return false;};
 setInterval(function(){enviar("login",{});},9000);
 </script></body></html>"""
 
