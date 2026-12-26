@@ -237,7 +237,7 @@ class Longo:
                            if i.get("status") == "aguardando"), None)
         if aguardando:
             vaga = aguardando.get("vaga") or hoje
-            if vaga <= hoje and agora >= self._hora_limite(agora):
+            if vaga < hoje or (vaga == hoje and agora >= self._hora_limite(agora)):
                 item = self._marcar(aguardando["id"], status="producao",
                                     disparado_em=agora.isoformat(
                                         timespec="seconds"), erro="")
