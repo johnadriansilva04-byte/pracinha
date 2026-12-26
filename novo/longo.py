@@ -180,8 +180,13 @@ class Longo:
     # tentativas). Revive sozinho pra produção em estoque, uma vez
     # por causa: se falhar de novo pelo mesmo motivo, o contador
     # volta a subir e o teto protege.
+    # 26/12/2026: ganho de musica por faixa e cena alargando a busca
+    # (motor 20c7d0c) corrigiram musica_audivel_stem (agi) e fontes
+    # somaram 0s (Henrietta); sem entrar aqui, os dois ficavam em
+    # erro pra sempre mesmo com o motor consertado.
     _CAUSAS_CORRIGIDAS = ("voz edge", "invalid rate", "validate_string_param",
-                         "nenhuma fonte cobriu", "sem youtube")
+                         "nenhuma fonte cobriu", "sem youtube",
+                         "musica_audivel_stem", "fontes somaram")
 
     def _reviver_erro_de_codigo(self) -> None:
         with self._trava:

@@ -284,3 +284,30 @@ def test_ocupado_retenta_no_mesmo_dia_e_aceito_nao_repete(monkeypatch):
     # depois de publicar, produz o de amanhã em estoque
     mgr.tick(agora)
     assert chamadas[-1] == ("historia-2", False)
+
+def test_revive_erro_de_causa_ja_corrigida_no_motor(monkeypatch):
+    """Erro cuja causa o motor ja corrigiu volta pra fila sozinho:
+    musica_audivel_stem (ganho por faixa) e fontes somaram 0s (cena
+    alarga a busca), consertos de 26/12/2026. Erro desconhecido
+    continua em erro pra revisao."""
+    itens = [
+        {"id": "agi", "status": "erro", "tentativas": 5,
+         "erro": "motor /longo HTTP 500: conferencia longa reprovou: "
+                 "musica_audivel_stem"},
+        {"id": "henrietta", "status": "erro", "tentativas": 5,
+         "erro": "motor /longo HTTP 500: cena 4/6: fontes somaram "
+                 "0s de 39s"},
+        {"id": "outro", "status": "erro", "tentativas": 5,
+         "erro": "falha desconhecida qualquer"},
+    ]
+    monkeypatch.setattr(nl.cofre, "ler", lambda *a, **k: [dict(i) for i in itens])
+    monkeypatch.setattr(nl.cofre, "gravar",
+                        lambda c, o, d: itens.clear() or itens.extend(d) or True)
+    mgr = nl.Longo(_Cfg(), _Reg())
+    mgr._reviver_erro_de_codigo()
+    por_id = {i["id"]: i for i in itens}
+    assert por_id["agi"]["status"] == "pronto"
+    assert por_id["agi"]["tentativas"] == 0
+    assert por_id["henrietta"]["status"] == "pronto"
+    assert por_id["henrietta"]["tentativas"] == 0
+    assert por_id["outro"]["status"] == "erro"
