@@ -197,14 +197,28 @@ def _lembrar(marca, agora):
 # 25/12/2026 23:16) — silêncio, o sistema segue tentando.
 _TRANSITORIO = ("timed out", "timeout", "cofre ilegivel",
                 "motor ocupado", "409", "chave do motor",
-                "urlopen error", "temporarily", "502", "503", "530")
+                "urlopen error", "temporarily", "502", "503", "530",
+                # Conexão caiu no meio (motor reiniciando/deploy):
+                # 26/12/2026 "Remote end closed connection without
+                # response" pingou no celular e queimou tentativa.
+                "remote end closed", "connection reset",
+                "connection aborted", "connection refused",
+                "broken pipe", "eof occurred", "name or service not known",
+                "temporary failure in name resolution",
+                "network is unreachable", "connection closed")
+
+
+def eh_transitorio(motivo) -> bool:
+    """Erro de conexão/espera: retenta sozinho, sem alerta e sem
+    queimar tentativa — mesma lista pro aviso e pra produção."""
+    texto = str(motivo or "").lower()
+    return any(t in texto for t in _TRANSITORIO)
 
 
 def avisar_falha(etapa, chave, motivo, enviar=None, agora=None, nota=""):
     """Etapa quebrada avisa o dono, sem repetir o mesmo erro em loop.
     Transitório não avisa nunca."""
-    texto_motivo = str(motivo or "").lower()
-    if not nota and any(t in texto_motivo for t in _TRANSITORIO):
+    if not nota and eh_transitorio(motivo):
         return "", ""
     janela = 24 * 3600 if chave == "estoque-20h" else _JANELA_S
     return _uma_vez(etapa, chave, motivo,

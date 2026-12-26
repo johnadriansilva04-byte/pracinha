@@ -100,3 +100,18 @@ def test_telegram_fora_do_ar_nao_marca_como_avisado(monkeypatch):
                                    enviar=lambda t: enviados.append(t) or "1",
                                    agora=1001.0)
     assert recibo == "1", "depois de falhar, precisa tentar de novo"
+
+
+def test_conexao_caida_e_transitorio_zero_envios(monkeypatch):
+    enviados = _telegram(monkeypatch)
+    for motivo in (
+            "Remote end closed connection without response",
+            "Connection reset by peer", "Connection aborted.",
+            "[Errno 111] Connection refused", "Broken pipe"):
+        recibo, erro = aviso.avisar_falha(
+            "produzir", "comercial-2026-12-27-0900", motivo,
+            enviar=lambda texto: enviados.append(texto) or "1",
+            agora=1000.0)
+        assert (recibo, erro) == ("", "")
+        assert aviso.eh_transitorio(motivo)
+    assert enviados == []

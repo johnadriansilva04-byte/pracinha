@@ -401,8 +401,7 @@ class Longo:
                                  resultado.get("youtube") or "", rid)
         except Exception as exc:
             texto = str(exc).lower()
-            if ("409" in texto or "motor ocupado" in texto
-                    or "timed out" in texto or "timeout" in texto
+            if (aviso.eh_transitorio(exc)
                     or "chave do motor" in texto or "403" in texto
                     or "voz edge" in texto):
                 # Espera/chave não é erro do roteiro: pausa sem queimar
