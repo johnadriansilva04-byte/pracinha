@@ -52,8 +52,18 @@ def _e_nao_existe(resposta) -> bool:
         or corpo.get("statusCode") == 404
 
 
-def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None, timeout: float = 30):
-    """O JSON do objeto, ou `padrao` quando a nuvem não responde."""
+def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None,
+        timeout: float = 30, estrito: bool = False):
+    """O JSON do objeto, ou `padrao` quando a nuvem não responde.
+
+    `estrito=True` é pra quem grava de volta o que leu (estoque de
+    roteiros, token): cofre configurado mas ilegível levanta
+    `cofre ilegivel` em vez de devolver vazio — vazio falso fazia o
+    healthz dizer "sem roteiro"/"youtube sem autorização" com o
+    estoque intacto no cofre (26/12/2026, DNS do Supabase fora), e
+    um adicionar() sobre a leitura vazia apagava o estoque inteiro
+    na gravação. Sem nuvem configurada continua vazio, sem exceção.
+    Objeto que ainda não existe (404/NoSuchKey) também é vazio."""
     vazio = padrao if padrao is not None else tipo()
     url, chave_ = chave()
     if not (url and chave_):
@@ -70,12 +80,25 @@ def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None, timeout: float 
             if isinstance(dados, tipo):
                 return dados
             print(f"[cofre] {objeto}: tipo inesperado, usando vazio", flush=True)
+            if estrito:
+                raise RuntimeError(
+                    f"cofre ilegivel ({objeto}), nao uso copia local: "
+                    f"tipo inesperado {type(dados).__name__}")
         elif resposta.status_code == 404 or _e_nao_existe(resposta):
             pass
         else:
             print(f"[cofre] ler {objeto}: HTTP {resposta.status_code}", flush=True)
+            if estrito:
+                raise RuntimeError(
+                    f"cofre ilegivel ({objeto}), nao uso copia local: "
+                    f"HTTP {resposta.status_code}")
+    except RuntimeError:
+        raise
     except Exception as exc:
         print(f"[cofre] ler {objeto} falhou: {type(exc).__name__} {exc}", flush=True)
+        if estrito:
+            raise RuntimeError(
+                f"cofre ilegivel ({objeto}), nao uso copia local: {exc}")
     return vazio
 
 

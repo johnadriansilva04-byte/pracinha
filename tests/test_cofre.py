@@ -1,4 +1,6 @@
 """Cofre: um cliente só (conexão reaproveitada) e erro que não passa calado."""
+import pytest
+
 import cofre
 
 
@@ -57,3 +59,31 @@ def test_sem_nuvem_nao_abre_cliente(monkeypatch):
 
     assert cofre.ler("docs", "fila.json") == {}
     assert cofre.gravar("docs", "fila.json", {}) is False
+
+
+class ClienteQuebrado:
+    """DNS fora, como em 26/12/2026: o host do Supabase não resolve."""
+
+    def get(self, url, **kw):
+        raise OSError("[Errno -2] Name or service not known")
+
+
+def test_estrito_levanta_em_vez_de_vazio_falso(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://exemplo.invalid")
+    monkeypatch.setenv("SUPABASE_KEY", "chave")
+    monkeypatch.setattr(cofre, "_cliente", lambda: ClienteQuebrado())
+
+    # Sem estrito segue o contrato antigo: vazio, sem exceção.
+    assert cofre.ler("docs", "longo-roteiros.json", list, padrao=[]) == []
+    # Estrito: quem grava de volta não pode ler vazio falso e apagar
+    # o estoque, nem acusar "sem roteiro"/"sem autorização".
+    with pytest.raises(RuntimeError, match="cofre ilegivel"):
+        cofre.ler("docs", "longo-roteiros.json", list, padrao=[],
+                  estrito=True)
+
+
+def test_estrito_sem_nuvem_continua_vazio(monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    assert cofre.ler("docs", "x.json", list, padrao=[],
+                     estrito=True) == []

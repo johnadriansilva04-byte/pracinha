@@ -51,7 +51,10 @@ def configurado() -> bool:
 
 
 def _tokens() -> dict:
-    dados = cofre.ler(COFRE, OBJETO, dict, padrao={})
+    # Estrito: token ilegível não é "sem autorização" (26/12/2026 o
+    # DNS do cofre caiu e o healthz acusou o YouTube). Quem chama
+    # autorizado() já trata exceção; o motivo vira o erro real.
+    dados = cofre.ler(COFRE, OBJETO, dict, padrao={}, estrito=True)
     return dados if isinstance(dados, dict) else {}
 
 

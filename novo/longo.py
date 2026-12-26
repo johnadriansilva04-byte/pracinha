@@ -37,7 +37,7 @@ class Longo:
     # --- estoque de roteiros (cofre) ---
     def _ler(self) -> list:
         dados = cofre.ler(self.cfg.posts_bucket, OBJETO, list,
-                          padrao=[])
+                          padrao=[], estrito=True)
         return dados if isinstance(dados, list) else []
 
     def _gravar(self, itens: list) -> None:

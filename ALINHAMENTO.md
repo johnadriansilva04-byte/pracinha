@@ -802,3 +802,33 @@ Para o agente do outro lado não cobrar nem anunciar valor errado:
   está em 4/5 tentativas. Alinhar CORTES_CHAVE igual nos dois .env
   e reiniciar bot+motor AGORA, senão a esteira queima as tentativas
   de todos os roteiros programados e nada publica hoje.
+
+## URGENTE 26/12 05:27 — cofre ilegível (DNS), sinais falsos de sem roteiro/YouTube
+
+- Healthz desde ~05:24: `cofre ilegivel (fila-posts.json):
+  <urlopen error [Errno -2] Name or service not known>`, mesmo erro
+  no funil (`webhook-medias-mortas.json`). O bot NÃO resolve o host
+  do `SUPABASE_URL` de dentro do container. Causa única; o resto é
+  consequência: `fila:0` é o valor inicial do ESTADO (só atualiza
+  em volta boa), longo `total:0`/`sem_roteiro_longo` e
+  `youtube sem autorização` eram leitura vazia engolida pelo
+  `cofre.ler` — token do YouTube e roteiros moram no cofre.
+  Roteiro NÃO acabou: os 38 curtos + 7 longos inseridos em 25/12
+  até 01/01 seguem lá (não deu pra reler ao vivo: cofre fora +
+  `GET /muse/estado` 403 chave do Muse não confere). NÃO inserir
+  roteiro de novo por cima disso.
+- Conserto de código (assistente, 26/12): `cofre.ler(estrito=True)`
+  em longo/programados/youtube — cofre configurado mas ilegível
+  levanta `cofre ilegivel` em vez de vazio falso, e ninguém grava
+  por cima do estoque lido vazio. Loop do longo mostra o erro real
+  no healthz (total -1 = não li). Testes em `tests/test_cofre.py`.
+  Isso NÃO resolve DNS/env: só para de mentir e de arriscar apagar.
+- BLOQUEIO na máquina do dono, agente local resolve: conferir o
+  `.env` do bot (host do `SUPABASE_URL` resolve de dentro do
+  container? valor certo, sem espaço/placeholder?), alinhar
+  `MUSE_CHAVE`/`CORTES_CHAVE`/`PAINEL_SENHA` com a chave que o
+  conector do Muse usa (403 agora) e reiniciar bot+motor. Conferir
+  também `PRODUCAO_AUTO`: healthz diz true, e o desenho de 25/12 é
+  produzir SÓ dos programados (true = caminho antigo inventa tema
+  quando programado acaba). Depois: healthz ok, fila/longo reais
+  de volta, vaga das 9h coberta. Não mexer na fila na mão.

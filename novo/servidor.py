@@ -167,6 +167,13 @@ def _loop_longo(longo_mgr, espera=60, voltas=None, dormir=time.sleep):
                 "resumo": longo_mgr.resumo(),
                 "quando": datetime.now(grade.FUSO).isoformat()}
         except Exception as exc:
+            # Healthz tem que mostrar o erro real, não o estado velho
+            # nem "sem roteiro" falso: total -1 = não consegui ler.
+            ESTADO["longo"] = {
+                "disparou": "", "motivo": str(exc)[:200],
+                "resumo": {"total": -1, "por_status": {},
+                           "pausado": True, "proximo": ""},
+                "quando": datetime.now(grade.FUSO).isoformat()}
             print(f"[longo] ERRO_ALTO: {exc}", flush=True)
             traceback.print_exc()
         dormir(espera)
