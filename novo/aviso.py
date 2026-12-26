@@ -155,8 +155,21 @@ def _lembrar(marca, agora):
         pass
 
 
+# Erro transitório não é falha do episódio: rede/cofre timeout,
+# motor ocupado e chave divergente se resolvem sozinhos no próximo
+# ciclo. Alertar isso no celular do dono é spam (cobrado em
+# 25/12/2026 23:16) — silêncio, o sistema segue tentando.
+_TRANSITORIO = ("timed out", "timeout", "cofre ilegivel",
+                "motor ocupado", "409", "chave do motor",
+                "urlopen error", "temporarily", "502", "503", "530")
+
+
 def avisar_falha(etapa, chave, motivo, enviar=None, agora=None, nota=""):
-    """Etapa quebrada avisa o dono, sem repetir o mesmo erro em loop."""
+    """Etapa quebrada avisa o dono, sem repetir o mesmo erro em loop.
+    Transitório não avisa nunca."""
+    texto_motivo = str(motivo or "").lower()
+    if not nota and any(t in texto_motivo for t in _TRANSITORIO):
+        return "", ""
     return _uma_vez(etapa, chave, motivo,
                     texto_falha(etapa, chave, motivo, nota), enviar, agora)
 
