@@ -1100,6 +1100,7 @@ def servir():
                     sentinela.registrar_evento({
                         "tipo": "login_falhou", "ip": ip,
                         "quando": time.time(), "falhas": vez[0],
+                        "tamanhos": [len(c) for c in candidatas],
                         "navegador": _navegador(
                             self.headers.get("User-Agent") or "")})
                     self._responder(403, {"ok": False, "erro": "segredo"})
