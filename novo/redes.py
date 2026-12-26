@@ -282,6 +282,25 @@ text-shadow:0 0 8px rgba(43,255,158,.5)}
 .grade a{border:1px solid #14532d;border-radius:8px;padding:8px 14px;
 font-size:11px;font-weight:700;letter-spacing:1px;color:#8fd8ae}
 .grade a.on{background:#0c3;color:#021207;border-color:#0c3}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));
+gap:12px;margin-top:12px}
+.thumbs a{display:block;border:1px solid #14532d;border-radius:12px;
+overflow:hidden;background:rgba(4,14,8,.88);transition:box-shadow .25s,
+transform .25s;text-decoration:none;color:inherit}
+.thumbs a:hover{border-color:#25f4ee;transform:translateY(-2px);
+box-shadow:0 0 18px rgba(37,244,238,.3)}
+.thumbs img{width:100%;aspect-ratio:9/16;object-fit:cover;display:block;
+background:#03130a}
+.thumbs .t{padding:9px 10px}
+.thumbs .t b{display:block;font-size:11px;color:#f2fff2;
+letter-spacing:.5px;line-height:1.4;min-height:2.6em}
+.thumbs .t span{font-size:9px;letter-spacing:1px;color:#5f8a6e;
+display:block;margin-top:4px}
+.player{width:100%;max-width:480px;margin:16px auto 0;display:block;
+border-radius:14px;border:1px solid #14532d;background:#000;
+box-shadow:0 0 24px rgba(0,0,0,.7)}
+.legenda{max-width:640px;margin:18px auto 0;color:#b9f4d2;
+font-size:14px;line-height:1.7;white-space:pre-wrap;text-align:left}
 """
 
 _JS = """
@@ -355,8 +374,34 @@ def _msg_postagem() -> str:
             f'{_esc(job["msg"] or job["estado"])}</div>')
 
 
+def _fila_prontos(limite=12):
+    """Episódios prontos pra grade de vídeos do hub."""
+    try:
+        cfg = _cfg()
+        fila = Fila(cfg, Registro(cfg.data_dir))
+        itens = [i for i in fila.itens()
+                 if i.get("imagem") and str(i.get("imagem")).startswith("http")]
+        itens.sort(key=lambda i: str(i.get("quando") or ""), reverse=True)
+        return itens[:limite]
+    except Exception as exc:
+        print(f"[redes] ERRO_ALTO fila prontos: {exc}", flush=True)
+        return []
+
+
+def _item_por_id(item_id: str):
+    try:
+        cfg = _cfg()
+        fila = Fila(cfg, Registro(cfg.data_dir))
+        for item in fila.itens():
+            if str(item.get("id")) == str(item_id):
+                return item
+    except Exception as exc:
+        print(f"[redes] ERRO_ALTO item {item_id}: {exc}", flush=True)
+    return None
+
+
 def pagina_hub(cfg=None) -> str:
-    """/redes: um card por canal + botão de publicar em todos."""
+    """/redes: um card por canal + grade de vídeos + publicar em todos."""
     cfg = cfg or _cfg()
     conectados = set(_conectados(cfg))
     cards = []
@@ -375,12 +420,29 @@ def pagina_hub(cfg=None) -> str:
             f'letter-spacing:2px;color:#55aaff">ABRIR →</span></div></a>')
     job = status_postagem()
     rodando = ('disabled' if job["estado"] == "postando" else "")
+    thumbs = []
+    for item in _fila_prontos():
+        capa = str(item.get("capa") or "")
+        img = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
+               if capa.startswith("https://") else "")
+        thumbs.append(
+            f'<a href="/redes/ver/{_esc(item.get("id"))}">'
+            f'{img}<div class="t"><b>{_esc(item.get("tema") or item.get("serie"))}</b>'
+            f'<span>{_esc(str(item.get("serie") or "").upper())} · '
+            f'{_esc(str(item.get("quando") or "")[:16].replace("T", " "))}'
+            f'</span></div></a>')
+    grade_videos = ('<div class="thumbs">' + "".join(thumbs) + '</div>'
+                    if thumbs else
+                    '<p style="color:#5f8a6e;font-size:12px">'
+                    'Nenhum episódio pronto na fila ainda.</p>')
     corpo = f"""
 <a class="voltar" href="/painel">← PAINEL</a>
 <h1>REDES</h1>
 <p class="sub">CANAIS DA EMISSORA · {_esc(str(len(conectados)))} DE
 {len(CANAIS)} NO AR</p>
 <div class="grid">{''.join(cards)}</div>
+<h2>FILA DE VÍDEOS</h2>
+{grade_videos}
 <h2>AÇÃO</h2>
 <form method="post" action="/redes/postar">
 <input type="hidden" name="canal" value="todos">
@@ -429,6 +491,26 @@ def pagina_canal(canal: str, cfg=None) -> str:
 {_msg_postagem()}
 <h2>CANAIS</h2>{grade}"""
     return _casca(f"{info['nome']} — Pracinha", info["nome"].lower(), corpo)
+
+
+def pagina_ver(item_id: str) -> str:
+    """/redes/ver/<id>: episódio toca dentro do app, sem aba nova."""
+    item = _item_por_id(item_id)
+    if not item:
+        return ""
+    video = str(item.get("imagem") or "")
+    if not video.startswith("http"):
+        return ""
+    legenda = str(item.get("legenda") or "")
+    corpo = f"""
+<a class="voltar" href="/redes">← REDES</a>
+<h1 style="font-size:20px">{_esc(item.get("tema") or item.get("serie"))}</h1>
+<p class="sub">{_esc(str(item.get("serie") or "").upper())} ·
+{_esc(str(item.get("quando") or "")[:16].replace("T", " "))}</p>
+<video class="player" src="{_esc(video)}" controls autoplay
+playsinline preload="metadata"></video>
+<p class="legenda">{_esc(legenda)}</p>"""
+    return _casca("Vídeo — Pracinha", "episódio", corpo)
 
 
 def pagina_ok(nome: str) -> str:

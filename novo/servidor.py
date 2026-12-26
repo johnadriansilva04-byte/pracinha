@@ -818,8 +818,11 @@ def servir():
             # página do canal (status, números, Entrar e Postar).
             if caminho == "/redes" or caminho.startswith("/redes/"):
                 alvo = caminho[len("/redes"):].strip("/") or "hub"
-                pagina = (redes.pagina_hub() if alvo == "hub"
-                          else redes.pagina_canal(alvo))
+                if alvo.startswith("ver/"):
+                    pagina = redes.pagina_ver(alvo[4:])
+                else:
+                    pagina = (redes.pagina_hub() if alvo == "hub"
+                              else redes.pagina_canal(alvo))
                 if not pagina:
                     self._redirecionar("/redes")
                     return

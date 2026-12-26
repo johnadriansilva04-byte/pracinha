@@ -154,9 +154,11 @@ def pagina(estado, fila, vagas, series, svg=""):
         video = str(item.get("imagem") or "")
         thumb = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
                  if capa.startswith("https://") else "")
-        ver = (f'<a href="{_esc(video)}" target="_blank" '
-               f'rel="noopener">ver vídeo</a>'
-               if video.startswith("https://") else "")
+        if video.startswith("https://") and item.get("id"):
+            ver = (f'<a href="/redes/ver/{_esc(item.get("id"))}">'
+                   f'ver vídeo</a>')
+        else:
+            ver = ""
         itens.append(
             f'<li>{thumb}<div><b>{_esc(item.get("tema") or item.get("serie"))}</b>'
             f'<small>{_esc(str(item.get("serie") or "").upper())} · '
