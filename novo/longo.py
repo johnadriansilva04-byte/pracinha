@@ -180,7 +180,8 @@ class Longo:
     # tentativas). Revive sozinho pra produção em estoque, uma vez
     # por causa: se falhar de novo pelo mesmo motivo, o contador
     # volta a subir e o teto protege.
-    _CAUSAS_CORRIGIDAS = ("voz edge", "invalid rate", "validate_string_param")
+    _CAUSAS_CORRIGIDAS = ("voz edge", "invalid rate", "validate_string_param",
+                         "nenhuma fonte cobriu", "sem youtube")
 
     def _reviver_erro_de_codigo(self) -> None:
         with self._trava:
