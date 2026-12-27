@@ -19,19 +19,19 @@ PADRAO_VITRINE = "https://collshp.com/pracinhafeb?view=storefront"
 # conhece é entregar nada.
 CTA_PALAVRA = {
     # personagens
-    "CEU": "PERSONAGENS", "CODIGO": "PERSONAGENS", "RADIO": "PERSONAGENS",
+    "PERSONAGENS": "PERSONAGENS", "CEU": "PERSONAGENS", "CODIGO": "PERSONAGENS", "RADIO": "PERSONAGENS",
     "RISO": "PERSONAGENS", "TEMPO": "PERSONAGENS", "VOO": "PERSONAGENS",
     # guerra
-    "ATAQUE": "GUERRA", "EMBARQUE": "GUERRA", "MAR": "GUERRA",
+    "GUERRA": "GUERRA", "ATAQUE": "GUERRA", "EMBARQUE": "GUERRA", "MAR": "GUERRA",
     "MONTESE": "GUERRA", "PRAIA": "GUERRA", "TRINCHEIRA": "GUERRA",
     # comercial: o vídeo é do produto
     "ADOTA": "ADOTA", "GRADE": "ADOTA",
     # ciencia (experimentos)
     "EXPERIMENTO": "CIENCIA", "CIENCIA": "CIENCIA", "LABORATORIO": "CIENCIA",
     # maquinas e brasil
-    "CONFERIR": "MAQUINAS", "MAQUINA": "MAQUINAS",
+    "CONFERIR": "MAQUINAS", "MAQUINA": "MAQUINAS", "MAQUINAS": "MAQUINAS",
     "CIDADE": "BRASIL", "ESTRADA": "BRASIL", "PLANALTO": "BRASIL",
-    "RIO": "BRASIL",
+    "RIO": "BRASIL", "BRASIL": "BRASIL",
     # memes e leis (fora da fila, ainda na reserva)
     "DISCO": "MEME", "MEME": "MEME", "SALA": "MEME",
     "ERRO": "LEI", "FILA": "LEI", "LEI": "LEI",
