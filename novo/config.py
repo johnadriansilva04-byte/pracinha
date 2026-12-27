@@ -99,8 +99,9 @@ class Config:
                            or os.environ.get("PAINEL_SENHA") or "").strip()
         self.teto_trabalho = _int("PRACINHA_TETO_TRABALHO_SEG", 3600)
         # Formato longo: um vídeo por dia no YouTube às 22h (ordem
-        # do dono 25/12: 5 pequenos + 1 grande às 22h; o ciclo é de
-        # sexta a sexta, roteiros programados até a renovação).
+        # do dono 26/12: 3 pequenos (12h/15h/18h) + 1 grande às
+        # 22h; o ciclo é de sexta a sexta, roteiros programados
+        # até a renovação).
         # Sem roteiro programado, o tick pausa — não inventa.
         self.longo_hora = (os.environ.get("LONGO_HORA") or "22:00").strip()
         self.longo_ativo = _bool("LONGO_ATIVO", True)

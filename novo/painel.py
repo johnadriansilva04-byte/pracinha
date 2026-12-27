@@ -15,7 +15,7 @@ painel mostra. /healthz, /estado e /webhook não mudam.
 import html
 from datetime import datetime
 
-from . import estilo
+from . import estilo, grade
 
 
 def rota(caminho):
@@ -273,7 +273,7 @@ def pagina(estado, fila, vagas, series, svg=""):
     selo = "DE PÉ" if de_pe else "COM ERRO"
     classe_selo = "ok" if de_pe else "erro"
 
-    grade = "".join(
+    chips_grade = "".join(
         f'<span class="chip">{_esc(nome)} <b>{_esc(hora)}</b></span>'
         for _serie, nome, hora in (series or ()))
 
@@ -443,7 +443,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 <section class="card" aria-label="redes">
 <h2>REDES · {conectados} DE {len(canais)} NO AR</h2>
 <div class="canais">{cards_canal or '<p class="vazio">sem leitura dos canais</p>'}</div>
-<div class="gradeDia"><span class="rotulo">GRADE DO DIA</span>{grade}</div>
+<div class="gradeDia"><span class="rotulo">GRADE DO DIA</span>{chips_grade}</div>
 </section>
 </div>
 

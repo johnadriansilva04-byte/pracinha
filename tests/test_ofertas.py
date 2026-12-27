@@ -91,7 +91,7 @@ def test_fluxo_do_depois_tem_entrega_e_fechamento():
 
 
 def test_grade_roda_a_fila_sem_esquecer_serie():
-    """6 séries em 5 vagas: ninguém fica de fora pra sempre."""
+    """6 séries em 3 vagas: alterna 3+3, ninguém fica de fora."""
     from datetime import datetime, timezone
 
     inicio = datetime(2026, 12, 21, 0, 0, tzinfo=timezone.utc)
@@ -101,5 +101,5 @@ def test_grade_roda_a_fila_sem_esquecer_serie():
         do_dia = [v for v in grade.vagas(agora, dias=1)
                   if v["quando"][:10] == agora.date().isoformat()]
         vistas.update(v["serie"] for v in do_dia)
-        assert len({v["serie"] for v in do_dia}) == 5, "vaga repetida no dia"
+        assert len({v["serie"] for v in do_dia}) == 3, "vaga repetida no dia"
     assert vistas == set(grade.FILA), f"ficou de fora: {set(grade.FILA) - vistas}"

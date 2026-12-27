@@ -1,9 +1,10 @@
 """Grade de vagas: horários fixos, séries em fila.
 
-5 janelas fortes por dia (9h, 12h, 15h, 18h, 20h). São mais séries que
-horários: cada vaga puxa a próxima da FILA e a rotação avança sozinha —
-todo dia uma série diferente folga e a fila nunca trava. O formato
-longo do YouTube corre por conta própria às 22h (novo/longo.py)."""
+3 janelas fortes por dia (12h, 15h, 18h) — ordem do dono em
+26/12/2026: 5 curtos/dia saturavam (YouTube zerou nos últimos);
+3 curtos + 1 longo. São 6 séries em 3 vagas: a rotação alterna
+3+3 dia sim dia não e nenhuma série fica de fora. O formato longo
+do YouTube corre por conta própria às 22h (novo/longo.py)."""
 from datetime import datetime, timedelta, timezone
 
 FUSO = timezone(timedelta(hours=-3))
@@ -22,7 +23,7 @@ NOME = {
 }
 
 # Os horários das vagas — quem ocupa cada um sai da fila, não é fixo.
-VAGAS_HORAS = ("09:00", "12:00", "15:00", "18:00", "20:00")
+VAGAS_HORAS = ("12:00", "15:00", "18:00")
 
 # Compat com quem lia SERIES como (id, nome, hora): a hora aqui é só
 # referência de tela; a vaga real sai da rotação em vagas().
@@ -52,9 +53,9 @@ def vagas(agora: datetime, dias=4):
 
 
 def grade_do_dia(agora: datetime):
-    """As 5 vagas do dia com a série que caiu em cada uma, pro painel.
+    """As 3 vagas do dia com a série que caiu em cada uma, pro painel.
 
-    `SERIES` é só compat e repete 09:00 em todas as linhas — quem mostra
+    `SERIES` é só compat e repete 12:00 em todas as linhas — quem mostra
     horário na tela precisa vir daqui."""
     dia = agora.date()
     return [(serie, NOME[serie], hora)

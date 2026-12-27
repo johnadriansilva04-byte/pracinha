@@ -908,3 +908,12 @@ diz o motivo (Pinterest era escopo boards:write, TikTok spam_risk;
 escopo corrigido, dono reautoriza /pinterest/auth). Grade unica:
 vigente e 5+1 (novo/grade.py); grade velha da raiz marcada morta,
 painel so mostra vigente e resto Memes/Leis nao publica.
+
+## Grade 3+1 (26/12/2026 23:13, ordem do dono)
+Postar 5 curtos/dia estava saturando (YouTube zerou nos dois
+últimos). Grade vigente: 3 curtos/dia às 12h, 15h e 18h (horários
+que mais entregaram em 26/12; 9h foi o pior e 20h cai fora pra não
+saturar antes do longo) + 1 longo às 22h. As 6 séries alternam
+3+3 dia sim dia não (rotação em novo/grade.py já faz isso com 3
+vagas). Fila/programados remapeados sem duplicar nem perder roteiro,
+cobertura até 05/01/2027. Não voltar pra 5/dia sem ordem do dono.

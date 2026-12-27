@@ -40,7 +40,7 @@ def test_pagina_e_painel_nao_json():
 
 
 def test_pagina_escapa_tema():
-    fila = [{"serie": "brasil", "quando": "2026-12-21T07:00:00-03:00",
+    fila = [{"serie": "brasil", "quando": "2026-12-21T12:00:00-03:00",
              "tema": "<script>alert(1)</script>", "status": "fila"}]
     pagina = painel.pagina({"ok": True}, fila, [], SERIES)
     assert "<script>alert(1)</script>" not in pagina
