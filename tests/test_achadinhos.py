@@ -130,3 +130,56 @@ def test_aviso_limpo_sem_id_cru():
     assert "1030353099621424" not in texto
     assert "https://www.youtube.com/watch?v=fvOvS9C0g-A" in texto
     assert "Instagram ✓" in texto
+
+
+def test_catalogo_tiktok_shop_do_ambiente(monkeypatch):
+    import json as _json
+    monkeypatch.setenv("TIKTOK_SHOP_PRODUTOS_JSON", _json.dumps([
+        {"nome": "Kit cuecas boxer algodão promoção frete grátis",
+         "preco": 39.9, "preco_antigo": 59.9,
+         "imagens": ["https://exemplo.test/cueca.jpg"],
+         "link": "https://exemplo.test/produto"},
+        {"nome": "Sem foto não entra", "preco": 10, "imagens": []},
+    ]))
+    cat = ach.catalogo_tiktok_shop()
+    assert len(cat) == 1
+    p = cat[0]
+    assert p["fonte"] == "tiktok_shop"
+    assert p["preco"] == "R$ 39,90" and p["preco_antigo"] == "R$ 59,90"
+    assert p["link"] == "https://exemplo.test/produto"
+
+
+def test_catalogo_tiktok_shop_vazio_sem_cadastro(monkeypatch):
+    monkeypatch.delenv("TIKTOK_SHOP_PRODUTOS_JSON", raising=False)
+    assert ach.catalogo_tiktok_shop() == []
+    monkeypatch.setenv("TIKTOK_SHOP_PRODUTOS_JSON", "nao-e-json")
+    assert ach.catalogo_tiktok_shop() == []
+
+
+def test_rodizio_shop_sem_produto_cai_pra_vitrine():
+    assert ach.proximo_tipo("vitrine", True) == ("vitrine", "proprio")
+    assert ach.proximo_tipo("proprio", True) == ("proprio", "tiktokshop")
+    assert ach.proximo_tipo("tiktokshop", True) == ("tiktokshop", "vitrine")
+    # sem produto cadastrado: vaga não fica vazia
+    assert ach.proximo_tipo("tiktokshop", False) == ("vitrine", "proprio")
+
+
+def test_narracao_e_legenda_da_loja_tiktok_shop():
+    p = {"nome": "Kit cuecas boxer", "preco": "R$ 39,90",
+         "preco_antigo": "", "desconto": 0, "vendidos": "",
+         "fonte": "tiktok_shop"}
+    texto = ach._narracao(p, "LOJA")
+    assert "TikTok Shop" in texto and "LOJA" in texto
+    leg = ach._legenda(p, "LOJA")
+    assert "#tiktokshop" in leg and "LOJA" in leg
+    assert "http" not in leg  # link nunca na legenda
+
+
+def test_aviso_tiktok_rascunho_nao_finge_publicacao():
+    p = {"nome": "Kit cuecas boxer", "fonte": "tiktok_shop"}
+    texto = ach.aviso_texto(p, "Por R$ 39,90", {
+        "tiktok": "tiktok:rascunho:v_inbox_file~v2.123",
+        "instagram": "18116123402272852"})
+    assert "rascunho no app" in texto
+    assert "anexar o produto" in texto
+    assert "TikTok ✓" not in texto

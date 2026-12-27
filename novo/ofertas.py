@@ -13,6 +13,8 @@ import os
 
 PADRAO_EBOOK = "https://pracinha.online/metodo"
 PADRAO_VITRINE = "https://collshp.com/pracinhafeb?view=storefront"
+# Loja do dono no TikTok Shop: a vitrine mora no perfil dele.
+PADRAO_TIKTOK_SHOP = "https://www.tiktok.com/@j_adrianprimeiro"
 
 # A palavra do CTA de cada episódio cai no funil da série dela. Palavra
 # fora daqui não é aprovada no roteiro: prometer palavra que o funil não
@@ -32,6 +34,8 @@ CTA_PALAVRA = {
     "CONFERIR": "MAQUINAS", "MAQUINA": "MAQUINAS", "MAQUINAS": "MAQUINAS",
     "CIDADE": "BRASIL", "ESTRADA": "BRASIL", "PLANALTO": "BRASIL",
     "RIO": "BRASIL", "BRASIL": "BRASIL",
+    # achadinho da loja do dono no TikTok Shop
+    "LOJA": "LOJA",
     # memes e leis (fora da fila, ainda na reserva)
     "DISCO": "MEME", "MEME": "MEME", "SALA": "MEME",
     "ERRO": "LEI", "FILA": "LEI", "LEI": "LEI",
@@ -43,6 +47,8 @@ FUNIL_SERIE = {
     "PERSONAGENS": "personagens", "GUERRA": "guerra", "CIENCIA": "ciencia",
     "MAQUINAS": "maquinas", "BRASIL": "brasil", "METODO": "comercial",
     "ADOTA": "comercial", "MEME": "memes", "LEI": "leis",
+    # LOJA é o achadinho da loja; mora no garimpo, como a vitrine
+    "LOJA": "brasil",
 }
 
 OFERTAS = {
@@ -82,6 +88,20 @@ OFERTAS = {
         "passos": ("comenta a palavra", "direct entrega o link da vitrine",
                    "compra no site do parceiro", "comissão cai no painel"),
     },
+    "tiktokshop": {
+        "nome": "Loja do Pracinha no TikTok Shop",
+        "tipo": "afiliado",
+        "preco": "",
+        "chamada": (
+            "Esse é da minha loja no TikTok Shop: {link} — toca na "
+            "vitrine do perfil e cai direto no produto."),
+        "sem_link": (
+            "Esse é da minha loja no TikTok Shop: responde LOJA "
+            "aqui que eu te mando o link no direct."),
+        "passos": ("comenta LOJA", "direct entrega o link da loja",
+                   "compra na vitrine do TikTok Shop",
+                   "comissão/venda cai no painel da loja"),
+    },
     "fila": {
         "nome": "Fila do beta (adoção)",
         "tipo": "dm",
@@ -120,6 +140,7 @@ FUNIL_OFERTA = {
     "MAQUINAS": "fila",
     "BRASIL": "vitrine",
     "ADOTA": "fila",
+    "LOJA": "tiktokshop",
     "MEME": "fila",
     "LEI": "fila",
 }
@@ -131,6 +152,9 @@ def link(nome: str) -> str:
         return (os.environ.get("METODO_LINK") or PADRAO_EBOOK).strip()
     if nome == "vitrine":
         return (os.environ.get("VITRINE_LINK") or PADRAO_VITRINE).strip()
+    if nome == "tiktokshop":
+        return (os.environ.get("TIKTOK_SHOP_LINK")
+                or PADRAO_TIKTOK_SHOP).strip()
     if nome == "curso":
         return (os.environ.get("HACKERS_LINK") or "").strip()
     return ""

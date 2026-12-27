@@ -39,6 +39,10 @@ Loja e DM (novo/loja.py — resgate do app anterior, mesma máquina):
 - OFFER_AUDITORIA_PRECO / OFFER_AUDITORIA_NOME: oferta extra pós-venda
   (opcional; vazio desliga).
 - VITRINE_LINK / VITRINE_PALAVRA: loja da vitrine e a palavra-gatilho.
+- TIKTOK_SHOP_PRODUTOS_JSON: produtos da loja do dono no TikTok
+  Shop (lista JSON de nome/preco/imagens/link); entra no rodízio
+  do achadinho. TIKTOK_SHOP_LINK: link da loja (padrão: perfil
+  @j_adrianprimeiro). TIKTOK_PERFIL: @ mostrado na legenda.
 - HACKERS_LINK: curso grátis oferecido no fluxo de segurança.
 - TELEGRAM_TOKEN / TELEGRAM_DONO / TELEGRAM_SECRET: alertas de lead e
   vendas no Telegram do dono.

@@ -103,3 +103,14 @@ def test_grade_roda_a_fila_sem_esquecer_serie():
         vistas.update(v["serie"] for v in do_dia)
         assert len({v["serie"] for v in do_dia}) == 3, "vaga repetida no dia"
     assert vistas == set(grade.FILA), f"ficou de fora: {set(grade.FILA) - vistas}"
+
+
+def test_loja_fecha_no_tiktok_shop(monkeypatch):
+    monkeypatch.delenv("TIKTOK_SHOP_LINK", raising=False)
+    tipo, link = ofertas.para_palavra("LOJA")
+    assert tipo == "vitrine"  # vocabulário do funil: afiliado
+    assert link == "https://www.tiktok.com/@j_adrianprimeiro"
+    _, direct = webhook.montar_funil(
+        {"id": "c9", "autor": "ana.silva"}, "LOJA", "")
+    assert "TikTok Shop" in direct
+    assert "ser adotado" not in direct

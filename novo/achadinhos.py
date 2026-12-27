@@ -9,7 +9,18 @@ movimento, narração, preço na tela e CTA.
 Dois gatilhos: os horários de ACHADINHO_HORAS (o bot garimpa sozinho)
 e a fila do Muse (/muse/achadinho), que pode mandar a narração pronta
 ou só apontar o produto. Publica como Reel no Instagram, vídeo na
-Página, vídeo no YouTube e Pin no Pinterest — cada canal com recibo.
+Página, vídeo no YouTube, Pin no Pinterest e TikTok — cada canal com
+recibo (no TikTok, sem auditoria do app, cai como rascunho no inbox
+e o aviso diz isso; nunca chamar rascunho de publicado).
+
+TikTok Shop (ordem do dono 27/12/2026, loja dele já ativa): terceira
+fonte do rodízio dos slots, ao lado da vitrine Shopee e dos produtos
+da casa. O catálogo da loja vem de TIKTOK_SHOP_PRODUTOS_JSON (lista
+com nome, preco, imagens e link de cada produto) porque a Content
+Posting API não expõe a vitrine nem anexa produto ao vídeo — a
+âncora do produto só entra no app, ao postar o rascunho. Sem produto
+cadastrado, o slot cai pra vitrine Shopee e nada quebra. Palavra do
+funil: LOJA (direct entrega o link da loja; ver novo/ofertas.py).
 """
 import json
 import os
@@ -23,7 +34,7 @@ from datetime import datetime
 import cofre
 import pagamento
 import vitrine
-from . import aviso, grade, pinterest, registro as reg_mod, youtube
+from . import aviso, grade, pinterest, registro as reg_mod, tiktok, youtube
 
 GQL = "https://collshp.com/api/v3/gql/"
 IMG = "https://cf.shopee.com.br/file/"
@@ -216,7 +227,8 @@ def oferta_texto(p: dict) -> str:
 
 
 _CANAIS = {"instagram": "Instagram", "pagina": "Página do Facebook",
-           "youtube": "YouTube", "pinterest": "Pinterest"}
+           "youtube": "YouTube", "pinterest": "Pinterest",
+           "tiktok": "TikTok"}
 
 
 def aviso_texto(p: dict, oferta: str, recibos: dict) -> str:
@@ -231,9 +243,18 @@ def aviso_texto(p: dict, oferta: str, recibos: dict) -> str:
     for canal, recibo in sorted((recibos or {}).items()):
         nome = _CANAIS.get(canal, canal.capitalize())
         valor = str(recibo or "")
+        if canal == "tiktok" and "rascunho" in valor:
+            # rascunho não é publicação: o dono termina no app e, se
+            # for produto da loja, anexa o produto da vitrine ali —
+            # a API não faz essa âncora.
+            extra = (" — anexar o produto da vitrine ao postar"
+                     if p.get("fonte") == "tiktok_shop" else "")
+            canais.append(f"• TikTok: rascunho no app{extra}")
         # link pode ficar; id numérico cru não diz nada pro dono
-        canais.append(f"• {nome}: {valor}" if valor.startswith("http")
-                      else f"• {nome} ✓")
+        elif valor.startswith("http"):
+            canais.append(f"• {nome}: {valor}")
+        else:
+            canais.append(f"• {nome} ✓")
     if canais:
         linhas += ["", *canais]
     return "\n".join(linhas)
@@ -319,6 +340,90 @@ def _capa_url() -> str:
     return f"{base}/capa.png"
 
 
+def _preco_texto(valor) -> str:
+    """Preço do cadastro da loja: número vira R$; texto passa como veio."""
+    if isinstance(valor, (int, float)) and valor > 0:
+        s = f"{float(valor):,.2f}".replace(",", "X").replace(".", ",") \
+            .replace("X", ".")
+        return f"R$ {s}"
+    texto = str(valor or "").strip()
+    return texto if texto.startswith("R$") or not texto else f"R$ {texto}"
+
+
+def catalogo_tiktok_shop() -> list[dict]:
+    """Produtos da loja do dono no TikTok Shop, do ambiente.
+
+    TIKTOK_SHOP_PRODUTOS_JSON: lista de {nome, preco, preco_antigo,
+    imagens: [url...], link}. Item sem nome ou sem foto não entra —
+    vídeo de produto sem foto do produto é defeito, não achadinho.
+    """
+    bruto = (os.environ.get("TIKTOK_SHOP_PRODUTOS_JSON") or "").strip()
+    if not bruto:
+        return []
+    try:
+        itens = json.loads(bruto)
+    except ValueError:
+        return []
+    if not isinstance(itens, list):
+        return []
+    loja_link = (os.environ.get("TIKTOK_SHOP_LINK")
+                 or "https://www.tiktok.com/@j_adrianprimeiro").strip()
+    saida = []
+    for i, item in enumerate(itens):
+        if not isinstance(item, dict):
+            continue
+        nome = nome_bonito(str(item.get("nome") or ""))
+        imagens = [str(u).strip() for u in (item.get("imagens") or [])
+                   if str(u).strip().startswith("http")][:8]
+        if not nome or nome == "Achadinho" or not imagens:
+            continue
+        preco = _preco_texto(item.get("preco"))
+        antigo = _preco_texto(item.get("preco_antigo"))
+        if _valor(antigo) <= _valor(preco):
+            antigo = ""
+        saida.append({
+            "id": str(item.get("id") or f"ttshop-{i}-{hashlib_id({'link': nome})}"),
+            "nome": nome,
+            "link": str(item.get("link") or loja_link).strip(),
+            "imagens": imagens,
+            "preco": preco,
+            "preco_antigo": antigo,
+            "desconto": int(item.get("desconto") or 0),
+            "vendidos": str(item.get("vendidos") or ""),
+            "fonte": "tiktok_shop",
+        })
+    return saida
+
+
+def _escolher_tiktok_shop(excluir: set | None = None) -> dict | None:
+    """Sorteia produto da loja ainda não postado; recomeça o ciclo."""
+    estado = _ler()
+    postados = estado.get("postados") or {}
+    cat = [p for p in catalogo_tiktok_shop()
+           if p["id"] not in postados
+           and p["id"] not in (excluir or set())]
+    if not cat:
+        cat = catalogo_tiktok_shop()
+    return random.choice(cat) if cat else None
+
+
+# Rodízio dos slots do achadinho: vitrine Shopee, produto da casa,
+# TikTok Shop. Sem produto da loja cadastrado, o slot do Shop cai
+# pra vitrine (e o próximo é o da casa) — ligar a fonte não pode
+# deixar vaga vazia nem quebrar o que já funcionava.
+TIPOS_SLOT = ("vitrine", "proprio", "tiktokshop")
+
+
+def proximo_tipo(desejado: str, tem_shop: bool) -> tuple:
+    """(tipo deste slot, tipo do próximo) a partir do desejado."""
+    if desejado not in TIPOS_SLOT:
+        desejado = "vitrine"
+    if desejado == "tiktokshop" and not tem_shop:
+        return "vitrine", "proprio"
+    seguinte = TIPOS_SLOT[(TIPOS_SLOT.index(desejado) + 1) % len(TIPOS_SLOT)]
+    return desejado, seguinte
+
+
 def _catalogo_proprio() -> list[dict]:
     """Produtos da casa (Método, Código, beta) no formato do comercial.
 
@@ -402,6 +507,7 @@ def escolher(excluir: set | None = None,
                 "preco_antigo": produto.get("preco_antigo") or "",
                 "desconto": int(produto.get("desconto") or 0),
                 "vendidos": produto.get("vendidos") or "",
+                "fonte": produto.get("fonte") or "",
             }
         return None
     cat = [p for p in catalogo()
@@ -424,7 +530,11 @@ def _narracao(p: dict, palavra: str) -> str:
             f"Comenta {palavra} aqui embaixo que eu te explico como "
             "conseguir o teu.")
         return " ".join(partes)
-    partes = [f"Achadinho do dia: {nome_bonito(p['nome'])}."]
+    if p.get("fonte") == "tiktok_shop":
+        partes = [f"Da minha loja no TikTok Shop: "
+                  f"{nome_bonito(p['nome'])}."]
+    else:
+        partes = [f"Achadinho do dia: {nome_bonito(p['nome'])}."]
     if desconto_real(p):
         partes.append(
             f"De {p['preco_antigo']} por apenas {p['preco']} — "
@@ -433,9 +543,14 @@ def _narracao(p: dict, palavra: str) -> str:
         partes.append(f"Por apenas {p['preco']}.")
     if p["vendidos"]:
         partes.append(f"{p['vendidos']} já garantiram o seu.")
-    partes.append(
-        f"Corre que o preço bom acaba. Comenta {palavra} que eu te "
-        "mando o link na hora.")
+    if p.get("fonte") == "tiktok_shop":
+        partes.append(
+            f"Comenta {palavra} que eu te mando o link, ou toca na "
+            "vitrine do meu perfil no TikTok.")
+    else:
+        partes.append(
+            f"Corre que o preço bom acaba. Comenta {palavra} que eu te "
+            "mando o link na hora.")
     return " ".join(partes)
 
 
@@ -449,7 +564,11 @@ def _legenda(p: dict, palavra: str) -> str:
         linhas += ["", f"Comenta {palavra} que eu te explico. 👇",
                    "", "#pracinha #metodo #codigo"]
         return "\n".join(linhas)[:2200]
-    linhas = ["🔥 Achadinho do dia", "", nome_bonito(p["nome"])]
+    if p.get("fonte") == "tiktok_shop":
+        linhas = ["🔥 Da minha loja no TikTok Shop", "",
+                  nome_bonito(p["nome"])]
+    else:
+        linhas = ["🔥 Achadinho do dia", "", nome_bonito(p["nome"])]
     if desconto_real(p):
         linhas.append(f"De {p['preco_antigo']} por {p['preco']} "
                       f"({desconto_real(p)}% OFF)")
@@ -457,8 +576,15 @@ def _legenda(p: dict, palavra: str) -> str:
         linhas.append(f"Por {p['preco']}")
     if p["vendidos"]:
         linhas.append(p["vendidos"])
-    linhas += ["", f"Comenta {palavra} que eu te mando o link. 🛒",
-               "", "#achadinhos #pracinha #shopee #oferta"]
+    if p.get("fonte") == "tiktok_shop":
+        perfil = (os.environ.get("TIKTOK_PERFIL")
+                  or "@j_adrianprimeiro").strip()
+        linhas += ["", f"🛒 Na vitrine do perfil {perfil}",
+                   f"Comenta {palavra} que eu te mando o link. 👇",
+                   "", "#tiktokshop #achadinhos #pracinha #oferta"]
+    else:
+        linhas += ["", f"Comenta {palavra} que eu te mando o link. 🛒",
+                   "", "#achadinhos #pracinha #shopee #oferta"]
     return "\n".join(linhas)[:2200]
 
 
@@ -504,6 +630,15 @@ def _publicar(cfg, publicador, registro, p: dict, episodio: dict,
     except Exception as exc:
         erros.append(f"youtube: {exc}")
     try:
+        if tiktok.autorizado():
+            # sem auditoria cai rascunho no inbox; o recibo diz
+            # "rascunho" e o aviso ao dono repete isso, sem fingir
+            # publicação. Âncora de produto do Shop só no app.
+            recibos["tiktok"] = tiktok.publicar(
+                episodio["video"], descricao)
+    except Exception as exc:
+        erros.append(f"tiktok: {exc}")
+    try:
         if pinterest.autorizado():
             recibos["pinterest"] = pinterest.publicar(
                 episodio.get("capa") or episodio["video"], titulo,
@@ -518,26 +653,38 @@ def _publicar(cfg, publicador, registro, p: dict, episodio: dict,
 
 
 def _produzir_um(cfg, publicador, registro, produto=None,
-                 narracao=None, proprio=False) -> dict:
-    if proprio:
+                 narracao=None, proprio=False, tipo=None) -> dict:
+    tipo = tipo or ("proprio" if proprio else "vitrine")
+    if tipo == "proprio":
         p = _escolher_proprio()
         if not p:
             raise RuntimeError("sem produto da casa publicável")
         palavra = p["palavra"]
+    elif tipo == "tiktokshop":
+        palavra = "LOJA"
+        p = _escolher_tiktok_shop()
+        if not p:
+            raise RuntimeError(
+                "TikTok Shop sem produto cadastrado "
+                "(TIKTOK_SHOP_PRODUTOS_JSON)")
     else:
         palavra = vitrine.vitrines()[0]["palavra"]
         p = escolher(produto=produto)
         if not p:
             raise RuntimeError("vitrine sem produto publicável")
+        if p.get("fonte") == "tiktok_shop":
+            palavra = "LOJA"
     if not p.get("produto_proprio"):
         p = {**p, "nome": nome_bonito(p["nome"])}
     if narracao is None:
         narracao = _narracao(p, palavra)
     oferta = p["preco"] or "" if p.get("produto_proprio") \
         else oferta_texto(p)
+    prefixo = ("Da casa: " if p.get("produto_proprio")
+               else "TikTok Shop: " if p.get("fonte") == "tiktok_shop"
+               else "Achadinho: ")
     pedido = {
-        "titulo": ("Da casa: " if p.get("produto_proprio") else "Achadinho: ")
-                  + p["nome"][:60],
+        "titulo": prefixo + p["nome"][:60],
         "narracao": narracao,
         "imagens": p["imagens"][:6],
         "textos": {
@@ -548,7 +695,7 @@ def _produzir_um(cfg, publicador, registro, produto=None,
                     else f"Comenta {palavra} que eu te mando o link"),
         },
         "serie": "proprios" if p.get("produto_proprio") else "achadinhos",
-        "chave": f"{'proprio' if p.get('produto_proprio') else 'achadinho'}-{p['id'] or hashlib_id(p)}",
+        "chave": f"{'proprio' if p.get('produto_proprio') else 'ttshop' if p.get('fonte') == 'tiktok_shop' else 'achadinho'}-{p['id'] or hashlib_id(p)}",
     }
     registro.gravar("achadinhos", "PRODUZINDO",
                     f"{p['nome'][:60]} — {len(p['imagens'])} fotos",
@@ -617,7 +764,8 @@ def tick(cfg, publicador, registro=None, agora=None) -> dict:
             return {"feito": "muse", "id": item["id"],
                     **_produzir_um(cfg, publicador, registro,
                                    produto=pedido.get("produto"),
-                                   narracao=pedido.get("narracao"))}
+                                   narracao=pedido.get("narracao"),
+                                   tipo=pedido.get("tipo"))}
         except Exception as exc:
             item["tentativas"] = int(item.get("tentativas") or 0) + 1
             if item["tentativas"] >= 5 and "ocupado" not in str(exc):
@@ -649,17 +797,17 @@ def tick(cfg, publicador, registro=None, agora=None) -> dict:
             continue
         slots[chave_slot] = "produzindo"
         _gravar(estado)
-        # alterna: um slot vitrine (Shopee), outro produto da casa
-        proprio = estado.get("tipo_proximo") == "proprio"
+        # rodízio: vitrine Shopee -> produto da casa -> TikTok Shop
+        tipo, seguinte = proximo_tipo(
+            estado.get("tipo_proximo") or "vitrine",
+            tem_shop=bool(catalogo_tiktok_shop()))
         try:
-            resultado = _produzir_um(cfg, publicador, registro,
-                                     proprio=proprio)
+            resultado = _produzir_um(cfg, publicador, registro, tipo=tipo)
             estado = _ler()
             estado.setdefault("slots", {})[chave_slot] = "ok"
-            estado["tipo_proximo"] = ("vitrine" if proprio else "proprio")
+            estado["tipo_proximo"] = seguinte
             _gravar(estado)
-            return {"feito": "slot", "hora": hora,
-                    "tipo": "proprio" if proprio else "vitrine",
+            return {"feito": "slot", "hora": hora, "tipo": tipo,
                     **resultado}
         except Exception as exc:
             if "ocupado" in str(exc):
@@ -670,8 +818,7 @@ def tick(cfg, publicador, registro=None, agora=None) -> dict:
                 estado = _ler()
                 estado.setdefault("slots", {})[chave_slot] = \
                     f"erro: {str(exc)[:200]}"
-                estado["tipo_proximo"] = ("vitrine" if proprio
-                                          else "proprio")
+                estado["tipo_proximo"] = seguinte
                 _gravar(estado)
             registro.gravar("achadinhos", "ERRO_ALTO",
                             f"slot {hora}: {exc}")

@@ -157,6 +157,19 @@ FUNIL = {
         ),
         "pergunta": "O que tu colocaria pra vender ou defender todo dia?",
     },
+    "LOJA": {
+        "ganchos": [
+            "achadinho bom é o que eu ponho na minha própria loja",
+            "eu garimpo, confiro o preço e só entra o que eu compraria",
+            "loja do Pracinha: produto escolhido a dedo, sem empurrar porcaria",
+        ],
+        "material": (
+            "Esse produto é da minha loja no TikTok Shop — eu "
+            "escolhi, conferi o preço e pus na vitrine do perfil."
+        ),
+        "pergunta": "O que tu tá procurando pra resolver primeiro?",
+        "sem_adocao": True,
+    },
     "CIENCIA": {
         "ganchos": [
             "o experimento da tua cozinha tem física de laboratório",
@@ -249,6 +262,12 @@ _ANGULOS_SERIE = {
         "E se {tema} falhar em silêncio, quem descobre primeiro?",
         "Quem já pagou caro pelo erro que {tema} tenta evitar?",
         "O que {tema} ensina pra qualquer sistema, não só pra esse?",
+    ],
+    "LOJA": [
+        "{tema} — tu pagaria o preço cheio nisso ou espera o achadinho?",
+        "E se {tema} resolve o problema mas ninguém te mostrou o preço certo?",
+        "Quem já comprou {tema} sem conferir antes, se arrependeu de quê?",
+        "O que faz {tema} valer o teu dinheiro e não o do anúncio do lado?",
     ],
 }
 _GATILHO_SERIE = {k: v[0] for k, v in _ANGULOS_SERIE.items()}

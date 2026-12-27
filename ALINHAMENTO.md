@@ -923,3 +923,18 @@ Primeiro curto do dia sai às 8h da manhã: grade vigente é 3
 curtos/dia às 8h, 15h e 18h + 1 longo às 22h, 6 séries alternando
 3+3 dia sim dia não. Fila/programados remapeados sem duplicar nem
 perder roteiro.
+
+## TikTok Shop ligado no achadinho (27/12/2026 18:54, ordem do dono)
+Loja dele já ativa (vende cueca). Achadinho ganhou terceira fonte no
+rodízio dos slots 10h30/16h30: vitrine Shopee -> produto da casa ->
+TikTok Shop. Catálogo da loja vem de TIKTOK_SHOP_PRODUTOS_JSON
+(nome/preço/imagens/link por produto) porque a Content Posting API
+não expõe a vitrine nem anexa produto ao video: âncora do produto so
+no app, ao postar o rascunho. Sem produto cadastrado, slot do Shop
+cai pra vitrine e nada quebra. Palavra do funil LOJA -> direct com
+link da loja (TIKTOK_SHOP_LINK, padrão perfil @j_adrianprimeiro).
+Achadinho agora também vai pro TikTok (antes nem ia): sem auditoria
+cai rascunho no inbox e o aviso diz "rascunho no app" (+ anexar
+produto, se for da loja) -- nunca chamar rascunho de publicado.
+Falta do dono: lista de produtos da loja (nome, preço, foto, link)
+pra preencher TIKTOK_SHOP_PRODUTOS_JSON na máquina dele.
