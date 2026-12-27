@@ -16,6 +16,7 @@ import os
 import random
 import re
 import time
+import unicodedata
 import urllib.request
 from datetime import datetime
 
@@ -90,6 +91,154 @@ query($urlSuffix:String,$page:LinktreelandingpagePaginationInput,
 }"""
 
 
+# --- Escrita bonita do achadinho -------------------------------------
+# Título cru de anúncio da Shopee é palavra solta pra busca ("Boa
+# criança carrinho de criança assento extensão placa voando pena...")
+# e preço sem desconto virava "De R$ 54,63 por R$ 54,63 (-0%)".
+# Aqui o nome vira nome curto de produto e "de/por" só com desconto
+# real — vale pra narração, legenda, tela do vídeo e aviso.
+
+_SOLTAS = {
+    "boa", "bom", "otimo", "otima", "excelente", "novo", "nova",
+    "original", "promocao", "oferta", "desconto", "frete", "gratis",
+    "envio", "imediato", "pronta", "entrega", "qualidade", "barato",
+    "barata", "imperdivel", "aproveite", "corre", "ultimas",
+    "unidades", "estoque", "vendido", "vendidos", "top", "melhor",
+    "super", "mega", "ultra", "premium", "luxo", "profissional",
+}
+_MARCAS = {"bluetooth": "Bluetooth", "iphone": "iPhone",
+           "android": "Android", "samsung": "Samsung",
+           "xiaomi": "Xiaomi", "shopee": "Shopee", "wifi": "Wi-Fi"}
+_LIGACOES = {"de", "da", "do", "das", "dos", "com", "para", "pra",
+             "e", "em", "no", "na", "a", "o", "as", "os", "um", "uma"}
+
+
+def _chave(palavra: str) -> str:
+    return unicodedata.normalize("NFKD", palavra.lower()).encode(
+        "ascii", "ignore").decode()
+
+
+def _palavras(nome: str) -> list[str]:
+    texto = re.sub(r"https?://\S+|#\S+", " ", str(nome or ""))
+    texto = re.sub(r"[\[\(][^\]\)]*[\]\)]", " ", texto)
+    # primeiro pedaço antes de separador de anúncio costuma ser o nome
+    pedacos = [t.strip() for t in re.split(r"[|•/;:]+|\s[-–—]\s", texto)
+               if len(t.split()) >= 2]
+    if pedacos:
+        texto = pedacos[0]
+    return re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9]+(?:[.,][0-9]+)?", texto)
+
+
+def _arrumar_caixa(palavras: list[str]) -> str:
+    saida = []
+    for i, w in enumerate(palavras):
+        if _chave(w) in _MARCAS:
+            saida.append(_MARCAS[_chave(w)])
+        elif len(w) >= 2 and w.isupper():
+            saida.append(w)                      # sigla: TWS, USB, LED
+        elif i == 0:
+            saida.append(w[:1].upper() + w[1:].lower())
+        else:
+            saida.append(w.lower())
+    return " ".join(saida)
+
+
+def nome_bonito(nome: str) -> str:
+    """Nome curto e legível do produto, sem palavra solta de anúncio."""
+    palavras = [w for w in _palavras(nome) if _chave(w) not in _SOLTAS]
+    if not palavras:
+        return "Achadinho"
+    chaves = [_chave(w) for w in palavras]
+    repetiu = len(chaves) != len(set(
+        c for c in chaves if c not in _LIGACOES))
+    # Título entupido de palavra-chave: ancora no "X de Y" do anúncio
+    # (ex.: "carrinho de criança") e guarda só um complemento.
+    if len(palavras) > 9 or repetiu:
+        for i in range(1, len(palavras) - 1):
+            if chaves[i] == "de" and chaves[i - 1] not in _LIGACOES \
+                    and chaves[i + 1] not in _LIGACOES:
+                cabeca = palavras[i - 1:i + 2]
+                resto = [w for w in palavras[i + 2:]
+                         if _chave(w) not in _LIGACOES
+                         and _chave(w) not in {_chave(c) for c in cabeca}]
+                if resto:
+                    adjetivo = next(
+                        (w for w in resto[1:]
+                         if _chave(w).endswith(
+                             ("ado", "ada", "ido", "ida", "avel", "ivel"))),
+                        "")
+                    cabeca += ["com", resto[0]] + ([adjetivo] if adjetivo
+                                                   else [])
+                return _arrumar_caixa(cabeca)
+    vistas, limpas = set(), []
+    for w in palavras:
+        c = _chave(w)
+        if c in vistas and c not in _LIGACOES:
+            continue
+        if c in _LIGACOES and (not limpas
+                               or _chave(limpas[-1]) in _LIGACOES):
+            continue
+        vistas.add(c)
+        limpas.append(w)
+    while limpas and _chave(limpas[-1]) in _LIGACOES:
+        limpas.pop()
+    return _arrumar_caixa(limpas[:8]) or "Achadinho"
+
+
+def _valor(preco: str) -> float:
+    try:
+        return float(str(preco or "").replace("R$", "").strip()
+                     .replace(".", "").replace(",", "."))
+    except ValueError:
+        return 0.0
+
+
+def desconto_real(p: dict) -> int:
+    """Percentual só quando o preço antigo é maior de verdade."""
+    preco, antigo = _valor(p.get("preco")), _valor(p.get("preco_antigo"))
+    if not preco or antigo <= preco:
+        return 0
+    try:
+        declarado = int(p.get("desconto") or 0)
+    except (TypeError, ValueError):
+        declarado = 0
+    return declarado if 0 < declarado < 100 else round(
+        (1 - preco / antigo) * 100)
+
+
+def oferta_texto(p: dict) -> str:
+    """'De X por Y (-Z%)' só com desconto real; senão só o preço."""
+    desconto = desconto_real(p)
+    if desconto and p.get("preco_antigo") and p.get("preco"):
+        return (f"De {p['preco_antigo']} por {p['preco']} "
+                f"(-{desconto}%)")
+    return f"Por {p['preco']}" if p.get("preco") else ""
+
+
+_CANAIS = {"instagram": "Instagram", "pagina": "Página do Facebook",
+           "youtube": "YouTube", "pinterest": "Pinterest"}
+
+
+def aviso_texto(p: dict, oferta: str, recibos: dict) -> str:
+    """Aviso pro dono limpo: nome bonito, preço certo, sem id cru."""
+    cabeca = ("🏠 *Da casa Pracinha no ar*" if p.get("produto_proprio")
+              else "🛍️ *Achadinho do dia no ar*")
+    linhas = [cabeca, "", nome_bonito(p.get("nome"))
+              if not p.get("produto_proprio") else p["nome"]]
+    if oferta:
+        linhas.append(oferta)
+    canais = []
+    for canal, recibo in sorted((recibos or {}).items()):
+        nome = _CANAIS.get(canal, canal.capitalize())
+        valor = str(recibo or "")
+        # link pode ficar; id numérico cru não diz nada pro dono
+        canais.append(f"• {nome}: {valor}" if valor.startswith("http")
+                      else f"• {nome} ✓")
+    if canais:
+        linhas += ["", *canais]
+    return "\n".join(linhas)
+
+
 def _produto_bruto(item: dict) -> dict | None:
     """Normaliza um item da vitrine; None se não dá pra publicar."""
     card = (item.get("itemCard") or {}).get("itemCardDisplayedAsset") or {}
@@ -115,9 +264,11 @@ def _produto_bruto(item: dict) -> dict | None:
                     .get("historicalSoldCountText")) or "").strip()
     if not vendidos:
         vendidos = str((card.get("soldCount") or {}).get("text") or "")
+    if not desconto or _valor(antigo) <= _valor(preco):
+        antigo, desconto = "", 0
     return {
         "id": str(item.get("linkId") or item.get("itemId") or ""),
-        "nome": str(item.get("linkName") or "").strip(),
+        "nome": nome_bonito(str(item.get("linkName") or "")),
         "link": str(item.get("link") or item.get("h5Link") or "").strip(),
         "imagens": imagens,
         "preco": preco,
@@ -273,11 +424,11 @@ def _narracao(p: dict, palavra: str) -> str:
             f"Comenta {palavra} aqui embaixo que eu te explico como "
             "conseguir o teu.")
         return " ".join(partes)
-    partes = [f"Achadinho do dia: {p['nome']}."]
-    if p["preco_antigo"] and p["preco"]:
+    partes = [f"Achadinho do dia: {nome_bonito(p['nome'])}."]
+    if desconto_real(p):
         partes.append(
             f"De {p['preco_antigo']} por apenas {p['preco']} — "
-            f"{p['desconto']}% de desconto.")
+            f"{desconto_real(p)}% de desconto.")
     elif p["preco"]:
         partes.append(f"Por apenas {p['preco']}.")
     if p["vendidos"]:
@@ -298,10 +449,10 @@ def _legenda(p: dict, palavra: str) -> str:
         linhas += ["", f"Comenta {palavra} que eu te explico. 👇",
                    "", "#pracinha #metodo #codigo"]
         return "\n".join(linhas)[:2200]
-    linhas = ["🔥 Achadinho do dia", "", p["nome"]]
-    if p["preco_antigo"] and p["preco"]:
+    linhas = ["🔥 Achadinho do dia", "", nome_bonito(p["nome"])]
+    if desconto_real(p):
         linhas.append(f"De {p['preco_antigo']} por {p['preco']} "
-                      f"({p['desconto']}% OFF)")
+                      f"({desconto_real(p)}% OFF)")
     elif p["preco"]:
         linhas.append(f"Por {p['preco']}")
     if p["vendidos"]:
@@ -330,7 +481,8 @@ def _motor_post(cfg, pedido: dict, teto=1800) -> dict:
 def _publicar(cfg, publicador, registro, p: dict, episodio: dict,
               palavra: str) -> dict:
     """Mesmo vídeo do comercial em todos os canais, cada um com recibo."""
-    titulo = (p["nome"] or "Achadinho")[:100]
+    titulo = (p["nome"] if p.get("produto_proprio")
+              else nome_bonito(p["nome"]))[:100]
     descricao = _legenda(p, palavra)
     item = {"imagem": episodio["video"], "capa": episodio.get("capa"),
             "legenda": descricao, "tema": titulo}
@@ -377,15 +529,12 @@ def _produzir_um(cfg, publicador, registro, produto=None,
         p = escolher(produto=produto)
         if not p:
             raise RuntimeError("vitrine sem produto publicável")
+    if not p.get("produto_proprio"):
+        p = {**p, "nome": nome_bonito(p["nome"])}
     if narracao is None:
         narracao = _narracao(p, palavra)
-    oferta = ""
-    if p.get("produto_proprio"):
-        oferta = p["preco"] or ""
-    elif p["preco_antigo"] and p["preco"]:
-        oferta = f"De {p['preco_antigo']} por {p['preco']} (-{p['desconto']}%)"
-    elif p["preco"]:
-        oferta = f"Por {p['preco']}"
+    oferta = p["preco"] or "" if p.get("produto_proprio") \
+        else oferta_texto(p)
     pedido = {
         "titulo": ("Da casa: " if p.get("produto_proprio") else "Achadinho: ")
                   + p["nome"][:60],
@@ -420,12 +569,7 @@ def _produzir_um(cfg, publicador, registro, produto=None,
                     + ",".join(sorted(saida["recibos"])),
                     pedido["chave"])
     try:
-        aviso._enviar(
-            ("🏠 *Da casa Pracinha no ar*\n\n" if p.get("produto_proprio")
-             else "🛍️ *Achadinho do dia no ar*\n\n")
-            + f"{p['nome']}\n{oferta}\n\n"
-            + "\n".join(f"• {k}: {v}" for k, v in
-                        sorted(saida["recibos"].items())))
+        aviso._enviar(aviso_texto(p, oferta, saida["recibos"]))
     except Exception as exc:
         registro.gravar("achadinhos", "ERRO_ALTO",
                         f"aviso telegram: {exc}")
