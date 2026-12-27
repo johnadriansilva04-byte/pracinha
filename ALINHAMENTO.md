@@ -917,3 +917,9 @@ saturar antes do longo) + 1 longo às 22h. As 6 séries alternam
 3+3 dia sim dia não (rotação em novo/grade.py já faz isso com 3
 vagas). Fila/programados remapeados sem duplicar nem perder roteiro,
 cobertura até 05/01/2027. Não voltar pra 5/dia sem ordem do dono.
+
+## Grade 3+1, primeiro horário 8h (26/12/2026 23:45, ordem do dono)
+Primeiro curto do dia sai às 8h da manhã: grade vigente é 3
+curtos/dia às 8h, 15h e 18h + 1 longo às 22h, 6 séries alternando
+3+3 dia sim dia não. Fila/programados remapeados sem duplicar nem
+perder roteiro.
