@@ -12,6 +12,8 @@ daqui, então não existe produto, preço ou link inventado em outro lugar.
 import os
 
 PADRAO_EBOOK = "https://pracinha.online/metodo"
+PADRAO_CODIGO = "https://pracinha.online/codigo"
+PADRAO_LINKS = "https://pracinha.online/links"
 PADRAO_VITRINE = "https://collshp.com/pracinhafeb?view=storefront"
 # Loja do dono no TikTok Shop: a vitrine mora no perfil dele.
 PADRAO_TIKTOK_SHOP = "https://www.tiktok.com/@j_adrianprimeiro"
@@ -21,7 +23,7 @@ PADRAO_TIKTOK_SHOP = "https://www.tiktok.com/@j_adrianprimeiro"
 # conhece é entregar nada.
 CTA_PALAVRA = {
     # personagens
-    "PERSONAGENS": "PERSONAGENS", "CEU": "PERSONAGENS", "CODIGO": "PERSONAGENS", "RADIO": "PERSONAGENS",
+    "PERSONAGENS": "PERSONAGENS", "CEU": "PERSONAGENS", "CODIGO": "ADOTA", "FILA": "ADOTA", "METODO": "METODO", "RADIO": "PERSONAGENS",
     "RISO": "PERSONAGENS", "TEMPO": "PERSONAGENS", "VOO": "PERSONAGENS",
     # guerra
     "GUERRA": "GUERRA", "ATAQUE": "GUERRA", "EMBARQUE": "GUERRA", "MAR": "GUERRA",
@@ -108,15 +110,17 @@ OFERTAS = {
                    "comissão/venda cai no painel da loja"),
     },
     "fila": {
-        "nome": "Fila do beta (adoção)",
-        "tipo": "dm",
-        "preco": "",
+        "nome": "Fila do Código Pracinha",
+        "tipo": "fila",
+        "preco": "R$ 97,99",
         "chamada": (
-            "E esse Pracinha que tu viu trabalhando sozinho quer ser "
-            "adotado: código comprado uma vez, sem mensalidade. Responde "
-            "ADOTA aqui que eu te mostro como funciona."),
-        "passos": ("comenta a palavra", "direct entrega o material da série",
-                   "conversa de adoção", "entra na fila do beta",
+            "Esse Pracinha que tu viu trabalhando sozinho quer ser "
+            "adotado: código comprado uma vez, R$ 97,99, sem "
+            "mensalidade. Entra na fila e faz teu cadastro direto "
+            "na página: {link}"),
+        "passos": ("comenta a palavra", "direct entrega o link da fila",
+                   "cadastro e pagamento na página",
+                   "liberação 4 de maio",
                    "Muse instala na máquina do dono"),
     },
 }
@@ -157,6 +161,8 @@ def link(nome: str) -> str:
     """Endereço da oferta, lido do ambiente na hora (teste troca fácil)."""
     if nome == "ebook":
         return (os.environ.get("METODO_LINK") or PADRAO_EBOOK).strip()
+    if nome == "fila":
+        return (os.environ.get("CODIGO_LINK") or PADRAO_CODIGO).strip()
     if nome == "vitrine":
         return (os.environ.get("VITRINE_LINK") or PADRAO_VITRINE).strip()
     if nome == "tiktokshop":
@@ -222,7 +228,7 @@ def palavra_da_serie(palavra: str, serie: str) -> bool:
 def _tipo(nome: str) -> str:
     """Tipo de oferta no vocabulário do funil de comentários."""
     return {"checkout": "ebook", "lead": "curso",
-            "afiliado": "vitrine", "dm": "produto"}.get(nome, "")
+            "afiliado": "vitrine", "dm": "produto", "fila": "fila"}.get(nome, "")
 
 
 def para_palavra(texto: str) -> tuple:
