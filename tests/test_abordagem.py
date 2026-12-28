@@ -33,16 +33,22 @@ def test_pontuacao_premia_seguidor_sem_postagem():
     assert parado > pequeno
 
 
-def test_lote_5_a_7_sem_link_e_so_com_aprovacao(monkeypatch):
+def test_lote_5_a_7_gancho_grupo_e_so_com_aprovacao(monkeypatch):
     _cofre(monkeypatch)
+    monkeypatch.delenv("WHATSAPP_GRUPO_LINK", raising=False)
     abordagem.adicionar_alvos(_alvos())
     lote = abordagem.lote_do_dia(limite=99)
     assert lote["status"] == "pendente_aprovacao"
     assert 5 <= len(lote["itens"]) <= 7
     for item in lote["itens"]:
-        assert "http" not in item["texto"]  # link nunca na abordagem
         assert "R$" not in item["texto"]  # preço só depois do interesse
-        assert "publicações automáticas sem pagar mensalidade" in item["texto"]
+        # gancho do dono: novo grupo gratuito, muito seguidor e
+        # pouco conteúdo é justamente pra isso que a gente serve
+        assert "novas vagas de um novo grupo" in item["texto"]
+        assert "gratuito pra participar" in item["texto"]
+        assert "justamente pra isso que a gente serve" in item["texto"]
+        # sem grupo configurado, não inventa link
+        assert "http" not in item["texto"]
     chave = lote["itens"][0]["chave"]
     # sem aprovação do dono, envio é recusado
     assert not abordagem.registrar_envio(chave)["ok"]
@@ -163,3 +169,16 @@ def test_grupo_link_fora_do_whatsapp_e_recusado(monkeypatch):
     resultado = abordagem.definir_link_grupo("https://exemplo.com/x")
     assert resultado["ok"] is False
     assert "whatsapp.com" not in abordagem.texto_pos_pagamento("Maria")
+
+
+def test_gancho_leva_link_do_grupo_na_abordagem_e_na_resposta(monkeypatch):
+    _cofre(monkeypatch)
+    monkeypatch.setenv("WHATSAPP_GRUPO_LINK",
+                       "https://chat.whatsapp.com/exemplo")
+    texto = abordagem.texto_abordagem(
+        {"nome": "Loja", "ramo": "loja"})
+    assert "https://chat.whatsapp.com/exemplo" in texto
+    assert "novas vagas de um novo grupo" in texto
+    # resposta inicial (detalhes) também manda o link
+    assert "https://chat.whatsapp.com/exemplo" in \
+        abordagem.texto_etapa("detalhes")

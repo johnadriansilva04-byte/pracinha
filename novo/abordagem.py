@@ -2,7 +2,8 @@
 
 Alvo certo: perfil com muito seguidor e pouca postagem — é quem
 sente a dor de não postar. O sistema guarda a fila de alvos, monta
-o lote do dia (5 a 7) com texto variado SEM link, e nada sai sem
+o lote do dia (5 a 7) com o gancho do grupo gratuito (link já
+na abordagem), e nada sai sem
 aprovação do dono por lote. Depois do envio registrado, a resposta
 que chega no direct é reconhecida aqui: quem pediu pra parar nunca
 mais é chamado; quem respondeu recebe a oferta da fila (R$ 97,99)
@@ -93,22 +94,37 @@ def pontuar(seguidores=0, posts_30d=None, dias_sem_postar=None):
     return round(pontos, 1)
 
 
-PERGUNTA_ABERTURA = (
-    "Você não gostaria de ter publicações automáticas sem pagar "
-    "mensalidade, sendo totalmente dono do seu próprio aplicativo? "
-    "Responda essa mensagem que eu te envio mais detalhes.")
+GANCHO_GRUPO = (
+    "Estamos abrindo novas vagas de um novo grupo, gratuito pra "
+    "participar: uma nova comunidade sobre como postar e "
+    "automatizar conteúdo na internet. Notei que o teu perfil "
+    "tem vários seguidores, mas pouco conteúdo — e é justamente "
+    "pra isso que a gente serve.")
+
+FECHO_ABORDAGEM = (
+    "Lá dentro a gente mostra como publicar automático todo "
+    "dia, sem pagar mensalidade e sem saber programar. "
+    "Qualquer dúvida, responde aqui que eu te explico.")
 
 
 def texto_abordagem(alvo):
-    """Primeira mensagem (roteiro do dono 28/12): curta, reta,
-    sobre o tema daquela loja — cria o problema primeiro, depois
-    a pergunta que vende a solução. SEM link, SEM preço."""
+    """Primeira mensagem (gancho do dono 28/12 00:57): curta,
+    reta, sobre o tema daquela loja — o problema já existe
+    (muito seguidor, pouco conteúdo), e o link do grupo
+    gratuito entra já no gancho, não só no pós-pagamento.
+    SEM preço. Sem grupo configurado, não inventa link:
+    convida a responder e o link vai na resposta inicial."""
     nome = str(alvo.get("nome") or "").strip()
     ramo = _sem_acento(alvo.get("ramo") or "").lower().strip()
     problema = str(alvo.get("problema") or "").strip() or \
         FRASES_RAMO.get(ramo, FRASE_PADRAO)
     saudacao = f"Fala, {nome}, tudo bem?" if nome else "Fala, tudo bem?"
-    return f"{saudacao} Aqui é o John.\n\n{problema}\n\n{PERGUNTA_ABERTURA}"
+    partes = [f"{saudacao} Aqui é o John.", problema, GANCHO_GRUPO]
+    grupo = link_grupo()
+    if grupo:
+        partes.append(f"Entra aqui: {grupo}")
+    partes.append(FECHO_ABORDAGEM)
+    return "\n\n".join(partes)
 
 
 # --- caminho de venda pré-escrito, sem LLM (ordem 28/12) ---
@@ -165,8 +181,8 @@ def texto_etapa(etapa, nome="", link_checkout=""):
             "fazem tudo, instalam e deixam rodando. Tem PC, roda aí "
             "mesmo de graça; não tem, hospeda num servidor. E ainda "
             "tem o acompanhamento do ADM na instalação, até ficar "
-            "funcionando.\n\nQuer que eu te passe o valor pra "
-            "entrar na fila?")
+            "funcionando." + _convite_grupo() +
+            "\n\nQuer que eu te passe o valor pra entrar na fila?")
     if etapa == "preco":
         return (
             f"A liberação é dia 4 de maio e agora é fila de espera: "
@@ -223,8 +239,20 @@ def link_grupo(bucket=""):
     do_ambiente = (os.environ.get("WHATSAPP_GRUPO_LINK") or "").strip()
     if do_ambiente:
         return do_ambiente
-    config = ler(bucket).get("config") or {}
+    try:
+        config = ler(bucket).get("config") or {}
+    except Exception:
+        return ""
     return str(config.get("whatsapp_grupo_link") or "").strip()
+
+
+def _convite_grupo():
+    grupo = link_grupo()
+    if not grupo:
+        return ""
+    return ("\n\nE já entra no nosso grupo gratuito no "
+            f"WhatsApp, a comunidade de quem automatiza "
+            f"conteúdo: {grupo}")
 
 
 def definir_link_grupo(link, bucket=""):
