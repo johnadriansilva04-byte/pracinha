@@ -293,6 +293,35 @@ class Extensao:
         return {"ok": True, "trabalho": trabalho_id,
                 "consulta": f"/muse/trabalho/{trabalho_id}"}
 
+    def _recuperar_trabalhos_orfaos(self):
+        """Trabalho rodando alem do teto da ferramenta e orfao de
+        deploy/queda: a thread morreu com o processo e o registro
+        persistido ficava rodando pra sempre (editar preso desde
+        03:02 em 28/12/2026). Marca erro conferivel pela chave;
+        nao repete as cegas (Lei 1)."""
+        agora = datetime.now(grade.FUSO)
+        mudou = False
+        with self._trava:
+            for t in self._trabalhos.values():
+                if t.get("estado") != "rodando":
+                    continue
+                try:
+                    criado = datetime.fromisoformat(
+                        str(t.get("criado_em") or ""))
+                except ValueError:
+                    continue
+                teto = TETOS.get(t.get("ferramenta"), 600) + 300
+                if (agora - criado).total_seconds() <= teto:
+                    continue
+                t.update(estado="erro",
+                         erro="trabalho orfao: processo caiu no meio "
+                              "(deploy/queda); confira pela chave "
+                              "antes de repetir",
+                         terminado_em=agora.isoformat(timespec="seconds"))
+                mudou = True
+        if mudou:
+            self._gravar_trabalhos()
+
     def trabalho(self, trabalho_id: str) -> tuple[int, dict]:
         with self._trava:
             trabalho = self._trabalhos.get(trabalho_id)
@@ -411,6 +440,7 @@ class Extensao:
             return {"ok": False, "erro": str(exc)[:200]}
 
     def estado(self) -> dict:
+        self._recuperar_trabalhos_orfaos()
         fila = self.cerebro.fila.prontos()
         auto = bool(self.cfg.producao_auto)
         return {

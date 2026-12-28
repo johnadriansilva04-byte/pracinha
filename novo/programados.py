@@ -181,6 +181,17 @@ class Programados:
             itens = self._ler()
             if self._recuperar_travados(itens, agora):
                 self._gravar(itens)
+            # Um render por vez: com producao viva neste processo,
+            # nao dispara o proximo. Em 28/12/2026 o tick disparou
+            # kids 08:30 e 09:00 ao mesmo tempo, duplicando a vaga
+            # das 8h e prendendo o motor. Orfa de deploy (sem
+            # thread viva) quem recupera e _recuperar_travados.
+            if any(i.get("status") == "producao"
+                   and i.get("id") in self._vivos for i in itens):
+                self.ultimo_estado = {
+                    "pausado": True,
+                    "motivo": "producao em curso — um render por vez"}
+                return []
             candidatos = [i for i in itens
                           if i.get("status") == "pronto"]
             if not candidatos:
