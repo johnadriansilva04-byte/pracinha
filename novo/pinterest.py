@@ -25,6 +25,7 @@ AUTH_URL = "https://www.pinterest.com/oauth/"
 TOKEN_URL = "https://api.pinterest.com/v5/oauth/token"
 API = "https://api.pinterest.com/v5"
 ESCOPO = "boards:read,boards:write,pins:read,pins:write"  # sem boards:write o POST /pins da 401 (26/12)
+ESCOPOS_NECESSARIOS = frozenset(ESCOPO.split(","))
 COFRE, OBJETO = "docs", "pinterest-token.json"
 
 
@@ -59,9 +60,36 @@ def _gravar_tokens(dados: dict) -> None:
     cofre.gravar(COFRE, OBJETO, dados)
 
 
+def _escopos(dados: dict) -> set:
+    """Escopos gravados na autorização; vazio = token antigo, sem registro."""
+    bruto = dados.get("scope") or dados.get("escopo") or ""
+    if isinstance(bruto, (list, tuple)):
+        bruto = ",".join(str(x) for x in bruto)
+    return {x.strip() for x in str(bruto).replace(" ", ",").split(",")
+            if x.strip()}
+
+
+def precisa_reautorizar() -> bool:
+    """Token existe mas não serve: escopo faltando ou 401 de escopo já visto.
+
+    27/12: o dono reautorizou antes do deploy do escopo novo cair, o
+    token ficou sem boards:write e cada episódio tentava de novo,
+    preso na fila com 401. Token assim sai da grade até reautorizar
+    em /pinterest/auth — refresh nunca adiciona escopo que não foi
+    concedido.
+    """
+    dados = _tokens()
+    if not dados.get("refresh_token"):
+        return False
+    if dados.get("escopo_insuficiente"):
+        return True
+    escopos = _escopos(dados)
+    return bool(escopos) and not ESCOPOS_NECESSARIOS <= escopos
+
+
 def autorizado() -> bool:
-    """Tem refresh token guardado? Sem ele o Pinterest não entra na grade."""
-    return bool(_tokens().get("refresh_token"))
+    """Refresh token guardado E com escopo pra publicar Pin."""
+    return bool(_tokens().get("refresh_token")) and not precisa_reautorizar()
 
 
 # --- OAuth: o dono autoriza uma vez, o resto é máquina ---
@@ -113,7 +141,16 @@ def trocar_codigo(code: str) -> bool:
     })
     if not dados.get("refresh_token"):
         return False
+    escopos = _escopos(dados)
+    if escopos and not ESCOPOS_NECESSARIOS <= escopos:
+        # Autorização voltou sem o escopo pedido: não grava token
+        # torto por cima nem finge sucesso — o dono vê a página de
+        # erro e reautoriza, em vez de o 401 aparecer no episódio.
+        return False
     dados["obtido_em"] = time.time()
+    dados["expira_em"] = time.time() + float(dados.get("expires_in")
+                                             or 2592000)
+    dados.pop("escopo_insuficiente", None)
     _gravar_tokens(dados)
     return True
 
@@ -154,9 +191,21 @@ def _api(metodo: str, caminho: str, token: str, dados=None,
         headers={"Authorization": f"Bearer {token}"},
         timeout=teto)
     if req.status_code >= 300:
+        texto = req.text[:300]
+        if req.status_code == 401 and (
+                "boards:write" in texto or "scope" in texto.lower()
+                or '"code": 3' in texto or '"code":3' in texto):
+            # 401 de escopo não se cura tentando de novo: marca o
+            # token pra sair da grade até o dono reautorizar.
+            dados = _tokens()
+            dados["escopo_insuficiente"] = True
+            _gravar_tokens(dados)
+            raise RuntimeError(
+                "pinterest sem escopo boards:write no token — "
+                "reautorizar em /pinterest/auth")
         raise RuntimeError(
             f"pinterest {metodo} {caminho} HTTP {req.status_code}: "
-            f"{req.text[:300]}")
+            f"{texto}")
     return req.json() if req.content else {}
 
 

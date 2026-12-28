@@ -938,3 +938,16 @@ cai rascunho no inbox e o aviso diz "rascunho no app" (+ anexar
 produto, se for da loja) -- nunca chamar rascunho de publicado.
 Falta do dono: lista de produtos da loja (nome, preço, foto, link)
 pra preencher TIKTOK_SHOP_PRODUTOS_JSON na máquina dele.
+
+## Pinterest 401 e voz edge do longo (27/12/2026 22:14, ordem do dono)
+Pinterest seguia 401 sem boards:write mesmo após reautorização:
+token concedido sem o escopo (reautorização antes do deploy do
+escopo novo) e refresh nunca adiciona escopo. Agora token sem
+escopo completo (ou que já tomou 401 de escopo) sai da grade até
+reautorizar em https://app.pracinha.online/pinterest/auth, em vez
+de prender episódio publicado nos outros canais tentando de novo;
+trocar_codigo recusa autorização que volta sem o escopo. Fechar
+item que já teve aviso parcial não manda aviso de novo. Falta do
+dono: reautorizar no link acima (deploy já com escopo no ar).
+Motor: frase do edge-tts repete até 3x em queda de conexão
+(close 1006 derrubou o longo Henrietta); vale curto e longo.

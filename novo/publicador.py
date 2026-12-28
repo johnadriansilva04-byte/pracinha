@@ -185,6 +185,10 @@ class Publicador:
                     self.registro.gravar("publicar", "ERRO_ALTO",
                                          erro_aviso, item["id"])
             return False
+        if item.get("aviso_parcial") and not item.get("aviso_telegram"):
+            # O dono já foi avisado do parcial; fechar o item quando o
+            # canal que faltava sai da grade não manda aviso de novo.
+            item["aviso_telegram"] = item["aviso_parcial"]
         item["status"] = "publicado"
         item["publicado_em"] = datetime.now(grade.FUSO).isoformat(timespec="seconds")
         item["canais_ok"] = sorted(feitos)
