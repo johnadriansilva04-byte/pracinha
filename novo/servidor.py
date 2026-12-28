@@ -1337,21 +1337,23 @@ def servir():
                 if not _grupo_permitido(dados):
                     self._responder(200, {"ok": True, "ignorado": True})
                     return
-                precisa_dono = False
+                precisa_dono = True
                 if texto:
                     try:
                         import asyncio
                         import brain
                         extra = (
-                            "Você é a triagem do WhatsApp particular do "
-                            "Pracinha. Responda dúvidas básicas sobre o "
-                            "Método Pracinha, preços e como funciona, em "
-                            "tom de conversa. Se não souber a resposta, "
-                            "se for reclamação, pagamento, decisão do "
-                            "dono ou algo que só uma pessoa resolve, "
-                            "NÃO invente: responda começando com [DONO] "
-                            "seguido de uma frase curta dizendo que já "
-                            "vai passar pro responsável.")
+                            "Você é o assistente pessoal do John no "
+                            "WhatsApp dele. Quem manda mensagem no "
+                            "privado quer falar COM O JOHN, não com "
+                            "uma empresa. Trate a pessoa pelo nome se "
+                            "souber, entenda em uma frase o que ela "
+                            "quer ou precisa, e responda de forma "
+                            "simpática que anotou e que o John retorna "
+                            "assim que puder. Não prometa prazo, não "
+                            "invente informação sobre a vida do John, "
+                            "não venda nada. Responda curto, tom de "
+                            "conversa. Sempre comece com [DONO].")
                         resposta = asyncio.run(brain.generate_reply(
                             texto, channel="whatsapp", extra=extra))
                         if (resposta or "").lstrip().startswith("[DONO]"):
@@ -1373,7 +1375,7 @@ def servir():
                     "resposta": resposta or
                     "Tô por aqui — se travou, chama de novo.",
                     "precisa_dono": precisa_dono,
-                    "resumo": texto[:140]})
+                    "resumo": texto[:140] or f"[{tipo} sem texto]"})
                 return
             if caminho != "/webhook":
                 self._responder(404, {"ok": False, "erro": "rota"})
