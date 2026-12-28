@@ -43,8 +43,10 @@ ESTADO = {"ok": True, "ultima_volta": "", "ultimo_erro": "", "fila": 0,
 # e 1 resposta a cada 15s por remetente, em memoria (o processo vive).
 _GRUPO_VISTOS = {}
 _GRUPO_RATE = {}
+_DONO_ATIVO = {}
 _GRUPO_TRAVA = threading.Lock()
 _GRUPO_LIMITE_S = 15
+_DONO_JANELA_S = 1800
 
 
 def _grupo_permitido(dados):
@@ -52,7 +54,7 @@ def _grupo_permitido(dados):
     sender = str(dados.get("sender") or "anon")
     agora = time.time()
     with _GRUPO_TRAVA:
-        for mapa in (_GRUPO_VISTOS, _GRUPO_RATE):
+        for mapa in (_GRUPO_VISTOS, _GRUPO_RATE, _DONO_ATIVO):
             for k in [k for k, v in mapa.items() if agora - v > 3600]:
                 del mapa[k]
         if msg_id and msg_id in _GRUPO_VISTOS:
@@ -63,6 +65,17 @@ def _grupo_permitido(dados):
             return False
         _GRUPO_RATE[sender] = agora
     return True
+
+
+def _dono_ativo(chat):
+    """True quando o dono falou por ultimo naquele chat: o bot
+    faz triagem, mas nao responde junto com ele."""
+    if not chat:
+        return False
+    with _GRUPO_TRAVA:
+        return time.time() - _DONO_ATIVO.get(chat, 0) < _DONO_JANELA_S
+
+
 _PRODUZINDO_N = [0]
 _PRODUZINDO_TRAVA = threading.Lock()
 
@@ -1294,6 +1307,9 @@ def servir():
                 if not _grupo_permitido(dados):
                     self._responder(200, {"ok": True, "ignorado": True})
                     return
+                if _dono_ativo("grupo"):
+                    self._responder(200, {"ok": True, "ignorado": True})
+                    return
                 try:
                     import asyncio
                     import brain
@@ -1329,12 +1345,24 @@ def servir():
                 if not esperado or chave != esperado:
                     self._responder(403, {"ok": False, "erro": "segredo"})
                     return
+                sinal = str(dados.get("sinal") or "").strip()
+                if sinal == "dono":
+                    chat = str(dados.get("chat") or dados.get("sender")
+                               or "").strip()
+                    if chat:
+                        with _GRUPO_TRAVA:
+                            _DONO_ATIVO[chat] = time.time()
+                    self._responder(200, {"ok": True, "ignorado": True})
+                    return
                 texto = str(dados.get("texto") or "").strip()[:1000]
                 tipo = str(dados.get("tipo") or "texto").strip().lower()
                 if not texto and tipo == "texto":
                     self._responder(400, {"ok": False, "erro": "vazio"})
                     return
                 if not _grupo_permitido(dados):
+                    self._responder(200, {"ok": True, "ignorado": True})
+                    return
+                if _dono_ativo(str(dados.get("sender") or "")):
                     self._responder(200, {"ok": True, "ignorado": True})
                     return
                 precisa_dono = True
