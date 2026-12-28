@@ -1,6 +1,6 @@
 """Fluxo de abordagem do Código (ordens 28/12/2026): alvo com
-muito seguidor e pouca postagem, lote 5-7 só com aprovação do
-dono, link só no direct, quem pediu pra parar nunca mais, e
+muito seguidor e pouca postagem, lote 5-7 pronto sem aprovação,
+DM fria só manual assistida, link só no direct, quem pediu pra parar nunca mais, e
 pós-pagamento com grupo no WhatsApp + acompanhamento."""
 from datetime import datetime, timedelta, timezone
 
@@ -33,12 +33,13 @@ def test_pontuacao_premia_seguidor_sem_postagem():
     assert parado > pequeno
 
 
-def test_lote_5_a_7_gancho_grupo_e_so_com_aprovacao(monkeypatch):
+def test_lote_pronto_sem_aprovacao_e_frio_automatico_recusado(monkeypatch):
     _cofre(monkeypatch)
     monkeypatch.delenv("WHATSAPP_GRUPO_LINK", raising=False)
     abordagem.adicionar_alvos(_alvos())
     lote = abordagem.lote_do_dia(limite=99)
-    assert lote["status"] == "pendente_aprovacao"
+    assert lote["status"] == "pronto"
+    assert lote["disparo_frio_automatico"] is False
     assert 5 <= len(lote["itens"]) <= 7
     for item in lote["itens"]:
         assert "R$" not in item["texto"]  # preço só depois do interesse
@@ -50,10 +51,14 @@ def test_lote_5_a_7_gancho_grupo_e_so_com_aprovacao(monkeypatch):
         # sem grupo configurado, não inventa link
         assert "http" not in item["texto"]
     chave = lote["itens"][0]["chave"]
-    # sem aprovação do dono, envio é recusado
-    assert not abordagem.registrar_envio(chave)["ok"]
-    abordagem.aprovar_lote(lote["id"])
+    # disparo frio automático é recusado no código
+    assert not abordagem.registrar_envio(
+        chave, origem="automatico_frio")["ok"]
+    # manual assistido registra sem aprovação do dono, e
+    # repetir não duplica (Lei 1)
     assert abordagem.registrar_envio(chave, "instagram", "123")["ok"]
+    repetido = abordagem.registrar_envio(chave, "instagram", "123")
+    assert repetido["ja_existe"] is True
 
 
 def test_resposta_vende_e_parar_bloqueia_pra_sempre(monkeypatch):
@@ -91,7 +96,8 @@ def test_lembrete_unico_so_sem_resposta(monkeypatch):
     lote = abordagem.lote_do_dia()
     abordagem.aprovar_lote(lote["id"])
     chave = lote["itens"][0]["chave"]
-    abordagem.registrar_envio(chave, "instagram", "111")
+    abordagem.registrar_envio(chave, "instagram", "111",
+                               origem="interacao")
     daqui_a_5 = datetime.now(timezone.utc) + timedelta(days=5)
     vencidos = abordagem.lembretes_vencidos(agora=daqui_a_5)
     assert [v["chave"] for v in vencidos] == [chave]
@@ -231,3 +237,18 @@ def test_sim_manda_link_e_nao_interessa_bloqueia(monkeypatch):
     assert retorno["acao"] == "parar"
     assert retorno["alvo"]["status"] == "bloqueado"
     assert not abordagem.registrar_envio(b["chave"])[ "ok"]
+
+
+def test_interacao_da_pessoa_libera_caminho_automatico(monkeypatch):
+    # Alvo ainda só no lote preparado, mas a pessoa chamou no
+    # direct: isso é opt-in/janela, o fluxo pré-escrito responde.
+    _cofre(monkeypatch)
+    abordagem.adicionar_alvos(_alvos(6))
+    lote = abordagem.lote_do_dia()
+    item = lote["itens"][0]
+    retorno = abordagem.registrar_resposta(
+        "instagram", sender_id="777", usuario=item["usuario"],
+        texto="enviar link")
+    assert retorno["acao"] == "grupo"
+    assert retorno["alvo"]["interagiu_em"]
+    assert retorno["alvo"]["janela_ate"]

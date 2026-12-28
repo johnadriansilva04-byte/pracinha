@@ -160,20 +160,23 @@ class Extensao:
                 {"nome": "abordagem-lote", "metodo": "POST",
                  "rota": "/muse/abordagem/lote",
                  "entrada": {"limite": "5 a 7"},
-                 "saida": {"lote": "pendente de aprovação do dono, "
-                           "texto sem link por alvo"}},
+                 "saida": {"lote": "pronto pra abordagem manual "
+                           "assistida, texto sem link por alvo; "
+                           "sem aprovação e sem disparo frio"}},
                 {"nome": "abordagem-aprovar", "metodo": "POST",
                  "rota": "/muse/abordagem/aprovar",
-                 "entrada": {"id": "lote (AAAA-MM-DD)",
-                             "aprovar": True},
-                 "saida": {"ok": "bool — sem aprovação nada sai"}},
+                 "entrada": {"id": "lote (AAAA-MM-DD)"},
+                 "saida": {"ok": "bool — libera o lote pronto; "
+                           "não dispara nada"}},
                 {"nome": "abordagem-envio", "metodo": "POST",
                  "rota": "/muse/abordagem/envio",
                  "entrada": {"chave": "plataforma:usuario",
                              "canal": "instagram|whatsapp",
-                             "sender_id": "id no direct, se houver"},
-                 "saida": {"ok": "bool — registra abordado e "
-                           "agenda lembrete único"}},
+                             "sender_id": "id no direct, se houver",
+                             "origem": "manual|interacao|opt_in"},
+                 "saida": {"ok": "bool — registra contato feito "
+                           "pelo caminho seguro; frio automático "
+                           "é recusado"}},
                 {"nome": "abordagem-grupo", "metodo": "POST",
                  "rota": "/muse/abordagem/grupo",
                  "entrada": {"link": "convite do grupo de WhatsApp "
@@ -673,10 +676,6 @@ class Extensao:
                 return 200, {"ok": True, "lote": abordagem.lote_do_dia(
                     corpo.get("limite") or 7)}
             if acao == "aprovar":
-                if corpo.get("aprovar") is not True:
-                    return 422, {"ok": False, "erro":
-                                 "abordagem só sai com aprovação do "
-                                 "dono por lote: aprovar: true"}
                 resultado = abordagem.aprovar_lote(
                     str(corpo.get("id") or ""))
                 return (200 if resultado.get("ok") else 404), resultado
@@ -688,7 +687,8 @@ class Extensao:
                 resultado = abordagem.registrar_envio(
                     str(corpo.get("chave") or ""),
                     str(corpo.get("canal") or ""),
-                    str(corpo.get("sender_id") or ""))
+                    str(corpo.get("sender_id") or ""),
+                    origem=str(corpo.get("origem") or "manual"))
                 return (200 if resultado.get("ok") else 422), resultado
             return 404, {"ok": False, "erro": "ação de abordagem "
                          "não existe: alvos|lote|aprovar|envio|grupo"}

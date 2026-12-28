@@ -5,8 +5,13 @@ sente a dor de não postar. O sistema guarda a fila de alvos, monta
 o lote do dia (5 a 7) com o gancho do grupo gratuito — SEM o
 link na primeira mensagem (correção 28/12 01:01): só a pergunta
 de interesse, com botões "Enviar link" / "Não interessa" onde a
-plataforma permite; clicou sim, aí vai o link. Nada sai sem
-aprovação do dono por lote. Depois do envio registrado, a resposta
+plataforma permite; clicou sim, aí vai o link. PAUSA no disparo frio automático (28/12 11:37): DM fria
+automatizada fora da API oficial é risco alto de bloqueio e a API
+só responde quem interagiu (janela de 24h/comentário). O motor
+prepara lote e textos sem pedir aprovação do dono; a abordagem
+fria é manual assistida (5 a 7/dia, pessoa envia) ou canal com
+opt-in. Envio automático só depois que a pessoa interagiu.
+Depois do envio registrado, a resposta
 que chega no direct é reconhecida aqui: quem pediu pra parar nunca
 mais é chamado; quem respondeu recebe a oferta da fila (R$ 97,99)
 com link só no direct, pelo funil da loja.
@@ -27,6 +32,11 @@ PRECO_FILA = "R$ 97,99"
 PAGINA_FILA = "https://pracinha.online/codigo"
 LOTE_MIN, LOTE_MAX = 5, 7
 LEMBRETE_DIAS = 4
+JANELA_INTERACAO_HORAS = 24
+# Origens aceitas do primeiro contato. "automatico_frio" é
+# recusado no código: sem interação/opt-in, quem envia é a
+# pessoa (manual assistido), nunca o bot.
+ORIGENS_ENVIO = ("manual", "interacao", "opt_in")
 
 PARAR = ("para", "pare", "parar", "stop", "sair", "cancelar",
          "chega", "nao quero", "não quero", "nao me chama",
@@ -440,25 +450,32 @@ def adicionar_alvos(alvos, bucket=""):
 
 
 def montar_lote(dados, limite=LOTE_MAX, hoje=None):
-    """Lote do dia: topo da fila, pendente de aprovação do dono."""
+    """Lote do dia pronto pra abordagem manual assistida.
+
+    Sem aprovação do dono por lote (ordem 28/12 11:36) e sem
+    disparo frio automático (pausa 11:37): o lote sai pronto,
+    com texto e botões, pra pessoa enviar 5 a 7 no dia."""
     limite = max(LOTE_MIN, min(int(limite or LOTE_MAX), LOTE_MAX))
     dia = (hoje or _agora()).strftime("%Y-%m-%d")
     lotes = dados.setdefault("lotes", {})
     if dia in lotes and lotes[dia].get("status") in (
-            "pendente_aprovacao", "aprovado"):
+            "pendente_aprovacao", "aprovado", "pronto"):
         return dados, lotes[dia], False
     fila = [a for a in dados.get("alvos", {}).values()
             if a.get("status") == "na_fila"]
     fila.sort(key=lambda a: -(a.get("pontos") or 0))
     escolhidos = fila[:limite]
     lote = {
-        "id": dia, "status": "pendente_aprovacao",
+        "id": dia, "status": "pronto",
+        "modo_envio": "manual_assistido",
+        "disparo_frio_automatico": False,
         "criado_em": _iso(),
         "itens": [{"chave": a["chave"], "usuario": a["usuario"],
                    "nome": a.get("nome") or "",
                    "seguidores": a.get("seguidores") or 0,
                    "pontos": a.get("pontos") or 0,
                    "texto": texto_abordagem(a),
+                   "modo_envio": "manual_assistido",
                    "botoes": [list(b) for b in BOTOES_ABORDAGEM]}
                   for a in escolhidos],
     }
@@ -478,7 +495,10 @@ def lote_do_dia(limite=LOTE_MAX, bucket=""):
 
 
 def aprovar_lote(lote_id="", bucket=""):
-    """Aprovação do dono por lote: sem isso nada é abordado."""
+    """Libera o lote do dia (compat: rota antiga /aprovar).
+
+    Não é aprovação do dono nem disparo: só marca o lote como
+    pronto pra abordagem manual assistida/opt-in."""
     with _TRAVA:
         dados = ler(bucket)
         lotes = dados.get("lotes") or {}
@@ -487,19 +507,31 @@ def aprovar_lote(lote_id="", bucket=""):
             lote = lotes[sorted(lotes)[-1]]
         if not lote:
             return {"ok": False, "erro": "sem lote pra aprovar"}
-        lote["status"] = "aprovado"
-        lote["aprovado_em"] = _iso()
+        lote["status"] = "pronto"
+        lote["liberado_em"] = _iso()
         for item in lote.get("itens") or []:
             alvo = dados["alvos"].get(item["chave"])
             if alvo and alvo.get("status") == "no_lote":
-                alvo["status"] = "aprovado"
+                alvo["status"] = "pronto"
         _gravar(dados, bucket)
     return {"ok": True, "lote": lote}
 
 
-def registrar_envio(chave_alvo, canal="", sender_id="", bucket=""):
-    """Envio feito (só depois da aprovação): vira abordado e
-    agenda o lembrete único."""
+def registrar_envio(chave_alvo, canal="", sender_id="", bucket="",
+                    origem="manual"):
+    """Registra o primeiro contato já feito pelo caminho seguro.
+
+    origem="manual": pessoa enviou (abordagem fria assistida).
+    origem="interacao"/"opt_in": a pessoa interagiu antes e o
+    envio automático cabe na janela da API. Disparo frio
+    automático é recusado. Lei 1: repetir o registro devolve
+    ja_existe sem duplicar histórico nem lembrete."""
+    origem = str(origem or "manual").strip().lower()
+    if origem not in ORIGENS_ENVIO:
+        return {"ok": False,
+                "erro": "disparo frio automático pausado: DM fria "
+                        "só manual assistida; automático só após "
+                        "interação/opt-in da pessoa"}
     with _TRAVA:
         dados = ler(bucket)
         alvo = dados.get("alvos", {}).get(chave_alvo)
@@ -507,20 +539,28 @@ def registrar_envio(chave_alvo, canal="", sender_id="", bucket=""):
             return {"ok": False, "erro": "alvo desconhecido"}
         if alvo.get("status") == "bloqueado":
             return {"ok": False, "erro": "alvo bloqueado: pediu pra parar"}
-        if alvo.get("status") not in ("aprovado", "abordado"):
+        if any(h.get("tipo") == "abordagem"
+               for h in alvo.get("historico") or []):
+            return {"ok": True, "ja_existe": True, "alvo": alvo}
+        if alvo.get("status") not in ("pronto", "aprovado",
+                                      "no_lote", "abordado"):
             return {"ok": False,
-                    "erro": "lote ainda não aprovado pelo dono"}
+                    "erro": "alvo fora do lote do dia"}
         agora = _agora()
         alvo["status"] = "abordado"
         alvo["abordado_em"] = _iso(agora)
+        alvo["origem_envio"] = origem
         alvo["canal"] = canal or alvo.get("plataforma") or ""
         if sender_id:
             alvo["sender_id"] = str(sender_id)
-        alvo["lembrete_em"] = _iso(
-            agora + timedelta(days=LEMBRETE_DIAS))
+        # Lembrete automático só pra quem interagiu/deu opt-in;
+        # abordagem manual fria não ganha cobrança automática.
+        if origem in ("interacao", "opt_in"):
+            alvo["lembrete_em"] = _iso(
+                agora + timedelta(days=LEMBRETE_DIAS))
         alvo.setdefault("historico", []).append(
             {"tipo": "abordagem", "quando": _iso(agora),
-             "canal": alvo["canal"]})
+             "canal": alvo["canal"], "origem": origem})
         _gravar(dados, bucket)
     return {"ok": True, "alvo": alvo}
 
@@ -548,8 +588,11 @@ def registrar_resposta(plataforma, sender_id="", usuario="",
     with _TRAVA:
         dados = ler(bucket)
         alvo = _achar(dados, plataforma, sender_id, usuario)
-        if not alvo or alvo.get("status") in ("na_fila", "no_lote"):
+        if not alvo or alvo.get("status") == "bloqueado":
             return None
+        # Interação da pessoa (DM/comentário) é o opt-in que
+        # libera o caminho automático na janela de 24h, mesmo
+        # se ela ainda estava só na fila/lote preparado.
         agora = _iso()
         if sender_id and not alvo.get("sender_id"):
             alvo["sender_id"] = str(sender_id)
@@ -565,6 +608,9 @@ def registrar_resposta(plataforma, sender_id="", usuario="",
         if alvo.get("status") != "vendeu":
             alvo["status"] = "respondeu"
         alvo["respondeu_em"] = agora
+        alvo["interagiu_em"] = agora
+        alvo["janela_ate"] = _iso(
+            _agora() + timedelta(hours=JANELA_INTERACAO_HORAS))
         if etapa != "llm_reserva":
             alvo["etapa"] = etapa
         _gravar(dados, bucket)
@@ -591,6 +637,9 @@ def lembretes_vencidos(dados=None, agora=None, bucket=""):
     vencidos = []
     for alvo in dados.get("alvos", {}).values():
         if alvo.get("status") != "abordado":
+            continue
+        if alvo.get("origem_envio") not in ("interacao", "opt_in") \
+                and not alvo.get("interagiu_em"):
             continue
         if any(h.get("tipo") == "lembrete"
                for h in alvo.get("historico") or []):
@@ -619,6 +668,8 @@ def resumo(dados=None, bucket=""):
     grupo = bool((os.environ.get("WHATSAPP_GRUPO_LINK") or "").strip()
                  or config.get("whatsapp_grupo_link"))
     return {"alvos": contagem, "total": len(dados.get("alvos", {})),
+            "modo_envio": "manual_assistido_ou_opt_in",
+            "disparo_frio_automatico": False,
             "grupo_configurado": grupo,
             "ultimo_lote": ({"id": ultimo["id"],
                              "status": ultimo["status"],

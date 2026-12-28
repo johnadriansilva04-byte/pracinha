@@ -1072,3 +1072,14 @@ da cena (campo pergunta do roteiro) ou da fala quando ela já é
 pergunta; senão rodízio curto. Conferência cobra >=6 cartões.
 Bot FORMATO_LONGO_VERSAO=3: estoque velho (Henrietta) regera antes
 das 22h; na hora de publicar vale o guardado, vaga protegida.
+
+## Abordagem: pausa no disparo frio automático (28/12 11:37)
+DM fria automatizada fora da API oficial = risco alto de bloqueio;
+API oficial só responde quem interagiu (janela 24h/comentário).
+Não disparar cold DM por bot/senha. Caminho seguro no código:
+motor prepara lote 5-7 e textos sem aprovação do dono por lote;
+abordagem fria é manual assistida (pessoa envia) ou canal com
+opt-in; envio automático só após interação da pessoa, com
+registro anti-duplicado (Lei 1), não-interessa bloqueia pra
+sempre, lembrete automático só pra quem interagiu/deu opt-in.
+registrar_envio recusa origem automatico_frio.
