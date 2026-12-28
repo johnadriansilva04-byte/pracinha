@@ -58,6 +58,11 @@ STOP_WORDS = {"pare", "para", "stop", "sair", "cancelar", "chega", "nao quero", 
 ZAP_PEDIDO = "Se preferir que o Dr. John te chame depois, me manda teu WhatsApp com DDD."
 TEXTO_DOUTOR_CHAMADO = "Anotado, companheiro. Já avisei o Dr. John, ele te responde por aqui mesmo."
 MENU = {"MENU_METODO": "metodo", "MENU_SEGURANCA": "seguranca"}
+LINK_CODIGO = "https://pracinha.online/codigo"
+TEXTO_FILA_CODIGO = (
+    "Fechado, companheiro. Entra na fila do Código Pracinha e faz "
+    "teu cadastro direto na página, R$ 97,99 pagamento único, sem "
+    f"mensalidade: {LINK_CODIGO}")
 
 # Memória curta por remetente: conversa, limite e respostas recentes.
 _history: dict[str, deque] = {}
@@ -508,8 +513,7 @@ def _primeira_mensagem(fluxo: str, sender: str) -> tuple[str, list[tuple[str, st
         return seguranca.convite_curso(), botoes, False
     if fluxo.startswith("serie:"):
         texto, botoes, postback = _primeira_da_serie(fluxo.split(":", 1)[1])
-        inscricao.guardar_passo(sender, "nome")
-        return f"{texto}\n\n{inscricao.pedir_nome()}", botoes, postback
+        return f"{texto}\n\n{TEXTO_FILA_CODIGO}", botoes, postback
     return (
         "Eugenia burocrática é quando a instituição mata a pessoa devagar, com prazo, "
         "carimbo e silêncio.\n\n"
@@ -669,45 +673,12 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
 
     passo_do_beta = inscricao.passo_de(sender)
     if passo_do_beta:
-        etapa, dados = passo_do_beta
-        if etapa == "nome":
-            if inscricao.quer_adotar(text):
-                await _enviar(platform, sender, inscricao.pedir_nome())
-                _seen_mids.append(key)
-                return
-            nome = " ".join(text.split())[:60]
-            inscricao.guardar_passo(sender, "email", {"nome": nome})
-            await _enviar(platform, sender, inscricao.pedir_email(nome))
-            _seen_mids.append(key)
-            return
-        if etapa == "email":
-            if not inscricao.email_valido(text):
-                await _enviar(platform, sender, "Esse e-mail não fechou. Me manda de novo, tipo nome@dominio.com.")
-                _seen_mids.append(key)
-                return
-            nome = str(dados.get("nome") or "")
-            inscricao.abrir_beta(sender, nome, text, platform)
-            link = pagamento.criar_link_inscricao(platform, sender, nome, text)
-            inscricao.limpar_passo(sender)
-            if link:
-                await _enviar(
-                    platform,
-                    sender,
-                    f"Fechado, {nome.split()[0] if nome else ''}. {inscricao.oferta_beta()}\n\n"
-                    f"Sua chave: {link}\n\n"
-                    "Assim que o pagamento cair, você entra na lista de quem recebe o Pracinha "
-                    "e eu te aviso aqui.",
-                )
-            else:
-                await _enviar(
-                    platform,
-                    sender,
-                    "Anotei seu nome e e-mail na fila. O pagamento está fora do ar agora; "
-                    "eu te chamo aqui com a chave assim que voltar.",
-                )
-            await avisar_lead(platform, sender, "entrou na fila do beta", text, extra=f"nome: {nome}")
-            _seen_mids.append(key)
-            return
+        # Regra do dono 28/12: bot não pede nome/e-mail. Cadastro é
+        # na página da fila, mesmo link da bio.
+        inscricao.limpar_passo(sender)
+        await _enviar(platform, sender, TEXTO_FILA_CODIGO)
+        _seen_mids.append(key)
+        return
 
     if sender in _esperando_zap:
         zap = _so_digitos(text)
@@ -828,13 +799,11 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
             text, channel=platform, history=list(turns),
             recent=list(recentes), extra="\n\n".join(extra))
     elif assunto_da_vez == "inscricao":
-        reply = inscricao.guardar(platform, sender, text)
+        reply = TEXTO_FILA_CODIGO
     elif assunto_da_vez == "adocao":
-        # Adoção é o beta: mesmo fluxo do passo nome→e-mail→chave,
-        # sem passar pelo modelo — resposta única e sempre certa.
+        # Adoção/fila: link da página, sem pedir nome/e-mail no bot.
         vendas.registrar_lead(platform, sender, text, "adocao")
-        inscricao.guardar_passo(sender, "nome")
-        await _enviar(platform, sender, inscricao.pedir_nome())
+        await _enviar(platform, sender, TEXTO_FILA_CODIGO)
         _seen_mids.append(key)
         return
     elif assunto_da_vez == "cta":
