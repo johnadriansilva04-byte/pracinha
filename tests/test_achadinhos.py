@@ -157,11 +157,12 @@ def test_catalogo_tiktok_shop_vazio_sem_cadastro(monkeypatch):
 
 
 def test_rodizio_shop_sem_produto_cai_pra_vitrine():
-    assert ach.proximo_tipo("vitrine", True) == ("vitrine", "proprio")
-    assert ach.proximo_tipo("proprio", True) == ("proprio", "tiktokshop")
+    assert ach.proximo_tipo("vitrine", True) == ("vitrine", "tiktokshop")
+    # casa fora do rodízio: capa do ebook parada não publica (28/12)
+    assert ach.proximo_tipo("proprio", True) == ("vitrine", "tiktokshop")
     assert ach.proximo_tipo("tiktokshop", True) == ("tiktokshop", "vitrine")
     # sem produto cadastrado: vaga não fica vazia
-    assert ach.proximo_tipo("tiktokshop", False) == ("vitrine", "proprio")
+    assert ach.proximo_tipo("tiktokshop", False) == ("vitrine", "tiktokshop")
 
 
 def test_narracao_e_legenda_da_loja_tiktok_shop():

@@ -407,11 +407,12 @@ def _escolher_tiktok_shop(excluir: set | None = None) -> dict | None:
     return random.choice(cat) if cat else None
 
 
-# Rodízio dos slots do achadinho: vitrine Shopee, produto da casa,
-# TikTok Shop. Sem produto da loja cadastrado, o slot do Shop cai
-# pra vitrine (e o próximo é o da casa) — ligar a fonte não pode
-# deixar vaga vazia nem quebrar o que já funcionava.
-TIPOS_SLOT = ("vitrine", "proprio", "tiktokshop")
+# Rodízio dos slots do achadinho: vitrine Shopee e TikTok Shop.
+# Produto da casa FORA do rodízio (reclamação do dono 28/12): a
+# única imagem era a capa do ebook parada na tela, com preço da
+# fila por cima. Casa só volta com cena de verdade (personagem
+# trabalhando, como na série Comercial), nunca capa estática.
+TIPOS_SLOT = ("vitrine", "tiktokshop")
 
 
 def proximo_tipo(desejado: str, tem_shop: bool) -> tuple:
@@ -419,7 +420,7 @@ def proximo_tipo(desejado: str, tem_shop: bool) -> tuple:
     if desejado not in TIPOS_SLOT:
         desejado = "vitrine"
     if desejado == "tiktokshop" and not tem_shop:
-        return "vitrine", "proprio"
+        return "vitrine", "tiktokshop"
     seguinte = TIPOS_SLOT[(TIPOS_SLOT.index(desejado) + 1) % len(TIPOS_SLOT)]
     return desejado, seguinte
 
@@ -655,6 +656,9 @@ def _publicar(cfg, publicador, registro, p: dict, episodio: dict,
 def _produzir_um(cfg, publicador, registro, produto=None,
                  narracao=None, proprio=False, tipo=None) -> dict:
     tipo = tipo or ("proprio" if proprio else "vitrine")
+    if tipo == "proprio":
+        # Trava 28/12: capa do ebook parada não publica mais.
+        tipo = "vitrine"
     if tipo == "proprio":
         p = _escolher_proprio()
         if not p:
