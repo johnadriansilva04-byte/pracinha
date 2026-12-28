@@ -1,0 +1,440 @@
+"""Fluxo de abordagem de venda do Código Pracinha (ordem 28/12).
+
+Alvo certo: perfil com muito seguidor e pouca postagem — é quem
+sente a dor de não postar. O sistema guarda a fila de alvos, monta
+o lote do dia (5 a 7) com texto variado SEM link, e nada sai sem
+aprovação do dono por lote. Depois do envio registrado, a resposta
+que chega no direct é reconhecida aqui: quem pediu pra parar nunca
+mais é chamado; quem respondeu recebe a oferta da fila (R$ 97,99)
+com link só no direct, pelo funil da loja.
+
+Estado no cofre (abordagem.json), mesmo caminho dos comentaristas.
+"""
+import os
+import re
+import threading
+import unicodedata
+from datetime import datetime, timedelta, timezone
+
+import cofre
+
+OBJETO = "abordagem.json"
+_TRAVA = threading.Lock()
+PRECO_FILA = "R$ 97,99"
+PAGINA_FILA = "https://pracinha.online/codigo"
+LOTE_MIN, LOTE_MAX = 5, 7
+LEMBRETE_DIAS = 4
+
+PARAR = ("para", "pare", "parar", "stop", "sair", "cancelar",
+         "chega", "nao quero", "não quero", "nao me chama",
+         "não me chama", "sem interesse", "nao tenho interesse",
+         "não tenho interesse")
+
+FRASES_RAMO = {
+    "barbearia": "Corte e horário vago precisam aparecer toda semana sem tu parar pra postar.",
+    "academia": "Treino, horário de aula e matrícula precisam aparecer toda semana, sem depender de alguém lembrar de postar.",
+    "restaurante": "Prato do dia e promoção vendem no horário certo, antes de a fome bater — não depois.",
+    "pizzaria": "Prato do dia e promoção vendem no horário certo, antes de a fome bater — não depois.",
+    "estetica": "Resultado e agenda aberta precisam de constância pra virar agendamento.",
+    "loja": "Modelo novo e promoção giram rápido e pedem postagem frequente sem travar teu dia.",
+}
+FRASE_PADRAO = "Quem tem seguidor e posta pouco perde cliente pra quem aparece todo dia."
+
+
+def _bucket(bucket=""):
+    return bucket or os.environ.get("POSTS_BUCKET", "docs")
+
+
+def _agora():
+    return datetime.now(timezone.utc)
+
+
+def _iso(momento=None):
+    return (momento or _agora()).isoformat(timespec="seconds")
+
+
+def normalizar_usuario(usuario):
+    return str(usuario or "").strip().lstrip("@").lower()
+
+
+def chave(plataforma, usuario):
+    return f"{str(plataforma or 'instagram').strip().lower()}:" \
+           f"{normalizar_usuario(usuario)}"
+
+
+def _sem_acento(texto):
+    return "".join(c for c in unicodedata.normalize(
+        "NFKD", str(texto or "")) if not unicodedata.combining(c))
+
+
+def pediu_pra_parar(texto):
+    baixo = _sem_acento(texto).lower().strip().rstrip("!.")
+    return any(re.search(rf"\b{re.escape(_sem_acento(p))}\b", baixo)
+               for p in PARAR)
+
+
+def pontuar(seguidores=0, posts_30d=None, dias_sem_postar=None):
+    """Muito seguidor + pouca postagem = topo da fila."""
+    try:
+        seg = max(0, int(seguidores or 0))
+    except (TypeError, ValueError):
+        seg = 0
+    pontos = min(seg, 100000) / 100.0
+    if dias_sem_postar is not None:
+        try:
+            pontos += min(max(0, int(dias_sem_postar)), 90) * 10
+        except (TypeError, ValueError):
+            pass
+    if posts_30d is not None:
+        try:
+            pontos += max(0, 12 - int(posts_30d)) * 40
+        except (TypeError, ValueError):
+            pass
+    return round(pontos, 1)
+
+
+def texto_abordagem(alvo):
+    """Primeira mensagem: variada por nome/ramo, SEM link."""
+    nome = str(alvo.get("nome") or "").strip()
+    ramo = _sem_acento(alvo.get("ramo") or "").lower().strip()
+    frase = FRASES_RAMO.get(ramo, FRASE_PADRAO)
+    saudacao = f"Fala, {nome}, tudo bem?" if nome else "Fala, tudo bem?"
+    return (
+        f"{saudacao} Aqui é o John.\n\n"
+        "Montei um sistema chamado Pracinha: ele publica automático "
+        "nos horários programados, responde comentário e chama o "
+        f"cliente no direct, sem tu parar pra postar na mão. {frase}\n\n"
+        "Não precisa saber programar: o Muse instala e um agente "
+        "local deixa rodando. Tem PC, roda em casa; não tem, hospeda "
+        "num servidor.\n\n"
+        f"Liberação dia 4 de maio, agora tô montando a fila de espera "
+        f"por {PRECO_FILA}. Posso te mandar a página pra conhecer? "
+        "Se não fizer sentido, ignora de boa.")
+
+
+def texto_venda(nome="", link_checkout=""):
+    """Oferta da fila — só no direct, depois que a pessoa chamou."""
+    primeiro = str(nome or "").strip().split(" ")[0]
+    abertura = f"Boa, {primeiro}! " if primeiro else "Boa! "
+    texto = (
+        abertura + "É o Código Pracinha: o código-fonte inteiro, tu "
+        "baixa e instala sozinho — na verdade nem tu, o Muse "
+        "instala pelo GitHub e um agente local deixa rodando. Não "
+        "precisa saber programar nem ler manual. Tem PC, roda em "
+        "casa de graça; não tem, hospeda num servidor.\n\n"
+        f"Liberação dia 4 de maio, agora é fila de espera: "
+        f"{PRECO_FILA} pra entrar na fila. Página: {PAGINA_FILA}")
+    if link_checkout:
+        texto += f"\n\nPra garantir teu lugar direto: {link_checkout}"
+    return texto
+
+
+def link_grupo():
+    """Link do grupo de WhatsApp dos compradores: configuração do
+    dono (WHATSAPP_GRUPO_LINK na máquina dele), nunca inventado."""
+    return (os.environ.get("WHATSAPP_GRUPO_LINK") or "").strip()
+
+
+def texto_pos_pagamento(nome="", link_guia=""):
+    """Depois do pagamento aprovado: grupo, contato do responsável,
+    código liberado e acompanhamento da instalação."""
+    primeiro = str(nome or "").strip().split(" ")[0]
+    abertura = f"Pagamento confirmado, {primeiro}! " if primeiro \
+        else "Pagamento confirmado, companheiro! "
+    partes = [abertura + "Teu lugar na fila do Código Pracinha "
+              "tá garantido e o código tá liberado pra ti."]
+    if link_guia:
+        partes.append(f"Guia de instalação passo a passo: "
+                      f"{link_guia} — ele vale 24 horas.")
+    grupo = link_grupo()
+    if grupo:
+        partes.append(
+            f"Entra no grupo dos compradores no WhatsApp: {grupo}\n"
+            "Ao entrar, informa teu número lá: o responsável entra "
+            "em contato contigo nesse número pra acompanhar a "
+            "instalação na tua máquina até ficar rodando.")
+    else:
+        partes.append(
+            "Me manda teu WhatsApp com DDD aqui: o responsável "
+            "entra em contato contigo nesse número pra acompanhar "
+            "a instalação na tua máquina até ficar rodando.")
+    partes.append(
+        "O pacote é o código inteiro: o Muse instala pelo "
+        "GitHub e um agente local deixa rodando — tu não precisa "
+        "saber programar. Qualquer passo que travar, chama aqui "
+        "que a gente destrava junto.")
+    return "\n\n".join(partes)
+
+
+def registrar_pos_pagamento(plataforma, sender_id="", usuario="",
+                            bucket=""):
+    """Comprador identificado: vendeu + etapa de instalação."""
+    with _TRAVA:
+        dados = ler(bucket)
+        alvo = _achar(dados, plataforma, sender_id, usuario)
+        if not alvo:
+            return None
+        alvo["status"] = "vendeu"
+        alvo["vendeu_em"] = _iso()
+        alvo["etapa"] = "instalacao"
+        alvo.setdefault("historico", []).append(
+            {"tipo": "pagamento", "quando": _iso(),
+             "grupo_enviado": bool(link_grupo())})
+        _gravar(dados, bucket)
+        return alvo
+
+
+def texto_lembrete(alvo):
+    nome = str(alvo.get("nome") or "").strip()
+    saudacao = f"Fala, {nome}," if nome else "Fala,"
+    return (
+        f"{saudacao} só passando pra não ficar no vácuo: a fila do "
+        f"Pracinha segue aberta por {PRECO_FILA} até a liberação de "
+        "4 de maio. Se não for pra ti, sem problema nenhum — me diz "
+        "que eu não te chamo mais sobre isso.")
+
+
+# --- estado (puro onde dá, cofre na borda) ---
+
+def _vazio():
+    return {"alvos": {}, "lotes": {}}
+
+
+def ler(bucket=""):
+    dados = cofre.ler(_bucket(bucket), OBJETO, dict, padrao={})
+    if not isinstance(dados, dict):
+        return _vazio()
+    dados.setdefault("alvos", {})
+    dados.setdefault("lotes", {})
+    return dados
+
+
+def _gravar(dados, bucket=""):
+    cofre.gravar(_bucket(bucket), OBJETO, dados)
+
+
+def aplicar_alvos(dados, alvos):
+    """Entra alvo novo sem duplicar; bloqueado nunca volta."""
+    dados = dados if isinstance(dados, dict) else _vazio()
+    tabela = dados.setdefault("alvos", {})
+    entraram, ignorados = [], []
+    for bruto in alvos or []:
+        if not isinstance(bruto, dict):
+            continue
+        usuario = normalizar_usuario(
+            bruto.get("usuario") or bruto.get("perfil"))
+        if not usuario:
+            continue
+        k = chave(bruto.get("plataforma") or "instagram", usuario)
+        if k in tabela:
+            ignorados.append(k)
+            continue
+        entrada = {
+            "chave": k,
+            "plataforma": k.split(":", 1)[0],
+            "usuario": usuario,
+            "nome": str(bruto.get("nome") or "")[:80],
+            "ramo": str(bruto.get("ramo") or "")[:40],
+            "cidade": str(bruto.get("cidade") or "")[:60],
+            "seguidores": bruto.get("seguidores") or 0,
+            "posts_30d": bruto.get("posts_30d"),
+            "dias_sem_postar": bruto.get("dias_sem_postar"),
+            "por_que": str(bruto.get("por_que") or "")[:200],
+            "status": "na_fila",
+            "historico": [],
+            "criado_em": _iso(),
+        }
+        entrada["pontos"] = pontuar(
+            entrada["seguidores"], entrada["posts_30d"],
+            entrada["dias_sem_postar"])
+        tabela[k] = entrada
+        entraram.append(k)
+    return dados, entraram, ignorados
+
+
+def adicionar_alvos(alvos, bucket=""):
+    with _TRAVA:
+        dados, entraram, ignorados = aplicar_alvos(ler(bucket), alvos)
+        if entraram:
+            _gravar(dados, bucket)
+    return {"entraram": entraram, "ignorados": ignorados,
+            "resumo": resumo(dados)}
+
+
+def montar_lote(dados, limite=LOTE_MAX, hoje=None):
+    """Lote do dia: topo da fila, pendente de aprovação do dono."""
+    limite = max(LOTE_MIN, min(int(limite or LOTE_MAX), LOTE_MAX))
+    dia = (hoje or _agora()).strftime("%Y-%m-%d")
+    lotes = dados.setdefault("lotes", {})
+    if dia in lotes and lotes[dia].get("status") in (
+            "pendente_aprovacao", "aprovado"):
+        return dados, lotes[dia], False
+    fila = [a for a in dados.get("alvos", {}).values()
+            if a.get("status") == "na_fila"]
+    fila.sort(key=lambda a: -(a.get("pontos") or 0))
+    escolhidos = fila[:limite]
+    lote = {
+        "id": dia, "status": "pendente_aprovacao",
+        "criado_em": _iso(),
+        "itens": [{"chave": a["chave"], "usuario": a["usuario"],
+                   "nome": a.get("nome") or "",
+                   "seguidores": a.get("seguidores") or 0,
+                   "pontos": a.get("pontos") or 0,
+                   "texto": texto_abordagem(a)}
+                  for a in escolhidos],
+    }
+    for a in escolhidos:
+        a["status"] = "no_lote"
+        a["lote"] = dia
+    lotes[dia] = lote
+    return dados, lote, True
+
+
+def lote_do_dia(limite=LOTE_MAX, bucket=""):
+    with _TRAVA:
+        dados, lote, novo = montar_lote(ler(bucket), limite)
+        if novo:
+            _gravar(dados, bucket)
+    return lote
+
+
+def aprovar_lote(lote_id="", bucket=""):
+    """Aprovação do dono por lote: sem isso nada é abordado."""
+    with _TRAVA:
+        dados = ler(bucket)
+        lotes = dados.get("lotes") or {}
+        lote = lotes.get(lote_id) if lote_id else None
+        if lote is None and lotes:
+            lote = lotes[sorted(lotes)[-1]]
+        if not lote:
+            return {"ok": False, "erro": "sem lote pra aprovar"}
+        lote["status"] = "aprovado"
+        lote["aprovado_em"] = _iso()
+        for item in lote.get("itens") or []:
+            alvo = dados["alvos"].get(item["chave"])
+            if alvo and alvo.get("status") == "no_lote":
+                alvo["status"] = "aprovado"
+        _gravar(dados, bucket)
+    return {"ok": True, "lote": lote}
+
+
+def registrar_envio(chave_alvo, canal="", sender_id="", bucket=""):
+    """Envio feito (só depois da aprovação): vira abordado e
+    agenda o lembrete único."""
+    with _TRAVA:
+        dados = ler(bucket)
+        alvo = dados.get("alvos", {}).get(chave_alvo)
+        if not alvo:
+            return {"ok": False, "erro": "alvo desconhecido"}
+        if alvo.get("status") == "bloqueado":
+            return {"ok": False, "erro": "alvo bloqueado: pediu pra parar"}
+        if alvo.get("status") not in ("aprovado", "abordado"):
+            return {"ok": False,
+                    "erro": "lote ainda não aprovado pelo dono"}
+        agora = _agora()
+        alvo["status"] = "abordado"
+        alvo["abordado_em"] = _iso(agora)
+        alvo["canal"] = canal or alvo.get("plataforma") or ""
+        if sender_id:
+            alvo["sender_id"] = str(sender_id)
+        alvo["lembrete_em"] = _iso(
+            agora + timedelta(days=LEMBRETE_DIAS))
+        alvo.setdefault("historico", []).append(
+            {"tipo": "abordagem", "quando": _iso(agora),
+             "canal": alvo["canal"]})
+        _gravar(dados, bucket)
+    return {"ok": True, "alvo": alvo}
+
+
+def _achar(dados, plataforma, sender_id="", usuario=""):
+    tabela = dados.get("alvos", {})
+    if usuario:
+        alvo = tabela.get(chave(plataforma, usuario))
+        if alvo:
+            return alvo
+    if sender_id:
+        for alvo in tabela.values():
+            if str(alvo.get("sender_id") or "") == str(sender_id):
+                return alvo
+    return None
+
+
+def registrar_resposta(plataforma, sender_id="", usuario="",
+                       texto="", bucket=""):
+    """Resposta no direct de quem foi abordado.
+
+    Devolve None se não é alvo nosso. Pediu pra parar: bloqueia
+    pra sempre. Respondeu: marca e devolve o alvo pra loja vender
+    no direct (link nunca fora daqui)."""
+    with _TRAVA:
+        dados = ler(bucket)
+        alvo = _achar(dados, plataforma, sender_id, usuario)
+        if not alvo or alvo.get("status") in ("na_fila", "no_lote"):
+            return None
+        agora = _iso()
+        if sender_id and not alvo.get("sender_id"):
+            alvo["sender_id"] = str(sender_id)
+        alvo.setdefault("historico", []).append(
+            {"tipo": "resposta", "quando": agora,
+             "texto": str(texto or "")[:300]})
+        if pediu_pra_parar(texto):
+            alvo["status"] = "bloqueado"
+            alvo["bloqueado_em"] = agora
+            _gravar(dados, bucket)
+            return {"alvo": alvo, "acao": "parar"}
+        if alvo.get("status") != "vendeu":
+            alvo["status"] = "respondeu"
+        alvo["respondeu_em"] = agora
+        _gravar(dados, bucket)
+        return {"alvo": alvo, "acao": "vender"}
+
+
+def marcar_venda(chave_alvo, bucket=""):
+    with _TRAVA:
+        dados = ler(bucket)
+        alvo = dados.get("alvos", {}).get(chave_alvo)
+        if not alvo:
+            return {"ok": False, "erro": "alvo desconhecido"}
+        alvo["status"] = "vendeu"
+        alvo["vendeu_em"] = _iso()
+        _gravar(dados, bucket)
+    return {"ok": True, "alvo": alvo}
+
+
+def lembretes_vencidos(dados=None, agora=None, bucket=""):
+    """Abordado sem resposta há 4 dias: um lembrete só, nunca
+    pra bloqueado nem pra quem já respondeu."""
+    dados = dados if dados is not None else ler(bucket)
+    agora = agora or _agora()
+    vencidos = []
+    for alvo in dados.get("alvos", {}).values():
+        if alvo.get("status") != "abordado":
+            continue
+        if any(h.get("tipo") == "lembrete"
+               for h in alvo.get("historico") or []):
+            continue
+        quando = alvo.get("lembrete_em") or ""
+        try:
+            limite = datetime.fromisoformat(quando)
+        except ValueError:
+            continue
+        if limite <= agora:
+            vencidos.append({"chave": alvo["chave"],
+                             "usuario": alvo["usuario"],
+                             "texto": texto_lembrete(alvo)})
+    return vencidos
+
+
+def resumo(dados=None, bucket=""):
+    dados = dados if dados is not None else ler(bucket)
+    contagem = {}
+    for alvo in dados.get("alvos", {}).values():
+        status = alvo.get("status") or "?"
+        contagem[status] = contagem.get(status, 0) + 1
+    lotes = dados.get("lotes") or {}
+    ultimo = lotes[sorted(lotes)[-1]] if lotes else None
+    return {"alvos": contagem, "total": len(dados.get("alvos", {})),
+            "ultimo_lote": ({"id": ultimo["id"],
+                             "status": ultimo["status"],
+                             "itens": len(ultimo.get("itens") or [])}
+                            if ultimo else None)}

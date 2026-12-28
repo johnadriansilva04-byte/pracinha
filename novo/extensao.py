@@ -146,6 +146,34 @@ class Extensao:
                 {"nome": "reprovar", "metodo": "POST", "rota": "/muse/reprovar",
                  "entrada": {"id": "chave", "motivos": "lista"},
                  "saida": {"ok": "bool"}},
+                {"nome": "abordagem", "metodo": "GET",
+                 "rota": "/muse/abordagem",
+                 "entrada": {},
+                 "saida": {"resumo": "alvos por status, último lote",
+                           "lembretes": "vencidos sem resposta"}},
+                {"nome": "abordagem-alvos", "metodo": "POST",
+                 "rota": "/muse/abordagem/alvos",
+                 "entrada": {"alvos": "lista [{usuario, nome, ramo, "
+                             "seguidores, posts_30d, dias_sem_postar}] "
+                             "— muito seguidor, pouca postagem"},
+                 "saida": {"entraram": "lista", "resumo": "objeto"}},
+                {"nome": "abordagem-lote", "metodo": "POST",
+                 "rota": "/muse/abordagem/lote",
+                 "entrada": {"limite": "5 a 7"},
+                 "saida": {"lote": "pendente de aprovação do dono, "
+                           "texto sem link por alvo"}},
+                {"nome": "abordagem-aprovar", "metodo": "POST",
+                 "rota": "/muse/abordagem/aprovar",
+                 "entrada": {"id": "lote (AAAA-MM-DD)",
+                             "aprovar": True},
+                 "saida": {"ok": "bool — sem aprovação nada sai"}},
+                {"nome": "abordagem-envio", "metodo": "POST",
+                 "rota": "/muse/abordagem/envio",
+                 "entrada": {"chave": "plataforma:usuario",
+                             "canal": "instagram|whatsapp",
+                             "sender_id": "id no direct, se houver"},
+                 "saida": {"ok": "bool — registra abordado e "
+                           "agenda lembrete único"}},
                 {"nome": "trocar", "metodo": "POST", "rota": "/muse/trocar",
                  "entrada": {"id": "chave", "video": "url nova conferida",
                              "duracao_s": "numero", "conferencia": "objeto"},
@@ -441,6 +469,10 @@ class Extensao:
             return 200, {"ok": True,
                          "presenca": presenca.estado(),
                          "emergencia": emergencia.estado()}
+        if caminho == "/muse/abordagem" and metodo == "GET":
+            from . import abordagem
+            return 200, {"ok": True, "resumo": abordagem.resumo(),
+                         "lembretes": abordagem.lembretes_vencidos()}
         if caminho == "/muse/achadinhos" and metodo == "GET":
             from . import achadinhos
             return 200, {"ok": True, "fila": achadinhos.listar_fila(),
@@ -589,6 +621,35 @@ class Extensao:
             return 422, {"ok": False,
                          "erro": "acao: ligar|desligar|retomar|"
                                  "encerrar|verificar|configurar"}
+        if caminho.startswith("/muse/abordagem/"):
+            from . import abordagem
+            acao = caminho.rsplit("/", 1)[-1]
+            if acao == "alvos":
+                alvos = corpo.get("alvos")
+                if not isinstance(alvos, list) or not alvos:
+                    return 422, {"ok": False,
+                                 "erro": "mande alvos: lista de perfis"}
+                return 200, {"ok": True,
+                             **abordagem.adicionar_alvos(alvos)}
+            if acao == "lote":
+                return 200, {"ok": True, "lote": abordagem.lote_do_dia(
+                    corpo.get("limite") or 7)}
+            if acao == "aprovar":
+                if corpo.get("aprovar") is not True:
+                    return 422, {"ok": False, "erro":
+                                 "abordagem só sai com aprovação do "
+                                 "dono por lote: aprovar: true"}
+                resultado = abordagem.aprovar_lote(
+                    str(corpo.get("id") or ""))
+                return (200 if resultado.get("ok") else 404), resultado
+            if acao == "envio":
+                resultado = abordagem.registrar_envio(
+                    str(corpo.get("chave") or ""),
+                    str(corpo.get("canal") or ""),
+                    str(corpo.get("sender_id") or ""))
+                return (200 if resultado.get("ok") else 422), resultado
+            return 404, {"ok": False, "erro": "ação de abordagem "
+                         "não existe: alvos|lote|aprovar|envio"}
         if caminho == "/muse/enfileirar":
             return self.enfileirar(corpo)
         if caminho == "/muse/publicar":

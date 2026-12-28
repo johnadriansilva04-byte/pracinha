@@ -1,0 +1,122 @@
+"""Fluxo de abordagem do Código (ordens 28/12/2026): alvo com
+muito seguidor e pouca postagem, lote 5-7 só com aprovação do
+dono, link só no direct, quem pediu pra parar nunca mais, e
+pós-pagamento com grupo no WhatsApp + acompanhamento."""
+from datetime import datetime, timedelta, timezone
+
+from novo import abordagem
+
+
+def _cofre(monkeypatch):
+    falso = {}
+    monkeypatch.setattr(
+        abordagem.cofre, "ler",
+        lambda b, o, t=dict, padrao=None: falso.get(o, padrao))
+    monkeypatch.setattr(
+        abordagem.cofre, "gravar",
+        lambda b, o, dados: falso.__setitem__(o, dados))
+    return falso
+
+
+def _alvos(n=9):
+    return [{"usuario": f"@loja{i}", "nome": f"Loja {i}",
+             "ramo": "loja", "seguidores": 5000 * (i + 1),
+             "posts_30d": 1, "dias_sem_postar": 20}
+            for i in range(n)]
+
+
+def test_pontuacao_premia_seguidor_sem_postagem():
+    parado = abordagem.pontuar(20000, posts_30d=1, dias_sem_postar=30)
+    ativo = abordagem.pontuar(20000, posts_30d=30, dias_sem_postar=0)
+    pequeno = abordagem.pontuar(300, posts_30d=1, dias_sem_postar=30)
+    assert parado > ativo
+    assert parado > pequeno
+
+
+def test_lote_5_a_7_sem_link_e_so_com_aprovacao(monkeypatch):
+    _cofre(monkeypatch)
+    abordagem.adicionar_alvos(_alvos())
+    lote = abordagem.lote_do_dia(limite=99)
+    assert lote["status"] == "pendente_aprovacao"
+    assert 5 <= len(lote["itens"]) <= 7
+    for item in lote["itens"]:
+        assert "http" not in item["texto"]  # link nunca na abordagem
+        assert "R$ 97,99" in item["texto"]
+    chave = lote["itens"][0]["chave"]
+    # sem aprovação do dono, envio é recusado
+    assert not abordagem.registrar_envio(chave)["ok"]
+    abordagem.aprovar_lote(lote["id"])
+    assert abordagem.registrar_envio(chave, "instagram", "123")["ok"]
+
+
+def test_resposta_vende_e_parar_bloqueia_pra_sempre(monkeypatch):
+    _cofre(monkeypatch)
+    abordagem.adicionar_alvos(_alvos(6))
+    lote = abordagem.lote_do_dia()
+    abordagem.aprovar_lote(lote["id"])
+    a, b = lote["itens"][0], lote["itens"][1]
+    abordagem.registrar_envio(a["chave"], "instagram", "111")
+    abordagem.registrar_envio(b["chave"], "instagram", "222")
+    retorno = abordagem.registrar_resposta(
+        "instagram", sender_id="111", texto="quero saber mais")
+    assert retorno["acao"] == "vender"
+    assert retorno["alvo"]["status"] == "respondeu"
+    retorno = abordagem.registrar_resposta(
+        "instagram", sender_id="222", texto="não quero, para")
+    assert retorno["acao"] == "parar"
+    assert retorno["alvo"]["status"] == "bloqueado"
+    # bloqueado não volta nem se for readicionado
+    resultado = abordagem.adicionar_alvos(
+        [{"usuario": b["usuario"], "seguidores": 99999}])
+    assert b["chave"] in resultado["ignorados"]
+    assert not abordagem.registrar_envio(b["chave"])["ok"]
+
+
+def test_quem_nao_e_alvo_nao_entra_no_fluxo(monkeypatch):
+    _cofre(monkeypatch)
+    assert abordagem.registrar_resposta(
+        "instagram", sender_id="999", texto="oi") is None
+
+
+def test_lembrete_unico_so_sem_resposta(monkeypatch):
+    _cofre(monkeypatch)
+    abordagem.adicionar_alvos(_alvos(6))
+    lote = abordagem.lote_do_dia()
+    abordagem.aprovar_lote(lote["id"])
+    chave = lote["itens"][0]["chave"]
+    abordagem.registrar_envio(chave, "instagram", "111")
+    daqui_a_5 = datetime.now(timezone.utc) + timedelta(days=5)
+    vencidos = abordagem.lembretes_vencidos(agora=daqui_a_5)
+    assert [v["chave"] for v in vencidos] == [chave]
+    assert "http" not in vencidos[0]["texto"]
+
+
+def test_pos_pagamento_grupo_e_instalacao(monkeypatch):
+    _cofre(monkeypatch)
+    monkeypatch.setenv("WHATSAPP_GRUPO_LINK",
+                       "https://chat.whatsapp.com/exemplo")
+    texto = abordagem.texto_pos_pagamento("Maria Silva", "https://guia")
+    assert "chat.whatsapp.com" in texto
+    assert "responsável entra em contato" in texto
+    assert "instalação" in texto
+    assert "código tá liberado" in texto
+
+
+def test_pos_pagamento_sem_grupo_nao_inventa_link(monkeypatch):
+    _cofre(monkeypatch)
+    monkeypatch.delenv("WHATSAPP_GRUPO_LINK", raising=False)
+    texto = abordagem.texto_pos_pagamento("Maria")
+    assert "whatsapp.com" not in texto
+    assert "WhatsApp com DDD" in texto
+
+
+def test_registrar_pos_pagamento_marca_venda(monkeypatch):
+    _cofre(monkeypatch)
+    abordagem.adicionar_alvos(_alvos(6))
+    lote = abordagem.lote_do_dia()
+    abordagem.aprovar_lote(lote["id"])
+    chave = lote["itens"][0]["chave"]
+    abordagem.registrar_envio(chave, "instagram", "111")
+    alvo = abordagem.registrar_pos_pagamento("instagram", "111")
+    assert alvo["status"] == "vendeu"
+    assert alvo["etapa"] == "instalacao"

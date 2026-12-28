@@ -951,3 +951,26 @@ item que já teve aviso parcial não manda aviso de novo. Falta do
 dono: reautorizar no link acima (deploy já com escopo no ar).
 Motor: frase do edge-tts repete até 3x em queda de conexão
 (close 1006 derrubou o longo Henrietta); vale curto e longo.
+
+## Fluxo de abordagem do Código (28/12/2026 00:39, ordem do dono)
+novo/abordagem.py: fila de alvos (muito seguidor + pouca postagem
+pontua mais), lote do dia 5-7 com texto variado SEM link, pendente
+de aprovação do dono por lote — sem aprovar, registrar_envio recusa.
+Rotas na extensão: GET /muse/abordagem, POST /muse/abordagem/alvos,
+/lote, /aprovar (aprovar:true), /envio. Estado no cofre
+(abordagem.json): na_fila/no_lote/aprovado/abordado/respondeu/
+bloqueado/vendeu + histórico. Lembrete único após 4 dias sem
+resposta. Resposta no direct é reconhecida na loja pelo
+sender/usuário: pediu pra parar bloqueia pra sempre (não volta nem
+readicionando); respondeu recebe oferta da fila R$ 97,99 com
+checkout do motor, link só no direct, e aviso ao dono. Disparo da
+primeira mensagem continua fora da API (perfil sem sender_id):
+aprova o lote, envia, registra o envio com sender_id se houver.
+Pós-pagamento (ordem 00:40): pagamento aprovado (inscrição beta ou
+código) manda no direct o link do grupo de WhatsApp dos
+compradores (WHATSAPP_GRUPO_LINK no .env do dono, nunca inventado;
+vazio = pede o WhatsApp do comprador e avisa o dono), avisa que o
+responsável entra em contato no número informado ao entrar no
+grupo, libera o código/guia e acompanha a instalação na máquina
+dele. Alvo vira vendeu/etapa instalacao. Falta do dono: preencher
+WHATSAPP_GRUPO_LINK e aprovar o primeiro lote quando houver alvos.

@@ -48,7 +48,7 @@ import vendas
 import conversas
 from brain import generate_reply
 
-from . import comentaristas
+from . import abordagem, comentaristas
 
 GRAPH_URL = os.environ.get("IG_GRAPH_URL", "https://graph.facebook.com/v27.0")
 MAX_PER_MINUTE = int(os.environ.get("MAX_REPLIES_PER_MINUTE", "6"))
@@ -591,6 +591,42 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
         _seen_mids.append(key)
         return
 
+    # Resposta de quem foi abordado na ofensiva do Código: reconhece
+    # pelo sender/usuário, registra, e vende no direct (link só aqui).
+    # Pediu pra parar: bloqueia pra sempre e confirma uma vez só.
+    try:
+        nome_perfil = await _perfil(platform, sender)
+        achado_user = re.search(r"@([\w.]+)", nome_perfil or "")
+        retorno = abordagem.registrar_resposta(
+            platform, sender_id=str(sender),
+            usuario=achado_user.group(1) if achado_user else "",
+            texto=text)
+    except Exception as exc:
+        print(f"[abordagem] registrar resposta falhou: {exc}", flush=True)
+        retorno = None
+    if retorno:
+        alvo = retorno["alvo"]
+        if retorno["acao"] == "parar":
+            await _enviar(platform, sender,
+                          "Entendido, companheiro. Não te escrevo mais "
+                          "sobre isso.")
+        else:
+            link_checkout = ""
+            try:
+                link_checkout = pagamento.criar_link_codigo(
+                    platform, sender) or ""
+            except Exception:
+                link_checkout = ""
+            await _enviar(platform, sender, abordagem.texto_venda(
+                alvo.get("nome") or "", link_checkout))
+            vendas.registrar_lead(platform, sender, text,
+                                  "abordagem_respondeu")
+            await avisar_lead(
+                platform, sender, "respondeu à abordagem do Código",
+                text, extra=f"perfil: @{alvo.get('usuario') or ''}")
+        _seen_mids.append(key)
+        return
+
     passo_do_beta = inscricao.passo_de(sender)
     if passo_do_beta:
         etapa, dados = passo_do_beta
@@ -936,6 +972,16 @@ async def mp_webhook(cfg, parametros: dict, cabecalhos: dict, corpo: dict) -> di
         _, _, resto = referencia.partition(":")
         plataforma, _, remetente = resto.partition(":")
         await send_botao(plataforma, remetente, inscricao.aviso_pc(pago.get("nome") or ""), [])
+        # Pós-pagamento: grupo no WhatsApp + responsável acompanha
+        # a instalação (link do grupo é configuração do dono).
+        abordagem.registrar_pos_pagamento(plataforma, remetente)
+        await _enviar(plataforma, remetente,
+                      abordagem.texto_pos_pagamento(pago.get("nome") or ""))
+        if not abordagem.link_grupo():
+            await alerta.mandar(
+                "Comprador sem link do grupo",
+                f"{referencia} pagou e WHATSAPP_GRUPO_LINK não está "
+                "configurado: pedi o WhatsApp dele no direct.")
         return {"recebido": True, "inscricao": "aprovada"}
     if referencia.startswith("codigo:"):
         if pagamento.ja_processado(recurso):
@@ -953,13 +999,15 @@ async def mp_webhook(cfg, parametros: dict, cabecalhos: dict, corpo: dict) -> di
             await alerta.mandar("Compra do código aprovada sem link",
                                 f"{referencia} pagou e o guia não saiu: configure KIT_SEGREDO")
             return {"recebido": True, "erro": "sem segredo de entrega"}
-        texto = (
-            "Pagamento confirmado, companheiro. Aqui está o guia de instalação do "
-            f"Pracinha passo a passo: {link_guia} — ele vale 24 horas.\n\n"
-            "O pacote é o código inteiro no teu nome: clona o repositório, entrega "
-            "pro teu agente de IA instalar e depois pro Muse operar. Qualquer passo "
-            "que travar, me chama aqui."
-        )
+        # Pós-pagamento: grupo no WhatsApp, responsável entra em
+        # contato no número informado e acompanha a instalação.
+        abordagem.registrar_pos_pagamento(plataforma, remetente)
+        texto = abordagem.texto_pos_pagamento("", link_guia)
+        if not abordagem.link_grupo():
+            await alerta.mandar(
+                "Comprador sem link do grupo",
+                f"{referencia} pagou e WHATSAPP_GRUPO_LINK não está "
+                "configurado: pedi o WhatsApp dele no direct.")
         if not await enviar_arquivo(plataforma, remetente, link_guia):
             await _enviar(plataforma, remetente, texto)
         print(f"[mp] guia do código entregue para {referencia}", flush=True)
