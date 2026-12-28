@@ -1121,12 +1121,17 @@ nos callbacks próprios, callback estranho é ignorado sem vazar
 detalhe interno. Módulo novo/telegram_venda.py + teste.
 
 
-## Grade nova 6h30/11h30/19h30 + longo 22h (28/12/2026 13:36, ordem do dono)
+## Grade por vaga predestinada 6h30/11h30/19h30 + longo 22h (28/12/2026, ordem do dono — vigente, substitui a rotação sequencial)
 Grade vigente: 3 curtos/dia às **6h30, 11h30 e 19h30** + 1 longo às
-22h (America/Sao_Paulo). Substitui 8h/15h/18h. Remapeamento preserva
-a sequência sem duplicar/perder: Personagens 28/12 (era 15h) entra
-hoje **19h30**, Guerra (era 18h) amanhã **29/12 6h30**, Comercial
-29/12 **11h30**, Voz das Máquinas 29/12 19h30, e assim por diante.
-Fila e roteiros programados migram sozinhos na leitura
-(`grade.remapear_item`, idempotente, chave/legenda acompanham).
-Henrietta segue hoje 22h. Conferência diária antes da vaga das 6h30.
+22h (America/Sao_Paulo). Substitui 8h/15h/18h E a rotação sequencial
+(commit a8fd208, superado pelo 62aa0f6): cada série disputa SÓ a vaga
+predestinada dela — **6h30** Personagens/Brasil/Ciência revezando;
+**11h30** (melhor vaga) Horário Kids alternando Comercial, Kids só no
+meio-dia, gancho pro adulto nostálgico e CTA pro aplicativo do filho;
+**19h30** Guerra/Voz das Máquinas alternando. Comercial só no
+meio-dia. Transição: hoje 28/12 **Guerra 19h30** e Henrietta 22h;
+amanhã 29/12 **Personagens 6h30, Comercial 11h30, Voz 19h30**;
+30/12 Brasil 6h30, Kids 11h30, Guerra 19h30. Fila e roteiros migram
+sozinhos na leitura (`grade.remapear`, idempotente, sem duplicar/
+perder, chave original guardada). Conferência diária 05:50, antes da
+vaga das 6h30.
