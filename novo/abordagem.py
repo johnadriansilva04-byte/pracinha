@@ -160,11 +160,13 @@ def texto_etapa(etapa, nome="", link_checkout=""):
             "publica automático nos horários programados, responde "
             "comentário e chama o cliente no direct — sem tu parar "
             "pra postar na mão e sem mensalidade, porque o código "
-            "é teu.\n\nNão precisa saber programar nem ler manual: "
-            "o Muse instala pelo GitHub e um agente local deixa "
-            "rodando. Tem PC, roda aí mesmo de graça; não tem, "
-            "hospeda num servidor.\n\nQuer que eu te passe o "
-            "valor pra entrar na fila?")
+            "é teu.\n\nE tu não precisa saber programar: são duas "
+            "IAs trabalhando juntas por ti — o Muse e o Devin "
+            "fazem tudo, instalam e deixam rodando. Tem PC, roda aí "
+            "mesmo de graça; não tem, hospeda num servidor. E ainda "
+            "tem o acompanhamento do ADM na instalação, até ficar "
+            "funcionando.\n\nQuer que eu te passe o valor pra "
+            "entrar na fila?")
     if etapa == "preco":
         return (
             f"A liberação é dia 4 de maio e agora é fila de espera: "
@@ -186,13 +188,13 @@ def texto_etapa(etapa, nome="", link_checkout=""):
     if etapa == "objecao":
         return (
             "Justo perguntar. Resumindo sem enrolação: é pagamento "
-            f"único de {PRECO_FILA} na fila, sem mensalidade; não "
-            "precisa saber programar, o Muse instala e um "
-            "agente local deixa rodando; tem PC roda em casa, não "
-            "tem hospeda num servidor. Depois do pagamento tu "
-            "entra no grupo dos compradores e o responsável "
-            "acompanha a instalação na tua máquina.\n\nQuer que "
-            "eu te mande o link pra garantir o lugar?")
+            f"único de {PRECO_FILA} na fila, sem mensalidade; tu não "
+            "precisa saber programar — duas IAs trabalhando juntas, "
+            "o Muse e o Devin, fazem tudo por ti; tem PC roda em "
+            "casa, não tem hospeda num servidor. Depois do "
+            "pagamento tu entra no grupo dos compradores e o ADM "
+            "acompanha a instalação na tua máquina até rodar.\n\n"
+            "Quer que eu te mande o link pra garantir o lugar?")
     return ""
 
 
@@ -243,9 +245,10 @@ def texto_pos_pagamento(nome="", link_guia=""):
             "entra em contato contigo nesse número pra acompanhar "
             "a instalação na tua máquina até ficar rodando.")
     partes.append(
-        "O pacote é o código inteiro: o Muse instala pelo "
-        "GitHub e um agente local deixa rodando — tu não precisa "
-        "saber programar. Qualquer passo que travar, chama aqui "
+        "O pacote é o código inteiro e tu não precisa saber "
+        "programar: duas IAs trabalhando juntas, o Muse e o "
+        "Devin, fazem tudo por ti, com o acompanhamento do ADM "
+        "na instalação. Qualquer passo que travar, chama aqui "
         "que a gente destrava junto.")
     return "\n\n".join(partes)
 

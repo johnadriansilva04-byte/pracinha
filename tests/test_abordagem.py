@@ -135,3 +135,11 @@ def test_caminho_pre_escrito_sem_llm():
     assert "https://checkout" in abordagem.texto_etapa(
         "checkout", "Loja", "https://checkout")
     assert "mensalidade" in abordagem.texto_etapa("detalhes")
+
+def test_argumento_duas_ias_e_adm():
+    detalhes = abordagem.texto_etapa("detalhes")
+    assert "duas" in detalhes and "Muse" in detalhes
+    assert "Devin" in detalhes and "ADM" in detalhes
+    assert "não precisa saber programar" in detalhes
+    objecao = abordagem.texto_etapa("objecao")
+    assert "Devin" in objecao and "ADM" in objecao
