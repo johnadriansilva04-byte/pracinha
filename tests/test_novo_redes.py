@@ -71,7 +71,7 @@ def test_item_da_vez_e_o_proximo_da_fila(monkeypatch):
         {"id": "c", "serie": "guerra", "status": "fila",
          "quando": "2026-12-26T18:00", "imagem": "https://v/3"},
         {"id": "a", "serie": "brasil", "status": "fila",
-         "quando": "2026-12-25T09:00", "imagem": "https://v/1"},
+         "quando": "2026-12-25T08:00", "imagem": "https://v/1"},
         {"id": "b", "serie": "ciencia", "status": "fila",
          "quando": "2026-12-25T15:00", "imagem": "https://v/2"},
     ]
@@ -83,7 +83,7 @@ def test_item_da_vez_e_o_proximo_da_fila(monkeypatch):
 def test_item_da_vez_pula_o_que_ja_foi_em_todos_os_canais(monkeypatch):
     itens = [
         {"id": "velho", "serie": "brasil", "status": "fila",
-         "quando": "2026-12-25T09:00", "imagem": "https://v/1",
+         "quando": "2026-12-25T08:00", "imagem": "https://v/1",
          "canais_ok": ["instagram", "pagina"]},
         {"id": "novo", "serie": "ciencia", "status": "fila",
          "quando": "2026-12-25T15:00", "imagem": "https://v/2",
@@ -116,7 +116,7 @@ def test_grade_recolhida_e_so_video_atual(monkeypatch):
          "quando": "2026-12-20T18:00", "tema": "Vídeo feio do passado",
          "imagem": "https://exemplo/velho.mp4"},
         {"id": "atual", "serie": "guerra", "status": "fila",
-         "quando": "2026-12-26T20:00", "tema": "Episódio de hoje",
+         "quando": "2026-12-26T18:00", "tema": "Episódio de hoje",
          "imagem": "https://exemplo/atual.mp4"},
     ])
     for pagina in (redes.pagina_canal("tiktok", Cfg()),
@@ -138,12 +138,12 @@ def test_pin_pega_atual_com_capa_nao_passado_duplicado(monkeypatch):
          "quando": "2026-12-28T07:00", "imagem": "https://v/velha",
          "capa": "https://v/velha.jpg"},
         {"id": "atual-sem-capa", "serie": "personagens", "status": "fila",
-         "quando": "2026-12-26T18:00", "imagem": "https://v/1"},
+         "quando": "2026-12-26T15:00", "imagem": "https://v/1"},
         {"id": "atual", "serie": "guerra", "status": "fila",
-         "quando": "2026-12-26T20:00", "imagem": "https://v/2",
+         "quando": "2026-12-26T18:00", "imagem": "https://v/2",
          "capa": "https://v/2.jpg"},
         {"id": "atual", "serie": "guerra", "status": "fila",
-         "quando": "2026-12-26T20:00", "imagem": "https://v/2"},
+         "quando": "2026-12-26T18:00", "imagem": "https://v/2"},
     ]
     _fila(monkeypatch, itens)
     item, _f, _c = redes._item_pronto("pinterest")

@@ -21,9 +21,23 @@ import hashlib
 import re
 import unicodedata
 
+# Itens que a conferência do motor tem que PROVAR (28/12, chiado/
+# capa/marca): ausência reprova igual a item falso — conferência
+# velha sem sem_chiado/sem_marca_fonte não publica mais.
 ITENS_OBRIGATORIOS = ("filme_do_tema", "sem_cartao_texto",
                       "abertura_filme_movimento",
-                      "trechos_melhores_aprovados")
+                      "trechos_melhores_aprovados",
+                      "audio_estereo_48k", "filme_movimento_real",
+                      "audio_lufs_-14_aprox", "sem_chiado",
+                      "sem_marca_fonte", "sem_congelamento",
+                      "capa_do_video")
+# Comercial/achadinho não tem filme do tema nem trechos: foto do
+# produto deslizando, com a mesma prova de áudio/chiado/marca/capa.
+ITENS_COMERCIAL = ("audio_estereo_48k", "filme_movimento_real",
+                   "audio_lufs_-14_aprox", "sem_chiado",
+                   "sem_marca_fonte", "sem_congelamento",
+                   "capa_do_video")
+ITENS_POR_FORMATO = {"comercial": ITENS_COMERCIAL}
 
 
 def _norm(texto):
@@ -115,14 +129,29 @@ def conferir(item, publicados=(), banidos=()):
     conferencia = item.get("conferencia")
     if isinstance(conferencia, dict) and conferencia:
         itens = conferencia.get("itens") or conferencia
-        for nome in ITENS_OBRIGATORIOS:
-            if nome in itens and not itens[nome]:
+        formato = (item.get("formato") or conferencia.get("formato")
+                   or "")
+        obrigatorios = ITENS_POR_FORMATO.get(formato,
+                                            ITENS_OBRIGATORIOS)
+        for nome in obrigatorios:
+            if nome not in itens:
+                motivos.append(
+                    f"conferencia sem item obrigatorio: {nome} "
+                    "(ausencia reprova: conferencia velha sem prova "
+                    "de chiado/capa/marca nao publica)")
+            elif not itens[nome]:
                 motivos.append(
                     f"conferencia do motor reprovou: {nome} "
                     f"(fracao_cartao={conferencia.get('fracao_cartao')}, "
-                    f"abertura={conferencia.get('abertura')})")
-    elif filme:
+                    f"abertura={conferencia.get('abertura')}, "
+                    f"chiado={conferencia.get('chiado')})")
+    elif not (item.get("serie") == "emergencia"
+              and item.get("origem") == "sentinela"):
+        # Sem conferência nenhuma também é ausência (28/12): item
+        # antigo/resgate sem prova não publica. Única exceção: vídeo
+        # de emergência gravado pelo dono (sentinela), que não passa
+        # pelo motor por desenho.
         motivos.append(
-            "sem conferencia do motor: episodio do motor sem prova de "
-            "filme do tema/abertura nao publica")
+            "sem conferencia do motor: episodio sem prova de "
+            "filme do tema/abertura/chiado/capa/marca nao publica")
     return motivos

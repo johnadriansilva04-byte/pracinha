@@ -24,11 +24,29 @@ TETO_LONGO_SEG = 10800         # história real passa de 1h com downloads
 MAX_TENTATIVAS = 5
 TRAVA_PRODUCAO_H = 6           # producao mais velha que isso = travada
 TRAVA_ORFA_MIN = 15            # producao sem thread viva = órfã de deploy
-# Formato longo vigente no motor (3 = dramático + tela preta com
-# pergunta grande frequente nos respiros, dono 28/12/2026 05:08).
+# Formato longo vigente no motor (4 = chiado/marca/freeze
+# conferidos + ganho de música -30/teto 2, 28/12/2026).
 # Estoque aguardando em versão velha regera antes da vaga; chegou
-# a hora, publica o guardado — vaga nunca fica vazia por formato.
-FORMATO_LONGO_VERSAO = 3
+# a hora, o motor reconfere o guardado no arquivo antes de
+# publicar e, reprovando, regera/segura com erro alto — nunca
+# publica torto pra proteger a vaga.
+FORMATO_LONGO_VERSAO = 4
+# Itens que a conferência do longo tem que provar; ausência reprova.
+ITENS_LONGO_OBRIGATORIOS = ("audio_estereo_48k",
+                            "filme_movimento_real",
+                            "audio_lufs_-14_aprox", "sem_chiado",
+                            "sem_marca_fonte", "sem_congelamento",
+                            "capa_existe")
+
+
+def _conferencia_longo_ok(resultado) -> list:
+    """Motivos se o resultado do motor não prova chiado/capa/marca."""
+    conferencia = (resultado or {}).get("conferencia") or {}
+    itens = conferencia.get("itens") or {}
+    return [f"conferencia do longo sem {nome} (ausencia reprova)"
+            if nome not in itens else
+            f"conferencia do longo reprovou: {nome}"
+            for nome in ITENS_LONGO_OBRIGATORIOS if not itens.get(nome)]
 
 
 class Longo:
@@ -396,6 +414,11 @@ class Longo:
                 "titulo": item.get("titulo") or "",
                 "publicar": publicar,
             })
+            motivos = _conferencia_longo_ok(resultado)
+            if motivos:
+                raise RuntimeError(
+                    "longo sem prova de chiado/capa/marca: "
+                    + "; ".join(motivos))
             if resultado.get("pronto") and not publicar:
                 self._marcar(
                     rid, status="aguardando",

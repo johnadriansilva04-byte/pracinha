@@ -34,7 +34,7 @@ from datetime import datetime
 import cofre
 import pagamento
 import vitrine
-from . import aviso, grade, pinterest, registro as reg_mod, tiktok, youtube
+from . import aviso, grade, pinterest, registro as reg_mod, tiktok, trava, youtube
 
 GQL = "https://collshp.com/api/v3/gql/"
 IMG = "https://cf.shopee.com.br/file/"
@@ -612,7 +612,23 @@ def _publicar(cfg, publicador, registro, p: dict, episodio: dict,
               else nome_bonito(p["nome"]))[:100]
     descricao = _legenda(p, palavra)
     item = {"imagem": episodio["video"], "capa": episodio.get("capa"),
-            "legenda": descricao, "tema": titulo}
+            "legenda": descricao, "tema": titulo,
+            "formato": "comercial",
+            "filme": episodio.get("chave") or "comercial",
+            "conferencia": episodio.get("conferencia") or {}}
+    # Trava igual à da grade (28/12): achadinho publicava direto nos
+    # canais sem conferir chiado/capa/marca — comercial torto ou de
+    # cache velho sem conferência não vai ao ar em canal nenhum.
+    try:
+        motivos = trava.conferir(item, [], [])
+    except Exception as exc:
+        motivos = [f"trava nao conseguiu conferir: {exc}"]
+    if motivos:
+        registro.gravar("achadinhos", "TRAVA_BARROU",
+                        "; ".join(motivos)[:300],
+                        episodio.get("chave") or "")
+        raise RuntimeError("trava barrou achadinho: "
+                           + "; ".join(motivos))
     recibos, erros = {}, []
     if cfg.ig_id and cfg.ig_token:
         try:

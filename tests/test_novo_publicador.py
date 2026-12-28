@@ -59,7 +59,14 @@ def _item(**kw):
             "conferencia": {"itens": {"filme_do_tema": True,
                                       "sem_cartao_texto": True,
                                       "abertura_filme_movimento": True,
-                                      "trechos_melhores_aprovados": True},
+                                      "trechos_melhores_aprovados": True,
+                                      "audio_estereo_48k": True,
+                                      "filme_movimento_real": True,
+                                      "audio_lufs_-14_aprox": True,
+                                      "sem_chiado": True,
+                                      "sem_marca_fonte": True,
+                                      "sem_congelamento": True,
+                                      "capa_do_video": True},
                             "fracao_cartao": 0.0,
                             "abertura": {"aprovada": True}},
             "status": "fila"}
@@ -118,8 +125,7 @@ def test_todos_os_canais_falhando_nao_passa_calado(monkeypatch):
     monkeypatch.setattr(aviso, "avisar_falha",
                         lambda etapa, chave, motivo: avisados.append(
                             (etapa, str(chave), str(motivo))) or ("1", ""))
-    fila = FilaFalsa({"id": "x", "serie": "guerra", "quando": "2026-12-25T18:00",
-                      "legenda": "tema\n\n" + "palavra " * 40, "video": "v.mp4"})
+    fila = FilaFalsa(_item(id="x"))
     pub = Publicador(Cfg(), fila, Registro())
 
     def bug(_item):

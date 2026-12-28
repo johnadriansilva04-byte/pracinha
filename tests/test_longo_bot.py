@@ -260,12 +260,22 @@ def test_ocupado_retenta_no_mesmo_dia_e_aceito_nao_repete(monkeypatch):
     dois = [i for i in itens if i["id"] == "historia-2"][0]
     assert not dois.get("ultimo_disparo")  # lista não torrou
 
+    conferencia = {"itens": {
+        "audio_estereo_48k": True, "filme_movimento_real": True,
+        "audio_lufs_-14_aprox": True, "sem_chiado": True,
+        "sem_marca_fonte": True, "sem_congelamento": True,
+        "capa_existe": True}, "aprovado": True}
+
     def motor_aceita(dados):
         chamadas.append((dados["chave"], dados.get("publicar")))
         if not dados.get("publicar"):
-            return {"ok": True, "pronto": True, "duracao_s": 240}
+            return {"ok": True, "pronto": True, "duracao_s": 240,
+                    "formato_versao": nl.FORMATO_LONGO_VERSAO,
+                    "conferencia": conferencia}
         return {"ok": True, "youtube": "https://youtu.be/x",
-                "video_id": "x", "duracao_s": 240}
+                "video_id": "x", "duracao_s": 240,
+                "formato_versao": nl.FORMATO_LONGO_VERSAO,
+                "conferencia": conferencia}
     mgr._motor = motor_aceita
     monkeypatch.setattr(nl.aviso, "avisar_longo_publicado",
                         lambda *a, **k: ("", ""))

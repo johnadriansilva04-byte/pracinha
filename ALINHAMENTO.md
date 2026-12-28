@@ -1083,3 +1083,29 @@ opt-in; envio automático só após interação da pessoa, com
 registro anti-duplicado (Lei 1), não-interessa bloqueia pra
 sempre, lembrete automático só pra quem interagiu/deu opt-in.
 registrar_envio recusa origem automatico_frio.
+
+## Chiado/capa/marca em todos os caminhos (28/12/2026)
+Conferência do motor (curto, Kids, comercial/achadinho e longo)
+mede no arquivo FINAL: `sem_chiado` (energia 2-8 kHz nas pausas
+<=14% e no stem de música <=25%; tortos medidos 36-53%, Kids
+limpo 7,4%), teto do stem de música (-24 dB), `sem_marca_fonte`
+(corte da faixa Pollinations confirmado na fonte — falha reprova —
++ canto inferior direito remedido), `sem_congelamento` (freeze
+>=2s, inclusive até o fim do arquivo), movimento real e capa do
+vídeo não sólida. Kids ganhou afftdn/highpass/lowpass e a 2ª
+passada LUFS sai estéreo 48 kHz sem engolir exceção. Longo:
+ganho de música -30 dB/teto 2 (era -26/teto 4), formato v4,
+estoque reconferido no arquivo antes de publicar — reprovou,
+regera/segura com erro alto, nunca publica torto pra proteger a
+vaga. Comercial: conferência de verdade antes do upload (nada de
+aprovado fixo), cache `resultado.json` versionado (v2) e
+reconferido ou regerado. Sobra de vídeo repete o rabo em
+movimento, sem tpad clonando quadro (comercial e longo).
+Bot: trava exige audio_estereo_48k, filme_movimento_real, LUFS,
+sem_chiado, sem_marca_fonte, sem_congelamento e capa_do_video —
+ausência reprova igual a item falso (única exceção: emergência
+do dono/sentinela). Achadinhos, botão de postar das redes, postar
+TikTok na hora e trocar vídeo da extensão passam pela trava;
+trocar exige conferência nova do arquivo novo. Fila com episódio
+de conferência velha (sem prova de chiado/capa/marca) barra e a
+vaga refaz limpa — não forçar publicação de item torto.

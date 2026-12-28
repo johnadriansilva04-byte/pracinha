@@ -12,7 +12,11 @@ from novo.registro import Registro
 
 CONF_OK = {"itens": {"filme_do_tema": True, "sem_cartao_texto": True,
                      "abertura_filme_movimento": True,
-                     "trechos_melhores_aprovados": True},
+                     "trechos_melhores_aprovados": True,
+                     "audio_estereo_48k": True, "filme_movimento_real": True,
+                     "audio_lufs_-14_aprox": True, "sem_chiado": True,
+                     "sem_marca_fonte": True, "sem_congelamento": True,
+                     "capa_do_video": True},
            "fracao_cartao": 0.0, "abertura": {"aprovada": True}}
 
 
@@ -120,7 +124,13 @@ def test_publicador_barra_sem_publicar_e_registra(tmp_path, monkeypatch):
 def test_legenda_valida_reescrita_passa():
     # Comercial ebook 21/12/2026: tema nao literal, legenda do dono
     # com as mesmas palavras fora de ordem. Nao pode barrar.
-    ep = item(serie="comercial", filme="",
+    ep = item(serie="comercial", filme="", formato="comercial",
+              conferencia={"formato": "comercial", "itens": {
+                  "audio_estereo_48k": True,
+                  "filme_movimento_real": True,
+                  "audio_lufs_-14_aprox": True, "sem_chiado": True,
+                  "sem_marca_fonte": True, "sem_congelamento": True,
+                  "capa_do_video": True}},
               tema="Ebook Método Pracinha — R$ 49,99 — Dr. John A.",
               legenda=("Um papel pode te calar... É isso que o Método "
                        "Pracinha, ebook do Dr. John A., ensina. "

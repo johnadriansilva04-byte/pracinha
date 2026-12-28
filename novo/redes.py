@@ -11,7 +11,7 @@ import html
 import threading
 import time
 
-from . import estilo, grade, pinterest, tiktok, youtube
+from . import estilo, grade, pinterest, tiktok, trava, youtube
 from .config import Config
 from .fila import Fila
 from .publicador import Publicador
@@ -251,6 +251,21 @@ def _rodar_postagem(canal: str):
         if item is None:
             raise RuntimeError("fila sem vídeo pronto")
         registro = Registro(cfg.data_dir)
+        # Botão de postar também passa pela trava (28/12): postava
+        # direto no canal, sem conferir chiado/capa/marca do item.
+        try:
+            motivos = trava.conferir(item, fila.publicados(),
+                                     fila.banidos())
+        except Exception as exc:
+            motivos = [f"trava nao conseguiu conferir: {exc}"]
+        if motivos:
+            try:
+                fila.registrar_bloqueio(item, motivos)
+                fila.marcar_barrado(item, motivos)
+            except Exception as exc:
+                registro.gravar("trava", "ERRO_REGISTRO",
+                                str(exc)[:300], item.get("id"))
+            raise RuntimeError("trava barrou: " + "; ".join(motivos))
         pub = Publicador(cfg, fila, registro)
         feitos, recibos = set(item.get("canais_ok") or []), \
             dict(item.get("recibos") or {})

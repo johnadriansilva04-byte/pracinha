@@ -229,6 +229,7 @@ class Fila:
                 # Prova do motor preservada pra trava conferir antes
                 # de publicar (antes era descartada aqui).
                 "filme": episodio.get("filme") or "",
+                "formato": episodio.get("formato") or "",
                 "licenca_filme": episodio.get("licenca_filme") or "",
                 "conferencia": episodio.get("conferencia") or {},
                 "origem": episodio.get("origem") or "",

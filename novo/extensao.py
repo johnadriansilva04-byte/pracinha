@@ -354,6 +354,7 @@ class Extensao:
             "quando": episodio["quando"],
             "tema": episodio.get("tema") or "",
             "filme": episodio.get("filme") or "",
+            "formato": episodio.get("formato") or "",
             "conferencia": episodio.get("conferencia") or {},
         }
         try:
@@ -402,12 +403,33 @@ class Extensao:
             return 422, {"ok": False, "erro": "video precisa ser URL https"}
         if item.get("imagem") == video:
             return 200, {"ok": True, "id": item_id, "ja_trocado": True}
-        campos = {"imagem": video, "erro": ""}
+        # Trocar o vídeo exige conferência NOVA e limpa (28/12):
+        # antes a conferência velha ficava e lavava vídeo torto com
+        # prova de outro arquivo. Sem prova de chiado/capa/marca do
+        # vídeo novo, não troca.
+        conferencia = dados.get("conferencia")
+        if not isinstance(conferencia, dict) or not conferencia:
+            return 422, {"ok": False, "erro": "trocar exige "
+                         "conferencia nova do video (chiado/capa/marca)"}
+        candidato = {**item, "imagem": video,
+                     "conferencia": conferencia,
+                     "formato": dados.get("formato")
+                     or item.get("formato") or ""}
+        try:
+            motivos = trava.conferir(
+                candidato, self.cerebro.fila.publicados(),
+                self.cerebro.fila.banidos())
+        except Exception as exc:
+            motivos = [f"trava não conseguiu conferir: {exc}"]
+        if motivos:
+            return 422, {"ok": False, "erro": "trava barrou",
+                         "motivos": motivos}
+        campos = {"imagem": video, "erro": "",
+                  "conferencia": conferencia}
         if dados.get("duracao_s"):
             campos["duracao_s"] = dados["duracao_s"]
-        if isinstance(dados.get("conferencia"), dict):
-            campos["conferencia"] = {**item.get("conferencia", {}),
-                                     **dados["conferencia"]}
+        if dados.get("formato"):
+            campos["formato"] = dados["formato"]
         if dados.get("origem"):
             campos["origem"] = dados["origem"]
         atualizado = self.cerebro.fila.atualizar(item_id, **campos)
