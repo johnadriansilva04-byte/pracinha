@@ -41,7 +41,8 @@ def test_lote_5_a_7_sem_link_e_so_com_aprovacao(monkeypatch):
     assert 5 <= len(lote["itens"]) <= 7
     for item in lote["itens"]:
         assert "http" not in item["texto"]  # link nunca na abordagem
-        assert "R$ 97,99" in item["texto"]
+        assert "R$" not in item["texto"]  # preço só depois do interesse
+        assert "publicações automáticas sem pagar mensalidade" in item["texto"]
     chave = lote["itens"][0]["chave"]
     # sem aprovação do dono, envio é recusado
     assert not abordagem.registrar_envio(chave)["ok"]
@@ -59,7 +60,7 @@ def test_resposta_vende_e_parar_bloqueia_pra_sempre(monkeypatch):
     abordagem.registrar_envio(b["chave"], "instagram", "222")
     retorno = abordagem.registrar_resposta(
         "instagram", sender_id="111", texto="quero saber mais")
-    assert retorno["acao"] == "vender"
+    assert retorno["acao"] == "detalhes"
     assert retorno["alvo"]["status"] == "respondeu"
     retorno = abordagem.registrar_resposta(
         "instagram", sender_id="222", texto="não quero, para")
@@ -120,3 +121,17 @@ def test_registrar_pos_pagamento_marca_venda(monkeypatch):
     alvo = abordagem.registrar_pos_pagamento("instagram", "111")
     assert alvo["status"] == "vendeu"
     assert alvo["etapa"] == "instalacao"
+
+
+def test_caminho_pre_escrito_sem_llm():
+    assert abordagem.classificar_resposta("sim, manda detalhes") == "detalhes"
+    assert abordagem.classificar_resposta("quanto custa?") == "preco"
+    assert abordagem.classificar_resposta("quero entrar, manda o link") == "checkout"
+    assert abordagem.classificar_resposta("achei caro") == "objecao"
+    # fora do esperado: só aí entra LLM de reserva
+    assert abordagem.classificar_resposta(
+        "vocês atendem em outra cidade no feriado?") == "llm_reserva"
+    assert "R$ 97,99" in abordagem.texto_etapa("preco")
+    assert "https://checkout" in abordagem.texto_etapa(
+        "checkout", "Loja", "https://checkout")
+    assert "mensalidade" in abordagem.texto_etapa("detalhes")

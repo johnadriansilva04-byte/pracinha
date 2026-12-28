@@ -93,23 +93,107 @@ def pontuar(seguidores=0, posts_30d=None, dias_sem_postar=None):
     return round(pontos, 1)
 
 
+PERGUNTA_ABERTURA = (
+    "Você não gostaria de ter publicações automáticas sem pagar "
+    "mensalidade, sendo totalmente dono do seu próprio aplicativo? "
+    "Responda essa mensagem que eu te envio mais detalhes.")
+
+
 def texto_abordagem(alvo):
-    """Primeira mensagem: variada por nome/ramo, SEM link."""
+    """Primeira mensagem (roteiro do dono 28/12): curta, reta,
+    sobre o tema daquela loja — cria o problema primeiro, depois
+    a pergunta que vende a solução. SEM link, SEM preço."""
     nome = str(alvo.get("nome") or "").strip()
     ramo = _sem_acento(alvo.get("ramo") or "").lower().strip()
-    frase = FRASES_RAMO.get(ramo, FRASE_PADRAO)
+    problema = str(alvo.get("problema") or "").strip() or \
+        FRASES_RAMO.get(ramo, FRASE_PADRAO)
     saudacao = f"Fala, {nome}, tudo bem?" if nome else "Fala, tudo bem?"
-    return (
-        f"{saudacao} Aqui é o John.\n\n"
-        "Montei um sistema chamado Pracinha: ele publica automático "
-        "nos horários programados, responde comentário e chama o "
-        f"cliente no direct, sem tu parar pra postar na mão. {frase}\n\n"
-        "Não precisa saber programar: o Muse instala e um agente "
-        "local deixa rodando. Tem PC, roda em casa; não tem, hospeda "
-        "num servidor.\n\n"
-        f"Liberação dia 4 de maio, agora tô montando a fila de espera "
-        f"por {PRECO_FILA}. Posso te mandar a página pra conhecer? "
-        "Se não fizer sentido, ignora de boa.")
+    return f"{saudacao} Aqui é o John.\n\n{problema}\n\n{PERGUNTA_ABERTURA}"
+
+
+# --- caminho de venda pré-escrito, sem LLM (ordem 28/12) ---
+# Etapas: interesse -> detalhes -> preco -> checkout ->
+# pós-pagamento. LLM só entra se a resposta fugir do esperado
+# (objeção/pergunta imprevista), sem inventar preço nem promessa.
+
+_INTERESSE = ("sim", "quero", "manda", "pode mandar", "detalhes",
+              "mais detalhes", "conta mais", "como funciona",
+              "interesse", "tenho interesse", "fala mais", "e ai")
+_PRECO = ("preco", "preço", "quanto", "valor", "custa", "custo")
+_CHECKOUT = ("quero entrar", "quero comprar", "comprar", "fechar",
+             "garantir", "pagar", "link", "checkout", "pix",
+             "cartao", "cartão", "bora", "vamos")
+_OBJECAO = ("caro", "sem dinheiro", "nao tenho pc", "não tenho pc",
+            "sem computador", "nao sei programar",
+            "não sei programar", "e seguro", "é seguro", "golpe",
+            "funciona mesmo", "mensalidade")
+
+
+def classificar_resposta(texto, etapa_atual=""):
+    """Etapa do caminho pré-escrito, ou 'llm_reserva' se fugiu
+    do esperado. Parar sempre vence."""
+    if pediu_pra_parar(texto):
+        return "parar"
+    baixo = _sem_acento(texto).lower().strip()
+    if any(p in baixo for p in (_sem_acento(x) for x in _CHECKOUT)):
+        return "checkout"
+    if any(p in baixo for p in (_sem_acento(x) for x in _PRECO)):
+        return "preco"
+    if any(p in baixo for p in (_sem_acento(x) for x in _OBJECAO)):
+        return "objecao"
+    if any(re.search(rf"\b{re.escape(_sem_acento(p))}\b", baixo)
+           for p in _INTERESSE):
+        return "detalhes" if etapa_atual in ("", "abordado",
+                                             "respondeu") else "preco"
+    if len(baixo.split()) <= 3 and etapa_atual in ("", "abordado"):
+        return "detalhes"
+    return "llm_reserva"
+
+
+def texto_etapa(etapa, nome="", link_checkout=""):
+    """Resposta pré-escrita de cada etapa. Link só no direct."""
+    primeiro = str(nome or "").strip().split(" ")[0]
+    oi = f"Boa, {primeiro}! " if primeiro else "Boa! "
+    if etapa == "detalhes":
+        return (
+            oi + "É o Código Pracinha: um aplicativo teu, que "
+            "publica automático nos horários programados, responde "
+            "comentário e chama o cliente no direct — sem tu parar "
+            "pra postar na mão e sem mensalidade, porque o código "
+            "é teu.\n\nNão precisa saber programar nem ler manual: "
+            "o Muse instala pelo GitHub e um agente local deixa "
+            "rodando. Tem PC, roda aí mesmo de graça; não tem, "
+            "hospeda num servidor.\n\nQuer que eu te passe o "
+            "valor pra entrar na fila?")
+    if etapa == "preco":
+        return (
+            f"A liberação é dia 4 de maio e agora é fila de espera: "
+            f"{PRECO_FILA}, pagamento único, sem mensalidade. "
+            f"Página: {PAGINA_FILA}\n\nQuer garantir teu lugar? "
+            "Responde QUERO que eu te mando o link de pagamento "
+            "aqui no direct.")
+    if etapa == "checkout":
+        texto = (oi + f"Fechado: {PRECO_FILA} pra entrar na fila "
+                 f"do Código Pracinha, liberação dia 4 de maio.")
+        if link_checkout:
+            texto += f"\n\nPaga por aqui: {link_checkout}"
+        else:
+            texto += f"\n\nEntra por aqui: {PAGINA_FILA}"
+        texto += ("\n\nPagou, me chama aqui que eu te mando o "
+                  "grupo dos compradores no WhatsApp e o "
+                  "responsável acompanha tua instalação.")
+        return texto
+    if etapa == "objecao":
+        return (
+            "Justo perguntar. Resumindo sem enrolação: é pagamento "
+            f"único de {PRECO_FILA} na fila, sem mensalidade; não "
+            "precisa saber programar, o Muse instala e um "
+            "agente local deixa rodando; tem PC roda em casa, não "
+            "tem hospeda num servidor. Depois do pagamento tu "
+            "entra no grupo dos compradores e o responsável "
+            "acompanha a instalação na tua máquina.\n\nQuer que "
+            "eu te mande o link pra garantir o lugar?")
+    return ""
 
 
 def texto_venda(nome="", link_checkout=""):
@@ -240,6 +324,7 @@ def aplicar_alvos(dados, alvos):
             "posts_30d": bruto.get("posts_30d"),
             "dias_sem_postar": bruto.get("dias_sem_postar"),
             "por_que": str(bruto.get("por_que") or "")[:200],
+            "problema": str(bruto.get("problema") or "")[:240],
             "status": "na_fila",
             "historico": [],
             "criado_em": _iso(),
@@ -382,11 +467,14 @@ def registrar_resposta(plataforma, sender_id="", usuario="",
             alvo["bloqueado_em"] = agora
             _gravar(dados, bucket)
             return {"alvo": alvo, "acao": "parar"}
+        etapa = classificar_resposta(texto, alvo.get("etapa") or "")
         if alvo.get("status") != "vendeu":
             alvo["status"] = "respondeu"
         alvo["respondeu_em"] = agora
+        if etapa != "llm_reserva":
+            alvo["etapa"] = etapa
         _gravar(dados, bucket)
-        return {"alvo": alvo, "acao": "vender"}
+        return {"alvo": alvo, "acao": etapa}
 
 
 def marcar_venda(chave_alvo, bucket=""):

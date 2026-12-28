@@ -974,3 +974,14 @@ responsável entra em contato no número informado ao entrar no
 grupo, libera o código/guia e acompanha a instalação na máquina
 dele. Alvo vira vendeu/etapa instalacao. Falta do dono: preencher
 WHATSAPP_GRUPO_LINK e aprovar o primeiro lote quando houver alvos.
+Roteiro do dono 00:41-00:42: abordagem curta e reta sobre o tema
+daquela loja, criando o problema primeiro, fechando com a pergunta
+"Você não gostaria de ter publicações automáticas sem pagar
+mensalidade, sendo totalmente dono do seu próprio aplicativo?
+Responda essa mensagem que eu te envio mais detalhes." Sem link e
+sem preço na primeira. Caminho de venda pré-escrito sem LLM:
+interesse->detalhes->preço R$ 97,99->checkout no direct->
+pós-pagamento grupo WhatsApp. LLM só de reserva se a resposta
+fugir do esperado (objeção/pergunta imprevista), com trava: preço
+inventado na resposta do LLM é descartado e cai no texto de
+detalhes. Alvo ganha campo problema (texto específico da loja).

@@ -611,14 +611,42 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
                           "Entendido, companheiro. Não te escrevo mais "
                           "sobre isso.")
         else:
-            link_checkout = ""
-            try:
-                link_checkout = pagamento.criar_link_codigo(
-                    platform, sender) or ""
-            except Exception:
+            # Caminho normal pré-escrito, sem LLM. LLM só de
+            # reserva se a resposta fugiu do esperado.
+            etapa = retorno["acao"]
+            if etapa == "llm_reserva":
+                try:
+                    resposta = await generate_reply(
+                        text, channel=platform, extra=(
+                            "A pessoa respondeu à abordagem do "
+                            "Código Pracinha fora do roteiro. "
+                            "Responda curto, sem inventar preço "
+                            "nem promessa: fila R$ 97,99 pagamento "
+                            "único, sem mensalidade, liberação 4 "
+                            "de maio, Muse instala, grupo no "
+                            "WhatsApp após pagamento com "
+                            "acompanhamento da instalação. Termine "
+                            "chamando de volta pro caminho: quer "
+                            "o link pra garantir o lugar?"))
+                except Exception:
+                    resposta = ""
+                precos = re.findall(r"R\$\s*[\d.,]+", resposta or "")
+                if not resposta or any(
+                        v.replace(" ", "") not in
+                        ("R$97,99", "R$49,99") for v in precos):
+                    resposta = abordagem.texto_etapa(
+                        "detalhes", alvo.get("nome") or "")
+                await _enviar(platform, sender, resposta)
+            else:
                 link_checkout = ""
-            await _enviar(platform, sender, abordagem.texto_venda(
-                alvo.get("nome") or "", link_checkout))
+                if etapa == "checkout":
+                    try:
+                        link_checkout = pagamento.criar_link_codigo(
+                            platform, sender) or ""
+                    except Exception:
+                        link_checkout = ""
+                await _enviar(platform, sender, abordagem.texto_etapa(
+                    etapa, alvo.get("nome") or "", link_checkout))
             vendas.registrar_lead(platform, sender, text,
                                   "abordagem_respondeu")
             await avisar_lead(
