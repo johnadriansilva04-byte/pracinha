@@ -27,9 +27,9 @@ import urllib.parse
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import (achadinhos, aviso, curtidas, desempenho, emergencia,
-               funil_youtube, grade, loja, longo, painel, parcerias,
-               pinterest, presenca, redes, sentinela,
+from . import (achadinhos, agenda, aviso, curtidas, desempenho,
+               emergencia, funil_youtube, grade, loja, longo, painel,
+               parcerias, pinterest, presenca, redes, sentinela,
                tiktok, webhook, youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
@@ -1403,12 +1403,19 @@ def servir():
                 else:
                     resposta = ("Recebi sua mídia! No momento só leio "
                                 "texto — pode escrever o que precisa?")
+                resumo = texto[:140] or f"[{tipo} sem texto]"
+                if precisa_dono:
+                    agenda.registrar(
+                        de=str(dados.get("sender") or ""),
+                        nome=str(dados.get("nome") or ""),
+                        chat=str(dados.get("sender") or ""),
+                        resumo=resumo, tipo=tipo)
                 self._responder(200, {
                     "ok": True,
                     "resposta": resposta or
                     "Tô por aqui — se travou, chama de novo.",
                     "precisa_dono": precisa_dono,
-                    "resumo": texto[:140] or f"[{tipo} sem texto]"})
+                    "resumo": resumo})
                 return
             if caminho != "/webhook":
                 self._responder(404, {"ok": False, "erro": "rota"})
