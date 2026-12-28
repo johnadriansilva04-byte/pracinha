@@ -17,7 +17,7 @@ from datetime import datetime, time as hora_do_dia
 
 import cofre
 
-from . import aviso, grade, youtube
+from . import aviso, grade, legenda, youtube
 
 OBJETO = "longo-roteiros.json"
 TETO_LONGO_SEG = 10800         # história real passa de 1h com downloads
@@ -364,8 +364,13 @@ class Longo:
     def _produzir(self, item: dict, publicar: bool = False) -> None:
         rid = item["id"]
         try:
+            roteiro = dict(item.get("roteiro") or {})
+            roteiro["descricao"] = legenda.com_hashtags(
+                str(roteiro.get("descricao")
+                    or item.get("descricao") or ""),
+                "documentario", item.get("vaga") or "")
             resultado = self._motor({
-                "roteiro": item.get("roteiro") or {},
+                "roteiro": roteiro,
                 "chave": rid,
                 "serie": "documentario",
                 "titulo": item.get("titulo") or "",

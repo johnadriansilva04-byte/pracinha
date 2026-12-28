@@ -562,7 +562,7 @@ def _legenda(p: dict, palavra: str) -> str:
         if p["preco"]:
             linhas.append(f"Por {p['preco']}")
         linhas += ["", f"Comenta {palavra} que eu te explico. 👇",
-                   "", "#pracinha #metodo #codigo"]
+                   "", "#fyp #foryou #pracinha #metodo #codigo"]
         return "\n".join(linhas)[:2200]
     if p.get("fonte") == "tiktok_shop":
         linhas = ["🔥 Da minha loja no TikTok Shop", "",
@@ -581,10 +581,10 @@ def _legenda(p: dict, palavra: str) -> str:
                   or "@j_adrianprimeiro").strip()
         linhas += ["", f"🛒 Na vitrine do perfil {perfil}",
                    f"Comenta {palavra} que eu te mando o link. 👇",
-                   "", "#tiktokshop #achadinhos #pracinha #oferta"]
+                   "", "#fyp #viral #tiktokshop #achadinhos #pracinha"]
     else:
         linhas += ["", f"Comenta {palavra} que eu te mando o link. 🛒",
-                   "", "#achadinhos #pracinha #shopee #oferta"]
+                   "", "#fyp #foryou #achadinhos #shopee #pracinha"]
     return "\n".join(linhas)[:2200]
 
 

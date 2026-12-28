@@ -1036,3 +1036,13 @@ Reserva inicial em series/kids/roteiros/ (Steamboat Willie,
 Betty Boop, Superman Fleischer, Popeye Sindbad).
 Motor (pracinha-cortes): serie kids/sem_narracao corta com áudio
 original, legenda queimada de selo/tema/CTA, sem voz nem música.
+
+## Hashtags de alcance (28/12/2026, ordem do dono)
+Usar #fyp e semelhantes nas legendas/descrições: 3 a 5 por vídeo,
+misturando alcance (#fyp #foryou #foryoupage #viral #trending
+#viralvideo #tiktokviral #explorepage, em rodízio pela vaga) com
+nicho da série (#historia #curiosidades #seculo20 e afins), sem
+spam. Fonte única: novo/legenda.hashtags/com_hashtags; montar já
+sai com bloco, publicador garante na hora de publicar (vale pra
+fila já pronta, sem duplicar), achadinho e descrição do longo
+idem. Link de venda segue fora da legenda.

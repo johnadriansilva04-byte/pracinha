@@ -28,7 +28,11 @@ def test_legenda_mantem_tema_fala_e_hashtags():
     linhas = pronta.split("\n")
     assert linhas[0] == "A ponte de 1944"
     assert texto in pronta
-    assert pronta.rstrip().endswith("#guerra #pracinha")
+    tags = pronta.rstrip().split("\n\n")[-1].split()
+    assert 3 <= len(tags) <= 5
+    assert tags[-1] == "#pracinha"
+    assert any(t in legenda.ALCANCE for t in tags)
+    assert "#historia" in tags
 
 
 def test_trava_ainda_barra_legenda_identica():
@@ -48,3 +52,23 @@ def test_trava_ainda_barra_legenda_identica():
 def test_nome_da_serie_vem_da_grade():
     for serie in grade.FILA:
         assert grade.NOME[serie] in legenda.selo(serie, "2026-12-25T09:00")
+
+
+def test_hashtags_alcance_e_nicho_sem_spam():
+    for serie in grade.FILA:
+        tags = legenda.hashtags(serie, "2026-12-28T08:00:00-03:00")
+        assert 3 <= len(tags) <= 5
+        assert sum(t in legenda.ALCANCE for t in tags) == 2
+        assert tags[-1] == "#pracinha"
+
+
+def test_com_hashtags_na_legenda_da_fila_sem_duplicar():
+    antiga = "Landell\n\ncorpo\n\n#personagens #pracinha"
+    nova = legenda.com_hashtags(antiga, "personagens",
+                                 "2026-12-28T15:00:00-03:00")
+    tags = nova.rstrip().split("\n\n")[-1].split()
+    assert 3 <= len(tags) <= 5
+    assert any(t in legenda.ALCANCE for t in tags)
+    assert "#historia" in tags and "#curiosidades" in tags
+    assert legenda.com_hashtags(nova, "personagens",
+                                 "2026-12-28T15:00:00-03:00") == nova

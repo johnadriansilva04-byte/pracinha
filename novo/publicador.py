@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
-from . import aviso, grade, trava, tiktok, youtube, pinterest
+from . import aviso, grade, legenda, trava, tiktok, youtube, pinterest
 
 
 def _post(url, dados, cabecalhos=None, teto=180):
@@ -130,6 +130,12 @@ class Publicador:
                 self.registro.gravar("trava", "ERRO_ALTO",
                                      erro_aviso, item["id"])
             return False
+        # Hashtags de alcance (#fyp e semelhantes, ordem do dono
+        # 28/12/2026) entram na hora de publicar: vale pros próximos
+        # e pros já na fila, sem duplicar bloco que já tenha.
+        item = dict(item, legenda=legenda.com_hashtags(
+            item.get("legenda") or "", item.get("serie") or "",
+            item.get("quando") or ""))
         canais = self.canais()
         if not canais and not self.cfg.dry_run:
             raise RuntimeError("sem canal configurado (IG_ID/FB_PAGE_ID)")
