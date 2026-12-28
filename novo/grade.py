@@ -132,7 +132,9 @@ def remapear(itens, agora, status_vivos, ocupados=()):
             continue
         if (item.get("status") in status_vivos
                 and item.get("serie") in HORA
-                and quando >= GRADE_DESDE):
+                and quando >= GRADE_DESDE
+                and not item.get("recibos")
+                and not item.get("canais_ok")):
             candidatos.append((quando, item))
         elif quando > agora:
             ocupadas.add(quando.isoformat()[:16])

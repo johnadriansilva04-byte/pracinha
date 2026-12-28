@@ -102,6 +102,30 @@ class Fila:
 
     def itens(self):
         itens = self._ler_objeto(self.cfg.posts_objeto, self.arquivo)
+        # Publicado parcial (Pinterest Trial 403) ficava na fila e o
+        # remapeamento empurrava o mesmo episodio pra vaga futura,
+        # duplicando (Guerra 28/12 -> 30/12, recibos preenchidos).
+        # Recibo nos canais principais = publicado: arquiva em
+        # publicados (acervo intacto) e sai da fila, nunca republica.
+        principais = {"instagram", "pagina", "youtube"}
+        recibados = [i for i in itens if isinstance(i, dict)
+                     and i.get("status") == "fila"
+                     and principais <= set(i.get("canais_ok") or [])
+                     and principais <= set((i.get("recibos") or {}).keys())]
+        if recibados:
+            publicados = self.publicados()
+            ids_pub = {p.get("id") for p in publicados}
+            for i in recibados:
+                i["status"] = "publicado"
+                i["publicado_em"] = i.get("publicado_em") or i.get("criado_em") or ""
+                i["erro"] = ""
+                if i.get("id") not in ids_pub:
+                    publicados.append(i)
+            itens = [i for i in itens if i not in recibados]
+            self._gravar_objeto(self.cfg.publicados_objeto,
+                                self.publicados_arquivo, publicados)
+            self._gravar_objeto(self.cfg.posts_objeto, self.arquivo,
+                                itens)
         # Grade nova 6h30/11h30/19h30 (28/12/2026): episódio pronto
         # na grade antiga migra preservando a sequência, uma vez só.
         if any(grade.remapear_item(i) for i in itens

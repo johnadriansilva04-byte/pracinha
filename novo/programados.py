@@ -82,8 +82,16 @@ class Programados:
             itens = self._ler()
             for item in itens:
                 if item.get("id") == chave:
-                    if item.get("status") in ("producao", "produzido"):
+                    if item.get("status") == "producao":
                         return item, False
+                    if item.get("status") == "produzido":
+                        # Mesmo tema = Lei 1, nao duplica. Tema novo =
+                        # episodio novo na vaga (o produzido ja saiu e
+                        # foi remapeado por engano, Guerra 30/12/2026):
+                        # substitui e volta a pronto pra produzir.
+                        tema_velho = (item.get("roteiro") or {}).get("tema")
+                        if not roteiro.get("tema") or roteiro.get("tema") == tema_velho:
+                            return item, False
                     if item.get("roteiro") == roteiro:
                         return item, False
                     item.update(roteiro=roteiro, status="pronto",
