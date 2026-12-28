@@ -1,11 +1,11 @@
 """Horário Kids (ordem do dono 28/12/2026): nostalgia, desenho
 antigo de patrimônio aberto, corte com fala original, sem narração.
 
-A série entra na rotação em 06/01/2027 sem mexer em nenhuma vaga
-já programada (cobertura até 05/01 18h) e sem quebrar a grade
-3 curtos + 1 longo.
+Na grade por vaga predestinada (28/12/2026) Kids só disputa o
+meio-dia (11h30, a melhor vaga), alternando com Comercial —
+gancho pro adulto nostálgico, CTA pro aplicativo do filho.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from novo import grade, ofertas, roteiros
 
@@ -15,26 +15,18 @@ def _dia(ano, mes, dia):
         datetime(ano, mes, dia, 0, 0, tzinfo=grade.FUSO))}
 
 
-def test_antes_da_estreia_rotacao_antiga_intacta():
-    assert _dia(2026, 12, 27) == {"comercial": "08:00",
-                                  "maquinas": "15:00",
-                                  "brasil": "18:00"}
-    assert _dia(2027, 1, 5) == {"ciencia": "08:00",
-                                "personagens": "15:00",
-                                "guerra": "18:00"}
-    assert "kids" not in _dia(2027, 1, 5)
-
-
-def test_kids_estreia_06_01_as_8h_e_grade_segue_3_por_dia():
-    estreia = _dia(2027, 1, 6)
-    assert estreia["kids"] == "08:00"
-    assert len(estreia) == 3
+def test_kids_so_no_meio_dia_alternando_comercial():
+    assert _dia(2026, 12, 29)["comercial"] == "11:30"
+    assert _dia(2026, 12, 30)["kids"] == "11:30"
+    for d in range(14):
+        dia = datetime(2026, 12, 29, tzinfo=grade.FUSO) \
+            + timedelta(days=d)
+        pares = grade.grade_do_dia(dia)
+        assert len(pares) == 3
+        for serie, _nome, hora in pares:
+            if serie == "kids":
+                assert hora == "11:30"
     assert grade.VAGAS_HORAS == ("06:30", "11:30", "19:30")
-    # 7 séries em 3 vagas: em 7 dias todas passam, kids volta.
-    semana = set()
-    for d in range(6, 13):
-        semana |= set(_dia(2027, 1, d))
-    assert semana == set(grade.FILA)
 
 
 def test_palavra_kids_tem_funil_da_serie():

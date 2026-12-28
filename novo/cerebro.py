@@ -23,8 +23,37 @@ class Cerebro:
         self.programados = programados.Programados(
             self.cfg, self.registro)
 
+    def _remapear_grade(self, agora):
+        """Grade nova (28/12/2026): fila pronta e roteiros da grade
+        velha (8h/15h/18h) são recolocados na vaga predestinada da
+        série (6h30/11h30/19h30), sem duplicar nem perder episódio.
+        Idempotente: item já na vaga certa não mexe."""
+        try:
+            itens = self.fila.itens()
+            if grade.remapear(itens, agora, ("fila",)):
+                self.fila._gravar_objeto(
+                    self.cfg.posts_objeto, self.fila.arquivo, itens)
+                self.registro.gravar(
+                    "grade", "REMAPEOU_FILA",
+                    "fila endireitada pra grade 6h30/11h30/19h30")
+            ocupados = [i.get("quando") for i in itens
+                        if i.get("status") == "fila"]
+            roteiros_itens = self.programados.listar()
+            if grade.remapear(roteiros_itens, agora,
+                              ("pronto", "erro"), ocupados):
+                self.programados._gravar(roteiros_itens)
+                self.registro.gravar(
+                    "grade", "REMAPEOU_ROTEIROS",
+                    "roteiros endireitados pra grade "
+                    "6h30/11h30/19h30")
+        except Exception as exc:
+            # Cofre ilegível não trava a produção nem grava por cima:
+            # erro alto e a próxima volta tenta de novo.
+            self.registro.gravar("grade", "ERRO_REMAPEAR", str(exc))
+
     def acordar(self, agora=None, quantidade=1):
         agora = agora or datetime.now(grade.FUSO)
+        self._remapear_grade(agora)
         # Desenho do dono (25/12): automática SÓ a partir dos roteiros
         # programados pelo assistente. Acabaram, a máquina pausa —
         # não inventa tema/roteiro. Inventar é só o caminho antigo,

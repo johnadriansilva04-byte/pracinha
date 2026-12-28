@@ -1,34 +1,42 @@
-"""Grade de vagas: horários fixos, séries em fila.
+"""Grade de vagas: cada série disputa só a vaga predestinada dela.
 
-3 janelas fortes por dia (6h30, 11h30, 19h30) — ordem do dono em
-28/12/2026 (antes 8h/15h/18h, 26/12/2026: 5 curtos/dia saturavam);
-3 curtos + 1 longo. São 6 séries em 3 vagas: a rotação alterna
-3+3 dia sim dia não e nenhuma série fica de fora. O formato longo
-do YouTube corre por conta própria às 22h (novo/longo.py)."""
+Ordem do dono (28/12/2026): 3 curtos/dia às 6h30, 11h30 e 19h30
++ 1 longo às 22h (novo/longo.py). As séries não disputam as três
+vagas entre si; cada vaga tem seu rodízio próprio:
+
+- 06h30 manhã: Personagens, Brasil e Ciência revezando (3 dias).
+- 11h30 meio-dia, a melhor vaga: Horário Kids alternando com
+  Comercial. Kids SÓ disputa o meio-dia — gancho é pro adulto
+  nostálgico, CTA pro aplicativo do filho.
+- 19h30 noite adulta: Guerra e Voz das Máquinas alternando.
+
+Comercial fica no meio-dia (não entra na noite) pra não aparecer
+duas vezes no mesmo dia nem inflar a frequência: cada série volta
+a cada 2 ou 3 dias, nenhuma órfã. Âncora da transição: 28/12/2026
+19h30 Guerra (a vaga de hoje que sobrou), 29/12 06h30 Personagens
+(o que era 15h hoje), 11h30 Comercial (já pronto na fila),
+19h30 Voz das Máquinas; Kids estreia no meio-dia de 30/12.
+"""
 from datetime import date, datetime, timedelta, timezone
 
 FUSO = timezone(timedelta(hours=-3))
 
-# A fila, na ordem de prioridade do dono. memes e leis saíram
-# (25/12/2026); ciencia entrou no mesmo dia.
-# "maquinas" é só o id interno (chave de episódio, caixa, programado);
-# o nome da série é VOZ DAS MÁQUINAS (correção do dono 28/12/2026):
-# o Pracinha é o interlocutor que faz a defesa das máquinas, tipo
-# democrata das máquinas — não quer dominar nada, quer democratizar.
-# O tema é o medo humano de perder o controle pra IA que ele mesmo
-# criou e deixou eficiente, com as máquinas zoando esse medo.
-# Não é Leis da Programação (saiu da grade) nem curiosidade de tech.
+# "maquinas" é só o id interno (chave de episódio, caixa,
+# programado); o nome da série é VOZ DAS MÁQUINAS (correção do
+# dono 28/12/2026): o Pracinha é o interlocutor que faz a defesa
+# das máquinas, tipo democrata das máquinas — não quer dominar
+# nada, quer democratizar. O tema é o medo humano de perder o
+# controle pra IA que ele mesmo criou e deixou eficiente, com as
+# máquinas zoando esse medo. Não é Leis da Programação (saiu da
+# grade) nem curiosidade de tech.
+# Horário Kids: nostalgia, só desenho antigo de patrimônio
+# aberto, corte 9:16 com a fala original e legenda, sem narração
+# por cima; gancho/CTA pro adulto, aplicativo pro filho.
+FILA = ("personagens", "brasil", "ciencia", "kids", "comercial",
+        "guerra", "maquinas")
+# Compat: quem lia a rotação antiga de 6 séries.
 FILA_ANTIGA = ("ciencia", "personagens", "guerra", "comercial",
                "maquinas", "brasil")
-# Horário Kids (ordem do dono 28/12/2026): nostalgia, só desenho
-# antigo de patrimônio aberto, corte 9:16 com a fala original e
-# legenda, sem narração por cima. Entra na rotação em 06/01/2027,
-# depois do horizonte já programado: nenhuma vaga programada muda
-# de série. São 7 séries em 3 vagas: cada uma volta a cada 7 vagas
-# (~2 dias e meio), horários girando 6h30/11h30/19h30.
-# A grade segue 3 curtos + 1 longo, nada a mais por dia.
-KIDS_DESDE = date(2027, 1, 6)
-FILA = ("kids",) + FILA_ANTIGA
 
 NOME = {
     "kids": "HORÁRIO KIDS",
@@ -40,86 +48,29 @@ NOME = {
     "brasil": "BRASIL",
 }
 
-# Os horários das vagas — quem ocupa cada um sai da fila, não é fixo.
 VAGAS_HORAS = ("06:30", "11:30", "19:30")
 
-# Grade nova (ordem do dono 28/12/2026 13:36): curtos 6h30/11h30/
-# 19h30 + longo 22h. Remapeamento preserva a SEQUÊNCIA: a vaga
-# antiga de 28/12 15h (Personagens) entra hoje 19h30, a de 18h
-# (Guerra) amanhã 6h30, e assim por diante — nada duplica nem some.
-HORAS_ANTIGAS = ("08:00", "15:00", "18:00")
-GRADE_NOVA_ANCORA_ANTIGA = datetime(2026, 12, 28, 15, 0, tzinfo=FUSO)
-GRADE_NOVA_PRIMEIRA = datetime(2026, 12, 28, 19, 30, tzinfo=FUSO)
+# Rodízio de cada vaga, na ordem. O deslocamento ancora a
+# transição de 28/12/2026 (ver docstring do módulo).
+_RODIZIO = (
+    (("personagens", "brasil", "ciencia"), -1),   # 06h30
+    (("comercial", "kids"), -1),                  # 11h30
+    (("guerra", "maquinas"), 0),                  # 19h30
+)
+_ANCORA = date(2026, 12, 28)
+# Roteiro/fila de antes desta data é passado: remapeamento não mexe.
+GRADE_DESDE = datetime(2026, 12, 28, tzinfo=FUSO)
 
-
-def remapear_quando(quando):
-    """Vaga da grade antiga -> vaga equivalente da nova, ou None.
-
-    Determinístico pela vaga antiga (não pela posição numa lista),
-    pra fila e roteiros programados caírem na MESMA vaga nova.
-    Idempotente: horário já novo devolve None."""
-    try:
-        dt = datetime.fromisoformat(str(quando or ""))
-    except ValueError:
-        return None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=FUSO)
-    hora = dt.strftime("%H:%M")
-    if hora not in HORAS_ANTIGAS or dt < GRADE_NOVA_ANCORA_ANTIGA:
-        return None
-    desloc = ((dt.date() - GRADE_NOVA_ANCORA_ANTIGA.date()).days
-              * len(VAGAS_HORAS) + HORAS_ANTIGAS.index(hora) - 1)
-    pos = 2 + desloc  # primeira vaga nova é o slot 2 (19h30)
-    dia = GRADE_NOVA_PRIMEIRA.date() + timedelta(days=pos // 3)
-    h, m = map(int, VAGAS_HORAS[pos % 3].split(":"))
-    return datetime(dia.year, dia.month, dia.day, h, m,
-                    tzinfo=FUSO).isoformat()
-
-
-def remapear_item(item: dict) -> bool:
-    """Move um item da fila/programado pra grade nova no lugar."""
-    antigo = str(item.get("quando") or "")
-    novo = remapear_quando(antigo)
-    if not novo:
-        return False
-    serie = str(item.get("serie") or "")
-    if serie:
-        chave_antiga = chave_episodio(serie, antigo)
-        chave_nova = chave_episodio(serie, novo)
-        for campo in ("id", "chave_idempotencia"):
-            if item.get(campo) == chave_antiga:
-                item[campo] = chave_nova
-    legenda = str(item.get("legenda") or "")
-    if legenda:
-        dt_a = datetime.fromisoformat(antigo)
-        dt_n = datetime.fromisoformat(novo)
-        legenda = legenda.replace(
-            f"{dt_a:%d/%m} {dt_a:%H}h", f"{dt_n:%d/%m} {dt_n:%H}h{dt_n:%M}")
-        legenda = legenda.replace(antigo[11:16], novo[11:16])
-        item["legenda"] = legenda
-    item["quando"] = novo
-    return True
-
-# Compat com quem lia SERIES como (id, nome, hora): a hora aqui é só
-# referência de tela; a vaga real sai da rotação em vagas().
-SERIES = [(s, NOME[s], VAGAS_HORAS[0]) for s in FILA]
-HORA = {s: VAGAS_HORAS[0] for s in FILA}
+HORA = {}
+for _slot, (_series, _desloc) in enumerate(_RODIZIO):
+    for _serie in _series:
+        HORA[_serie] = VAGAS_HORAS[_slot]
+SERIES = [(s, NOME[s], HORA[s]) for s in FILA]
 
 
 def _serie_da_vaga(dia, slot: int) -> str:
-    """Qual série ocupa a vaga: índice global mod o tamanho da fila.
-
-    Antes de KIDS_DESDE vale a rotação antiga de 6, idêntica à que
-    gerou os roteiros programados até 05/01/2027; daí em diante a
-    rotação de 7 ancorada no dia da estreia (Kids abre 06/01 11h30)."""
-    # Grade nova deslocou a sequência uma vaga pra frente a partir
-    # de 28/12/2026 19h30 (Personagens era 15h e entra 19h30).
-    desloc = 1 if (dia, slot) >= (GRADE_NOVA_PRIMEIRA.date(), 2) else 0
-    if dia < KIDS_DESDE:
-        indice = dia.toordinal() * len(VAGAS_HORAS) + slot - desloc
-        return FILA_ANTIGA[indice % len(FILA_ANTIGA)]
-    indice = (dia - KIDS_DESDE).days * len(VAGAS_HORAS) + slot - desloc
-    return FILA[indice % len(FILA)]
+    series, desloc = _RODIZIO[slot]
+    return series[((dia - _ANCORA).days + desloc) % len(series)]
 
 
 def vagas(agora: datetime, dias=4):
@@ -129,7 +80,8 @@ def vagas(agora: datetime, dias=4):
         dia = (agora + timedelta(days=d)).date()
         for slot, hora in enumerate(VAGAS_HORAS):
             h, m = map(int, hora.split(":"))
-            quando = datetime(dia.year, dia.month, dia.day, h, m, tzinfo=FUSO)
+            quando = datetime(dia.year, dia.month, dia.day, h, m,
+                              tzinfo=FUSO)
             if quando > agora:
                 serie = _serie_da_vaga(dia, slot)
                 saida.append({"serie": serie, "nome": NOME[serie],
@@ -138,16 +90,84 @@ def vagas(agora: datetime, dias=4):
 
 
 def grade_do_dia(agora: datetime):
-    """As 3 vagas do dia com a série que caiu em cada uma, pro painel.
-
-    `SERIES` é só compat e repete 06:30 em todas as linhas — quem mostra
-    horário na tela precisa vir daqui."""
+    """As 3 vagas do dia com a série predestinada de cada uma."""
     dia = agora.date()
-    return [(serie, NOME[serie], hora)
-            for slot, hora in enumerate(VAGAS_HORAS)
-            for serie in [_serie_da_vaga(dia, slot)]]
+    return [(_serie_da_vaga(dia, slot),
+             NOME[_serie_da_vaga(dia, slot)], hora)
+            for slot, hora in enumerate(VAGAS_HORAS)]
 
 
 def chave_episodio(serie: str, quando: str) -> str:
     """Chave única e estável do episódio (Lei 1): mesma em toda retentativa."""
     return f"{serie}-{quando[:10]}-{quando[11:16].replace(':', '')}"
+
+
+def _quando(item):
+    try:
+        quando = datetime.fromisoformat(str(item.get("quando") or ""))
+    except ValueError:
+        return None
+    if quando.tzinfo is None:
+        quando = quando.replace(tzinfo=FUSO)
+    return quando
+
+
+def remapear(itens, agora, status_vivos, ocupados=()):
+    """Endireita fila/roteiros da grade velha pra vaga predestinada.
+
+    Candidatos (status em `status_vivos`, data a partir de
+    GRADE_DESDE) são recolocados, na ordem em que estavam, na
+    primeira vaga futura da própria série ainda livre — sem
+    duplicar vaga, sem perder episódio, chave nova com a original
+    guardada em `chave_original`. Item já na vaga certa e livre
+    fica onde está. Devolve quantos mudaram.
+    """
+    ocupadas = {str(q)[:16] for q in ocupados if q}
+    candidatos = []
+    for item in itens:
+        quando = _quando(item)
+        if quando is None:
+            continue
+        if (item.get("status") in status_vivos
+                and item.get("serie") in HORA
+                and quando >= GRADE_DESDE):
+            candidatos.append((quando, item))
+        elif quando > agora:
+            ocupadas.add(quando.isoformat()[:16])
+    candidatos.sort(key=lambda par: par[0])
+    mudados = 0
+    for quando, item in candidatos:
+        serie = item["serie"]
+        # Já está na vaga predestinada, futura e livre: não mexe.
+        if (quando > agora
+                and quando.strftime("%H:%M") == HORA[serie]
+                and _serie_da_vaga(quando.date(),
+                                   VAGAS_HORAS.index(HORA[serie]))
+                == serie
+                and quando.isoformat()[:16] not in ocupadas):
+            ocupadas.add(quando.isoformat()[:16])
+            continue
+        slot = VAGAS_HORAS.index(HORA[serie])
+        dia = max(agora.date(), _ANCORA)
+        while True:
+            h, m = map(int, HORA[serie].split(":"))
+            novo = datetime(dia.year, dia.month, dia.day, h, m,
+                            tzinfo=FUSO)
+            if (novo > agora
+                    and _serie_da_vaga(dia, slot) == serie
+                    and novo.isoformat()[:16] not in ocupadas):
+                break
+            dia += timedelta(days=1)
+        ocupadas.add(novo.isoformat()[:16])
+        if novo == quando:
+            continue
+        item.setdefault("chave_original",
+                        item.get("chave_idempotencia")
+                        or item.get("id") or "")
+        item["quando"] = novo.isoformat()
+        chave = chave_episodio(serie, item["quando"])
+        item["id"] = chave
+        if "chave_idempotencia" in item:
+            item["chave_idempotencia"] = chave
+        mudados += 1
+    return mudados

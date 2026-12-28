@@ -1,53 +1,68 @@
-"""Regressão da grade 3+1 (ordem do dono 26/12/2026 23:13).
+"""Grade por vaga predestinada (ordem do dono 28/12/2026).
 
-5 curtos/dia saturavam; vigente é 3 curtos (8h/15h/18h) + 1 longo
-às 22h, 6 séries alternando 3+3 dia sim dia não.
+3 curtos/dia às 6h30, 11h30 e 19h30 + 1 longo às 22h. Cada série
+disputa só a sua vaga: manhã Personagens/Brasil/Ciência, meio-dia
+Kids alternando Comercial, noite Guerra/Voz das Máquinas.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from novo import grade
 
 
-def test_vagas_sao_tres_nos_horarios_fortes():
+def _dia(ano, mes, dia):
+    return {s: h for s, _n, h in grade.grade_do_dia(
+        datetime(ano, mes, dia, 0, 0, tzinfo=grade.FUSO))}
+
+
+def test_vagas_nos_horarios_novos():
     assert grade.VAGAS_HORAS == ("06:30", "11:30", "19:30")
 
 
-def test_grade_do_dia_tem_tres_vagas_sem_repetir_serie():
-    agora = datetime(2026, 12, 27, 0, 0, tzinfo=grade.FUSO)
-    pares = grade.grade_do_dia(agora)
-    assert [hora for _s, _n, hora in pares] == ["08:00", "15:00", "18:00"]
-    assert len({serie for serie, _n, _h in pares}) == 3
+def test_transicao_28_e_29():
+    assert _dia(2026, 12, 28)["guerra"] == "19:30"
+    assert _dia(2026, 12, 29) == {"personagens": "06:30",
+                                  "comercial": "11:30",
+                                  "maquinas": "19:30"}
+    assert _dia(2026, 12, 30) == {"brasil": "06:30",
+                                  "kids": "11:30",
+                                  "guerra": "19:30"}
 
 
-def test_series_alternam_tres_mais_tres():
-    dia_a = {s for s, _n, _h in grade.grade_do_dia(
-        datetime(2026, 12, 27, 0, 0, tzinfo=grade.FUSO))}
-    dia_b = {s for s, _n, _h in grade.grade_do_dia(
-        datetime(2026, 12, 28, 0, 0, tzinfo=grade.FUSO))}
-    assert dia_a == {"comercial", "maquinas", "brasil"}
-    assert dia_b == {"ciencia", "personagens", "guerra"}
-    assert dia_a | dia_b == set(grade.FILA_ANTIGA)
-    assert not dia_a & dia_b
+def test_cada_serie_so_na_sua_vaga_sem_orfa():
+    vistas = {}
+    for d in range(14):
+        dia = datetime(2026, 12, 29, tzinfo=grade.FUSO) \
+            + timedelta(days=d)
+        for serie, _nome, hora in grade.grade_do_dia(dia):
+            vistas.setdefault(serie, set()).add(hora)
+    assert vistas == {
+        "personagens": {"06:30"}, "brasil": {"06:30"},
+        "ciencia": {"06:30"}, "kids": {"11:30"},
+        "comercial": {"11:30"}, "guerra": {"19:30"},
+        "maquinas": {"19:30"}}
 
 
-def test_grade_nova_remapeia_preservando_sequencia():
-    # Ordem do dono 28/12/2026: 6h30/11h30/19h30 + longo 22h.
-    assert grade.remapear_quando("2026-12-28T15:00:00-03:00") == \
-        "2026-12-28T19:30:00-03:00"  # Personagens hoje 19h30
-    assert grade.remapear_quando("2026-12-28T18:00:00-03:00") == \
-        "2026-12-29T06:30:00-03:00"  # Guerra amanhã 6h30
-    assert grade.remapear_quando("2026-12-29T08:00:00-03:00") == \
-        "2026-12-29T11:30:00-03:00"  # Comercial 11h30
-    assert grade.remapear_quando("2026-12-29T15:00:00-03:00") == \
-        "2026-12-29T19:30:00-03:00"
-    # Idempotente e passado intocado.
-    assert grade.remapear_quando("2026-12-28T19:30:00-03:00") is None
-    assert grade.remapear_quando("2026-12-28T08:00:00-03:00") is None
-    item = {"id": "comercial-2026-12-29-0800", "serie": "comercial",
-            "quando": "2026-12-29T08:00:00-03:00",
-            "chave_idempotencia": "comercial-2026-12-29-0800",
-            "legenda": "COMERCIAL · 29/12 08h"}
-    assert grade.remapear_item(item)
-    assert item["id"] == "comercial-2026-12-29-1130"
-    assert "29/12 11h30" in item["legenda"]
-    assert not grade.remapear_item(item)
+def test_remapear_grade_velha_sem_duplicar():
+    agora = datetime(2026, 12, 28, 13, 40, tzinfo=grade.FUSO)
+    itens = [
+        {"id": "personagens-2026-12-28-1500", "serie": "personagens",
+         "quando": "2026-12-28T15:00:00-03:00", "status": "pronto"},
+        {"id": "guerra-2026-12-28-1800", "serie": "guerra",
+         "quando": "2026-12-28T18:00:00-03:00", "status": "pronto"},
+        {"id": "comercial-2026-12-29-0800", "serie": "comercial",
+         "quando": "2026-12-29T08:00:00-03:00", "status": "fila",
+         "chave_idempotencia": "comercial-2026-12-29-0800"},
+        {"id": "kids-2027-01-06-0800", "serie": "kids",
+         "quando": "2027-01-06T08:00:00-03:00", "status": "pronto"},
+        {"id": "kids-2027-01-08-1500", "serie": "kids",
+         "quando": "2027-01-08T15:00:00-03:00", "status": "pronto"},
+    ]
+    assert grade.remapear(itens, agora, ("pronto", "fila")) == 5
+    assert [i["quando"] for i in itens] == [
+        "2026-12-29T06:30:00-03:00", "2026-12-28T19:30:00-03:00",
+        "2026-12-29T11:30:00-03:00", "2026-12-30T11:30:00-03:00",
+        "2027-01-01T11:30:00-03:00"]
+    assert len({i["quando"] for i in itens}) == 5
+    assert itens[2]["chave_original"] == "comercial-2026-12-29-0800"
+    # Idempotente: segunda passada não mexe em nada.
+    assert grade.remapear(itens, agora, ("pronto", "fila")) == 0
