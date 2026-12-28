@@ -38,6 +38,31 @@ from .publicador import Publicador
 
 ESTADO = {"ok": True, "ultima_volta": "", "ultimo_erro": "", "fila": 0,
           "produzindo": False}
+
+# Anti-loop/anti-flood do grupo de WhatsApp: dedupe por id de mensagem
+# e 1 resposta a cada 15s por remetente, em memoria (o processo vive).
+_GRUPO_VISTOS = {}
+_GRUPO_RATE = {}
+_GRUPO_TRAVA = threading.Lock()
+_GRUPO_LIMITE_S = 15
+
+
+def _grupo_permitido(dados):
+    msg_id = str(dados.get("msg_id") or "")
+    sender = str(dados.get("sender") or "anon")
+    agora = time.time()
+    with _GRUPO_TRAVA:
+        for mapa in (_GRUPO_VISTOS, _GRUPO_RATE):
+            for k in [k for k, v in mapa.items() if agora - v > 3600]:
+                del mapa[k]
+        if msg_id and msg_id in _GRUPO_VISTOS:
+            return False
+        if msg_id:
+            _GRUPO_VISTOS[msg_id] = agora
+        if agora - _GRUPO_RATE.get(sender, 0) < _GRUPO_LIMITE_S:
+            return False
+        _GRUPO_RATE[sender] = agora
+    return True
 _PRODUZINDO_N = [0]
 _PRODUZINDO_TRAVA = threading.Lock()
 
@@ -1265,6 +1290,9 @@ def servir():
                 texto = str(dados.get("texto") or "").strip()[:1000]
                 if not texto:
                     self._responder(400, {"ok": False, "erro": "vazio"})
+                    return
+                if not _grupo_permitido(dados):
+                    self._responder(200, {"ok": True, "ignorado": True})
                     return
                 try:
                     import asyncio
