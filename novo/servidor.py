@@ -1312,6 +1312,69 @@ def servir():
                     "resposta": resposta or
                     "Tô por aqui — se travou, chama de novo."})
                 return
+            # Triagem do WhatsApp particular: o n8n chama aqui para
+            # cada DM. Texto vai pro brain com instrução de handoff
+            # ([DONO] = não soube, avisa o dono); áudio e mídia sem
+            # texto recebem resposta pronta pedindo para escrever.
+            if caminho == "/api/atendimento":
+                tamanho = int(self.headers.get("Content-Length") or 0)
+                corpo = self.rfile.read(min(tamanho, 65536))                     if tamanho else b"{}"
+                try:
+                    dados = json.loads(corpo or b"{}")
+                except Exception:
+                    self._responder(400, {"ok": False, "erro": "json"})
+                    return
+                chave = (self.headers.get("X-Grupo-Key") or "").strip()
+                esperado = (os.environ.get("GRUPO_CHAVE") or "").strip()                     or sentinela._chave()                     or (os.environ.get("CORTES_CHAVE") or "").strip()
+                if not esperado or chave != esperado:
+                    self._responder(403, {"ok": False, "erro": "segredo"})
+                    return
+                texto = str(dados.get("texto") or "").strip()[:1000]
+                tipo = str(dados.get("tipo") or "texto").strip().lower()
+                if not texto and tipo == "texto":
+                    self._responder(400, {"ok": False, "erro": "vazio"})
+                    return
+                if not _grupo_permitido(dados):
+                    self._responder(200, {"ok": True, "ignorado": True})
+                    return
+                precisa_dono = False
+                if texto:
+                    try:
+                        import asyncio
+                        import brain
+                        extra = (
+                            "Você é a triagem do WhatsApp particular do "
+                            "Pracinha. Responda dúvidas básicas sobre o "
+                            "Método Pracinha, preços e como funciona, em "
+                            "tom de conversa. Se não souber a resposta, "
+                            "se for reclamação, pagamento, decisão do "
+                            "dono ou algo que só uma pessoa resolve, "
+                            "NÃO invente: responda começando com [DONO] "
+                            "seguido de uma frase curta dizendo que já "
+                            "vai passar pro responsável.")
+                        resposta = asyncio.run(brain.generate_reply(
+                            texto, channel="whatsapp", extra=extra))
+                        if (resposta or "").lstrip().startswith("[DONO]"):
+                            precisa_dono = True
+                            resposta = resposta.lstrip()[6:].strip()
+                    except Exception:
+                        print("[atendimento] ERRO_ALTO brain", flush=True)
+                        traceback.print_exc()
+                        resposta = ""
+                elif tipo == "audio":
+                    resposta = ("Não consigo ouvir áudio agora — pode "
+                                "escrever o que precisa? Assim que der "
+                                "eu te respondo por aqui.")
+                else:
+                    resposta = ("Recebi sua mídia! No momento só leio "
+                                "texto — pode escrever o que precisa?")
+                self._responder(200, {
+                    "ok": True,
+                    "resposta": resposta or
+                    "Tô por aqui — se travou, chama de novo.",
+                    "precisa_dono": precisa_dono,
+                    "resumo": texto[:140]})
+                return
             if caminho != "/webhook":
                 self._responder(404, {"ok": False, "erro": "rota"})
                 return
