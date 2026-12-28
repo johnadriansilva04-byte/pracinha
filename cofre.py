@@ -52,6 +52,38 @@ def _e_nao_existe(resposta) -> bool:
         or corpo.get("statusCode") == 404
 
 
+_ESPERAS = (0.4, 1.2)
+
+
+def _pedir(metodo: str, url: str, tentativas: int, timeout: float, **kw):
+    """Uma chamada ao cofre, com margem pra soluço de rede.
+
+    28/12/2026: handshake SSL estourando e EOF no meio da leitura
+    (`youtube-token.json`, depois `longo-roteiros.json`) derrubavam a
+    volta inteira e acordavam o dono, com o cofre íntegro — na volta
+    seguinte lia normal. Soluço transitório se resolve aqui, com
+    retry curto, em vez de virar erro. Timeout por tentativa limitado
+    a 10s pra 3 tentativas não travarem o loop mais que a chamada
+    única antiga (30s). HTTP 5xx também repete; 4xx é resposta, não
+    soluço. Gravar é upsert do mesmo conteúdo: repetir é idempotente.
+    """
+    por_tentativa = min(timeout, 10) if tentativas > 1 else timeout
+    ultimo = None
+    for i in range(tentativas):
+        try:
+            resposta = getattr(_cliente(), metodo)(
+                url, timeout=por_tentativa, **kw)
+        except Exception as exc:
+            ultimo = exc
+        else:
+            if resposta.status_code < 500 or i == tentativas - 1:
+                return resposta
+            ultimo = RuntimeError(f"HTTP {resposta.status_code}")
+        if i < tentativas - 1:
+            time.sleep(_ESPERAS[min(i, len(_ESPERAS) - 1)])
+    raise ultimo
+
+
 def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None,
         timeout: float = 30, estrito: bool = False):
     """O JSON do objeto, ou `padrao` quando a nuvem não responde.
@@ -69,11 +101,14 @@ def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None,
     if not (url and chave_):
         return vazio
     try:
-        resposta = _cliente().get(
-            f"{url}/storage/v1/object/{cofre}/{objeto}",
+        # Retry só no estrito: é quem levanta erro e acorda o dono;
+        # leitura comum devolve vazio e a próxima volta relê, e o
+        # painel (timeout=3) não pode ficar 3x mais lento.
+        resposta = _pedir(
+            "get", f"{url}/storage/v1/object/{cofre}/{objeto}",
+            tentativas=3 if estrito else 1, timeout=timeout,
             headers={"apikey": chave_, "Authorization": f"Bearer {chave_}"},
             params={"t": uuid.uuid4().hex},
-            timeout=timeout,
         )
         if resposta.status_code == 200:
             dados = resposta.json()
@@ -108,8 +143,9 @@ def gravar(cofre: str, objeto: str, dados, timeout: float = 30) -> bool:
     if not (url and chave_):
         return False
     try:
-        resposta = _cliente().post(
-            f"{url}/storage/v1/object/{cofre}/{objeto}",
+        resposta = _pedir(
+            "post", f"{url}/storage/v1/object/{cofre}/{objeto}",
+            tentativas=3, timeout=timeout,
             headers={
                 "apikey": chave_,
                 "Authorization": f"Bearer {chave_}",
@@ -117,7 +153,6 @@ def gravar(cofre: str, objeto: str, dados, timeout: float = 30) -> bool:
                 "x-upsert": "true",
             },
             content=json.dumps(dados, ensure_ascii=False).encode(),
-            timeout=timeout,
         )
         if resposta.status_code >= 300:
             print(f"[cofre] gravar {objeto}: HTTP {resposta.status_code}", flush=True)

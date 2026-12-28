@@ -1135,3 +1135,15 @@ amanhã 29/12 **Personagens 6h30, Comercial 11h30, Voz 19h30**;
 sozinhos na leitura (`grade.remapear`, idempotente, sem duplicar/
 perder, chave original guardada). Conferência diária 05:50, antes da
 vaga das 6h30.
+
+## Cofre com retry pra soluço de rede (28/12/2026, hook de erro)
+13h45: `cofre ilegivel (youtube-token.json): handshake timed out`,
+depois EOF SSL no `longo-roteiros.json` — cofre íntegro, volta
+seguinte lia normal, mas cada soluço derrubava a volta e acordava o
+dono. `cofre._pedir`: leitura estrita e gravação (upsert idempotente)
+repetem até 3x com espera curta (0,4s/1,2s) em exceção de rede ou
+HTTP 5xx, timeout por tentativa ≤10s pra não travar o loop além da
+chamada única antiga. Leitura comum não repete (painel timeout=3 não
+fica 3x lento; vazio e próxima volta relê). Testes novos em
+`tests/test_cofre.py` (soluço 2x e lê, gravar repete, comum não
+repete). Prova final: healthz sem `cofre ilegivel` em soluço novo.
