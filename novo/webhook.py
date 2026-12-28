@@ -35,7 +35,7 @@ import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import comentaristas, ofertas
+from . import comentaristas, dono, ofertas
 
 _TRAVA = threading.Lock()
 OBJETO_VISTOS = "webhook-comentarios-vistos.json"
@@ -719,7 +719,7 @@ class Atendente:
             if not self.cfg.ig_id or not self.cfg.ig_token:
                 raise RuntimeError("IG_ID/IG_ACCESS_TOKEN ausente")
             url = (f"{self.cfg.graph_url}/{self.cfg.ig_id}/conversations"
-                   "?platform=instagram&fields=messages{message,"
+                   "?platform=instagram&fields=id,messages{message,"
                    "created_time,from{id},id}"
                    f"&limit={limite_conversas}")
             req = urllib.request.Request(
@@ -735,7 +735,18 @@ class Atendente:
             eventos = []
             for conversa in dados.get("data") or []:
                 resumo["conversas"] += 1
+                cid = "igdm:" + str(conversa.get("id") or "")
                 mensagens = (conversa.get("messages") or {}).get("data") or []
+                # 1a passada: mensagem NOVA do dono (conta do negocio)
+                # nesta conversa = ele esta digitando la. Trava o bot
+                # por ~3 min de inatividade, igual ao WhatsApp.
+                for msg in mensagens:
+                    mid0 = str(msg.get("id") or "")
+                    if not mid0 or mid0 in vistos:
+                        continue
+                    rem0 = str((msg.get("from") or {}).get("id") or "")
+                    if rem0 and rem0 == str(self.cfg.ig_id):
+                        dono.marcar(cid)
                 for msg in mensagens:
                     resumo["mensagens"] += 1
                     mid = str(msg.get("id") or "")
@@ -757,6 +768,8 @@ class Atendente:
                     if quando.tzinfo is None:
                         quando = quando.replace(tzinfo=timezone.utc)
                     if quando < limite_tempo:
+                        continue
+                    if dono.ativo(cid):
                         continue
                     eventos.append({
                         "sender": {"id": remetente},

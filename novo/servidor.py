@@ -27,7 +27,7 @@ import urllib.parse
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import (achadinhos, agenda, aviso, curtidas, desempenho,
+from . import (achadinhos, agenda, aviso, curtidas, desempenho, dono,
                emergencia, funil_youtube, grade, loja, longo, painel,
                parcerias, pinterest, presenca, redes, sentinela,
                telegram_venda, tiktok, webhook, youtube)
@@ -43,14 +43,14 @@ ESTADO = {"ok": True, "ultima_volta": "", "ultimo_erro": "", "fila": 0,
 # e 1 resposta a cada 15s por remetente, em memoria (o processo vive).
 _GRUPO_VISTOS = {}
 _GRUPO_RATE = {}
-_DONO_ATIVO = {}
+_DONO_ATIVO = dono._MAPA
 _HISTORICO = {}
 _HIST_TRAVA = threading.Lock()
 _HIST_MAX = 12
 _HIST_POR_CHAT = 40
 _GRUPO_TRAVA = threading.Lock()
 _GRUPO_LIMITE_S = 15
-_DONO_JANELA_S = 1800
+_DONO_JANELA_S = dono._JANELA_S
 
 
 def _grupo_permitido(dados):
@@ -74,10 +74,7 @@ def _grupo_permitido(dados):
 def _dono_ativo(chat):
     """True quando o dono falou por ultimo naquele chat: o bot
     faz triagem, mas nao responde junto com ele."""
-    if not chat:
-        return False
-    with _GRUPO_TRAVA:
-        return time.time() - _DONO_ATIVO.get(chat, 0) < _DONO_JANELA_S
+    return dono.ativo(chat)
 
 
 _PEND = {}
@@ -1546,8 +1543,7 @@ def servir():
                     chat = str(dados.get("chat") or dados.get("sender")
                                or "").strip()
                     if chat:
-                        with _GRUPO_TRAVA:
-                            _DONO_ATIVO[chat] = time.time()
+                        dono.marcar(chat)
                     self._responder(200, {"ok": True, "ignorado": True})
                     return
                 texto = str(dados.get("texto") or "").strip()[:1000]

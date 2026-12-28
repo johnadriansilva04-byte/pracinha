@@ -204,6 +204,20 @@ def tratar_mensagem(mensagem: dict) -> str | None:
         return None
     if not eh_admin(chat):
         texto = str(mensagem.get("text") or "").strip()
+        # Dono falando num chat que o bot atende (grupo, por exemplo):
+        # mesma trava do WhatsApp/Instagram — ele digita, o bot cala
+        # por ~3 min de inatividade e volta sozinho.
+        try:
+            from novo import dono as _dono
+            from_id = str((mensagem.get("from") or {}).get("id") or "")
+            dono_id = (os.environ.get("TELEGRAM_DONO") or "").strip()
+            if from_id and dono_id and from_id == dono_id:
+                _dono.marcar(f"tg:{chat}")
+                return None
+            if _dono.ativo(f"tg:{chat}"):
+                return None
+        except Exception:
+            pass
         if texto.lower() in {"/admin", "admin", "entrar como administrador"}:
             return "Manda a palavra-chave do painel que eu abro o comando."
         if texto.lower() in {"/acervo", "acervo", "ver o acervo"}:
