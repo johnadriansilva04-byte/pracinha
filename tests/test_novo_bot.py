@@ -16,7 +16,7 @@ from novo.registro import Registro
 
 def test_grade_fila_de_series():
     # Mais séries que horários: a fila gira sozinha, uma série folga por dia.
-    assert len(grade.FILA) == 6
+    assert len(grade.FILA) == 7
     assert len(grade.SERIES) == len(grade.FILA)
     vagas = grade.vagas(datetime(2026, 12, 19, 18, 30, tzinfo=grade.FUSO))
     assert all(v["serie"] in grade.FILA for v in vagas)

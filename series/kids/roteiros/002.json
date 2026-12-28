@@ -1,0 +1,36 @@
+{
+ "tema": "Betty Boop em Dizzy Dishes, 1930, a estreia da diva do desenho antigo",
+ "pesquisa": "Dizzy Dishes, de 1930, marca a primeira aparição de Betty Boop e entrou em domínio público nos Estados Unidos em 2026.",
+ "fonte": "archive.org, coleção de animação em domínio público",
+ "busca": [
+  "Betty Boop Dizzy Dishes 1930",
+  "dizzy dishes cartoon"
+ ],
+ "termos": [
+  "betty",
+  "boop",
+  "dizzy"
+ ],
+ "termos_obrigatorios": [
+  "betty"
+ ],
+ "cenas": [
+  {
+   "visual": "acao",
+   "descricao": "trecho mais movimentado do desenho antigo, personagem em ação"
+  },
+  {
+   "visual": "rosto",
+   "descricao": "rosto do personagem clássico em cena"
+  },
+  {
+   "visual": "acao",
+   "descricao": "cena engraçada ou heroica do curta nostálgico"
+  }
+ ],
+ "cta": "KIDS",
+ "roteiro": "Horário Kids abrindo o baú: Dizzy Dishes, de 1930, a estreia de Betty Boop servindo mesa num restaurante onde até a comida dança. Esse curta entrou para o patrimônio aberto e pode ser exibido e comentado livremente. Olha o capricho: cada prato, cada garfo e cada bicho se mexe no ritmo da música, desenhado quadro a quadro na mão. Nada de computador, só lápis, tinta e paciência de artista. Qual cena desse desenho ficou gravada na tua cabeça? Comenta a palavra KIDS que eu te mando o resto no direct.",
+ "serie": "kids",
+ "sem_narracao": true,
+ "usado": false
+}

@@ -1016,3 +1016,23 @@ sim -> etapa "grupo": aí sim manda o link do grupo no direct.
 aborda. Lote carrega botoes por item. Quem já quer comprar
 (checkout forte) não volta pro grupo. Nada disparado: lote do
 dia 1 segue aguardando aprovação do dono.
+
+## Horário Kids: série nova de nostalgia (28/12/2026 01:13, ordem do dono)
+Série nova "kids" (HORÁRIO KIDS): só desenho animado antigo de
+patrimônio aberto (archive.org: curtas até 1930, Superman do
+Fleischer 1941-43, especiais do Popeye, Looney antigos
+documentados). O desenho já vem com fala: episódio é CORTE 9:16
+com áudio original e legenda, SEM narração por cima (complemento
+do dono 01:14) — o texto do roteiro é a legenda do post.
+Pode exibir/comentar o filme; nunca personagem como logo/mascote
+nem endosso de estúdio; creditar título e ano.
+Grade NÃO quebra: segue 3 curtos (8h/15h/18h) + 1 longo 22h.
+Kids entra na rotação só em 06/01/2027 (grade.KIDS_DESDE),
+depois do horizonte programado até 05/01 18h — nenhuma vaga
+programada muda. Daí são 7 séries em 3 vagas, cada uma volta a
+cada 7 vagas, horários girando. Estreia 06/01 8h.
+Palavra do funil: KIDS (NOSTALGIA alias), oferta vitrine.
+Reserva inicial em series/kids/roteiros/ (Steamboat Willie,
+Betty Boop, Superman Fleischer, Popeye Sindbad).
+Motor (pracinha-cortes): serie kids/sem_narracao corta com áudio
+original, legenda queimada de selo/tema/CTA, sem voz nem música.

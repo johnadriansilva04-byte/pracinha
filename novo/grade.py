@@ -5,7 +5,7 @@
 3 curtos + 1 longo. São 6 séries em 3 vagas: a rotação alterna
 3+3 dia sim dia não e nenhuma série fica de fora. O formato longo
 do YouTube corre por conta própria às 22h (novo/longo.py)."""
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 FUSO = timezone(timedelta(hours=-3))
 
@@ -18,9 +18,20 @@ FUSO = timezone(timedelta(hours=-3))
 # O tema é o medo humano de perder o controle pra IA que ele mesmo
 # criou e deixou eficiente, com as máquinas zoando esse medo.
 # Não é Leis da Programação (saiu da grade) nem curiosidade de tech.
-FILA = ("ciencia", "personagens", "guerra", "comercial", "maquinas", "brasil")
+FILA_ANTIGA = ("ciencia", "personagens", "guerra", "comercial",
+               "maquinas", "brasil")
+# Horário Kids (ordem do dono 28/12/2026): nostalgia, só desenho
+# antigo de patrimônio aberto, corte 9:16 com a fala original e
+# legenda, sem narração por cima. Entra na rotação em 06/01/2027,
+# depois do horizonte já programado (até 05/01 18h): nenhuma vaga
+# programada muda de série. São 7 séries em 3 vagas: cada uma volta
+# a cada 7 vagas (~2 dias e meio), horários girando 8h/15h/18h.
+# A grade segue 3 curtos + 1 longo, nada a mais por dia.
+KIDS_DESDE = date(2027, 1, 6)
+FILA = ("kids",) + FILA_ANTIGA
 
 NOME = {
+    "kids": "HORÁRIO KIDS",
     "ciencia": "CIÊNCIA",
     "personagens": "PERSONAGENS",
     "guerra": "GUERRA",
@@ -39,8 +50,15 @@ HORA = {s: VAGAS_HORAS[0] for s in FILA}
 
 
 def _serie_da_vaga(dia, slot: int) -> str:
-    """Qual série ocupa a vaga: índice global mod o tamanho da fila."""
-    indice = dia.toordinal() * len(VAGAS_HORAS) + slot
+    """Qual série ocupa a vaga: índice global mod o tamanho da fila.
+
+    Antes de KIDS_DESDE vale a rotação antiga de 6, idêntica à que
+    gerou os roteiros programados até 05/01/2027; daí em diante a
+    rotação de 7 ancorada no dia da estreia (Kids abre às 8h)."""
+    if dia < KIDS_DESDE:
+        indice = dia.toordinal() * len(VAGAS_HORAS) + slot
+        return FILA_ANTIGA[indice % len(FILA_ANTIGA)]
+    indice = (dia - KIDS_DESDE).days * len(VAGAS_HORAS) + slot
     return FILA[indice % len(FILA)]
 
 

@@ -1,0 +1,35 @@
+{
+ "tema": "Popeye encontra Sindbad, 1936, o especial colorido do marinheiro",
+ "pesquisa": "Popeye the Sailor Meets Sindbad the Sailor, de 1936, é um dos três especiais coloridos do Popeye em domínio público nos Estados Unidos.",
+ "fonte": "archive.org, coleção Popeye em domínio público",
+ "busca": [
+  "Popeye Sindbad 1936 cartoon",
+  "popeye sailor meets sindbad"
+ ],
+ "termos": [
+  "popeye",
+  "sindbad"
+ ],
+ "termos_obrigatorios": [
+  "popeye"
+ ],
+ "cenas": [
+  {
+   "visual": "acao",
+   "descricao": "trecho mais movimentado do desenho antigo, personagem em ação"
+  },
+  {
+   "visual": "rosto",
+   "descricao": "rosto do personagem clássico em cena"
+  },
+  {
+   "visual": "acao",
+   "descricao": "cena engraçada ou heroica do curta nostálgico"
+  }
+ ],
+ "cta": "KIDS",
+ "roteiro": "Horário Kids de espinafre na veia: Popeye encontra Sindbad, especial colorido de 1936, com o marinheiro enfrentando gigante, bicho de duas cabeças e o próprio Sindbad. Esse filme é patrimônio aberto, livre para exibir e comentar. Olha a cor viva e o cenário pintado como quadro: desenho antigo também era obra de arte, não só passatempo de criança. E a fala resmungada do Popeye virou marca de gerações inteiras. Qual frase do Popeye você ainda repete até hoje? Comenta a palavra KIDS que eu te mando o resto no direct.",
+ "serie": "kids",
+ "sem_narracao": true,
+ "usado": false
+}

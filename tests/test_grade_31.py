@@ -26,5 +26,5 @@ def test_series_alternam_tres_mais_tres():
         datetime(2026, 12, 28, 0, 0, tzinfo=grade.FUSO))}
     assert dia_a == {"comercial", "maquinas", "brasil"}
     assert dia_b == {"ciencia", "personagens", "guerra"}
-    assert dia_a | dia_b == set(grade.FILA)
+    assert dia_a | dia_b == set(grade.FILA_ANTIGA)
     assert not dia_a & dia_b

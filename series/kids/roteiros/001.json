@@ -1,0 +1,35 @@
+{
+ "tema": "Steamboat Willie, o desenho de 1928 que virou patrimônio de todo mundo",
+ "pesquisa": "Steamboat Willie estreou em 1928 e entrou em domínio público nos Estados Unidos em 2024; no Brasil o filme já era livre havia décadas.",
+ "fonte": "archive.org, coleção de animação em domínio público",
+ "busca": [
+  "Steamboat Willie 1928",
+  "steamboat willie cartoon public domain"
+ ],
+ "termos": [
+  "steamboat",
+  "willie"
+ ],
+ "termos_obrigatorios": [
+  "steamboat"
+ ],
+ "cenas": [
+  {
+   "visual": "acao",
+   "descricao": "trecho mais movimentado do desenho antigo, personagem em ação"
+  },
+  {
+   "visual": "rosto",
+   "descricao": "rosto do personagem clássico em cena"
+  },
+  {
+   "visual": "acao",
+   "descricao": "cena engraçada ou heroica do curta nostálgico"
+  }
+ ],
+ "cta": "KIDS",
+ "roteiro": "Horário Kids de hoje é viagem no tempo: Steamboat Willie, de 1928, o desenho que apresentou um ratinho marinheiro assobiando no leme do barco. Quase cem anos depois, esse filme virou patrimônio aberto e qualquer um pode exibir e comentar. Repara que não tem fala nenhuma: é música, gesto e barulho de apito contando a história inteira. Era assim que a criançada ria antes da televisão existir na sala de casa. Quem da tua família te apresentou desenho antigo pela primeira vez? Comenta a palavra KIDS que eu te mando o resto no direct.",
+ "serie": "kids",
+ "sem_narracao": true,
+ "usado": false
+}

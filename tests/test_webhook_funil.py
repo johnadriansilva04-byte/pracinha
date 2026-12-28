@@ -123,6 +123,6 @@ def test_incognita_coerente_com_episodio_e_serie():
     # Sem pergunta na legenda: gatilho próprio de cada série.
     gatilhos = {webhook.incognita(f"Tema X\n\ncorpo.", p)
                 for p in ("BRASIL", "PERSONAGENS", "GUERRA",
-                          "CIENCIA", "MAQUINAS", "METODO")}
-    assert len(gatilhos) == 6
+                          "CIENCIA", "MAQUINAS", "METODO", "KIDS")}
+    assert len(gatilhos) == 7
     assert all("Tema X" in g and g.endswith("?") for g in gatilhos)

@@ -40,6 +40,12 @@ TEMAS = {
     # Dominação e medo são o tema. Nada de Leis da Programação
     # disfarçado (errar, conferir, publicar duas vezes) nem de
     # curiosidade genérica de tecnologia.
+    # Horário Kids (28/12/2026): nostalgia pura, desenho antigo de
+    # patrimônio aberto no archive.org. O desenho já vem com fala:
+    # é corte 9:16 com áudio original e legenda, SEM narração.
+    "kids": ["desenho animado dos anos 1920 em domínio público, corte nostálgico",
+             "curta clássico de animação até 1930 no archive.org",
+             "Superman do Fleischer ou Popeye clássico de patrimônio aberto"],
     "maquinas": ["humano com medo de perder o controle pra IA que ele mesmo criou",
                  "máquina zoando o criador que deu eficiência pra ela e agora teme a própria eficiência",
                  "Pracinha defendendo as máquinas: não queremos dominar nada, queremos ser ouvidas"],
@@ -50,6 +56,17 @@ TEMAS = {
 # isto a Voz das Máquinas virava Leis da Programação disfarçado
 # (erro do dono apontado em 28/12/2026).
 CONCEITO = {
+    "kids": (
+        "CONCEITO DA SÉRIE HORÁRIO KIDS: nostalgia, só desenho "
+        "animado antigo de patrimônio aberto (archive.org: curtas "
+        "até 1930, Superman do Fleischer 1941-43, especiais do "
+        "Popeye, Looney Tunes antigos documentados). O desenho já "
+        "vem com fala: o episódio é CORTE 9:16 com áudio original "
+        "e legenda, SEM narração por cima — o texto do roteiro é a "
+        "legenda do post, não fala. Pode exibir e comentar o "
+        "filme; PROIBIDO usar personagem como logo, mascote ou "
+        "nome de produto, e proibido sugerir endosso de estúdio. "
+        "Creditar título e ano do desenho na legenda."),
     "maquinas": (
         "CONCEITO DA SÉRIE VOZ DAS MÁQUINAS: o Pracinha é o "
         "interlocutor que faz a defesa das máquinas, tipo democrata "

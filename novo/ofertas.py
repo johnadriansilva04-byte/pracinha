@@ -38,6 +38,8 @@ CTA_PALAVRA = {
     "RIO": "BRASIL", "BRASIL": "BRASIL",
     # achadinho da loja do dono no TikTok Shop
     "LOJA": "LOJA",
+    # horário kids: nostalgia de desenho antigo, palavra KIDS
+    "KIDS": "KIDS", "NOSTALGIA": "KIDS",
     # memes e leis (fora da fila, ainda na reserva)
     "DISCO": "MEME", "MEME": "MEME", "SALA": "MEME",
     "ERRO": "LEI", "FILA": "LEI", "LEI": "LEI",
@@ -51,6 +53,7 @@ FUNIL_SERIE = {
     "ADOTA": "comercial", "MEME": "memes", "LEI": "leis",
     # LOJA é o achadinho da loja; mora no garimpo, como a vitrine
     "LOJA": "brasil",
+    "KIDS": "kids",
 }
 
 OFERTAS = {
@@ -128,6 +131,7 @@ SERIE_OFERTA = {
     "ciencia": "curso",
     "maquinas": "fila",
     "brasil": "vitrine",
+    "kids": "vitrine",
     # fora da fila (reserva antiga): seguem fechando em adoção
     "memes": "fila",
     "leis": "fila",
@@ -143,6 +147,7 @@ FUNIL_OFERTA = {
     "BRASIL": "vitrine",
     "ADOTA": "fila",
     "LOJA": "tiktokshop",
+    "KIDS": "vitrine",
     "MEME": "fila",
     "LEI": "fila",
 }

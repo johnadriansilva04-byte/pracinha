@@ -1,0 +1,35 @@
+{
+ "tema": "Superman do Fleischer, 1941, o herói desenhado como cinema de verdade",
+ "pesquisa": "Os dezessete curtas do Superman dos estúdios Fleischer e Famous, de 1941 a 1943, estão em domínio público por não renovação de registro.",
+ "fonte": "archive.org, coleção Fleischer Superman",
+ "busca": [
+  "Fleischer Superman 1941 cartoon",
+  "superman mechanical monsters fleischer"
+ ],
+ "termos": [
+  "superman",
+  "fleischer"
+ ],
+ "termos_obrigatorios": [
+  "superman"
+ ],
+ "cenas": [
+  {
+   "visual": "acao",
+   "descricao": "trecho mais movimentado do desenho antigo, personagem em ação"
+  },
+  {
+   "visual": "rosto",
+   "descricao": "rosto do personagem clássico em cena"
+  },
+  {
+   "visual": "acao",
+   "descricao": "cena engraçada ou heroica do curta nostálgico"
+  }
+ ],
+ "cta": "KIDS",
+ "roteiro": "Horário Kids com capa e tudo: o Superman dos estúdios Fleischer, de 1941, desenhado como cinema de verdade, com sombra, profundidade e orquestra de filme grande. Esses curtas são patrimônio aberto e podem ser exibidos e comentados por qualquer um. Repara na cidade desenhada atrás do herói: cada prédio tem janela, cada rua tem movimento. Isso foi feito à mão, quadro a quadro, há mais de oitenta anos. Se esse desenho passasse hoje na televisão aberta, a criançada parava para ver? Comenta a palavra KIDS que eu te mando o resto no direct.",
+ "serie": "kids",
+ "sem_narracao": true,
+ "usado": false
+}

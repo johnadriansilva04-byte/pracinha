@@ -269,6 +269,12 @@ _ANGULOS_SERIE = {
         "Quem já pagou caro pelo erro que {tema} tenta evitar?",
         "O que {tema} ensina pra qualquer sistema, não só pra esse?",
     ],
+    "KIDS": [
+        "{tema} — quem da tua família te apresentou esse desenho?",
+        "E se {tema} passasse hoje na TV aberta, a criançada parava pra ver?",
+        "Qual cena de {tema} ficou gravada na tua cabeça até hoje?",
+        "O que {tema} fazia sem computador que desenho de hoje não faz?",
+    ],
     "LOJA": [
         "{tema} — tu pagaria o preço cheio nisso ou espera o achadinho?",
         "E se {tema} resolve o problema mas ninguém te mostrou o preço certo?",
