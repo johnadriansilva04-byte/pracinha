@@ -101,7 +101,14 @@ class Fila:
                 raise RuntimeError(f"cofre recusou {objeto}: HTTP {r.status}")
 
     def itens(self):
-        return self._ler_objeto(self.cfg.posts_objeto, self.arquivo)
+        itens = self._ler_objeto(self.cfg.posts_objeto, self.arquivo)
+        # Grade nova 6h30/11h30/19h30 (28/12/2026): episódio pronto
+        # na grade antiga migra preservando a sequência, uma vez só.
+        if any(grade.remapear_item(i) for i in itens
+               if isinstance(i, dict)):
+            self._gravar_objeto(self.cfg.posts_objeto, self.arquivo,
+                                itens)
+        return itens
 
     def publicados(self):
         return self._ler_objeto(self.cfg.publicados_objeto,

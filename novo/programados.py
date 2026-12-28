@@ -56,7 +56,13 @@ class Programados:
     def _ler(self) -> list:
         dados = cofre.ler(self.cfg.posts_bucket, OBJETO, list, padrao=[],
                           estrito=True)
-        return dados if isinstance(dados, list) else []
+        itens = dados if isinstance(dados, list) else []
+        # Grade nova 6h30/11h30/19h30 (28/12/2026): roteiro futuro
+        # na grade antiga migra preservando a sequência, uma vez só.
+        if any(grade.remapear_item(i) for i in itens
+               if isinstance(i, dict)):
+            self._gravar(itens)
+        return itens
 
     def _gravar(self, itens: list) -> None:
         cofre.gravar(self.cfg.posts_bucket, OBJETO, itens)

@@ -29,7 +29,7 @@ def test_kids_estreia_06_01_as_8h_e_grade_segue_3_por_dia():
     estreia = _dia(2027, 1, 6)
     assert estreia["kids"] == "08:00"
     assert len(estreia) == 3
-    assert grade.VAGAS_HORAS == ("08:00", "15:00", "18:00")
+    assert grade.VAGAS_HORAS == ("06:30", "11:30", "19:30")
     # 7 séries em 3 vagas: em 7 dias todas passam, kids volta.
     semana = set()
     for d in range(6, 13):

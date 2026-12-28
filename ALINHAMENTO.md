@@ -1119,3 +1119,14 @@ ScienceChat e Links (/links). Chat do dono/presença segue no
 protocolo de presença; sentinela (sec:) e presença (pres:) só
 nos callbacks próprios, callback estranho é ignorado sem vazar
 detalhe interno. Módulo novo/telegram_venda.py + teste.
+
+
+## Grade nova 6h30/11h30/19h30 + longo 22h (28/12/2026 13:36, ordem do dono)
+Grade vigente: 3 curtos/dia às **6h30, 11h30 e 19h30** + 1 longo às
+22h (America/Sao_Paulo). Substitui 8h/15h/18h. Remapeamento preserva
+a sequência sem duplicar/perder: Personagens 28/12 (era 15h) entra
+hoje **19h30**, Guerra (era 18h) amanhã **29/12 6h30**, Comercial
+29/12 **11h30**, Voz das Máquinas 29/12 19h30, e assim por diante.
+Fila e roteiros programados migram sozinhos na leitura
+(`grade.remapear_item`, idempotente, chave/legenda acompanham).
+Henrietta segue hoje 22h. Conferência diária antes da vaga das 6h30.

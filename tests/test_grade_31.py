@@ -9,7 +9,7 @@ from novo import grade
 
 
 def test_vagas_sao_tres_nos_horarios_fortes():
-    assert grade.VAGAS_HORAS == ("08:00", "15:00", "18:00")
+    assert grade.VAGAS_HORAS == ("06:30", "11:30", "19:30")
 
 
 def test_grade_do_dia_tem_tres_vagas_sem_repetir_serie():
@@ -28,3 +28,26 @@ def test_series_alternam_tres_mais_tres():
     assert dia_b == {"ciencia", "personagens", "guerra"}
     assert dia_a | dia_b == set(grade.FILA_ANTIGA)
     assert not dia_a & dia_b
+
+
+def test_grade_nova_remapeia_preservando_sequencia():
+    # Ordem do dono 28/12/2026: 6h30/11h30/19h30 + longo 22h.
+    assert grade.remapear_quando("2026-12-28T15:00:00-03:00") == \
+        "2026-12-28T19:30:00-03:00"  # Personagens hoje 19h30
+    assert grade.remapear_quando("2026-12-28T18:00:00-03:00") == \
+        "2026-12-29T06:30:00-03:00"  # Guerra amanhã 6h30
+    assert grade.remapear_quando("2026-12-29T08:00:00-03:00") == \
+        "2026-12-29T11:30:00-03:00"  # Comercial 11h30
+    assert grade.remapear_quando("2026-12-29T15:00:00-03:00") == \
+        "2026-12-29T19:30:00-03:00"
+    # Idempotente e passado intocado.
+    assert grade.remapear_quando("2026-12-28T19:30:00-03:00") is None
+    assert grade.remapear_quando("2026-12-28T08:00:00-03:00") is None
+    item = {"id": "comercial-2026-12-29-0800", "serie": "comercial",
+            "quando": "2026-12-29T08:00:00-03:00",
+            "chave_idempotencia": "comercial-2026-12-29-0800",
+            "legenda": "COMERCIAL · 29/12 08h"}
+    assert grade.remapear_item(item)
+    assert item["id"] == "comercial-2026-12-29-1130"
+    assert "29/12 11h30" in item["legenda"]
+    assert not grade.remapear_item(item)
