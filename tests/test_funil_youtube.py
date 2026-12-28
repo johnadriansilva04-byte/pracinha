@@ -48,6 +48,20 @@ def test_resposta_publica_nao_vende_pergunta_segue_direct():
     assert "Brasil" in texto  # pergunta específica da série
 
 
+def test_loja_youtube_sem_url_morta_perfil_e_direct():
+    # Link em comentário de Shorts não clica: caminho é perfil do
+    # canal ou direct do Instagram com a palavra LOJA.
+    texto = fy.resposta_para("vitrine", "https://collshp.com/x",
+                             palavra="LOJA")
+    assert "http" not in texto and "collshp" not in texto
+    assert "perfil do canal" in texto
+    assert "direct" in texto.lower() and "LOJA" in texto
+    saida = fy._fechar_resposta("Boa escolha, esse resolve mesmo?",
+                                "vitrine", "https://collshp.com/x",
+                                palavra="LOJA")
+    assert "http" not in saida and "perfil do canal" in saida
+
+
 def test_cerebro_que_vende_em_publico_e_descartado():
     saida = fy._fechar_resposta(
         "Compra o Método por R$ 49,99 aqui: https://pracinha.online/metodo",

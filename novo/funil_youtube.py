@@ -125,9 +125,24 @@ def classificar(texto: str) -> tuple[str, str]:
     return "", ""
 
 
+def _direcao_loja(palavra: str = "") -> str:
+    # Link em comentário de Shorts não é clicável (regra do YouTube
+    # desde 2023): nada de URL morta no comentário. O caminho que
+    # clica é o link do perfil do canal, ou o direct do Instagram
+    # com a palavra LOJA, onde o link chega clicável.
+    palavra = (palavra or "LOJA").strip().upper() or "LOJA"
+    return ("O link da vitrine tá no perfil do canal — aqui no "
+            "comentário ele não clica. Segue o Pracinha no "
+            f"Instagram @{_instagram()} e me chama no direct com a "
+            f"palavra {palavra} que eu te mando o link clicável lá.")
+
+
 def resposta_para(tipo: str, link: str = "", palavra: str = "",
                   legenda: str = "", semente: str = "") -> str:
     # link fica fora de propósito: público não recebe oferta/link.
+    if tipo == "vitrine" or palavra.strip().upper() == "LOJA":
+        return (f"{_pergunta(palavra, tipo, legenda, semente)} "
+                f"{_direcao_loja(palavra)}")
     return (f"{_pergunta(palavra, tipo, legenda, semente)} Vem pesquisar "
             "comigo e ver a prova. Segue o Pracinha no "
             f"Instagram @{_instagram()} e me chama no direct "
@@ -149,6 +164,9 @@ def _fecho(tipo: str, link: str, palavra: str = "",
            legenda: str = "", semente: str = "") -> str:
     """Fecho garantido por código: incógnita do episódio +
     pesquisar junto + seguir + direct. Oferta só no direct."""
+    if tipo == "vitrine" or palavra.strip().upper() == "LOJA":
+        return (f"{_pergunta(palavra, tipo, legenda, semente)} "
+                f"{_direcao_loja(palavra)}")
     return (f"{_pergunta(palavra, tipo, legenda, semente)} Vem pesquisar "
             "comigo e ver a prova. Segue o Pracinha no "
             f"Instagram @{_instagram()} e me chama no direct "
@@ -180,6 +198,12 @@ def _fechar_resposta(texto: str, tipo: str, link: str,
         return resposta_para(tipo, link, palavra, legenda, semente)
     fecho = _fecho(tipo, link, palavra, legenda, semente)
     baixo = limpo.lower()
+    if (tipo == "vitrine" or palavra.strip().upper() == "LOJA") \
+            and "perfil do canal" not in baixo:
+        # Cérebro não pode deixar a pessoa sem caminho clicável.
+        if "?" in limpo:
+            return f"{limpo} {_direcao_loja(palavra)}"
+        return f"{limpo} {fecho}"
     if "direct" in baixo and "segue" in baixo and "?" in limpo:
         if "pesquisar" not in baixo:
             limpo += " Vem pesquisar comigo e ver a prova."
@@ -220,7 +244,11 @@ def _responder_texto(texto: str, tipo: str, link: str,
              "Feche mandando seguir e chamar no direct do "
              f"Instagram @{_instagram()}. ")
     if tipo == "vitrine":
-        extra += "Ela pediu vitrine: NÃO mande link; pergunte o que ela procura e chame pro direct. "
+        extra += ("Ela pediu vitrine/LOJA: NÃO mande URL (link em "
+                  "comentário de Shorts não clica); direcione pro "
+                  "link no perfil do canal e pro direct do "
+                  "Instagram com a palavra LOJA, onde o link chega "
+                  "clicável. ")
     elif tipo == "ebook":
         extra += "Ela pediu o método: NÃO venda nem fale preço; pergunte do tema e chame pro direct. "
     elif tipo == "curso":
