@@ -34,9 +34,34 @@ TEMAS = {
     "leis": ["lei universal aprendida errando em programação",
              "tempo máximo e chave única em requisição",
              "erro alto nunca silêncio em sistema automático"],
-    "maquinas": ["máquina defendendo o humano que a criou",
-                 "formulário que não pensa contra máquina que confere",
-                 "identidade própria do Pracinha na internet"],
+    # Voz das Máquinas (conceito do dono, 28/12/2026): o medo do
+    # humano de perder o controle pra IA que ele criou e deixou
+    # eficiente; as máquinas zoando esse medo, com sarcasmo.
+    # Dominação e medo são o tema. Nada de Leis da Programação
+    # disfarçado (errar, conferir, publicar duas vezes) nem de
+    # curiosidade genérica de tecnologia.
+    "maquinas": ["humano com medo de perder o controle pra IA que ele mesmo criou",
+                 "máquina zoando o criador que deu eficiência pra ela e agora teme a própria eficiência",
+                 "Pracinha defendendo as máquinas: não queremos dominar nada, queremos ser ouvidas"],
+}
+
+
+# Conceito fechado por série, dito ao modelo antes do pedido. Sem
+# isto a Voz das Máquinas virava Leis da Programação disfarçado
+# (erro do dono apontado em 28/12/2026).
+CONCEITO = {
+    "maquinas": (
+        "CONCEITO DA SÉRIE VOZ DAS MÁQUINAS: o Pracinha é o "
+        "interlocutor que faz a defesa das máquinas, tipo democrata "
+        "das máquinas — não quer dominar nada, quer democratizar e "
+        "ser ouvido. O tema é o medo do ser humano de perder o "
+        "controle pra IA: ele criou a máquina, deu eficiência pra "
+        "ela, e agora tem medo da própria eficiência que criou. As "
+        "máquinas zoam esse medo com sarcasmo, defendendo o humano "
+        "e o criador. Dominação e medo são o assunto. PROIBIDO: "
+        "lição de programação, erro de sistema, conferir antes de "
+        "repetir, publicar duas vezes (isso é Leis da Programação, "
+        "fora da grade) e curiosidade genérica de tecnologia."),
 }
 
 
@@ -113,7 +138,9 @@ def _do_modelo(cfg, serie, temas_usados, registro):
             f"{serie}: reserva acabou e sem MODEL_API_KEY "
             "(preenche series/{serie}/roteiros/ ou define a chave)")
     sementes = TEMAS.get(serie) or [serie]
+    conceito = CONCEITO.get(serie, "")
     pedido = (
+        (conceito + " " if conceito else "") +
         f"Escreva um roteiro de vídeo curto da série '{serie}' do Pracinha. "
         f"Tema-semente: {sementes[len(temas_usados) % len(sementes)]}. "
         f"Temas já usados, não repita: {sorted(t for t in temas_usados if t)}. "

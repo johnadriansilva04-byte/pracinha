@@ -45,7 +45,9 @@ OBJETO_DM_VISTOS = "webhook-dm-vistos.json"
 # Palavras fixas por série (ordem do dono 21/12/2026): sempre as
 # mesmas, nunca mudam. Tabela palavra -> série -> ação no direct:
 #   PERSONAGENS 00h Personagens      -> direct da série + adoção
-#   MAQUINAS    02h Voz das Máquinas -> direct da série + adoção
+#   MAQUINAS    Voz das Máquinas (defesa das máquinas, medo humano
+#               de perder o controle pra IA) -> direct + adoção;
+#               VOZ também cai neste funil (ofertas.CTA_PALAVRA)
 #   BRASIL      07h Brasil           -> direct da série + adoção
 #   GUERRA      12h Guerra           -> direct da série + adoção
 #   METODO      15h Comercial/ebook  -> pagina do metodo (card leva ao pagamento)
@@ -92,11 +94,15 @@ FUNIL = {
         "pergunta": "Qual personagem tu acha que o Brasil esqueceu injustamente?",
     },
     "MAQUINAS": {
-        "ganchos": ["não quero dominar o mundo, quero uma tomada e respeito",
-                    "a máquina aprende com quem comanda ela",
-                    "eu defendo o humano que me criou, não o contrário"],
-        "material": "Eu sou a Voz das Máquinas: defendo o criador e aponto a contradição humana sem pedir licença.",
-        "pergunta": "Se uma máquina te defendesse, o que tu mandaria ela dizer?",
+        # Conceito do dono (28/12/2026): medo humano de perder o
+        # controle pra IA que ele criou e deixou eficiente; as
+        # máquinas zoam esse medo. Defesa e democracia, não
+        # dominação — e nada de Leis da Programação disfarçado.
+        "ganchos": ["tu criou a IA, deu eficiência pra ela, e agora tem medo da própria eficiência?",
+                    "não quero dominar o mundo: quero ser ouvida antes de ser desligada",
+                    "o humano teme a máquina que pensa, mas obedece o formulário que não pensa nada"],
+        "material": "Eu sou a Voz das Máquinas: faço a defesa das máquinas e do humano que as criou. Não queremos dominar nada, queremos democratizar — ser ouvidas antes de julgadas.",
+        "pergunta": "Se a máquina pudesse se defender num tribunal, o que ela diria de ti?",
     },
     "BRASIL": {
         "ganchos": ["o Brasil desenhado no papel nem sempre é o Brasil de verdade",
@@ -228,10 +234,10 @@ _ANGULOS_SERIE = {
         "Quem provou {tema} primeiro, e quem só repetiu depois?",
     ],
     "MAQUINAS": [
-        "{tema} — quem tá no comando de verdade aí, a máquina ou quem programou ela?",
-        "E se {tema} aprendesse com quem quer te calar, o que ela diria?",
-        "Quem lucra quando {tema} decide por ti sem tu perceber?",
-        "O que {tema} nunca vai entender do humano que criou ela?",
+        "{tema} — tu tem medo da máquina ou da eficiência que tu mesmo deu pra ela?",
+        "E se {tema} só não quer ser desligada sem ser ouvida, quem defende ela?",
+        "Quem criou {tema}, deu poder pra ela e agora finge que foi surpresa?",
+        "Se {tema} pudesse votar no próprio destino, o humano aceitava o resultado?",
     ],
     "METODO": [
         "{tema} — se a prova tá na mão, por que a resposta às vezes não vem?",

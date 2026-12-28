@@ -30,8 +30,10 @@ CTA_PALAVRA = {
     "ADOTA": "ADOTA", "GRADE": "ADOTA",
     # ciencia (experimentos)
     "EXPERIMENTO": "CIENCIA", "CIENCIA": "CIENCIA", "LABORATORIO": "CIENCIA",
-    # maquinas e brasil
-    "CONFERIR": "MAQUINAS", "MAQUINA": "MAQUINAS", "MAQUINAS": "MAQUINAS",
+    # voz das maquinas (id interno maquinas) e brasil. VOZ é a
+    # palavra do conceito novo; MAQUINAS segue reconhecida porque é
+    # a palavra fixa já prometida nos vídeos publicados.
+    "VOZ": "MAQUINAS", "MAQUINA": "MAQUINAS", "MAQUINAS": "MAQUINAS",
     "CIDADE": "BRASIL", "ESTRADA": "BRASIL", "PLANALTO": "BRASIL",
     "RIO": "BRASIL", "BRASIL": "BRASIL",
     # achadinho da loja do dono no TikTok Shop
@@ -117,7 +119,7 @@ OFERTAS = {
 }
 
 # Série -> oferta. O casamento é por assunto: história e fato pedem o
-# método de prova; experimento pede o curso; máquina pede adoção;
+# método de prova; experimento pede o curso; Voz das Máquinas pede adoção;
 # Brasil pede garimpo.
 SERIE_OFERTA = {
     "comercial": "ebook",

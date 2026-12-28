@@ -11,6 +11,13 @@ FUSO = timezone(timedelta(hours=-3))
 
 # A fila, na ordem de prioridade do dono. memes e leis saíram
 # (25/12/2026); ciencia entrou no mesmo dia.
+# "maquinas" é só o id interno (chave de episódio, caixa, programado);
+# o nome da série é VOZ DAS MÁQUINAS (correção do dono 28/12/2026):
+# o Pracinha é o interlocutor que faz a defesa das máquinas, tipo
+# democrata das máquinas — não quer dominar nada, quer democratizar.
+# O tema é o medo humano de perder o controle pra IA que ele mesmo
+# criou e deixou eficiente, com as máquinas zoando esse medo.
+# Não é Leis da Programação (saiu da grade) nem curiosidade de tech.
 FILA = ("ciencia", "personagens", "guerra", "comercial", "maquinas", "brasil")
 
 NOME = {
@@ -18,7 +25,7 @@ NOME = {
     "personagens": "PERSONAGENS",
     "guerra": "GUERRA",
     "comercial": "COMERCIAL",
-    "maquinas": "MÁQUINAS",
+    "maquinas": "VOZ DAS MÁQUINAS",
     "brasil": "BRASIL",
 }
 

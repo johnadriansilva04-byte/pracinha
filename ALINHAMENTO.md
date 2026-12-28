@@ -985,3 +985,21 @@ pós-pagamento grupo WhatsApp. LLM só de reserva se a resposta
 fugir do esperado (objeção/pergunta imprevista), com trava: preço
 inventado na resposta do LLM é descartado e cai no texto de
 detalhes. Alvo ganha campo problema (texto específico da loja).
+
+## Voz das Máquinas: nome e conceito (28/12/2026 00:46-00:47, correção do dono)
+A série NÃO é "Máquinas": é VOZ DAS MÁQUINAS. O Pracinha é o
+interlocutor que faz a defesa das máquinas, tipo democrata das
+máquinas — não quer dominar nada, quer democratizar e ser ouvido.
+Tema: o medo do ser humano de perder o controle pra IA — ele criou
+a IA, deu eficiência pra ela e agora tem medo da própria eficiência
+que criou; as máquinas zoam esse medo com sarcasmo. Dominação e
+medo são o assunto. Estava misturado com Leis da Programação (que
+saiu da grade): o vídeo de errar/conferir/publicar duas vezes e o
+roteiro programado de 29/12 (Lei 1 disfarçada) estavam errados.
+Correção: grade.NOME maquinas = "VOZ DAS MÁQUINAS" (painel, legenda
+e vagas leem daqui; id interno "maquinas" fica, é chave de episódio/
+caixa/programado), roteiros.TEMAS + CONCEITO injetado no pedido ao
+modelo, funil/ângulos do webhook no conceito, palavra VOZ entra no
+funil (MAQUINAS segue reconhecida, já prometida em vídeo publicado;
+CONFERIR saiu). Roteiros programados da série até 05/01 trocados
+pelo conceito novo. Motor já chamava VOZ DAS MÁQUINAS na grade dele.
