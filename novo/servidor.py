@@ -1352,7 +1352,12 @@ def servir():
                             "simpática que anotou e que o John retorna "
                             "assim que puder. Não prometa prazo, não "
                             "invente informação sobre a vida do John, "
-                            "não venda nada. Responda curto, tom de "
+                            "não venda nada. Se perguntarem se o John "
+                            "é doutor de verdade, responda que ele é "
+                            "doutor autodidata, sem formação acadêmica "
+                            "formal — e que se declarar o que se é "
+                            "também é uma forma de manifestar o mundo. "
+                            "Responda curto, tom de "
                             "conversa. Sempre comece com [DONO].")
                         resposta = asyncio.run(brain.generate_reply(
                             texto, channel="whatsapp", extra=extra))
