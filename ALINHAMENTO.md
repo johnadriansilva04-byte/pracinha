@@ -1003,3 +1003,16 @@ modelo, funil/ângulos do webhook no conceito, palavra VOZ entra no
 funil (MAQUINAS segue reconhecida, já prometida em vídeo publicado;
 CONFERIR saiu). Roteiros programados da série até 05/01 trocados
 pelo conceito novo. Motor já chamava VOZ DAS MÁQUINAS na grade dele.
+
+## Abordagem: sem link de cara, botões sim/não (28/12/2026 01:01, correção do dono)
+Substitui o gancho das 00:57 (link já na primeira mensagem):
+primeira mensagem é só a pergunta de interesse, SEM link e SEM
+preço, com botões "Enviar link" / "Não interessa" em resposta
+rápida onde a plataforma permite (loja.enviar_abordagem via
+send_rapido; onde não der, cai pra lista numerada em texto e a
+resposta por texto cai na mesma classificação). Clicou/respondeu
+sim -> etapa "grupo": aí sim manda o link do grupo no direct.
+"Não interessa" entra no PARAR: bloqueia pra sempre, nunca mais
+aborda. Lote carrega botoes por item. Quem já quer comprar
+(checkout forte) não volta pro grupo. Nada disparado: lote do
+dia 1 segue aguardando aprovação do dono.

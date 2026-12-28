@@ -187,6 +187,18 @@ async def _enviar(platform: str, sender: str, text: str) -> httpx.Response | Non
     return await send_dm(_conta_do_canal("instagram"), sender, text)
 
 
+async def enviar_abordagem(platform: str, sender: str, alvo: dict) -> httpx.Response | None:
+    """Primeira mensagem da ofensiva (correção 28/12 01:01): só a
+    pergunta de interesse, SEM link de cara, com os botões
+    "Enviar link" / "Não interessa" em resposta rápida onde a
+    plataforma permite; onde não der, send_rapido cai pra lista
+    numerada em texto e a resposta cai na mesma classificação.
+    Só chamar depois da aprovação do lote pelo dono."""
+    return await send_rapido(
+        platform, sender, abordagem.texto_abordagem(alvo),
+        abordagem.BOTOES_ABORDAGEM)
+
+
 def _titulo_curto(titulo: str, limite: int = 20) -> str:
     """O Instagram corta em 20 caracteres: corta na palavra, não no meio dela."""
     titulo = " ".join((titulo or "").split())
@@ -624,7 +636,7 @@ async def _handle_message(cfg, event: dict, platform: str) -> None:
                             "nem promessa: fila R$ 97,99 pagamento "
                             "único, sem mensalidade, liberação 4 "
                             "de maio, Muse instala, grupo no "
-                            "WhatsApp após pagamento com "
+                            "WhatsApp pra quem pede o link e após " "pagamento com "
                             "acompanhamento da instalação. Termine "
                             "chamando de volta pro caminho: quer "
                             "o link pra garantir o lugar?"))

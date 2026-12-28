@@ -2,8 +2,10 @@
 
 Alvo certo: perfil com muito seguidor e pouca postagem — é quem
 sente a dor de não postar. O sistema guarda a fila de alvos, monta
-o lote do dia (5 a 7) com o gancho do grupo gratuito (link já
-na abordagem), e nada sai sem
+o lote do dia (5 a 7) com o gancho do grupo gratuito — SEM o
+link na primeira mensagem (correção 28/12 01:01): só a pergunta
+de interesse, com botões "Enviar link" / "Não interessa" onde a
+plataforma permite; clicou sim, aí vai o link. Nada sai sem
 aprovação do dono por lote. Depois do envio registrado, a resposta
 que chega no direct é reconhecida aqui: quem pediu pra parar nunca
 mais é chamado; quem respondeu recebe a oferta da fila (R$ 97,99)
@@ -29,7 +31,7 @@ LEMBRETE_DIAS = 4
 PARAR = ("para", "pare", "parar", "stop", "sair", "cancelar",
          "chega", "nao quero", "não quero", "nao me chama",
          "não me chama", "sem interesse", "nao tenho interesse",
-         "não tenho interesse")
+         "não tenho interesse", "nao interessa", "não interessa")
 
 FRASES_RAMO = {
     "barbearia": "Corte e horário vago precisam aparecer toda semana sem tu parar pra postar.",
@@ -101,29 +103,32 @@ GANCHO_GRUPO = (
     "tem vários seguidores, mas pouco conteúdo — e é justamente "
     "pra isso que a gente serve.")
 
-FECHO_ABORDAGEM = (
+PERGUNTA_ABORDAGEM = (
     "Lá dentro a gente mostra como publicar automático todo "
     "dia, sem pagar mensalidade e sem saber programar. "
-    "Qualquer dúvida, responde aqui que eu te explico.")
+    "Quer que eu te envie o link do grupo pra entrar e ver?")
+
+# Botões da primeira mensagem (correção 28/12 01:01): o toque
+# volta como texto no direct; onde não der botão, a pessoa
+# responde por texto e cai na mesma classificação.
+BOTOES_ABORDAGEM = [("Enviar link", "enviar link"),
+                    ("Não interessa", "não interessa")]
 
 
 def texto_abordagem(alvo):
-    """Primeira mensagem (gancho do dono 28/12 00:57): curta,
-    reta, sobre o tema daquela loja — o problema já existe
-    (muito seguidor, pouco conteúdo), e o link do grupo
-    gratuito entra já no gancho, não só no pós-pagamento.
-    SEM preço. Sem grupo configurado, não inventa link:
-    convida a responder e o link vai na resposta inicial."""
+    """Primeira mensagem (gancho 28/12 00:57, correção 01:01):
+    curta, reta, sobre o tema daquela loja — o problema já
+    existe (muito seguidor, pouco conteúdo). SEM link e SEM
+    preço de cara: só a pergunta de interesse, com os botões
+    BOTOES_ABORDAGEM onde a plataforma permite. Clicou/respondeu
+    sim, aí sim vai o link do grupo (etapa "grupo")."""
     nome = str(alvo.get("nome") or "").strip()
     ramo = _sem_acento(alvo.get("ramo") or "").lower().strip()
     problema = str(alvo.get("problema") or "").strip() or \
         FRASES_RAMO.get(ramo, FRASE_PADRAO)
     saudacao = f"Fala, {nome}, tudo bem?" if nome else "Fala, tudo bem?"
-    partes = [f"{saudacao} Aqui é o John.", problema, GANCHO_GRUPO]
-    grupo = link_grupo()
-    if grupo:
-        partes.append(f"Entra aqui: {grupo}")
-    partes.append(FECHO_ABORDAGEM)
+    partes = [f"{saudacao} Aqui é o John.", problema, GANCHO_GRUPO,
+              PERGUNTA_ABORDAGEM]
     return "\n\n".join(partes)
 
 
@@ -132,7 +137,9 @@ def texto_abordagem(alvo):
 # pós-pagamento. LLM só entra se a resposta fugir do esperado
 # (objeção/pergunta imprevista), sem inventar preço nem promessa.
 
-_INTERESSE = ("sim", "quero", "manda", "pode mandar", "detalhes",
+_GRUPO = ("enviar link", "envia o link", "manda o link",
+          "quero o link", "pode enviar", "sim")
+_INTERESSE = ("quero", "manda", "pode mandar", "detalhes",
               "mais detalhes", "conta mais", "como funciona",
               "interesse", "tenho interesse", "fala mais", "e ai")
 _PRECO = ("preco", "preço", "quanto", "valor", "custa", "custo")
@@ -151,6 +158,19 @@ def classificar_resposta(texto, etapa_atual=""):
     if pediu_pra_parar(texto):
         return "parar"
     baixo = _sem_acento(texto).lower().strip()
+    # Quem já quer comprar não volta pro grupo: checkout forte
+    # vence o sim. Sim à pergunta da abordagem (botão ou texto)
+    # manda o link do grupo; "detalhes/como funciona" pula direto
+    # pros detalhes.
+    forte = ("quero entrar", "quero comprar", "comprar", "fechar",
+             "garantir", "pagar", "checkout", "pix")
+    if any(p in baixo for p in forte):
+        return "checkout"
+    if etapa_atual in ("", "abordado", "respondeu") and \
+            "detalhes" not in baixo and "como funciona" not in baixo and \
+            any(re.search(rf"\b{re.escape(_sem_acento(p))}\b", baixo)
+                for p in _GRUPO):
+        return "grupo"
     if any(p in baixo for p in (_sem_acento(x) for x in _CHECKOUT)):
         return "checkout"
     if any(p in baixo for p in (_sem_acento(x) for x in _PRECO)):
@@ -160,7 +180,8 @@ def classificar_resposta(texto, etapa_atual=""):
     if any(re.search(rf"\b{re.escape(_sem_acento(p))}\b", baixo)
            for p in _INTERESSE):
         return "detalhes" if etapa_atual in ("", "abordado",
-                                             "respondeu") else "preco"
+                                             "respondeu",
+                                             "grupo") else "preco"
     if len(baixo.split()) <= 3 and etapa_atual in ("", "abordado"):
         return "detalhes"
     return "llm_reserva"
@@ -170,6 +191,23 @@ def texto_etapa(etapa, nome="", link_checkout=""):
     """Resposta pré-escrita de cada etapa. Link só no direct."""
     primeiro = str(nome or "").strip().split(" ")[0]
     oi = f"Boa, {primeiro}! " if primeiro else "Boa! "
+    if etapa == "grupo":
+        grupo = link_grupo()
+        if grupo:
+            return (
+                oi + "Aqui está o link do grupo gratuito no "
+                f"WhatsApp, a comunidade de quem automatiza "
+                f"conteúdo: {grupo}\n\nEntra lá pra ver a máquina "
+                "funcionando. E se quiser, eu te explico aqui "
+                "também como publicar automático todo dia, sem "
+                "mensalidade e sem saber programar — é só "
+                "responder QUERO.")
+        return (
+            oi + "Perfeito! Me confirma teu WhatsApp com DDD "
+            "aqui que eu te mando o convite do grupo gratuito. "
+            "Enquanto isso, quer que eu te explique como "
+            "publicar automático todo dia, sem mensalidade e "
+            "sem saber programar?")
     if etapa == "detalhes":
         return (
             oi + "É o Código Pracinha: um aplicativo teu, que "
@@ -420,7 +458,8 @@ def montar_lote(dados, limite=LOTE_MAX, hoje=None):
                    "nome": a.get("nome") or "",
                    "seguidores": a.get("seguidores") or 0,
                    "pontos": a.get("pontos") or 0,
-                   "texto": texto_abordagem(a)}
+                   "texto": texto_abordagem(a),
+                   "botoes": [list(b) for b in BOTOES_ABORDAGEM]}
                   for a in escolhidos],
     }
     for a in escolhidos:

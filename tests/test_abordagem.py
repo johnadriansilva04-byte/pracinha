@@ -171,14 +171,63 @@ def test_grupo_link_fora_do_whatsapp_e_recusado(monkeypatch):
     assert "whatsapp.com" not in abordagem.texto_pos_pagamento("Maria")
 
 
-def test_gancho_leva_link_do_grupo_na_abordagem_e_na_resposta(monkeypatch):
+def test_primeira_mensagem_sem_link_so_pergunta_com_botoes(monkeypatch):
+    # Correção 28/12 01:01: nada de link de cara, mesmo com o
+    # grupo configurado. Só a pergunta de interesse + botões.
     _cofre(monkeypatch)
     monkeypatch.setenv("WHATSAPP_GRUPO_LINK",
                        "https://chat.whatsapp.com/exemplo")
     texto = abordagem.texto_abordagem(
         {"nome": "Loja", "ramo": "loja"})
-    assert "https://chat.whatsapp.com/exemplo" in texto
+    assert "chat.whatsapp.com" not in texto
+    assert "http" not in texto
     assert "novas vagas de um novo grupo" in texto
-    # resposta inicial (detalhes) também manda o link
+    assert "Quer que eu te envie o link do grupo" in texto
+    assert abordagem.BOTOES_ABORDAGEM == [
+        ("Enviar link", "enviar link"),
+        ("Não interessa", "não interessa")]
+    # lote carrega os botões pra quem dispara
+    abordagem.adicionar_alvos(_alvos(6))
+    lote = abordagem.lote_do_dia()
+    for item in lote["itens"]:
+        assert item["botoes"] == [["Enviar link", "enviar link"],
+                                  ["Não interessa", "não interessa"]]
+        assert "http" not in item["texto"]
+
+
+def test_sim_manda_link_e_nao_interessa_bloqueia(monkeypatch):
+    _cofre(monkeypatch)
+    monkeypatch.setenv("WHATSAPP_GRUPO_LINK",
+                       "https://chat.whatsapp.com/exemplo")
+    # botão ou texto, mesma classificação
+    assert abordagem.classificar_resposta(
+        "enviar link", "abordado") == "grupo"
+    assert abordagem.classificar_resposta("sim", "abordado") == "grupo"
+    assert abordagem.classificar_resposta(
+        "manda o link", "abordado") == "grupo"
+    # pediu detalhes direto: pula o link, vai pros detalhes
+    assert abordagem.classificar_resposta(
+        "sim, manda detalhes", "abordado") == "detalhes"
+    # depois do grupo, QUERO vai pros detalhes, não pro preço
+    assert abordagem.classificar_resposta("quero", "grupo") == "detalhes"
+    # na etapa do preço, pedir o link é checkout
+    assert abordagem.classificar_resposta(
+        "manda o link", "preco") == "checkout"
+    # link só sai na etapa grupo
     assert "https://chat.whatsapp.com/exemplo" in \
-        abordagem.texto_etapa("detalhes")
+        abordagem.texto_etapa("grupo", "Loja")
+    # "Não interessa" bloqueia pra sempre, igual pedir pra parar
+    abordagem.adicionar_alvos(_alvos(6))
+    lote = abordagem.lote_do_dia()
+    abordagem.aprovar_lote(lote["id"])
+    a, b = lote["itens"][0], lote["itens"][1]
+    abordagem.registrar_envio(a["chave"], "instagram", "111")
+    abordagem.registrar_envio(b["chave"], "instagram", "222")
+    retorno = abordagem.registrar_resposta(
+        "instagram", sender_id="111", texto="enviar link")
+    assert retorno["acao"] == "grupo"
+    retorno = abordagem.registrar_resposta(
+        "instagram", sender_id="222", texto="não interessa")
+    assert retorno["acao"] == "parar"
+    assert retorno["alvo"]["status"] == "bloqueado"
+    assert not abordagem.registrar_envio(b["chave"])[ "ok"]
