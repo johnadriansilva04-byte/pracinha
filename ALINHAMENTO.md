@@ -1046,3 +1046,18 @@ spam. Fonte única: novo/legenda.hashtags/com_hashtags; montar já
 sai com bloco, publicador garante na hora de publicar (vale pra
 fila já pronta, sem duplicar), achadinho e descrição do longo
 idem. Link de venda segue fora da legenda.
+
+## Longo dramático (28/12/2026 04:47, ordem do dono)
+Depois de assistir o longo da inteligência artificial geral: tá
+legal, mas frases muito corridas e chiado baixinho. Formato longo
+versão 2 no motor (pracinha-cortes): voz respira na pontuação
+(vírgula 0,30s, ponto 0,68s, pergunta 0,80s; alvo ~3,0 palavras/s,
+edge -8%), gracinha sonora bem baixa em cada respiro (pop na
+vírgula, whoosh baixo no ponto, presença só na virada de cena),
+tela preteia e volta bem no corte e mexe na cena nova, legenda PT
+queimada 16:9 ancorada no trecho falado, voz com afftdn+gate e
+música filtrada sob a voz, saída estéreo 48 kHz. Conferência do
+longo cobra legenda, efeitos na pontuação e estéreo 48k. Estoque
+aguardando em formato velho regera antes da vaga (bot
+FORMATO_LONGO_VERSAO=2); na hora de publicar vale o guardado, a
+vaga das 22h nunca fica vazia por formato. Não republicar o AGI.

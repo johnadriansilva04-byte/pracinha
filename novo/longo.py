@@ -24,6 +24,11 @@ TETO_LONGO_SEG = 10800         # história real passa de 1h com downloads
 MAX_TENTATIVAS = 5
 TRAVA_PRODUCAO_H = 6           # producao mais velha que isso = travada
 TRAVA_ORFA_MIN = 15            # producao sem thread viva = órfã de deploy
+# Formato longo vigente no motor (2 = dramático, dono 28/12/2026:
+# pausa na pontuação, efeito baixo, pretear no corte, legenda PT).
+# Estoque aguardando em versão velha regera antes da vaga; chegou
+# a hora, publica o guardado — vaga nunca fica vazia por formato.
+FORMATO_LONGO_VERSAO = 2
 
 
 class Longo:
@@ -276,7 +281,22 @@ class Longo:
                            if i.get("status") == "aguardando"), None)
         if aguardando:
             vaga = aguardando.get("vaga") or hoje
-            if vaga < hoje or (vaga == hoje and agora >= self._hora_limite(agora)):
+            na_hora = vaga < hoje or (
+                vaga == hoje and agora >= self._hora_limite(agora))
+            if not na_hora and aguardando.get(
+                    "formato_versao") != FORMATO_LONGO_VERSAO:
+                # Estoque nasceu no formato velho e ainda há folga:
+                # regera no formato vigente pra mesma vaga.
+                self._marcar(aguardando["id"], status="pronto",
+                             erro="formato velho: regerando")
+                item = self._reservar(
+                    agora, roteiro_id=aguardando["id"])
+                if item:
+                    self._disparar(item, publicar=False)
+                    estado.update(disparou=item["id"],
+                                  motivo="regerando estoque formato novo")
+                    return estado
+            if na_hora:
                 item = self._marcar(aguardando["id"], status="producao",
                                     disparado_em=agora.isoformat(
                                         timespec="seconds"), erro="")
@@ -379,6 +399,7 @@ class Longo:
             if resultado.get("pronto") and not publicar:
                 self._marcar(
                     rid, status="aguardando",
+                    formato_versao=resultado.get("formato_versao"),
                     duracao_s=resultado.get("duracao_s"),
                     pronto_em=datetime.now(grade.FUSO)
                     .isoformat(timespec="seconds"), erro="")
@@ -390,6 +411,7 @@ class Longo:
                     f"motor devolveu sem youtube: {str(resultado)[:300]}")
             self._marcar(
                 rid, status="publicado",
+                formato_versao=resultado.get("formato_versao"),
                 youtube=resultado.get("youtube") or "",
                 video_id=resultado.get("video_id") or "",
                 duracao_s=resultado.get("duracao_s"),
