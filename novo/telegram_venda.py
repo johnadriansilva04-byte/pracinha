@@ -18,7 +18,7 @@ BOAS_VINDAS = (
 )
 
 KIDS_TEXTO = (
-    "🧒 Pracinha Kids — Pracinha em Ação\n"
+    "🧒 Pracinha Kids\n"
     "Tu lembra como era bom acordar pra ver desenho? "
     "Agora imagina teu filho consumindo esse tipo de conteúdo "
     "no século XXI: história do dia, pintar, achar o escondido "
@@ -37,7 +37,7 @@ TECLADO = [
       "url": "https://collshp.com/pracinhafeb?view=storefront"},
      {"text": "🔬 ScienceChat",
       "url": "https://sciencechat.pracinha.online"}],
-    [{"text": "🧒 Pracinha Kids — Pracinha em Ação",
+    [{"text": "🧒 Pracinha Kids",
       "callback_data": KIDS_CALLBACK}],
     [{"text": "🔗 Todos os links",
       "url": "https://pracinha.online/links"}],

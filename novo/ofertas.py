@@ -110,16 +110,16 @@ OFERTAS = {
                    "comissão/venda cai no painel da loja"),
     },
     "kidsapp": {
-        "nome": "Pracinha em Ação (app Kids)",
+        "nome": "Pracinha Kids",
         "tipo": "app",
         "preco": "",
         "chamada": (
             "O desenho que te criou virou brincadeira pro teu filho: "
-            "história de 30 dias no Pracinha em Ação, um dia de cada "
+            "história de 30 dias no Pracinha Kids, um dia de cada "
             "vez, pintando e aprendendo. Começa por aqui: {link}"),
         "sem_link": (
             "O desenho que te criou virou brincadeira pro teu filho "
-            "no Pracinha em Ação. Responde KIDS aqui que eu te mando "
+            "no Pracinha Kids. Responde KIDS aqui que eu te mando "
             "o caminho no direct."),
         "passos": ("adulto comenta KIDS", "direct entrega o link do app/hub",
                    "adulto abre com a criança", "um dia desbloqueia por dia"),

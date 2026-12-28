@@ -78,7 +78,7 @@ CONCEITO = {
         "como era bom esses desenhos?', 'você sabe o nome desse "
         "desenho?'), meio ('já imaginou teu filho consumindo esse "
         "tipo de conteúdo agora no século XXI?'), fecho CTA pro "
-        "aplicativo Pracinha em Ação comentando KIDS. Variar as "
+        "aplicativo Pracinha Kids comentando KIDS. Variar as "
         "trincas gancho/meio/fecho sem repetir a combinação; o "
         "desenho atrai o adulto, o app continua a brincadeira do "
         "filho (história de 30 dias, um dia por vez, pintar/achar/"

@@ -74,7 +74,7 @@ def test_botao_kids_registra_interesse_e_leva_ao_hub():
     assert registrados[0][0] == "999"
     metodo, dados = enviados[-1]
     assert metodo == "sendMessage"
-    assert "Pracinha em Ação" in dados["text"]
+    assert "Pracinha Kids" in dados["text"]
     assert "filho" in dados["text"] and "século XXI" in dados["text"]
     assert "R$" not in dados["text"]
     botao = dados["reply_markup"]["inline_keyboard"][0][0]
