@@ -82,8 +82,8 @@ def _dono_ativo(chat):
 
 _PEND = {}
 _PEND_TRAVA = threading.Lock()
-_DEBOUNCE_S = 3.5
-_DEBOUNCE_MAX_S = 15.0
+_DEBOUNCE_S = 5.0
+_DEBOUNCE_MAX_S = 20.0
 
 
 def _atend_permitido(dados):
@@ -103,23 +103,26 @@ def _atend_permitido(dados):
     return True
 
 
-def _debounce_iniciar(sender, tipo, texto):
+def _debounce_iniciar(sender, tipo, texto, msg_raw=None):
     """Registra a mensagem no lote do remetente. Devolve o lote
     quando esta chamada é a dona (a que responde), None quando
     outra requisição já espera — essa volta ignorado e o n8n
     não manda nada."""
     if not sender:
-        return {"msgs": [{"tipo": tipo, "texto": texto}]}
+        return {"msgs": [{"tipo": tipo, "texto": texto,
+                         "msg_raw": msg_raw}]}
     with _PEND_TRAVA:
         p = _PEND.get(sender)
         if p is not None:
-            p["msgs"].append({"tipo": tipo, "texto": texto})
+            p["msgs"].append({"tipo": tipo, "texto": texto,
+                          "msg_raw": msg_raw})
             p["ultima"] = time.time()
             return None
         for k in [k for k, v in _PEND.items()
                   if time.time() - v["ultima"] > 300]:
             _PEND.pop(k, None)
-        _PEND[sender] = {"msgs": [{"tipo": tipo, "texto": texto}],
+        _PEND[sender] = {"msgs": [{"tipo": tipo, "texto": texto,
+                              "msg_raw": msg_raw}],
                          "ultima": time.time()}
         return _PEND[sender]
 
@@ -141,6 +144,117 @@ def _debounce_coletar(sender):
         if p is not None and _PEND.get(sender) is p:
             _PEND.pop(sender, None)
     return msgs
+
+
+_EVO_URL = os.environ.get("EVO_API_URL",
+                          "https://api.pracinha.online").rstrip("/")
+_EVO_KEY = os.environ.get("EVO_API_KEY", "").strip()
+_EVO_INSTANCIA = os.environ.get("EVO_INSTANCE", "Variant").strip()
+_MIDIA_TIPOS = {"audio", "imagem", "video", "documento"}
+_PIX_CHAVE = os.environ.get("PIX_CHAVE", "").strip()
+
+
+def _cf_conta_token():
+    for tn, cn in (("CF_API_TOKEN_1", "CF_ACCOUNT_ID_1"),
+                   ("CF_API_TOKEN", "CF_ACCOUNT_ID")):
+        token = os.environ.get(tn, "").strip()
+        conta = os.environ.get(cn, "").strip()
+        if token and conta:
+            return conta, token
+    return None, None
+
+
+def _midia_bytes(msg_raw):
+    """Puxa a midia da mensagem em base64 na Evolution. Devolve
+    bytes crus ou None."""
+    if not (_EVO_KEY and msg_raw):
+        return None
+    try:
+        import base64
+        import httpx
+        r = httpx.post(
+            f"{_EVO_URL}/chat/getBase64FromMediaMessage/{_EVO_INSTANCIA}",
+            headers={"apikey": _EVO_KEY,
+                     "Content-Type": "application/json"},
+            json={"message": msg_raw}, timeout=40)
+        b64 = str((r.json() or {}).get("base64") or "")
+        return base64.b64decode(b64) if b64 else None
+    except Exception as exc:
+        print(f"[atendimento] midia download falhou: {exc}", flush=True)
+        return None
+
+
+def _ffmpeg_entrada(entrada, args):
+    """Roda ffmpeg com stdin/stdout; devolve bytes ou None."""
+    try:
+        import subprocess
+        r = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-loglevel", "error",
+             *args, "pipe:1"],
+            input=entrada, capture_output=True, timeout=60)
+        return r.stdout if r.returncode == 0 and r.stdout else None
+    except Exception as exc:
+        print(f"[atendimento] ffmpeg falhou: {exc}", flush=True)
+        return None
+
+
+def _transcrever_midia(msg_raw, tipo):
+    """Baixa a midia e transcreve/descreve na Cloudflare.
+    Devolve o texto ou "" quando nao da."""
+    conta, token = _cf_conta_token()
+    if not conta:
+        return ""
+    dados = _midia_bytes(msg_raw)
+    if not dados:
+        return ""
+    import base64
+    try:
+        import httpx
+        if tipo == "audio":
+            wav = _ffmpeg_entrada(
+                dados, ["-t", "30", "-i", "pipe:0", "-ac", "1",
+                        "-ar", "16000", "-f", "wav"])
+            if not wav:
+                return ""
+            b64 = base64.b64encode(wav).decode()
+            r = httpx.post(
+                "https://api.cloudflare.com/client/v4/accounts/"
+                f"{conta}/ai/run/@cf/openai/whisper-large-v3-turbo",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"audio": b64, "language": "pt"}, timeout=90)
+            j = r.json() or {}
+            res = j.get("result") or {}
+            return str(res.get("text") or "").strip()
+        if tipo == "imagem":
+            b64 = base64.b64encode(dados).decode()
+        elif tipo == "video":
+            png = _ffmpeg_entrada(
+                dados, ["-i", "pipe:0", "-frames:v", "1", "-vf",
+                        "scale=640:-1", "-f", "image2pipe",
+                        "-vcodec", "png"])
+            if not png:
+                return ""
+            b64 = base64.b64encode(png).decode()
+        else:
+            return ""
+        r = httpx.post(
+            "https://api.cloudflare.com/client/v4/accounts/"
+            f"{conta}/ai/run/@cf/meta/llama-3.2-11b-vision-instruct",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"image": b64,
+                  "prompt": ("Descreva objetivamente o que aparece "
+                             "nesta imagem em peak 12 palavras, em "
+                             "português. Se houver texto legível, "
+                             "transcreva-o."),
+                  "max_tokens": 120}, timeout=90)
+        j = r.json() or {}
+        res = j.get("result") or {}
+        return str(res.get("response") or res.get("text")
+                   or "").strip()
+    except Exception as exc:
+        print(f"[atendimento] midia transcricao falhou: {exc}",
+              flush=True)
+        return ""
 
 
 _PRODUZINDO_N = [0]
@@ -1448,13 +1562,31 @@ def servir():
                 if _dono_ativo(sender):
                     self._responder(200, {"ok": True, "ignorado": True})
                     return
-                if _debounce_iniciar(sender, tipo, texto) is None:
+                if _debounce_iniciar(sender, tipo, texto, dados.get("msg_raw")) is None:
                     self._responder(200, {"ok": True, "ignorado": True})
                     return
                 lote = _debounce_coletar(sender)
-                textos = [str(m.get("texto") or "").strip()
-                          for m in lote
-                          if str(m.get("texto") or "").strip()]
+                # O dono pode ter entrado no chat durante a espera:
+                # confere de novo antes de gastar a resposta.
+                if _dono_ativo(sender):
+                    self._responder(200, {"ok": True, "ignorado": True})
+                    return
+                textos = []
+                falha_midia = False
+                for m in lote:
+                    t = str(m.get("texto") or "").strip()
+                    if t:
+                        textos.append(t)
+                        continue
+                    if m.get("tipo") in _MIDIA_TIPOS:
+                        desc = _transcrever_midia(m.get("msg_raw"),
+                                                  m.get("tipo"))
+                        if desc:
+                            textos.append(
+                                desc if m.get("tipo") == "audio"
+                                else f"[{m.get('tipo')}] {desc}")
+                        else:
+                            falha_midia = True
                 tem_audio = any(m.get("tipo") == "audio" for m in lote)
                 tem_midia = any(m.get("tipo") not in ("texto", "audio")
                                 for m in lote)
@@ -1491,11 +1623,24 @@ def servir():
                             "quando a conversa chegar num ponto que "
                             "só o John resolve: recado pessoal, "
                             "decisão dele, informação privada da "
-                            "vida dele ou pedido que exige a "
-                            "presença dele — aí diga que o doutor "
-                            "John retorna assim que puder. Até lá, "
+                            "vida dele, pedido que exige a presença "
+                            "dele — e convites ou programas (sair, "
+                            "encontro, igreja, evento, remarcar, "
+                            "confirmar presença): nesses casos diga "
+                            "que vai anotar na agenda do doutor John "
+                            "e que assim que possível ele retorna. "
+                            "Até lá, "
                             "converse. Responda curto, tom de "
                             "WhatsApp, sem parecer robô.")
+                        if _PIX_CHAVE:
+                            extra += (
+                                " Se a pessoa pedir a chave Pix "
+                                "para pagar algo do John ou para "
+                                "ele receber um valor, passe a "
+                                "chave: " + _PIX_CHAVE + ". Só "
+                                "informe a chave quando pedirem "
+                                "explicitamente — nunca ofereça "
+                                "Pix por conta própria.")
                         resposta = asyncio.run(brain.generate_reply(
                             combinado, channel="whatsapp",
                             history=hist, extra=extra))
@@ -1507,6 +1652,11 @@ def servir():
                         traceback.print_exc()
                         resposta = ""
                         precisa_dono = True
+                elif falha_midia:
+                    precisa_dono = True
+                    resposta = ("Não consegui entender direito — "
+                                "poderia repetir ou resumir o que a "
+                                "imagem ou o áudio quer dizer?")
                 elif tem_audio:
                     precisa_dono = True
                     resposta = ("Não consigo ouvir áudio agora — pode "
