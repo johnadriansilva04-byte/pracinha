@@ -17,6 +17,8 @@ a cada 2 ou 3 dias, nenhuma órfã. Âncora da transição: 28/12/2026
 (o que era 15h hoje), 11h30 Comercial (já pronto na fila),
 19h30 Voz das Máquinas; Kids estreia no meio-dia de 30/12.
 """
+import threading
+import time
 from datetime import date, datetime, timedelta, timezone
 
 FUSO = timezone(timedelta(hours=-3))
@@ -171,3 +173,40 @@ def remapear(itens, agora, status_vivos, ocupados=()):
             item["chave_idempotencia"] = chave
         mudados += 1
     return mudados
+
+
+# Compat com os chamadores da grade sequencial (fila.itens e
+# programados._ler chamam `any(grade.remapear_item(i) for i in
+# itens)`): a função não existia na grade predestinada e derrubava
+# toda leitura da fila (28/12/2026, healthz falso fila 0). Como
+# devolve sempre False, o any() percorre a lista inteira e cada
+# item entra no lote acumulado; remapear() roda sobre o lote a
+# cada item, então a ocupação de vaga vale pra lista toda — sem
+# duplicar vaga entre episódios da mesma série. Quem chama não
+# grava só pelo remapeamento: a leitura seguinte re-deriva o
+# mesmo resultado (determinístico) e qualquer gravação normal
+# (enfileirar/atualizar/marcar) persiste já endireitado.
+_STATUS_VIVOS = ("fila", "pronto", "producao", "produzido")
+_lote = {"quando": 0.0, "itens": [], "ids": set()}
+_lote_trava = threading.Lock()
+
+
+def remapear_item(item, agora=None) -> bool:
+    if (not isinstance(item, dict)
+            or item.get("status") not in _STATUS_VIVOS
+            or item.get("serie") not in HORA):
+        return False
+    agora = agora or datetime.now(FUSO)
+    with _lote_trava:
+        agora_mono = time.monotonic()
+        # Leitura nova (pausa entre leituras ou id repetido de uma
+        # leitura anterior) recomeça o lote; dentro de uma leitura
+        # o any() chama em sequência, sem pausa.
+        if (agora_mono - _lote["quando"] > 2
+                or item.get("id") in _lote["ids"]):
+            _lote.update(itens=[], ids=set())
+        _lote["quando"] = agora_mono
+        _lote["ids"].add(item.get("id"))
+        _lote["itens"].append(item)
+        remapear(_lote["itens"], agora, _STATUS_VIVOS)
+    return False
