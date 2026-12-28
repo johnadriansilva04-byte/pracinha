@@ -24,11 +24,11 @@ TETO_LONGO_SEG = 10800         # história real passa de 1h com downloads
 MAX_TENTATIVAS = 5
 TRAVA_PRODUCAO_H = 6           # producao mais velha que isso = travada
 TRAVA_ORFA_MIN = 15            # producao sem thread viva = órfã de deploy
-# Formato longo vigente no motor (2 = dramático, dono 28/12/2026:
-# pausa na pontuação, efeito baixo, pretear no corte, legenda PT).
+# Formato longo vigente no motor (3 = dramático + tela preta com
+# pergunta grande frequente nos respiros, dono 28/12/2026 05:08).
 # Estoque aguardando em versão velha regera antes da vaga; chegou
 # a hora, publica o guardado — vaga nunca fica vazia por formato.
-FORMATO_LONGO_VERSAO = 2
+FORMATO_LONGO_VERSAO = 3
 
 
 class Longo:

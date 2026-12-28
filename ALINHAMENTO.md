@@ -1061,3 +1061,14 @@ longo cobra legenda, efeitos na pontuação e estéreo 48k. Estoque
 aguardando em formato velho regera antes da vaga (bot
 FORMATO_LONGO_VERSAO=2); na hora de publicar vale o guardado, a
 vaga das 22h nunca fica vazia por formato. Não republicar o AGI.
+
+## Longo v3: pergunta na tela preta (28/12/2026 05:08, dono)
+Complemento do dono: faltou tela preta com pergunta frequente.
+Formato longo versão 3 no motor (pracinha-cortes df56630): nos
+respiros/viradas, a cada ~16-20s, tela fica preta de verdade por
+~1,1s com pergunta curta em texto grande no centro, sincronizada
+com a pausa e a gracinha sonora, sem travar o ritmo. Pergunta vem
+da cena (campo pergunta do roteiro) ou da fala quando ela já é
+pergunta; senão rodízio curto. Conferência cobra >=6 cartões.
+Bot FORMATO_LONGO_VERSAO=3: estoque velho (Henrietta) regera antes
+das 22h; na hora de publicar vale o guardado, vaga protegida.
