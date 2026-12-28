@@ -1109,3 +1109,13 @@ TikTok na hora e trocar vídeo da extensão passam pela trava;
 trocar exige conferência nova do arquivo novo. Fila com episódio
 de conferência velha (sem prova de chiado/capa/marca) barra e a
 vaga refaz limpa — não forçar publicação de item torto.
+
+## Telegram: menu de venda pra estranho (28/12)
+Bot @pracinha21_bot no webhook novo: estranho no privado com
+/start ou oi recebe boas-vindas curtas do Pracinha (autonomia
+intelectual/soberania) e botões de link — Fila do Código
+R$ 97,99 (/codigo), Ebook Método R$ 49,99 (/metodo), Vitrine,
+ScienceChat e Links (/links). Chat do dono/presença segue no
+protocolo de presença; sentinela (sec:) e presença (pres:) só
+nos callbacks próprios, callback estranho é ignorado sem vazar
+detalhe interno. Módulo novo/telegram_venda.py + teste.
