@@ -82,6 +82,12 @@ def _links_estaticos() -> dict:
     if metodo:
         for gatilho in ("metodo", "ebook", "manual", "apostila"):
             saida[gatilho] = metodo
+    codigo = (os.environ.get("CODIGO_LINK")
+              or "https://pracinha.online/codigo").strip()
+    for gatilho in ("codigo", "fila", "adota"):
+        saida[gatilho] = codigo
+    saida["loja"] = "https://collshp.com/pracinhafeb?view=storefront"
+    saida["vitrine"] = saida["loja"]
     return saida
 
 
@@ -111,6 +117,8 @@ def classificar(texto: str) -> tuple[str, str]:
                 return "curso", link
             if gatilho in ("metodo", "ebook", "manual", "apostila"):
                 return "ebook", link
+            if gatilho in ("codigo", "fila", "adota"):
+                return "fila", link
             return "vitrine", link
     # palavra de série: a mesma do vídeo, com a oferta daquela série
     tipo_serie, link_serie = ofertas.para_palavra(texto)
@@ -128,19 +136,24 @@ def classificar(texto: str) -> tuple[str, str]:
 def _direcao_loja(palavra: str = "") -> str:
     # Link em comentário de Shorts não é clicável (regra do YouTube
     # desde 2023): nada de URL morta no comentário. O caminho que
-    # clica é o link do perfil do canal, ou o direct do Instagram
-    # com a palavra LOJA, onde o link chega clicável.
+    # clica é a página de links no perfil do canal, ou o direct do
+    # Instagram com a palavra, onde o link chega clicável.
     palavra = (palavra or "LOJA").strip().upper() or "LOJA"
-    return ("O link da vitrine tá no perfil do canal — aqui no "
-            "comentário ele não clica. Segue o Pracinha no "
-            f"Instagram @{_instagram()} e me chama no direct com a "
-            f"palavra {palavra} que eu te mando o link clicável lá.")
+    o_que = {"LOJA": "da vitrine", "VITRINE": "da vitrine",
+             "ADOTA": "da fila do Código", "CODIGO": "da fila do Código",
+             "FILA": "da fila do Código", "METODO": "do ebook"}.get(
+                 palavra, "da vitrine")
+    return (f"O link {o_que} tá na página de links do perfil do "
+            "canal — aqui no comentário ele não clica. Segue o "
+            f"Pracinha no Instagram @{_instagram()} e me chama no "
+            f"direct com a palavra {palavra} que eu te mando o link "
+            "clicável lá.")
 
 
 def resposta_para(tipo: str, link: str = "", palavra: str = "",
                   legenda: str = "", semente: str = "") -> str:
     # link fica fora de propósito: público não recebe oferta/link.
-    if tipo == "vitrine" or palavra.strip().upper() == "LOJA":
+    if tipo in ("vitrine", "fila", "ebook") or palavra.strip().upper() in ("LOJA", "ADOTA", "CODIGO", "FILA", "METODO"):
         return (f"{_pergunta(palavra, tipo, legenda, semente)} "
                 f"{_direcao_loja(palavra)}")
     return (f"{_pergunta(palavra, tipo, legenda, semente)} Vem pesquisar "
@@ -164,7 +177,7 @@ def _fecho(tipo: str, link: str, palavra: str = "",
            legenda: str = "", semente: str = "") -> str:
     """Fecho garantido por código: incógnita do episódio +
     pesquisar junto + seguir + direct. Oferta só no direct."""
-    if tipo == "vitrine" or palavra.strip().upper() == "LOJA":
+    if tipo in ("vitrine", "fila", "ebook") or palavra.strip().upper() in ("LOJA", "ADOTA", "CODIGO", "FILA", "METODO"):
         return (f"{_pergunta(palavra, tipo, legenda, semente)} "
                 f"{_direcao_loja(palavra)}")
     return (f"{_pergunta(palavra, tipo, legenda, semente)} Vem pesquisar "
@@ -198,7 +211,8 @@ def _fechar_resposta(texto: str, tipo: str, link: str,
         return resposta_para(tipo, link, palavra, legenda, semente)
     fecho = _fecho(tipo, link, palavra, legenda, semente)
     baixo = limpo.lower()
-    if (tipo == "vitrine" or palavra.strip().upper() == "LOJA") \
+    if (tipo in ("vitrine", "fila", "ebook")
+            or palavra.strip().upper() in ("LOJA", "ADOTA", "CODIGO", "FILA", "METODO")) \
             and "perfil do canal" not in baixo:
         # Cérebro não pode deixar a pessoa sem caminho clicável.
         if "?" in limpo:
