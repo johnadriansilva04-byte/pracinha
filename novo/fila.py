@@ -5,6 +5,7 @@ vídeo), legenda, série, quando, status, capa, canais_ok e recibos.
 Lei 1: chave estável por episódio; retry confere antes de repetir.
 """
 import json
+import re
 import threading
 import time
 import urllib.request
@@ -135,8 +136,30 @@ class Fila:
         return itens
 
     def publicados(self):
-        return self._ler_objeto(self.cfg.publicados_objeto,
-                                self.publicados_arquivo)
+        itens = self._ler_objeto(self.cfg.publicados_objeto,
+                                 self.publicados_arquivo)
+        # Publicado remapeado por engano (Guerra 28/12 -> 30/12)
+        # guarda a chave original: restaura id/quando dela, senao a
+        # chave da vaga futura fica queimada e o episodio novo da
+        # vaga nao enfileira (JA_EXISTE). Acervo intacto, so a
+        # identidade volta pra data em que ele realmente saiu.
+        mudou = False
+        for i in itens:
+            m = re.search(r"(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})",
+                          str(i.get("chave_original") or ""))
+            if not m or not i.get("recibos"):
+                continue
+            quando = (f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+                      f"T{m.group(4)}:{m.group(5)}:00-03:00")
+            if i.get("quando") != quando:
+                i["quando"] = quando
+                i["id"] = i["chave_original"]
+                i["chave_idempotencia"] = i["chave_original"]
+                mudou = True
+        if mudou:
+            self._gravar_objeto(self.cfg.publicados_objeto,
+                                self.publicados_arquivo, itens)
+        return itens
 
     def _ler_dict(self, objeto, arquivo):
         if self.cfg.cofre_ligado:
