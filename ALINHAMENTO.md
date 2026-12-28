@@ -1147,3 +1147,17 @@ chamada única antiga. Leitura comum não repete (painel timeout=3 não
 fica 3x lento; vazio e próxima volta relê). Testes novos em
 `tests/test_cofre.py` (soluço 2x e lê, gravar repete, comum não
 repete). Prova final: healthz sem `cofre ilegivel` em soluço novo.
+
+## Kids narração intercalada (28/12/2026, ordem do dono)
+Horário Kids não é mais só corte com som original: narração
+INTERCALADA, nunca o vídeo inteiro. Fala o gancho pro adulto,
+para e deixa o som do desenho, volta no meio ("já imaginou teu
+filho consumindo isso no século XXI?"), desenho solo, fecho CTA
+pro aplicativo comentando KIDS. Motor: `midia.falas_kids` (campos
+`kids_gancho/kids_meio/kids_fecho` do roteiro ou deriva do texto),
+`narrar_kids` grava a trinca, `linha_tempo_kids` exige desenho
+solo ≥3,5s entre falas e narração ≤60% do episódio,
+`montar_kids(voz=...)` abaixa o original só na fala
+(sidechaincompress), voz limpa afftdn+gate, estéreo 48 kHz,
+legenda grande (46) na janela de cada fala. Prova final: episódio
+Kids nascendo assim na máquina, conferido no literal.

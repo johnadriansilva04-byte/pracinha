@@ -41,8 +41,9 @@ TEMAS = {
     # disfarçado (errar, conferir, publicar duas vezes) nem de
     # curiosidade genérica de tecnologia.
     # Horário Kids (28/12/2026): nostalgia pura, desenho antigo de
-    # patrimônio aberto no archive.org. O desenho já vem com fala:
-    # é corte 9:16 com áudio original e legenda, SEM narração.
+    # patrimônio aberto no archive.org. Corte 9:16 com som original
+    # e narração INTERCALADA: gancho falado, desenho solo, pergunta
+    # do filho no meio, desenho solo, fecho CTA aplicativo.
     "kids": ["desenho animado dos anos 1920 em domínio público, corte nostálgico",
              "curta clássico de animação até 1930 no archive.org",
              "Superman do Fleischer ou Popeye clássico de patrimônio aberto"],
@@ -61,9 +62,14 @@ CONCEITO = {
         "animado antigo de patrimônio aberto (archive.org: curtas "
         "até 1930, Superman do Fleischer 1941-43, especiais do "
         "Popeye, Looney Tunes antigos documentados). O desenho já "
-        "vem com fala: o episódio é CORTE 9:16 com áudio original "
-        "e legenda, SEM narração por cima — o texto do roteiro é a "
-        "legenda do post, não fala. Pode exibir e comentar o "
+        "vem com fala: o episódio é CORTE 9:16 com som original e "
+        "narração INTERCALADA do Pracinha, nunca o vídeo inteiro: "
+        "fala o gancho, PARA e deixa o som do desenho, volta no "
+        "meio com a pergunta do filho, desenho solo de novo e "
+        "fecha com CTA pro aplicativo. O roteiro traz os campos "
+        "kids_gancho, kids_meio e kids_fecho, cada um uma frase "
+        "curta falada (até 22 palavras); o texto do roteiro segue "
+        "sendo a legenda do post. Pode exibir e comentar o "
         "filme; PROIBIDO usar personagem como logo, mascote ou "
         "nome de produto, e proibido sugerir endosso de estúdio. "
         "Creditar título e ano do desenho na legenda. "
