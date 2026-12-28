@@ -174,6 +174,14 @@ class Extensao:
                              "sender_id": "id no direct, se houver"},
                  "saida": {"ok": "bool — registra abordado e "
                            "agenda lembrete único"}},
+                {"nome": "abordagem-grupo", "metodo": "POST",
+                 "rota": "/muse/abordagem/grupo",
+                 "entrada": {"link": "convite do grupo de WhatsApp "
+                             "dos compradores (fica no cofre da "
+                             "máquina, nunca no código)"},
+                 "saida": {"ok": "bool",
+                           "grupo_configurado": "bool — o "
+                           "pós-pagamento passa a mandar o link"}},
                 {"nome": "trocar", "metodo": "POST", "rota": "/muse/trocar",
                  "entrada": {"id": "chave", "video": "url nova conferida",
                              "duracao_s": "numero", "conferencia": "objeto"},
@@ -642,6 +650,10 @@ class Extensao:
                 resultado = abordagem.aprovar_lote(
                     str(corpo.get("id") or ""))
                 return (200 if resultado.get("ok") else 404), resultado
+            if acao == "grupo":
+                resultado = abordagem.definir_link_grupo(
+                    str(corpo.get("link") or ""))
+                return (200 if resultado.get("ok") else 422), resultado
             if acao == "envio":
                 resultado = abordagem.registrar_envio(
                     str(corpo.get("chave") or ""),
@@ -649,7 +661,7 @@ class Extensao:
                     str(corpo.get("sender_id") or ""))
                 return (200 if resultado.get("ok") else 422), resultado
             return 404, {"ok": False, "erro": "ação de abordagem "
-                         "não existe: alvos|lote|aprovar|envio"}
+                         "não existe: alvos|lote|aprovar|envio|grupo"}
         if caminho == "/muse/enfileirar":
             return self.enfileirar(corpo)
         if caminho == "/muse/publicar":

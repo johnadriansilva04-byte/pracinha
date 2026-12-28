@@ -143,3 +143,23 @@ def test_argumento_duas_ias_e_adm():
     assert "não precisa saber programar" in detalhes
     objecao = abordagem.texto_etapa("objecao")
     assert "Devin" in objecao and "ADM" in objecao
+
+
+def test_grupo_guardado_no_cofre_vai_no_pos_pagamento(monkeypatch):
+    _cofre(monkeypatch)
+    monkeypatch.delenv("WHATSAPP_GRUPO_LINK", raising=False)
+    assert abordagem.resumo()["grupo_configurado"] is False
+    resultado = abordagem.definir_link_grupo(
+        "https://chat.whatsapp.com/exemplo-teste")
+    assert resultado == {"ok": True, "grupo_configurado": True}
+    assert abordagem.resumo()["grupo_configurado"] is True
+    texto = abordagem.texto_pos_pagamento("Maria")
+    assert "https://chat.whatsapp.com/exemplo-teste" in texto
+
+
+def test_grupo_link_fora_do_whatsapp_e_recusado(monkeypatch):
+    _cofre(monkeypatch)
+    monkeypatch.delenv("WHATSAPP_GRUPO_LINK", raising=False)
+    resultado = abordagem.definir_link_grupo("https://exemplo.com/x")
+    assert resultado["ok"] is False
+    assert "whatsapp.com" not in abordagem.texto_pos_pagamento("Maria")

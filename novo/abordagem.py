@@ -215,10 +215,33 @@ def texto_venda(nome="", link_checkout=""):
     return texto
 
 
-def link_grupo():
+def link_grupo(bucket=""):
     """Link do grupo de WhatsApp dos compradores: configuração do
-    dono (WHATSAPP_GRUPO_LINK na máquina dele), nunca inventado."""
-    return (os.environ.get("WHATSAPP_GRUPO_LINK") or "").strip()
+    dono, nunca inventado nem gravado no repositório. Vale o
+    WHATSAPP_GRUPO_LINK da máquina dele; sem ele, o link guardado
+    no cofre pela extensão (POST /muse/abordagem/grupo)."""
+    do_ambiente = (os.environ.get("WHATSAPP_GRUPO_LINK") or "").strip()
+    if do_ambiente:
+        return do_ambiente
+    config = ler(bucket).get("config") or {}
+    return str(config.get("whatsapp_grupo_link") or "").strip()
+
+
+def definir_link_grupo(link, bucket=""):
+    """Guarda o link do grupo no cofre da máquina do dono.
+
+    Só aceita convite do WhatsApp; o valor nunca volta na resposta
+    nem entra no código — quem lê é o pós-pagamento."""
+    link = str(link or "").strip()
+    if not link.startswith("https://chat.whatsapp.com/"):
+        return {"ok": False,
+                "erro": "link tem que ser convite "
+                        "https://chat.whatsapp.com/..."}
+    with _TRAVA:
+        dados = ler(bucket)
+        dados.setdefault("config", {})["whatsapp_grupo_link"] = link
+        _gravar(dados, bucket)
+    return {"ok": True, "grupo_configurado": True}
 
 
 def texto_pos_pagamento(nome="", link_guia=""):
@@ -284,7 +307,7 @@ def texto_lembrete(alvo):
 # --- estado (puro onde dá, cofre na borda) ---
 
 def _vazio():
-    return {"alvos": {}, "lotes": {}}
+    return {"alvos": {}, "lotes": {}, "config": {}}
 
 
 def ler(bucket=""):
@@ -293,6 +316,7 @@ def ler(bucket=""):
         return _vazio()
     dados.setdefault("alvos", {})
     dados.setdefault("lotes", {})
+    dados.setdefault("config", {})
     return dados
 
 
@@ -524,7 +548,11 @@ def resumo(dados=None, bucket=""):
         contagem[status] = contagem.get(status, 0) + 1
     lotes = dados.get("lotes") or {}
     ultimo = lotes[sorted(lotes)[-1]] if lotes else None
+    config = dados.get("config") or {}
+    grupo = bool((os.environ.get("WHATSAPP_GRUPO_LINK") or "").strip()
+                 or config.get("whatsapp_grupo_link"))
     return {"alvos": contagem, "total": len(dados.get("alvos", {})),
+            "grupo_configurado": grupo,
             "ultimo_lote": ({"id": ultimo["id"],
                              "status": ultimo["status"],
                              "itens": len(ultimo.get("itens") or [])}
