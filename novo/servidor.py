@@ -80,6 +80,69 @@ def _dono_ativo(chat):
         return time.time() - _DONO_ATIVO.get(chat, 0) < _DONO_JANELA_S
 
 
+_PEND = {}
+_PEND_TRAVA = threading.Lock()
+_DEBOUNCE_S = 3.5
+_DEBOUNCE_MAX_S = 15.0
+
+
+def _atend_permitido(dados):
+    """Dedupe por id de mensagem, sem o rate de 15s do grupo:
+    o debounce já junta a rajada numa resposta só."""
+    msg_id = str(dados.get("msg_id") or "")
+    if not msg_id:
+        return True
+    agora = time.time()
+    with _GRUPO_TRAVA:
+        for k in [k for k, v in _GRUPO_VISTOS.items()
+                  if agora - v > 3600]:
+            del _GRUPO_VISTOS[k]
+        if msg_id in _GRUPO_VISTOS:
+            return False
+        _GRUPO_VISTOS[msg_id] = agora
+    return True
+
+
+def _debounce_iniciar(sender, tipo, texto):
+    """Registra a mensagem no lote do remetente. Devolve o lote
+    quando esta chamada é a dona (a que responde), None quando
+    outra requisição já espera — essa volta ignorado e o n8n
+    não manda nada."""
+    if not sender:
+        return {"msgs": [{"tipo": tipo, "texto": texto}]}
+    with _PEND_TRAVA:
+        p = _PEND.get(sender)
+        if p is not None:
+            p["msgs"].append({"tipo": tipo, "texto": texto})
+            p["ultima"] = time.time()
+            return None
+        for k in [k for k, v in _PEND.items()
+                  if time.time() - v["ultima"] > 300]:
+            _PEND.pop(k, None)
+        _PEND[sender] = {"msgs": [{"tipo": tipo, "texto": texto}],
+                         "ultima": time.time()}
+        return _PEND[sender]
+
+
+def _debounce_coletar(sender):
+    """Espera o silêncio (~3,5s sem mensagem nova, teto 15s) e
+    devolve todas as mensagens acumuladas do lote."""
+    with _PEND_TRAVA:
+        p = _PEND.get(sender)
+    inicio = time.time()
+    while p is not None:
+        with _PEND_TRAVA:
+            parada = time.time() - p["ultima"] >= _DEBOUNCE_S
+        if parada or time.time() - inicio >= _DEBOUNCE_MAX_S:
+            break
+        time.sleep(0.4)
+    with _PEND_TRAVA:
+        msgs = list(p["msgs"]) if p else []
+        if p is not None and _PEND.get(sender) is p:
+            _PEND.pop(sender, None)
+    return msgs
+
+
 _PRODUZINDO_N = [0]
 _PRODUZINDO_TRAVA = threading.Lock()
 
@@ -1363,17 +1426,33 @@ def servir():
                 if not texto and tipo == "texto":
                     self._responder(400, {"ok": False, "erro": "vazio"})
                     return
-                if not _grupo_permitido(dados):
+                if not _atend_permitido(dados):
                     self._responder(200, {"ok": True, "ignorado": True})
                     return
-                if _dono_ativo(str(dados.get("sender") or "")):
-                    self._responder(200, {"ok": True, "ignorado": True})
-                    return
-                precisa_dono = False
                 sender = str(dados.get("sender") or "")
+                if _dono_ativo(sender):
+                    self._responder(200, {"ok": True, "ignorado": True})
+                    return
+                if _debounce_iniciar(sender, tipo, texto) is None:
+                    self._responder(200, {"ok": True, "ignorado": True})
+                    return
+                lote = _debounce_coletar(sender)
+                textos = [str(m.get("texto") or "").strip()
+                          for m in lote
+                          if str(m.get("texto") or "").strip()]
+                tem_audio = any(m.get("tipo") == "audio" for m in lote)
+                tem_midia = any(m.get("tipo") not in ("texto", "audio")
+                                for m in lote)
+                combinado = "\n".join(textos)
+                if tem_audio and combinado:
+                    combinado += ("\n[Obs: a pessoa também mandou um "
+                                  "áudio que você não consegue ouvir]")
+                tipo_lote = ("texto" if combinado
+                             else "audio" if tem_audio else "midia")
+                precisa_dono = False
                 with _HIST_TRAVA:
                     hist = list(_HISTORICO.get(sender) or [])
-                if texto:
+                if combinado:
                     try:
                         import asyncio
                         import brain
@@ -1403,8 +1482,8 @@ def servir():
                             "converse. Responda curto, tom de "
                             "WhatsApp, sem parecer robô.")
                         resposta = asyncio.run(brain.generate_reply(
-                            texto, channel="whatsapp", history=hist,
-                            extra=extra))
+                            combinado, channel="whatsapp",
+                            history=hist, extra=extra))
                         if (resposta or "").lstrip().startswith("[DONO]"):
                             precisa_dono = True
                             resposta = resposta.lstrip()[6:].strip()
@@ -1413,7 +1492,7 @@ def servir():
                         traceback.print_exc()
                         resposta = ""
                         precisa_dono = True
-                elif tipo == "audio":
+                elif tem_audio:
                     precisa_dono = True
                     resposta = ("Não consigo ouvir áudio agora — pode "
                                 "escrever o que precisa? Assim que der "
@@ -1422,16 +1501,16 @@ def servir():
                     precisa_dono = True
                     resposta = ("Recebi sua mídia! No momento só leio "
                                 "texto — pode escrever o que precisa?")
-                resumo = texto[:140] or f"[{tipo} sem texto]"
+                resumo = (combinado or f"[{tipo_lote} sem texto]")[:140]
                 if sender:
                     with _HIST_TRAVA:
                         convo = _HISTORICO.setdefault(sender, [])
-                        if texto:
+                        if combinado:
                             convo.append({"role": "user",
-                                          "content": texto[:500]})
+                                          "content": combinado[:500]})
                         else:
                             convo.append({"role": "user",
-                                          "content": f"[{tipo}]"})
+                                          "content": f"[{tipo_lote}]"})
                         convo.append({"role": "assistant",
                                       "content": str(resposta or "Tô por "
                                       "aqui — se travou, chama de novo."
@@ -1444,7 +1523,7 @@ def servir():
                         de=str(dados.get("sender") or ""),
                         nome=str(dados.get("nome") or ""),
                         chat=str(dados.get("sender") or ""),
-                        resumo=resumo, tipo=tipo)
+                        resumo=resumo, tipo=tipo_lote)
                 self._responder(200, {
                     "ok": True,
                     "resposta": resposta or
