@@ -1245,6 +1245,45 @@ def servir():
                 status = 401 if resultado.get("erro") == "assinatura invalida" else 200
                 self._responder(status, resultado)
                 return
+            # Cérebro do grupo de WhatsApp: o n8n chama aqui e recebe a
+            # generate_reply de verdade — mesma persona, mesmo cofre,
+            # mesma trava de prompt injection do direct. Chave da
+            # sentinela (ou GRUPO_CHAVE própria); sem ela a porta fecha.
+            if caminho == "/api/grupo":
+                tamanho = int(self.headers.get("Content-Length") or 0)
+                corpo = self.rfile.read(min(tamanho, 65536))                     if tamanho else b"{}"
+                try:
+                    dados = json.loads(corpo or b"{}")
+                except Exception:
+                    self._responder(400, {"ok": False, "erro": "json"})
+                    return
+                chave = (self.headers.get("X-Grupo-Key") or "").strip()
+                esperado = (os.environ.get("GRUPO_CHAVE") or "").strip()                     or sentinela._chave()                     or (os.environ.get("CORTES_CHAVE") or "").strip()
+                if not esperado or chave != esperado:
+                    self._responder(403, {"ok": False, "erro": "segredo"})
+                    return
+                texto = str(dados.get("texto") or "").strip()[:1000]
+                if not texto:
+                    self._responder(400, {"ok": False, "erro": "vazio"})
+                    return
+                try:
+                    import asyncio
+                    import brain
+                    extra = ("Você está respondendo a uma menção num grupo "
+                             "de WhatsApp da comunidade do Pracinha. "
+                             "Responda direto e curto, em tom de grupo — "
+                             "sem pitch de venda, sem CTA de compra.")
+                    resposta = asyncio.run(brain.generate_reply(
+                        texto, channel="whatsapp", extra=extra))
+                except Exception:
+                    print("[grupo] ERRO_ALTO brain", flush=True)
+                    traceback.print_exc()
+                    resposta = ""
+                self._responder(200, {
+                    "ok": True,
+                    "resposta": resposta or
+                    "Tô por aqui — se travou, chama de novo."})
+                return
             if caminho != "/webhook":
                 self._responder(404, {"ok": False, "erro": "rota"})
                 return
