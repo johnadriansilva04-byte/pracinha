@@ -425,6 +425,11 @@ def _atender_telegram(dados: dict) -> None:
                 _responder_sec(cb)
             elif acao.startswith("pres:"):
                 presenca.responder(cb)
+            elif acao.startswith("venda:"):
+                reservados = {presenca.chat_presenca(),
+                              presenca.chat_dono()} - {""}
+                telegram_venda.atender_callback(cb, reservados,
+                                                presenca._api)
             # Callback estranho não recebe detalhe de presença/sentinela.
             return
         mensagem = dados.get("message") or {}
