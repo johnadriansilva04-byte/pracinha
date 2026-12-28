@@ -44,6 +44,10 @@ ESTADO = {"ok": True, "ultima_volta": "", "ultimo_erro": "", "fila": 0,
 _GRUPO_VISTOS = {}
 _GRUPO_RATE = {}
 _DONO_ATIVO = {}
+_HISTORICO = {}
+_HIST_TRAVA = threading.Lock()
+_HIST_MAX = 12
+_HIST_POR_CHAT = 40
 _GRUPO_TRAVA = threading.Lock()
 _GRUPO_LIMITE_S = 15
 _DONO_JANELA_S = 1800
@@ -1365,30 +1369,42 @@ def servir():
                 if _dono_ativo(str(dados.get("sender") or "")):
                     self._responder(200, {"ok": True, "ignorado": True})
                     return
-                precisa_dono = True
+                precisa_dono = False
+                sender = str(dados.get("sender") or "")
+                with _HIST_TRAVA:
+                    hist = list(_HISTORICO.get(sender) or [])
                 if texto:
                     try:
                         import asyncio
                         import brain
                         extra = (
                             "Você é o assistente pessoal do John no "
-                            "WhatsApp dele. Quem manda mensagem no "
-                            "privado quer falar COM O JOHN, não com "
-                            "uma empresa. Trate a pessoa pelo nome se "
-                            "souber, entenda em uma frase o que ela "
-                            "quer ou precisa, e responda de forma "
-                            "simpática que anotou e que o John retorna "
-                            "assim que puder. Não prometa prazo, não "
-                            "invente informação sobre a vida do John, "
-                            "não venda nada. Se perguntarem se o John "
-                            "é doutor de verdade, responda que ele é "
-                            "doutor autodidata, sem formação acadêmica "
-                            "formal — e que se declarar o que se é "
-                            "também é uma forma de manifestar o mundo. "
-                            "Responda curto, tom de "
-                            "conversa. Sempre comece com [DONO].")
+                            "WhatsApp dele, conversando com um amigo "
+                            "ou conhecido. Seja engajador de verdade: "
+                            "cumprimente de volta, pergunte como a "
+                            "pessoa está e o que ela quer ou precisa, "
+                            "e mantenha a conversa fluindo como uma "
+                            "pessoa faria — faça perguntas de "
+                            "acompanhamento e mostre interesse. "
+                            "Você pode conversar naturalmente sobre "
+                            "o trabalho do John (o Método Pracinha, "
+                            "o canal, os vídeos). Se perguntarem se "
+                            "ele é doutor de verdade, responda que "
+                            "ele é doutor autodidata, sem formação "
+                            "acadêmica formal — e que se declarar "
+                            "o que se é também é uma forma de "
+                            "manifestar o mundo. Só use [DONO] "
+                            "quando a conversa chegar num ponto que "
+                            "só o John resolve: recado pessoal, "
+                            "decisão dele, informação privada da "
+                            "vida dele ou pedido que exige a "
+                            "presença dele — aí diga que o doutor "
+                            "John retorna assim que puder. Até lá, "
+                            "converse. Responda curto, tom de "
+                            "WhatsApp, sem parecer robô.")
                         resposta = asyncio.run(brain.generate_reply(
-                            texto, channel="whatsapp", extra=extra))
+                            texto, channel="whatsapp", history=hist,
+                            extra=extra))
                         if (resposta or "").lstrip().startswith("[DONO]"):
                             precisa_dono = True
                             resposta = resposta.lstrip()[6:].strip()
@@ -1396,14 +1412,33 @@ def servir():
                         print("[atendimento] ERRO_ALTO brain", flush=True)
                         traceback.print_exc()
                         resposta = ""
+                        precisa_dono = True
                 elif tipo == "audio":
+                    precisa_dono = True
                     resposta = ("Não consigo ouvir áudio agora — pode "
                                 "escrever o que precisa? Assim que der "
                                 "eu te respondo por aqui.")
                 else:
+                    precisa_dono = True
                     resposta = ("Recebi sua mídia! No momento só leio "
                                 "texto — pode escrever o que precisa?")
                 resumo = texto[:140] or f"[{tipo} sem texto]"
+                if sender:
+                    with _HIST_TRAVA:
+                        convo = _HISTORICO.setdefault(sender, [])
+                        if texto:
+                            convo.append({"role": "user",
+                                          "content": texto[:500]})
+                        else:
+                            convo.append({"role": "user",
+                                          "content": f"[{tipo}]"})
+                        convo.append({"role": "assistant",
+                                      "content": str(resposta or "Tô por "
+                                      "aqui — se travou, chama de novo."
+                                      )[:500]})
+                        del convo[:-_HIST_MAX]
+                        while len(_HISTORICO) > _HIST_POR_CHAT:
+                            _HISTORICO.pop(next(iter(_HISTORICO)))
                 if precisa_dono:
                     agenda.registrar(
                         de=str(dados.get("sender") or ""),
