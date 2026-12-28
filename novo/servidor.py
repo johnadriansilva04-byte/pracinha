@@ -30,7 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from . import (achadinhos, agenda, aviso, curtidas, desempenho,
                emergencia, funil_youtube, grade, loja, longo, painel,
                parcerias, pinterest, presenca, redes, sentinela,
-               tiktok, webhook, youtube)
+               telegram_venda, tiktok, webhook, youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -420,14 +420,24 @@ def _atender_telegram(dados: dict) -> None:
     try:
         if dados.get("callback_query"):
             cb = dados["callback_query"]
-            if str(cb.get("data") or "").startswith("sec:"):
+            acao = str(cb.get("data") or "")
+            if acao.startswith("sec:"):
                 _responder_sec(cb)
-                return
-            presenca.responder(cb)
+            elif acao.startswith("pres:"):
+                presenca.responder(cb)
+            # Callback estranho não recebe detalhe de presença/sentinela.
             return
         mensagem = dados.get("message") or {}
         if mensagem:
-            presenca.mensagem_texto(mensagem)
+            chat = str((mensagem.get("chat") or {}).get("id") or "")
+            reservados = {presenca.chat_presenca(),
+                          presenca.chat_dono()} - {""}
+            if chat in reservados:
+                presenca.mensagem_texto(mensagem)
+            else:
+                # Estranho no privado: /start ou oi abre o menu de venda.
+                telegram_venda.atender(mensagem, reservados,
+                                       presenca._api)
     except Exception as exc:
         print(f"[telegram] ERRO_ALTO: {exc}", flush=True)
 
