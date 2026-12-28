@@ -109,6 +109,21 @@ OFERTAS = {
                    "compra na vitrine do TikTok Shop",
                    "comissão/venda cai no painel da loja"),
     },
+    "kidsapp": {
+        "nome": "Pracinha em Ação (app Kids)",
+        "tipo": "app",
+        "preco": "",
+        "chamada": (
+            "O desenho que te criou virou brincadeira pro teu filho: "
+            "história de 30 dias no Pracinha em Ação, um dia de cada "
+            "vez, pintando e aprendendo. Começa por aqui: {link}"),
+        "sem_link": (
+            "O desenho que te criou virou brincadeira pro teu filho "
+            "no Pracinha em Ação. Responde KIDS aqui que eu te mando "
+            "o caminho no direct."),
+        "passos": ("adulto comenta KIDS", "direct entrega o link do app/hub",
+                   "adulto abre com a criança", "um dia desbloqueia por dia"),
+    },
     "fila": {
         "nome": "Fila do Código Pracinha",
         "tipo": "fila",
@@ -135,7 +150,7 @@ SERIE_OFERTA = {
     "ciencia": "curso",
     "maquinas": "fila",
     "brasil": "vitrine",
-    "kids": "vitrine",
+    "kids": "kidsapp",
     # fora da fila (reserva antiga): seguem fechando em adoção
     "memes": "fila",
     "leis": "fila",
@@ -151,7 +166,7 @@ FUNIL_OFERTA = {
     "BRASIL": "vitrine",
     "ADOTA": "fila",
     "LOJA": "tiktokshop",
-    "KIDS": "vitrine",
+    "KIDS": "kidsapp",
     "MEME": "fila",
     "LEI": "fila",
 }
@@ -168,6 +183,11 @@ def link(nome: str) -> str:
     if nome == "tiktokshop":
         return (os.environ.get("TIKTOK_SHOP_LINK")
                 or PADRAO_TIKTOK_SHOP).strip()
+    if nome == "kidsapp":
+        # URL pública do app ainda não existe: hub é o caminho honesto,
+        # KIDS_APP_LINK entra quando o app publicar (nada inventado).
+        return (os.environ.get("KIDS_APP_LINK")
+                or "https://pracinha.online/links").strip()
     if nome == "curso":
         return (os.environ.get("HACKERS_LINK") or "").strip()
     return ""

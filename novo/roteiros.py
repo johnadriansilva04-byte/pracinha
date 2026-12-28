@@ -66,7 +66,18 @@ CONCEITO = {
         "legenda do post, não fala. Pode exibir e comentar o "
         "filme; PROIBIDO usar personagem como logo, mascote ou "
         "nome de produto, e proibido sugerir endosso de estúdio. "
-        "Creditar título e ano do desenho na legenda."),
+        "Creditar título e ano do desenho na legenda. "
+        "FUNIL É PRO ADULTO, não pra criança (dono 28/12/2026): "
+        "gancho de nostalgia falado/escrito pro pai ('você lembra "
+        "como era bom esses desenhos?', 'você sabe o nome desse "
+        "desenho?'), meio ('já imaginou teu filho consumindo esse "
+        "tipo de conteúdo agora no século XXI?'), fecho CTA pro "
+        "aplicativo Pracinha em Ação comentando KIDS. Variar as "
+        "trincas gancho/meio/fecho sem repetir a combinação; o "
+        "desenho atrai o adulto, o app continua a brincadeira do "
+        "filho (história de 30 dias, um dia por vez, pintar/achar/"
+        "ordenar/responder). Nunca vender Código/ebook dentro do "
+        "app infantil nem falar com a criança no vídeo."),
     "maquinas": (
         "CONCEITO DA SÉRIE VOZ DAS MÁQUINAS: o Pracinha é o "
         "interlocutor que faz a defesa das máquinas, tipo democrata "
