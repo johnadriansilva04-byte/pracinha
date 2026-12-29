@@ -65,5 +65,9 @@ def produzir_pedido(serie, quando, roteiro, cfg=None):
         roteiro["tema"], roteiro["roteiro"], serie, quando)
     registro.gravar("produzir", "PRONTO_MANUAL",
                     f"{chave} {episodio.get('duracao_s')}s", chave)
-    fila.enfileirar(episodio)
+    if not fila.enfileirar(episodio):
+        # Mesmo tema/video/chave ja vivo ou publicado: Lei 1, o
+        # programado fecha como produzido sem duplicar vaga.
+        raise RuntimeError(f"{chave} já existe na fila "
+                           "(mesmo tema/video/chave)")
     return episodio

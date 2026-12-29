@@ -17,8 +17,10 @@ a cada 2 ou 3 dias, nenhuma órfã. Âncora da transição: 28/12/2026
 (o que era 15h hoje), 11h30 Comercial (já pronto na fila),
 19h30 Voz das Máquinas; Kids estreia no meio-dia de 30/12.
 """
+import re
 import threading
 import time
+import unicodedata
 from datetime import date, datetime, timedelta, timezone
 
 FUSO = timezone(timedelta(hours=-3))
@@ -114,44 +116,217 @@ def _quando(item):
     return quando
 
 
-def remapear(itens, agora, status_vivos, ocupados=()):
-    """Endireita fila/roteiros da grade velha pra vaga predestinada.
+def vaga_predestinada(serie: str, quando: datetime) -> bool:
+    """A vaga é a predestinada da série (hora + dia do rodízio)?"""
+    if serie not in HORA or quando.strftime("%H:%M") != HORA[serie]:
+        return False
+    slot = VAGAS_HORAS.index(HORA[serie])
+    return _serie_da_vaga(quando.date(), slot) == serie
 
-    Candidatos (status em `status_vivos`, data a partir de
-    GRADE_DESDE) são recolocados, na ordem em que estavam, na
-    primeira vaga futura da própria série ainda livre — sem
-    duplicar vaga, sem perder episódio, chave nova com a original
-    guardada em `chave_original`. Item já na vaga certa e livre
-    fica onde está. Devolve quantos mudaram.
+
+def validar_vaga_futura(serie: str, quando, agora=None) -> datetime:
+    """Série só entra em vaga futura predestinada dela.
+
+    Vaga passada/na hora é devido (publica atrasado, urgente fora
+    da grade publica já): não remapeia em silêncio pra vaga
+    futura. Futura fora da vaga predestinada é erro real na
+    entrada, não migração silenciosa depois (29/12/2026:
+    Personagens 6h30 empurrado pra 01/01 deslocando o Landell).
+    """
+    serie = str(serie or "").strip().lower()
+    if serie not in HORA:
+        raise ValueError(f"serie fora da grade: {serie or '(vazia)'}")
+    if isinstance(quando, datetime):
+        dt = quando if quando.tzinfo else quando.replace(tzinfo=FUSO)
+    else:
+        dt = _quando({"quando": quando})
+        if dt is None:
+            raise ValueError(f"quando invalido: {quando!r}")
+    agora = agora or datetime.now(FUSO)
+    if dt > agora and not vaga_predestinada(serie, dt):
+        slot = VAGAS_HORAS.index(HORA[serie])
+        raise ValueError(
+            f"{serie} so disputa {HORA[serie]} no dia dela "
+            f"(em {dt.date().isoformat()} a vaga e de "
+            f"{_serie_da_vaga(dt.date(), slot)}); "
+            f"{dt.isoformat()[:16]} recusado, sem remapear")
+    return dt
+
+
+def _norm(texto) -> str:
+    texto = unicodedata.normalize("NFKD", str(texto or ""))
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", texto.lower()).split())
+
+
+# Tema-formato que se repete por desenho da série: não é identidade
+# de episódio (o vídeo/chave é que separa um comercial do outro).
+_TEMAS_GENERICOS = {"comercial", "comercial pracinha", "pracinha",
+                    "horario kids", "kids", "loja", "achadinho"}
+
+
+def tema_do_item(item) -> str:
+    tema = item.get("tema") or (item.get("roteiro") or {}).get("tema")
+    return str(tema or "")
+
+
+def _video_do_item(item) -> str:
+    url = str(item.get("imagem") or item.get("video") or "").strip()
+    return url.split("?")[0].split("#")[0] if url.startswith("http") else ""
+
+
+def identidades(item) -> set:
+    """Identidade do episódio pra Lei 1: chave, tema e vídeo.
+
+    A chave da vaga muda no remapeamento de grade velha; a
+    `chave_original` é a identidade estável e entra junto, senão
+    a retentativa com a chave velha duplica o episódio.
+    """
+    ids = set()
+    # id sozinho e a chave da vaga: mesmo id com tema novo e
+    # episodio refeito/substituto, nao copia (tema/video separa).
+    for campo in ("chave_original", "chave_idempotencia", "chave"):
+        valor = str(item.get(campo) or "").strip()
+        if valor:
+            ids.add(("chave", valor))
+    tema = _norm(tema_do_item(item))
+    if tema and tema not in _TEMAS_GENERICOS:
+        ids.add(("tema", str(item.get("serie") or ""), tema))
+    video = _video_do_item(item)
+    if video:
+        ids.add(("video", video))
+    return ids
+
+
+def duplicado_de(item, outros):
+    """Item já vivo/publicado com a mesma identidade, ou None.
+
+    Mesmo tema com vídeo diferente no Comercial é formato novo do
+    mesmo anúncio, não duplicata; mesmo vídeo, mesma chave ou
+    mesmo tema (roteiro/fila sem vídeo novo) é duplicata.
+    """
+    ids = identidades(item)
+    if not ids:
+        return None
+    for outro in outros:
+        if outro is item:
+            continue
+        comuns = ids & identidades(outro)
+        if not comuns:
+            continue
+        if (all(c[0] == "tema" for c in comuns)
+                and item.get("serie") == "comercial"
+                and _video_do_item(item)
+                and _video_do_item(outro)
+                and _video_do_item(item) != _video_do_item(outro)):
+            continue
+        return outro
+    return None
+
+
+STATUS_VIVOS = ("fila", "pronto", "producao", "produzido")
+_STATUS_VIVOS = STATUS_VIVOS
+
+
+def _migrar(item, novo, ocupadas):
+    ocupadas.add(novo.isoformat()[:16])
+    item.setdefault("chave_original",
+                    item.get("chave_idempotencia")
+                    or item.get("id") or "")
+    item["quando"] = novo.isoformat()
+    chave = chave_episodio(item["serie"], item["quando"])
+    item["id"] = chave
+    if "chave_idempotencia" in item:
+        item["chave_idempotencia"] = chave
+
+
+def remapear(itens, agora, status_vivos, ocupados=()):
+    """Endireita FUTURO da grade velha pra vaga predestinada.
+
+    Regras (29/12/2026, depois do remanejamento silencioso):
+    - Vaga passada/na hora pronta NÃO remapeia: fica devida na
+      vaga dela e publica atrasado (ou barra com erro real na
+      trava). Empurrar pra próxima vaga da série deslocava o
+      episódio já programado nela (Personagens 29/12 6h30 ->
+      01/01 por cima do Landell).
+    - Mesmo tema/vídeo/chave não ganha segunda vaga futura: a
+      cópia vira status `duplicado` com o motivo gravado, sem
+      apagar acervo (Comercial mesmo vídeo 31/12 e 02/01; Cuba
+      duplicada em 11/01).
+    - Futuro fora da vaga predestinada (grade velha) migra, na
+      ordem, pra primeira vaga futura livre da própria série,
+      chave original guardada em `chave_original`.
+    Devolve quantos itens mudaram (migração ou duplicado marcado).
     """
     ocupadas = {str(q)[:16] for q in ocupados if q}
     candidatos = []
+    guardioes = []  # já saiu/publicando: identidade bloqueia cópia
     for item in itens:
+        if not isinstance(item, dict):
+            continue
         quando = _quando(item)
         if quando is None:
             continue
-        if (item.get("status") in status_vivos
+        vivo = (item.get("status") in status_vivos
                 and item.get("serie") in HORA
                 and quando >= GRADE_DESDE
                 and not item.get("recibos")
-                and not item.get("canais_ok")):
+                and not item.get("canais_ok"))
+        if vivo:
             candidatos.append((quando, item))
-        elif quando > agora:
-            ocupadas.add(quando.isoformat()[:16])
+        elif (item.get("status") in ("publicado", "publicando")
+              or item.get("recibos") or item.get("canais_ok")):
+            guardioes.append(item)
+            if quando > agora:
+                ocupadas.add(quando.isoformat()[:16])
+        # barrado/erro/duplicado não ocupam vaga nem bloqueiam o
+        # refeito da mesma vaga (tema volta pra vaga refeita).
     candidatos.sort(key=lambda par: par[0])
     mudados = 0
+    vagas_devidas = set()
     for quando, item in candidatos:
+        dono = duplicado_de(item, guardioes)
+        if dono is not None:
+            item["status"] = "duplicado"
+            item["duplicado_de"] = dono.get("id") or ""
+            item["erro"] = (
+                f"duplicado de {dono.get('id') or '?'}: mesmo "
+                "tema/video/chave (Lei 1); nao ocupa vaga futura")
+            mudados += 1
+            continue
+        if quando <= agora:
+            # Devido: publica atrasado, nunca remapeia. Dois vivos
+            # na mesma vaga passada nao publicam os dois: o segundo
+            # fica duplicado com erro gravado (acervo intacto).
+            vaga = (item.get("serie"), quando.isoformat()[:16])
+            if vaga in vagas_devidas:
+                item["status"] = "duplicado"
+                item["erro"] = ("mesma vaga passada ja ocupada por "
+                                "outro episodio vivo; nao publica "
+                                "duplicado nem remapeia")
+                mudados += 1
+                continue
+            vagas_devidas.add(vaga)
+            guardioes.append(item)
+            continue
+        guardioes.append(item)
         serie = item["serie"]
-        # Já está na vaga predestinada, futura e livre: não mexe.
-        if (quando > agora
-                and quando.strftime("%H:%M") == HORA[serie]
-                and _serie_da_vaga(quando.date(),
-                                   VAGAS_HORAS.index(HORA[serie]))
-                == serie
+        if (vaga_predestinada(serie, quando)
                 and quando.isoformat()[:16] not in ocupadas):
             ocupadas.add(quando.isoformat()[:16])
             continue
         slot = VAGAS_HORAS.index(HORA[serie])
+        h, m = map(int, HORA[serie].split(":"))
+        # Hora errada no dia certo da serie: corrige no mesmo dia,
+        # sem furar a fila pra vaga mais proxima de outro roteiro.
+        mesmo_dia = datetime(quando.year, quando.month, quando.day,
+                             h, m, tzinfo=FUSO)
+        if (mesmo_dia > agora
+                and vaga_predestinada(serie, mesmo_dia)
+                and mesmo_dia.isoformat()[:16] not in ocupadas):
+            _migrar(item, mesmo_dia, ocupadas)
+            mudados += 1
+            continue
         dia = max(agora.date(), _ANCORA)
         while True:
             h, m = map(int, HORA[serie].split(":"))
@@ -162,34 +337,21 @@ def remapear(itens, agora, status_vivos, ocupados=()):
                     and novo.isoformat()[:16] not in ocupadas):
                 break
             dia += timedelta(days=1)
-        ocupadas.add(novo.isoformat()[:16])
         if novo == quando:
+            ocupadas.add(novo.isoformat()[:16])
             continue
-        item.setdefault("chave_original",
-                        item.get("chave_idempotencia")
-                        or item.get("id") or "")
-        item["quando"] = novo.isoformat()
-        chave = chave_episodio(serie, item["quando"])
-        item["id"] = chave
-        if "chave_idempotencia" in item:
-            item["chave_idempotencia"] = chave
+        _migrar(item, novo, ocupadas)
         mudados += 1
     return mudados
 
 
-# Compat com os chamadores da grade sequencial (fila.itens e
-# programados._ler chamam `any(grade.remapear_item(i) for i in
-# itens)`): a função não existia na grade predestinada e derrubava
-# toda leitura da fila (28/12/2026, healthz falso fila 0). Como
-# devolve sempre False, o any() percorre a lista inteira e cada
-# item entra no lote acumulado; remapear() roda sobre o lote a
-# cada item, então a ocupação de vaga vale pra lista toda — sem
-# duplicar vaga entre episódios da mesma série. Quem chama não
-# grava só pelo remapeamento: a leitura seguinte re-deriva o
-# mesmo resultado (determinístico) e qualquer gravação normal
-# (enfileirar/atualizar/marcar) persiste já endireitado.
-_STATUS_VIVOS = ("fila", "pronto", "producao", "produzido")
-_lote = {"quando": 0.0, "itens": [], "ids": set()}
+# Compat com chamadores antigos `any(grade.remapear_item(i) for i
+# in itens)`: devolve sempre False pra any() percorrer a lista
+# inteira e o lote acumulado valer pra lista toda. O lote é por
+# OBJETO, não por id: cópia duplicada com o mesmo id resetava o
+# lote e a segunda cópia ganhava vaga futura sozinha (mecanismo
+# da duplicação de 29/12). Chamador novo usa remapear(lista).
+_lote = {"quando": 0.0, "itens": [], "objetos": set()}
 _lote_trava = threading.Lock()
 
 
@@ -201,14 +363,11 @@ def remapear_item(item, agora=None) -> bool:
     agora = agora or datetime.now(FUSO)
     with _lote_trava:
         agora_mono = time.monotonic()
-        # Leitura nova (pausa entre leituras ou id repetido de uma
-        # leitura anterior) recomeça o lote; dentro de uma leitura
-        # o any() chama em sequência, sem pausa.
         if (agora_mono - _lote["quando"] > 2
-                or item.get("id") in _lote["ids"]):
-            _lote.update(itens=[], ids=set())
+                or id(item) in _lote["objetos"]):
+            _lote.update(itens=[], objetos=set())
         _lote["quando"] = agora_mono
-        _lote["ids"].add(item.get("id"))
+        _lote["objetos"].add(id(item))
         _lote["itens"].append(item)
         remapear(_lote["itens"], agora, _STATUS_VIVOS)
     return False

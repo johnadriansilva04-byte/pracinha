@@ -358,6 +358,11 @@ class Extensao:
             "conferencia": episodio.get("conferencia") or {},
         }
         try:
+            grade.validar_vaga_futura(episodio.get("serie"),
+                                      episodio.get("quando"))
+        except ValueError as exc:
+            return 422, {"ok": False, "erro": str(exc)}
+        try:
             motivos = trava.conferir(
                 item, self.cerebro.fila.publicados(), self.cerebro.fila.banidos()
             )
@@ -365,7 +370,10 @@ class Extensao:
             motivos = [f"trava não conseguiu conferir: {exc}"]
         if motivos:
             return 422, {"ok": False, "erro": "trava barrou", "motivos": motivos}
-        entrou = self.cerebro.fila.enfileirar(episodio)
+        try:
+            entrou = self.cerebro.fila.enfileirar(episodio)
+        except ValueError as exc:
+            return 422, {"ok": False, "erro": str(exc)}
         return 200, {
             "ok": True, "id": episodio["chave"], "entrou": entrou,
             "ja_existe": not entrou,

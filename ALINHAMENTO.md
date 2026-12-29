@@ -1161,3 +1161,30 @@ solo ≥3,5s entre falas e narração ≤60% do episódio,
 (sidechaincompress), voz limpa afftdn+gate, estéreo 48 kHz,
 legenda grande (46) na janela de cada fala. Prova final: episódio
 Kids nascendo assim na máquina, conferido no literal.
+
+## Grade: vaga passada nao remapeia, mesmo tema/video nao duplica (29/12/2026)
+Causa raiz do remanejamento/duplicacao de 29/12: `grade.remapear`
+tratava vaga passada pronta igual a vaga da grade velha e empurrava
+pra proxima vaga futura da serie na leitura da fila, antes do
+publicador ver o devido (Personagens 6h30 -> 01/01 deslocando o
+Landell, que estava em outra lista e nao contava como ocupada).
+Dedupe era so por vaga ocupada/chave da vaga: mesmo tema/video
+ganhava segunda vaga futura (Comercial 31/12 e 02/01, Cuba 11/01),
+e o lote do `remapear_item` resetava quando a copia tinha o mesmo
+id, deixando a copia sozinha ganhar vaga. Conserto: vaga
+passada/na hora fica devida e publica atrasado (ou barra com erro
+real na trava), nunca remapeia em silencio; identidade Lei 1 por
+chave original/idempotencia + tema + video, copia vira status
+`duplicado` com motivo gravado e acervo intacto; serie so entra em
+vaga futura predestinada dela (`grade.validar_vaga_futura` em
+fila.enfileirar, programados.adicionar e extensao.enfileirar,
+erro 422/ValueError na entrada); futuro da grade velha ainda migra
+(hora errada no dia certo corrige no mesmo dia). Fila/programados
+chamam `grade.remapear(lista)` e gravam quando muda. Testes:
+`tests/test_grade_duplicacao_2912.py` + remapear_item atualizado.
+Patch local pronto aguardando deploy agrupado unico (sem push
+nesta frente); prova final e a grade repetindo limpa na maquina,
+com atrasado publicando atrasado e nenhuma duplicata em vaga
+futura. Duplicatas ja gravadas no cofre (Comercial 02/01, Cuba
+11/01) viram `duplicado` na primeira leitura pos-deploy, sem
+apagar acervo; conferir no painel/estado depois do deploy.

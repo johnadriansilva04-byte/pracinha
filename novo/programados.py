@@ -57,10 +57,12 @@ class Programados:
         dados = cofre.ler(self.cfg.posts_bucket, OBJETO, list, padrao=[],
                           estrito=True)
         itens = dados if isinstance(dados, list) else []
-        # Grade nova 6h30/11h30/19h30 (28/12/2026): roteiro futuro
-        # na grade antiga migra preservando a sequência, uma vez só.
-        if any(grade.remapear_item(i) for i in itens
-               if isinstance(i, dict)):
+        # Grade predestinada: futuro da grade velha migra uma vez
+        # só; roteiro de vaga passada NAO remapeia pra vaga futura
+        # (produz/publica atrasado ou erro real) e mesmo tema nao
+        # ganha segunda vaga (duplicado marcado) — 29/12/2026.
+        if grade.remapear(itens, datetime.now(grade.FUSO),
+                          grade.STATUS_VIVOS):
             self._gravar(itens)
         return itens
 
@@ -75,11 +77,27 @@ class Programados:
         quando = str(quando or "").strip()
         if not serie or len(quando) < 16:
             raise ValueError("programado precisa de serie e quando ISO")
+        # Serie so na vaga predestinada dela: futura fora da vaga
+        # e erro real na entrada, sem remapear em silencio depois.
+        grade.validar_vaga_futura(serie, quando)
         roteiro = aprovar(dict(roteiro or {}), serie)
         chave = grade.chave_episodio(serie, quando)
         agora = datetime.now(grade.FUSO).isoformat(timespec="seconds")
         with self._trava:
             itens = self._ler()
+            # Mesmo tema ja programado/produzido em outra vaga nao
+            # duplica (Cuba urgente duplicada em 11/01): devolve o
+            # dono existente, Lei 1. Erro/duplicado nao bloqueia.
+            candidato = {"serie": serie,
+                         "tema": roteiro.get("tema") or ""}
+            dono = grade.duplicado_de(
+                candidato,
+                [i for i in itens
+                 if i.get("id") != chave
+                 and i.get("status") in ("pronto", "producao",
+                                         "produzido")])
+            if dono is not None:
+                return dono, False
             for item in itens:
                 if item.get("id") == chave:
                     if item.get("status") == "producao":

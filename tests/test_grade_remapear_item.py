@@ -25,8 +25,10 @@ def test_transicao_28_12():
     ]
     assert not any(grade.remapear_item(i, AGORA) for i in itens)
     quando = {i["serie"]: i["quando"][:16] for i in itens}
+    # 29/12/2026: vaga passada pronta nao remapeia em silencio;
+    # fica devida na vaga dela e publica atrasado.
     assert quando == {
-        "personagens": "2026-12-29T06:30",
+        "personagens": "2026-12-28T15:00",
         "guerra": "2026-12-28T19:30",
         "comercial": "2026-12-29T11:30",
         "maquinas": "2026-12-29T19:30",
@@ -41,8 +43,9 @@ def test_mesma_serie_nao_duplica_vaga():
     ]
     any(grade.remapear_item(i, AGORA) for i in itens)
     vagas = [i["quando"][:16] for i in itens]
-    assert vagas == ["2026-12-29T06:30", "2027-01-01T06:30",
-                     "2027-01-04T06:30"]
+    # O passado fica devido; os futuros migram sem duplicar vaga.
+    assert vagas == ["2026-12-28T15:00", "2026-12-29T06:30",
+                     "2027-01-01T06:30"]
 
 
 def test_barrado_e_erro_nao_ocupam_vaga():

@@ -127,10 +127,14 @@ class Fila:
                                 self.publicados_arquivo, publicados)
             self._gravar_objeto(self.cfg.posts_objeto, self.arquivo,
                                 itens)
-        # Grade nova 6h30/11h30/19h30 (28/12/2026): episódio pronto
-        # na grade antiga migra preservando a sequência, uma vez só.
-        if any(grade.remapear_item(i) for i in itens
-               if isinstance(i, dict)):
+        # Grade predestinada: futuro da grade velha migra uma vez
+        # só; vaga passada pronta NAO remapeia (publica atrasado)
+        # e mesmo tema/video nao ganha segunda vaga (duplicado
+        # marcado, acervo intacto) — 29/12/2026. Mudou, grava já:
+        # o any(remapear_item) antigo nunca gravava e o lote por id
+        # resetava na cópia duplicada, que ganhava vaga futura.
+        if grade.remapear(itens, datetime.now(grade.FUSO),
+                          grade.STATUS_VIVOS):
             self._gravar_objeto(self.cfg.posts_objeto, self.arquivo,
                                 itens)
         return itens
@@ -235,6 +239,10 @@ class Fila:
             if i.get("status") not in ("fila", "publicando", "publicado"):
                 continue
             chaves.add(i.get("chave_idempotencia") or i.get("id"))
+            # Chave original de item remapeado continua queimada
+            # (Lei 1): retentativa com ela nao duplica o episodio.
+            if i.get("chave_original"):
+                chaves.add(i["chave_original"])
             # Item de resgate/legado entra com id próprio, sem
             # chave_idempotencia. A vaga que ele cobre é serie+quando:
             # sem derivar a chave, o cérebro acha a vaga vazia, tenta
@@ -251,12 +259,35 @@ class Fila:
                 and i.get("status") in ("fila", "publicando", "publicado")}
 
     def enfileirar(self, episodio):
-        """Episódio pronto do motor entra na fila uma vez só (chave única)."""
+        """Episódio pronto do motor entra na fila uma vez só (Lei 1).
+
+        Mesma chave, mesmo tema ou mesmo vídeo de episódio vivo ou
+        já publicado não entra em vaga futura nova (Comercial
+        31/12+02/01, Cuba 11/01). Futura fora da vaga predestinada
+        da série é erro real aqui, não remapeamento silencioso
+        depois; vaga passada/na hora entra devida e publica
+        atrasado/urgente já.
+        """
+        grade.validar_vaga_futura(episodio.get("serie"),
+                                  episodio.get("quando"))
         with _TRAVA:
             itens = self.itens()
-            if episodio["chave"] in self.chaves_vivas():
-                self.registro.gravar("fila", "JA_EXISTE", episodio["chave"],
-                                     episodio["chave"])
+            candidato = {
+                "serie": episodio.get("serie"),
+                "tema": episodio.get("tema") or "",
+                "imagem": episodio.get("video") or "",
+                "chave_idempotencia": episodio.get("chave"),
+            }
+            vivos = [i for i in itens + self.publicados()
+                     if i.get("status") in ("fila", "publicando",
+                                            "publicado")]
+            dono = grade.duplicado_de(candidato, vivos)
+            if dono is not None or episodio["chave"] in self.chaves_vivas():
+                self.registro.gravar(
+                    "fila", "JA_EXISTE",
+                    f"{episodio['chave']} duplicado de "
+                    f"{(dono or {}).get('id') or episodio['chave']}",
+                    episodio["chave"])
                 return False
             # Barrado da mesma vaga e substituido pelo refeito; o
             # motivo fica no registro de bloqueios, nao some.
