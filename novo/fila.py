@@ -318,6 +318,7 @@ class Fila:
                 "licenca_filme": episodio.get("licenca_filme") or "",
                 "conferencia": episodio.get("conferencia") or {},
                 "origem": episodio.get("origem") or "",
+                "urgente": episodio.get("urgente") is True,
             }
             itens.append(item)
             self._gravar_objeto(self.cfg.posts_objeto, self.arquivo, itens)
@@ -337,7 +338,7 @@ class Fila:
                 quando = datetime.fromisoformat(item["quando"])
             except Exception:
                 continue
-            if quando <= agora:
+            if grade.pode_publicar(item, agora):
                 saida.append(item)
         return sorted(saida, key=lambda i: i["quando"])
 

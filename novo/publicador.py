@@ -100,8 +100,17 @@ class Publicador:
                                          erro_aviso, item.get("id"))
         return feitos
 
-    def publicar_item(self, item):
+    def publicar_item(self, item, urgente_autorizado=False):
         if not item or not item.get("id"):
+            return False
+        # Janela da vaga: atrasado/grade velha não publica fora de
+        # horário (comercial 27/12 saiu 29/12 18h28). Urgente só
+        # explícito/autorizado.
+        if not urgente_autorizado and not grade.pode_publicar(item):
+            self.registro.gravar(
+                "publicar", "FORA_JANELA",
+                f"quando={item.get('quando')} serie={item.get('serie')}",
+                item["id"])
             return False
         # Trava antes de qualquer canal: torto/repetido/banido/
         # descricao trocada/abertura solida nao vai ao ar, nem em

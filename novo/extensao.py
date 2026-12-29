@@ -387,7 +387,8 @@ class Extensao:
         item = self._item(item_id)
         if not item:
             return 404, {"ok": False, "erro": "item não está na fila pronta"}
-        publicado = self.publicador.publicar_item(item)
+        publicado = self.publicador.publicar_item(
+            item, urgente_autorizado=dados.get("urgente") is True)
         return 200, {
             "ok": publicado, "id": item_id,
             "canais": item.get("canais_ok") or [],

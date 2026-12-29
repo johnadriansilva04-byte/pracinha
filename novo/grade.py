@@ -124,6 +124,29 @@ def vaga_predestinada(serie: str, quando: datetime) -> bool:
     return _serie_da_vaga(quando.date(), slot) == serie
 
 
+JANELA_PUBLICACAO_MIN = 20
+
+
+def pode_publicar(item, agora=None) -> bool:
+    """Só na janela da vaga predestinada (ou urgente autorizado).
+
+    Devido era qualquer quando <= agora: episódio velho de grade
+    anterior (comercial-2026-12-27-0900) publicou 29/12 18h28,
+    horário inexistente. Agora: vaga predestinada e 0-20min após
+    ela; perdeu a janela, não publica atrasado. Urgente fora da
+    grade só com urgente=True explícito (vigia guerra pesada).
+    """
+    agora = agora or datetime.now(FUSO)
+    quando = _quando(item)
+    if quando is None or quando > agora:
+        return False
+    if item.get("urgente") is True:
+        return True
+    if not vaga_predestinada(str(item.get("serie") or ""), quando):
+        return False
+    return (agora - quando).total_seconds() <= JANELA_PUBLICACAO_MIN * 60
+
+
 def validar_vaga_futura(serie: str, quando, agora=None) -> datetime:
     """Série só entra em vaga futura predestinada dela.
 
