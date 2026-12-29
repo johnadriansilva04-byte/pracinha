@@ -65,12 +65,16 @@ def _alvos() -> list:
     A1.Flex 2/12 é o alvo cheio do free tier; 1/6 é o mesmo pool com
     pedido menor; E2.1.Micro é outro pool (x86) que costuma ter vaga.
     """
-    # E2.1.Micro saiu do Always Free pra conta (LimitExceeded em
-    # 28/12/2026): ficou fora da lista pra não derrubar o laço.
+    # Free tier ARM = 2 OCPU / 12 GB no total (cota da conta, não por
+    # instância): nada acima de 2/12 entra. A escada existe porque a
+    # Oracle posiciona o pedido inteiro num host — 1/2 cabe em fresta
+    # que 2/12 não pega. E2.1.Micro ficou fora: LimitExceeded em
+    # 28/12/2026, as 2 vagas já são de n8n-evolution.
     return [
         {"shape": (os.environ.get("OCI_SHAPE") or "VM.Standard.A1.Flex").strip(),
          "ocpus": _num("OCI_OCPUS", 2.0), "memoria": _num("OCI_MEMORIA_GB", 12.0)},
         {"shape": "VM.Standard.A1.Flex", "ocpus": 1.0, "memoria": 6.0},
+        {"shape": "VM.Standard.A1.Flex", "ocpus": 1.0, "memoria": 2.0},
     ]
 
 
@@ -92,7 +96,7 @@ def config() -> dict:
         "alvos": _alvos(),
         "nome": (os.environ.get("OCI_NOME") or "pracinha-vm").strip(),
         "ssh": _chave_ssh(),
-        "intervalo": _num("OCI_INTERVALO", 120.0),
+        "intervalo": _num("OCI_INTERVALO", 180.0),
         "jitter": _num("OCI_JITTER", 60.0),
         "aviso_segundos": _num("OCI_AVISO_SEGUNDOS", 24 * 3600, int),
         "telegram": (os.environ.get("TELEGRAM_TOKEN") or "").strip(),
@@ -145,9 +149,16 @@ class Nuvem:
         self.cfg = cfg
         self.oci = oci
         self.chave = oci.config.from_file(cfg["config"], cfg["perfil"])
-        self.compute = oci.core.ComputeClient(self.chave)
-        self.identidade = oci.identity.IdentityClient(self.chave)
-        self.rede = oci.core.VirtualNetworkClient(self.chave)
+        # Sem retry interno do SDK: o "Out of host capacity" chega como
+        # 500 e o SDK retentava escondido por 60-100s por chamada,
+        # atropelando o rodízio de ADs e o intervalo entre ciclos.
+        sem_retry = oci.retry.NoneRetryStrategy()
+        self.compute = oci.core.ComputeClient(self.chave,
+                                              retry_strategy=sem_retry)
+        self.identidade = oci.identity.IdentityClient(self.chave,
+                                                     retry_strategy=sem_retry)
+        self.rede = oci.core.VirtualNetworkClient(self.chave,
+                                                 retry_strategy=sem_retry)
 
     def ades(self) -> list:
         return [a.name for a in self.identidade.list_availability_domains(
@@ -236,6 +247,7 @@ def laco(nuvem, notificar=None, dormir=time.sleep, sorteio=random.random,
     notificar = notificar or (lambda texto: avisar(texto, cfg))
     tentativas = 0
     tentativas_alvo = 0
+    alvos_vivos = list(cfg["alvos"])
     ultimo_aviso = agora()
     while limite is None or tentativas < limite:
         existente = nuvem.existente(cfg["nome"])
@@ -243,7 +255,11 @@ def laco(nuvem, notificar=None, dormir=time.sleep, sorteio=random.random,
             notificar(f"ℹ️ A VM <b>{cfg['nome']}</b> já existe "
                       f"({existente.lifecycle_state}). Nada a criar.")
             return 0
-        alvo = cfg["alvos"][tentativas_alvo % len(cfg["alvos"])]
+        if not alvos_vivos:
+            notificar("⛔ Todos os tamanhos de VM bateram no limite do "
+                      "free tier. Não adianta insistir.")
+            return 1
+        alvo = alvos_vivos[tentativas_alvo % len(alvos_vivos)]
         tentativas_alvo += 1
         try:
             imagem = nuvem.imagem(alvo["shape"])
@@ -266,9 +282,17 @@ def laco(nuvem, notificar=None, dormir=time.sleep, sorteio=random.random,
                     f"{alvo['memoria'] or '-'}GB em {ad}: {tipo} — "
                     f"{str(exc)[:160]}")
                 if tipo == "limite":
-                    notificar("⛔ Limite do free tier atingido no Oracle. "
-                              "Não adianta insistir: confira suas instâncias.")
-                    return 1
+                    # Cota estourada num tamanho não condena os outros:
+                    # o pedido menor pode caber na mesma conta.
+                    if alvo in alvos_vivos:
+                        alvos_vivos.remove(alvo)
+                    log(f"[oracle] {alvo['shape']} fora da rotação "
+                        f"(limite); restam {len(alvos_vivos)}")
+                    if not alvos_vivos:
+                        notificar("⛔ Todos os tamanhos de VM bateram no "
+                                  "limite do free tier. Não adianta insistir.")
+                        return 1
+                    break
                 if tipo == "credencial":
                     notificar(f"⛔ Chave recusada pelo Oracle.\n"
                               f"<code>{str(exc)[:200]}</code>")
