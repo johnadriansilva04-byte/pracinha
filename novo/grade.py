@@ -232,6 +232,18 @@ def duplicado_de(item, outros):
     if not ids:
         return None
     for outro in outros:
+        # Mesmo fato com tema reescrito (Cuba 30/12 x 11/01, so
+        # "urgente/preventiva" de diferenca) e duplicata, nao
+        # episodio novo: tokens do tema quase iguais, mesma serie.
+        if outro is not item and item.get("serie") == outro.get("serie"):
+            def _tokens(i):
+                return {t for t in _norm(tema_do_item(i)).split()
+                        if t not in {"a", "o", "e", "de", "da", "do",
+                                     "que", "em", "um", "uma",
+                                     "urgente"}}
+            ta, tb = _tokens(item), _tokens(outro)
+            if ta and tb and len(ta & tb) / len(ta | tb) >= 0.75:
+                return outro
         if outro is item:
             continue
         comuns = ids & identidades(outro)
@@ -263,7 +275,7 @@ def _migrar(item, novo, ocupadas):
         item["chave_idempotencia"] = chave
 
 
-def remapear(itens, agora, status_vivos, ocupados=()):
+def remapear(itens, agora, status_vivos, ocupados=(), guardioes_ext=()):
     """Endireita FUTURO da grade velha pra vaga predestinada.
 
     Regras (29/12/2026, depois do remanejamento silencioso):
@@ -283,7 +295,40 @@ def remapear(itens, agora, status_vivos, ocupados=()):
     """
     ocupadas = {str(q)[:16] for q in ocupados if q}
     candidatos = []
-    guardioes = []  # já saiu/publicando: identidade bloqueia cópia
+    guardioes = list(guardioes_ext or ())  # ja saiu: bloqueia copia
+    mudados = 0
+    for item in itens:
+        # Inspeccao 29/12: resto de grade velha vivo (pronto/
+        # producao/fila antes da grade vigente, serie fora da
+        # grade, ou vaga passada fora da janela de publicacao)
+        # trancava a esteira: o tick produzia o mais antigo
+        # (comercial 27/12 20h) e a vaga de hoje nunca nascia.
+        # Arquiva sem apagar acervo; produzido/publicado e
+        # historico e nao mexe. Urgente autorizado nao arquiva.
+        if not isinstance(item, dict):
+            continue
+        if item.get("status") not in ("pronto", "producao", "fila"):
+            continue
+        if item.get("status") not in status_vivos and not (
+                item.get("status") == "producao"
+                and "pronto" in status_vivos):
+            continue
+        if item.get("urgente") is True or item.get("recibos"):
+            continue
+        quando = _quando(item)
+        if quando is None:
+            continue
+        velha = quando < GRADE_DESDE or item.get("serie") not in HORA
+        perdida = (quando <= agora
+                   and (agora - quando).total_seconds()
+                   > JANELA_PUBLICACAO_MIN * 60)
+        if velha or perdida:
+            item["status"] = "arquivado"
+            item["erro"] = ("fora da grade vigente "
+                            "6h30/11h30/19h30 ou vaga perdida: "
+                            "arquivado sem apagar acervo "
+                            "(inspecao 29/12/2026)")
+            mudados += 1
     for item in itens:
         if not isinstance(item, dict):
             continue
@@ -305,9 +350,13 @@ def remapear(itens, agora, status_vivos, ocupados=()):
         # barrado/erro/duplicado não ocupam vaga nem bloqueiam o
         # refeito da mesma vaga (tema volta pra vaga refeita).
     candidatos.sort(key=lambda par: par[0])
-    mudados = 0
     vagas_devidas = set()
     for quando, item in candidatos:
+        if item.get("status") == "produzido":
+            # Produzido = episodio dele ja na fila/publicado:
+            # identidade igual e o proprio, nao copia.
+            guardioes.append(item)
+            continue
         dono = duplicado_de(item, guardioes)
         if dono is not None:
             item["status"] = "duplicado"

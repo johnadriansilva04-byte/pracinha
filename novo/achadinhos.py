@@ -45,9 +45,11 @@ MAX_PAGINAS = 15
 
 def _cfg_achados():
     """Horários e slug da vitrine, do ambiente."""
+    # So grade vigente (inspecao 29/12): horario velho no .env
+    # (10:30/16:30) nao publica fora de 6h30/11h30/19h30.
     horas = [h.strip() for h in
              (os.environ.get("ACHADINHO_HORAS") or "").split(",")
-             if h.strip()]
+             if h.strip() in grade.VAGAS_HORAS]
     slug = ""
     link = (os.environ.get("VITRINE_LINK") or "").strip()
     m = re.search(r"collshp\.com/([A-Za-z0-9_-]+)", link)

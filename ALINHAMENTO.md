@@ -1188,3 +1188,19 @@ com atrasado publicando atrasado e nenhuma duplicata em vaga
 futura. Duplicatas ja gravadas no cofre (Comercial 02/01, Cuba
 11/01) viram `duplicado` na primeira leitura pos-deploy, sem
 apagar acervo; conferir no painel/estado depois do deploy.
+
+## Inspecao grade limpa (29/12/2026 noite)
+Resto vivo de grade velha (pronto/producao 27/12 18h/20h/21h30 e
+Comercial 29/12 11h30 com janela perdida) trancava o tick: ele
+produzia o mais antigo e a vaga de hoje nao nascia. Agora
+`grade.remapear` arquiva (sem apagar acervo) pronto/producao/fila
+fora da grade vigente ou com vaga perdida; programados confere
+contra fila+publicados (Cuba 30/12 ja publicada e copia 11/01
+viram `duplicado`, tema reescrito com tokens quase iguais idem);
+tick so produz vaga predestinada futura; achadinho so em hora da
+grade mesmo se o .env tiver 10:30/16:30. Fila viva conferida:
+Brasil 30/12 6h30, Comercial 31/12 11h30, Personagens 01/01
+6h30. Guerra 30/12 19h30 fica vazia (Cuba ja saiu urgente) e
+faltam roteiros de meio-dia a partir de 02/01: pauta nova, sem
+inventar na maquina. Prova final: Voz 29/12 19h30 e longo 22h
+publicando na janela, nada fora dela.

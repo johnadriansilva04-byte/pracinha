@@ -62,8 +62,18 @@ class Programados:
         # só; roteiro de vaga passada NAO remapeia pra vaga futura
         # (produz/publica atrasado ou erro real) e mesmo tema nao
         # ganha segunda vaga (duplicado marcado) — 29/12/2026.
+        guardioes = []
+        if self.fila is not None:
+            try:
+                guardioes = [i for i in
+                             self.fila.itens() + self.fila.publicados()
+                             if i.get("status") in
+                             ("fila", "publicando", "publicado")]
+            except Exception:
+                guardioes = []
         if grade.remapear(itens, datetime.now(grade.FUSO),
-                          grade.STATUS_VIVOS):
+                          grade.STATUS_VIVOS,
+                          guardioes_ext=guardioes):
             self._gravar(itens)
         return itens
 
@@ -276,8 +286,22 @@ class Programados:
                     "pausado": True,
                     "motivo": "producao em curso — um render por vez"}
                 return []
-            candidatos = [i for i in itens
-                          if i.get("status") == "pronto"]
+            candidatos = []
+            for i in itens:
+                if i.get("status") != "pronto":
+                    continue
+                try:
+                    vaga = datetime.fromisoformat(
+                        str(i.get("quando") or ""))
+                except ValueError:
+                    continue
+                if vaga.tzinfo is None:
+                    vaga = vaga.replace(tzinfo=grade.FUSO)
+                # So grade vigente: vaga predestinada futura (ou
+                # na janela). Resto velho nao produz nem tranca.
+                if vaga > agora and grade.vaga_predestinada(
+                        str(i.get("serie") or ""), vaga):
+                    candidatos.append(i)
             if not candidatos:
                 self.ultimo_estado = {
                     "pausado": True,
