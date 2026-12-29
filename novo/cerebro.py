@@ -21,7 +21,7 @@ class Cerebro:
         self.registro = Registro(self.cfg.data_dir)
         self.fila = Fila(self.cfg, self.registro)
         self.programados = programados.Programados(
-            self.cfg, self.registro)
+            self.cfg, self.registro, fila=self.fila)
 
     def _remapear_grade(self, agora):
         """Grade nova (28/12/2026): fila pronta e roteiros da grade

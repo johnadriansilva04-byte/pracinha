@@ -309,12 +309,20 @@ def remapear(itens, agora, status_vivos, ocupados=()):
             vagas_devidas.add(vaga)
             guardioes.append(item)
             continue
-        guardioes.append(item)
         serie = item["serie"]
-        if (vaga_predestinada(serie, quando)
-                and quando.isoformat()[:16] not in ocupadas):
+        if vaga_predestinada(serie, quando):
+            if quando.isoformat()[:16] in ocupadas:
+                # Vaga predestinada ja tem dono: copia nao remapeia
+                # pra vaga futura deslocando o proximo (29/12).
+                item["status"] = "duplicado"
+                item["erro"] = ("vaga predestinada ja ocupada; "
+                                "nao remapeia nem duplica")
+                mudados += 1
+                continue
             ocupadas.add(quando.isoformat()[:16])
+            guardioes.append(item)
             continue
+        guardioes.append(item)
         slot = VAGAS_HORAS.index(HORA[serie])
         h, m = map(int, HORA[serie].split(":"))
         # Hora errada no dia certo da serie: corrige no mesmo dia,

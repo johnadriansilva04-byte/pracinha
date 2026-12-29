@@ -207,3 +207,49 @@ def test_programado_mesmo_tema_outra_vaga_nao_duplica(monkeypatch):
     with pytest.raises(ValueError):
         mgr.adicionar("guerra", fora.isoformat(),
                       _roteiro("Outro tema de guerra"))
+
+
+def test_vaga_predestinada_ocupada_nao_remapeia():
+    item = _item("maquinas", "2026-12-29T19:30:00-03:00",
+                 status="pronto", tema="Voz das Maquinas")
+    grade.remapear([item], datetime(2026, 12, 29, 18, 0,
+                                    tzinfo=grade.FUSO),
+                   grade.STATUS_VIVOS,
+                   ocupados=["2026-12-29T19:30:00-03:00"])
+    assert item["status"] == "duplicado"
+    assert item["quando"] == "2026-12-29T19:30:00-03:00"
+
+
+def test_produzido_barrado_refaz_mesma_vaga(monkeypatch):
+    itens = [{"id": "comercial-2026-12-29-1130",
+              "serie": "comercial",
+              "quando": "2026-12-29T11:30:00-03:00",
+              "status": "produzido", "tentativas": 0,
+              "roteiro": {"tema": "Missao do dia"}}]
+    monkeypatch.setattr(np.cofre, "ler", lambda *a, **k: list(itens))
+    monkeypatch.setattr(
+        np.cofre, "gravar",
+        lambda c, o, d: itens.clear() or itens.extend(d) or True)
+
+    class Cfg:
+        posts_bucket = "docs"
+
+    class FilaFake:
+        def itens(self):
+            return [{"id": "comercial-2026-12-29-1130",
+                     "serie": "comercial",
+                     "quando": "2026-12-29T11:30:00-03:00",
+                     "status": "barrado"}]
+
+        def publicados(self):
+            return []
+
+    feitos = []
+    mgr = np.Programados(
+        Cfg(), _Reg(), fila=FilaFake(),
+        produzir=lambda serie, quando, roteiro, cfg=None:
+        feitos.append((serie, quando)) or {"chave": "x"})
+    assert len(mgr.tick(datetime(2026, 12, 29, 18, 0,
+                                 tzinfo=grade.FUSO))) == 1
+    assert feitos == [("comercial", "2026-12-29T11:30:00-03:00")]
+    assert itens[0]["quando"] == "2026-12-29T11:30:00-03:00"

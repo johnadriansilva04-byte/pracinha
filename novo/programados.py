@@ -41,9 +41,10 @@ AVISO_RISCO_H = 2
 
 
 class Programados:
-    def __init__(self, cfg, registro, produzir=None):
+    def __init__(self, cfg, registro, produzir=None, fila=None):
         self.cfg = cfg
         self.registro = registro
+        self.fila = fila
         self._trava = threading.Lock()
         self.ultimo_estado = {"pausado": True,
                               "motivo": "sem roteiro programado"}
@@ -202,6 +203,55 @@ class Programados:
             mudou = True
         return mudou
 
+
+    def _reconciliar_produzidos(self, itens) -> bool:
+        """Produzido sem episodio vivo/publicado volta a pronto.
+
+        Episodio barrado na trava (ou sumido da fila) fechava o
+        roteiro como produzido pra sempre: a vaga cancelava em
+        silencio (Comercial/Voz 29/12). Barrado nao e publicado:
+        o mesmo roteiro refaz a mesma vaga, sem remapear. Teto de
+        tentativas evita loop de material que sempre barra.
+        Fila ilegivel = nao mexe (fail-closed, Lei 1)."""
+        if self.fila is None:
+            return False
+        try:
+            episodios = self.fila.itens() + self.fila.publicados()
+        except Exception:
+            return False
+        vivos = set()
+        for ep in episodios:
+            if ep.get("status") not in ("fila", "publicando",
+                                        "publicado"):
+                continue
+            for campo in ("id", "chave_idempotencia",
+                          "chave_original"):
+                if ep.get(campo):
+                    vivos.add(str(ep[campo]))
+            if ep.get("serie") and ep.get("quando"):
+                vivos.add(grade.chave_episodio(
+                    ep["serie"], ep["quando"]))
+        mudou = False
+        for item in itens:
+            if item.get("status") != "produzido":
+                continue
+            if item.get("id") in vivos:
+                continue
+            tentativas = int(item.get("tentativas") or 0) + 1
+            item.update(
+                status="erro" if tentativas >= MAX_TENTATIVAS
+                else "pronto",
+                tentativas=tentativas,
+                erro="episodio barrado/sumido da fila: refazendo "
+                     "a mesma vaga sem remapear")
+            self.registro.gravar(
+                "programados", "REFAZ_VAGA",
+                f"{item['id']}: produzido sem episodio vivo, "
+                f"volta a pronto (tentativa {tentativas})",
+                item["id"])
+            mudou = True
+        return mudou
+
     def tick(self, agora=None) -> list:
         """Uma volta: produz o programado mais próximo, ou PAUSA.
 
@@ -212,6 +262,8 @@ class Programados:
         with self._trava:
             itens = self._ler()
             if self._recuperar_travados(itens, agora):
+                self._gravar(itens)
+            if self._reconciliar_produzidos(itens):
                 self._gravar(itens)
             # Um render por vez: com producao viva neste processo,
             # nao dispara o proximo. Em 28/12/2026 o tick disparou
