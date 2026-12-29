@@ -59,6 +59,21 @@ def _chave_ssh() -> str:
         return ""
 
 
+def _alvos() -> list:
+    """Shapes tentados em rodízio, do maior pro menor.
+
+    A1.Flex 2/12 é o alvo cheio do free tier; 1/6 é o mesmo pool com
+    pedido menor; E2.1.Micro é outro pool (x86) que costuma ter vaga.
+    """
+    # E2.1.Micro saiu do Always Free pra conta (LimitExceeded em
+    # 28/12/2026): ficou fora da lista pra não derrubar o laço.
+    return [
+        {"shape": (os.environ.get("OCI_SHAPE") or "VM.Standard.A1.Flex").strip(),
+         "ocpus": _num("OCI_OCPUS", 2.0), "memoria": _num("OCI_MEMORIA_GB", 12.0)},
+        {"shape": "VM.Standard.A1.Flex", "ocpus": 1.0, "memoria": 6.0},
+    ]
+
+
 def config() -> dict:
     return {
         "config": (os.environ.get("OCI_CONFIG_FILE") or "/root/.oci/config").strip(),
@@ -72,6 +87,9 @@ def config() -> dict:
         "ocpus": _num("OCI_OCPUS", 2.0),
         "memoria": _num("OCI_MEMORIA_GB", 12.0),
         "disco": _num("OCI_DISCO_GB", 100.0),
+        # Capacidade é por pool: A1 cheio não quer dizer E2.1.Micro cheio.
+        # O laço revezou os alvos — o primeiro que achar vaga vence.
+        "alvos": _alvos(),
         "nome": (os.environ.get("OCI_NOME") or "pracinha-vm").strip(),
         "ssh": _chave_ssh(),
         "intervalo": _num("OCI_INTERVALO", 120.0),
@@ -135,12 +153,12 @@ class Nuvem:
         return [a.name for a in self.identidade.list_availability_domains(
             self.cfg["compartimento"]).data]
 
-    def imagem(self) -> str:
-        if self.cfg["imagem"]:
+    def imagem(self, shape: str = "") -> str:
+        if self.cfg["imagem"] and shape in ("", self.cfg["shape"]):
             return self.cfg["imagem"]
         imagens = self.compute.list_images(
             self.cfg["compartimento"], operating_system="Canonical Ubuntu",
-            shape=self.cfg["shape"], sort_by="TIMECREATED",
+            shape=shape or self.cfg["shape"], sort_by="TIMECREATED",
             sort_order="DESC").data
         if not imagens:
             raise RuntimeError(
@@ -155,15 +173,21 @@ class Nuvem:
                 return item
         return None
 
-    def criar(self, ad: str, imagem: str):
+    def criar(self, ad: str, imagem: str, alvo: dict | None = None):
+        alvo = alvo or {"shape": self.cfg["shape"],
+                        "ocpus": self.cfg["ocpus"],
+                        "memoria": self.cfg["memoria"]}
         m = self.oci.core.models
+        # Micro tem shape fixo: shape_config customizado é recusado.
+        shape_config = (m.LaunchInstanceShapeConfigDetails(
+            ocpus=alvo["ocpus"], memory_in_gbs=alvo["memoria"])
+            if alvo["ocpus"] is not None else None)
         detalhe = m.LaunchInstanceDetails(
             compartment_id=self.cfg["compartimento"],
             availability_domain=ad,
             display_name=self.cfg["nome"],
-            shape=self.cfg["shape"],
-            shape_config=m.LaunchInstanceShapeConfigDetails(
-                ocpus=self.cfg["ocpus"], memory_in_gbs=self.cfg["memoria"]),
+            shape=alvo["shape"],
+            shape_config=shape_config,
             source_details=m.InstanceSourceViaImageDetails(
                 source_type="image", image_id=imagem,
                 boot_volume_size_in_gbs=self.cfg["disco"]),
@@ -211,6 +235,7 @@ def laco(nuvem, notificar=None, dormir=time.sleep, sorteio=random.random,
     cfg = nuvem.cfg
     notificar = notificar or (lambda texto: avisar(texto, cfg))
     tentativas = 0
+    tentativas_alvo = 0
     ultimo_aviso = agora()
     while limite is None or tentativas < limite:
         existente = nuvem.existente(cfg["nome"])
@@ -218,8 +243,10 @@ def laco(nuvem, notificar=None, dormir=time.sleep, sorteio=random.random,
             notificar(f"ℹ️ A VM <b>{cfg['nome']}</b> já existe "
                       f"({existente.lifecycle_state}). Nada a criar.")
             return 0
+        alvo = cfg["alvos"][tentativas_alvo % len(cfg["alvos"])]
+        tentativas_alvo += 1
         try:
-            imagem = nuvem.imagem()
+            imagem = nuvem.imagem(alvo["shape"])
             ades = nuvem.ades()
         except Exception as exc:
             tipo = _classificar(exc)
@@ -232,10 +259,12 @@ def laco(nuvem, notificar=None, dormir=time.sleep, sorteio=random.random,
         for ad in ades:
             tentativas += 1
             try:
-                instancia = nuvem.criar(ad, imagem)
+                instancia = nuvem.criar(ad, imagem, alvo)
             except Exception as exc:
                 tipo = _classificar(exc)
-                log(f"[oracle] {ad}: {tipo} — {str(exc)[:200]}")
+                log(f"[oracle] {alvo['shape']} {alvo['ocpus'] or '-'}/"
+                    f"{alvo['memoria'] or '-'}GB em {ad}: {tipo} — "
+                    f"{str(exc)[:160]}")
                 if tipo == "limite":
                     notificar("⛔ Limite do free tier atingido no Oracle. "
                               "Não adianta insistir: confira suas instâncias.")
@@ -248,7 +277,8 @@ def laco(nuvem, notificar=None, dormir=time.sleep, sorteio=random.random,
                 continue
             ip = _esperar_ip(nuvem, instancia.id, dormir)
             notificar(_texto_ok(ip, ad, cfg["nome"]))
-            log(f"[oracle] criada em {ad}: {instancia.id} ip={ip or '?'}")
+            log(f"[oracle] criada em {ad} ({alvo['shape']}): "
+                f"{instancia.id} ip={ip or '?'}")
             return 0
         if cfg["aviso_segundos"] and agora() - ultimo_aviso >= cfg["aviso_segundos"]:
             ultimo_aviso = agora()
@@ -269,7 +299,12 @@ def _teste() -> int:
         print(f"sem acesso à Oracle: {exc}")
         return 1
     print("ADs:", nuvem.ades())
-    print("imagem:", nuvem.imagem())
+    print("alvos:", cfg["alvos"])
+    for alvo in cfg["alvos"]:
+        try:
+            print(f"imagem {alvo['shape']}:", nuvem.imagem(alvo["shape"]))
+        except Exception as exc:
+            print(f"imagem {alvo['shape']}: FALHOU {exc}")
     existente = nuvem.existente(cfg["nome"])
     print("já existe:", getattr(existente, "lifecycle_state", "não"))
     return 0
