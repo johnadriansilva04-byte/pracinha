@@ -24,13 +24,15 @@ TETO_LONGO_SEG = 10800         # história real passa de 1h com downloads
 MAX_TENTATIVAS = 5
 TRAVA_PRODUCAO_H = 6           # producao mais velha que isso = travada
 TRAVA_ORFA_MIN = 15            # producao sem thread viva = órfã de deploy
-# Formato longo vigente no motor (4 = chiado/marca/freeze
-# conferidos + ganho de música -30/teto 2, 28/12/2026).
+# Formato longo vigente no motor (5 = cama/efeito filtrados +
+# deslize anti-congelamento, 28/12/2026). Bot em 4 com motor em 5
+# regerava o estoque pronto em loop (Rosalind 29/12) e travava a
+# grade: versao daqui tem que acompanhar FORMATO_VERSAO do motor.
 # Estoque aguardando em versão velha regera antes da vaga; chegou
 # a hora, o motor reconfere o guardado no arquivo antes de
 # publicar e, reprovando, regera/segura com erro alto — nunca
 # publica torto pra proteger a vaga.
-FORMATO_LONGO_VERSAO = 4
+FORMATO_LONGO_VERSAO = 5
 # Itens que a conferência do longo tem que provar; ausência reprova.
 ITENS_LONGO_OBRIGATORIOS = ("audio_estereo_48k",
                             "filme_movimento_real",
