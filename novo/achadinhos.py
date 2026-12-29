@@ -46,7 +46,7 @@ MAX_PAGINAS = 15
 def _cfg_achados():
     """Horários e slug da vitrine, do ambiente."""
     horas = [h.strip() for h in
-             (os.environ.get("ACHADINHO_HORAS") or "10:30,16:30").split(",")
+             (os.environ.get("ACHADINHO_HORAS") or "").split(",")
              if h.strip()]
     slug = ""
     link = (os.environ.get("VITRINE_LINK") or "").strip()
@@ -770,12 +770,29 @@ def pendentes() -> int:
     return len(listar_fila())
 
 
+def _na_janela(agora) -> bool:
+    horas, _ = _cfg_achados()
+    for hora in horas:
+        try:
+            hh, mm = hora.split(":")
+            alvo = agora.replace(hour=int(hh), minute=int(mm),
+                                 second=0, microsecond=0)
+        except Exception:
+            continue
+        if 0 <= (agora - alvo).total_seconds() <= 20 * 60:
+            return True
+    return False
+
+
 def tick(cfg, publicador, registro=None, agora=None) -> dict:
     """Uma volta: primeiro a fila do Muse, depois o slot do horário."""
     registro = registro or reg_mod.Registro(cfg.data_dir)
     agora = agora or datetime.now(grade.FUSO)
     estado = _ler()
     fila = estado.get("fila_muse") or []
+    if fila and not _na_janela(agora):
+        return {"feito": "nada", "pendentes": len(fila),
+                "motivo": "fora do horario autorizado do achadinho"}
     if fila:
         item = fila.pop(0)
         _gravar(estado)
@@ -802,6 +819,10 @@ def tick(cfg, publicador, registro=None, agora=None) -> dict:
             return {"feito": "muse", "id": item["id"], "erro": str(exc)[:300]}
     horas, _ = _cfg_achados()
     marca = agora.strftime("%Y-%m-%d")
+    # Achadinho só em horário autorizado (ordem 29/12/2026): sem
+    # ACHADINHO_HORAS no .env, nenhum slot — 10:30/16:30 eram padrão
+    # inventado fora da grade. Slot perdido (>20min) pula, não
+    # publica atrasado em horário que não existe.
     slots = estado.setdefault("slots", {})
     for hora in horas:
         chave_slot = f"{marca} {hora}"
@@ -814,6 +835,10 @@ def tick(cfg, publicador, registro=None, agora=None) -> dict:
         except Exception:
             continue
         if agora < alvo:
+            continue
+        if (agora - alvo).total_seconds() > 20 * 60:
+            slots[chave_slot] = "pulado: janela perdida"
+            _gravar(estado)
             continue
         slots[chave_slot] = "produzindo"
         _gravar(estado)

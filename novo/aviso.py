@@ -217,14 +217,10 @@ def eh_transitorio(motivo) -> bool:
 
 
 def avisar_falha(etapa, chave, motivo, enviar=None, agora=None, nota=""):
-    """Etapa quebrada avisa o dono, sem repetir o mesmo erro em loop.
-    Transitório não avisa nunca."""
-    if not nota and eh_transitorio(motivo):
-        return "", ""
-    janela = 24 * 3600 if chave == "estoque-20h" else _JANELA_S
-    return _uma_vez(etapa, chave, motivo,
-                    texto_falha(etapa, chave, motivo, nota), enviar, agora,
-                    janela=janela)
+    """Erro de episódio NÃO pinga o dono (ordem 29/12/2026): celular
+    só grade preenchida, publicação que saiu e falha real que precisa
+    dele. Erro fica no registro; conserto é na causa, não no aviso."""
+    return "", ""
 
 
 def texto_recuperado(chave, motivo):
@@ -236,9 +232,8 @@ def texto_recuperado(chave, motivo):
 
 
 def avisar_recuperado(chave, motivo, enviar=None, agora=None):
-    """Trabalho que ficou preso e a máquina retomou sozinha."""
-    return _uma_vez("recuperar", chave, motivo,
-                    texto_recuperado(chave, motivo), enviar, agora)
+    """Retomada automática não pinga o dono (ordem 29/12/2026)."""
+    return "", ""
 
 
 def _uma_vez(etapa, chave, motivo, texto, enviar=None, agora=None,
@@ -332,7 +327,9 @@ def texto_parcial(item, falhos):
 
 
 def avisar_parcial(item, falhos, enviar=None):
-    """Aviso de publicação parcial, uma vez só (recibo, erro)."""
+    """Parcial não pinga o dono (ordem 29/12/2026); fica no registro."""
+    return "", ""
+    # codigo antigo abaixo, inalcancavel de proposito
     if item.get("aviso_parcial"):
         return item["aviso_parcial"], ""
     if not configurado():
@@ -391,7 +388,9 @@ def avisar_longo_publicado(item, enviar=None):
 
 
 def avisar_longo_erro(item, enviar=None):
-    """Falha definitiva de um roteiro longo (5 tentativas)."""
+    """Erro de longo não pinga o dono (ordem 29/12/2026)."""
+    return "", ""
+    # codigo antigo abaixo, inalcancavel de proposito
     if not configurado():
         return "", "TELEGRAM_TOKEN/TELEGRAM_DONO ausente no .env do bot"
     texto = ("🚨 <b>História longa falhou de vez</b>\n\n"
@@ -406,7 +405,9 @@ def avisar_longo_erro(item, enviar=None):
 
 
 def avisar_barrado(item, motivos, vezes=1, enviar=None):
-    """Motivo concreto pro dono, uma vez por bloqueio. (recibo, erro)"""
+    """Trava não pinga o dono (ordem 29/12/2026); fica no registro."""
+    return "", ""
+    # codigo antigo abaixo, inalcancavel de proposito
     if not configurado():
         return "", "TELEGRAM_TOKEN/TELEGRAM_DONO ausente no .env do bot"
     try:

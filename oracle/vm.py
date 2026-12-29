@@ -131,6 +131,15 @@ def avisar(texto: str, cfg: dict | None = None,
     botoes: linhas de {"text","callback_data"} — o callback o bot
     principal atende no webhook /telegram (vm_ok grava o cofre).
     """
+    # Teste/limite/progresso do vigia Oracle não pingam o dono
+    # (ordem 29/12/2026; micro VM nem serve). Só VM criada e chave
+    # recusada, que precisam dele.
+    baixo = texto.lower()
+    if any(t in baixo for t in ("teste do vigia", "limite do free tier",
+                                "ainda tentando", "já existe",
+                                "ja existe")):
+        print(f"[oracle] aviso silenciado: {texto}", flush=True)
+        return
     cfg = cfg or config()
     if not (cfg.get("telegram") and cfg.get("chat")):
         print(f"[oracle] sem Telegram configurado: {texto}", flush=True)

@@ -101,6 +101,8 @@ class Publicador:
         return feitos
 
     def publicar_item(self, item):
+        if not item or not item.get("id"):
+            return False
         # Trava antes de qualquer canal: torto/repetido/banido/
         # descricao trocada/abertura solida nao vai ao ar, nem em
         # dry-run. Bloqueio com motivo concreto, vaga segurada.
@@ -160,9 +162,13 @@ class Publicador:
                     marca = self._pagina(item)
                 feitos.add(canal)
                 recibos[canal] = marca
+                # atualizar devolve None se o item saiu da fila no meio
+                # (dedupe/remanejo): manter o item local, senao o proximo
+                # canal quebra com 'NoneType' object is not subscriptable
+                # (guerra-2026-12-30-1930, 29/12/2026).
                 item = self.fila.atualizar(
                     item["id"], canais_ok=sorted(feitos), recibos=recibos,
-                    vezes_reservado=int(item.get("vezes_reservado") or 0) + 1)
+                    vezes_reservado=int(item.get("vezes_reservado") or 0) + 1) or item
                 self.registro.gravar("publicar", "CANAL_OK",
                                      f"{canal} {marca}", item["id"])
             except Exception as exc:
