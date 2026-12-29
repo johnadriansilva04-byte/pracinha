@@ -11,12 +11,14 @@ queima chamada. Limite do free tier também para e avisa.
 """
 from __future__ import annotations
 
+import json
 import os
 import random
 import sys
 import time
 import urllib.parse
 import urllib.request
+from datetime import datetime
 
 API = "https://api.telegram.org"
 TETO_SEG = 15
@@ -99,6 +101,7 @@ def config() -> dict:
         "intervalo": _num("OCI_INTERVALO", 180.0),
         "jitter": _num("OCI_JITTER", 60.0),
         "aviso_segundos": _num("OCI_AVISO_SEGUNDOS", 24 * 3600, int),
+        "inicio": datetime.now().isoformat(timespec="seconds"),
         "telegram": (os.environ.get("TELEGRAM_TOKEN") or "").strip(),
         "chat": (os.environ.get("TELEGRAM_DONO") or "").strip(),
     }
@@ -121,16 +124,22 @@ def _classificar(exc: Exception) -> str:
     return "outro"
 
 
-def avisar(texto: str, cfg: dict | None = None) -> None:
-    """Telegram do dono; sem token, o recado fica no log."""
+def avisar(texto: str, cfg: dict | None = None,
+           botoes: list | None = None) -> None:
+    """Telegram do dono; sem token, o recado fica no log.
+
+    botoes: linhas de {"text","callback_data"} — o callback o bot
+    principal atende no webhook /telegram (vm_ok grava o cofre).
+    """
     cfg = cfg or config()
     if not (cfg.get("telegram") and cfg.get("chat")):
         print(f"[oracle] sem Telegram configurado: {texto}", flush=True)
         return
-    dados = urllib.parse.urlencode({
-        "chat_id": cfg["chat"], "text": texto, "parse_mode": "HTML",
-        "disable_web_page_preview": "true",
-    }).encode()
+    dados = {"chat_id": cfg["chat"], "text": texto, "parse_mode": "HTML",
+             "disable_web_page_preview": "true"}
+    if botoes:
+        dados["reply_markup"] = json.dumps({"inline_keyboard": botoes})
+    dados = urllib.parse.urlencode(dados).encode()
     try:
         with urllib.request.urlopen(
                 f"{API}/bot{cfg['telegram']}/sendMessage", data=dados,
@@ -231,6 +240,55 @@ def _esperar_ip(nuvem, id_instancia: str, dormir=time.sleep) -> str:
     return ""
 
 
+def _flag_reconhecido(cfg: dict) -> bool:
+    """Lê docs/oracle-vm.json no cofre: True quando o dono clicou
+    Entendi DEPOIS desta subida do vigia (quando > inicio)."""
+    url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+    chave = (os.environ.get("SUPABASE_KEY")
+             or os.environ.get("SUPABASE_SERVICE_KEY") or "").strip()
+    if not (url and chave):
+        return False
+    try:
+        req = urllib.request.Request(
+            f"{url}/storage/v1/object/docs/oracle-vm.json",
+            headers={"apikey": chave, "Authorization": f"Bearer {chave}"})
+        with urllib.request.urlopen(req, timeout=TETO_SEG) as r:
+            dados = json.loads(r.read() or b"{}")
+        return (bool(dados.get("reconhecido"))
+                and str(dados.get("quando") or "") > cfg["inicio"])
+    except Exception:
+        return False
+
+
+def _lembrar_ate_ok(ip: str, ad: str, cfg: dict, dormir=time.sleep,
+                    log=print) -> None:
+    """Repete o aviso com botão a cada 5 min até o clique do dono.
+
+    O clique cai no webhook /telegram do bot e grava a bandeira no
+    cofre; aqui a gente só lê. Sem Supabase configurado, avisa uma
+    vez e encerra — lembrete eterno sem saída é pior que aviso único.
+    """
+    url = (os.environ.get("SUPABASE_URL") or "").strip()
+    if not url:
+        log("[oracle] sem Supabase: aviso único, sem lembretes")
+        return
+    texto = chr(10).join([
+        "🔔 <b>Lembrete: VM criada no Oracle</b>",
+        f"🖥 {cfg['nome']}",
+        f"🏢 {ad}",
+        f"🌐 IP: {ip or 'ver console'}",
+        "",
+        "<i>Clica em Entendi pra parar os lembretes.</i>",
+    ])
+    while True:
+        dormir(300)
+        if _flag_reconhecido(cfg):
+            log("[oracle] dono confirmou; lembretes encerrados")
+            return
+        avisar(texto, cfg,
+               botoes=[[{"text": "✅ Entendi", "callback_data": "vm_ok"}]])
+
+
 def _texto_ok(ip: str, ad: str, nome: str) -> str:
     linhas = ["✅ <b>VM criada no Oracle</b>", f"🖥 {nome}", f"🏢 {ad}"]
     if ip:
@@ -303,6 +361,7 @@ def laco(nuvem, notificar=None, dormir=time.sleep, sorteio=random.random,
             notificar(_texto_ok(ip, ad, cfg["nome"]))
             log(f"[oracle] criada em {ad} ({alvo['shape']}): "
                 f"{instancia.id} ip={ip or '?'}")
+            _lembrar_ate_ok(ip, ad, cfg, dormir=dormir, log=log)
             return 0
         if cfg["aviso_segundos"] and agora() - ultimo_aviso >= cfg["aviso_segundos"]:
             ultimo_aviso = agora()

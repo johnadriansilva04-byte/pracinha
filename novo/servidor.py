@@ -541,6 +541,8 @@ def _atender_telegram(dados: dict) -> None:
                               presenca.chat_dono()} - {""}
                 telegram_venda.atender_callback(cb, reservados,
                                                 presenca._api)
+            elif acao == "vm_ok":
+                _vm_ok(cb)
             # Callback estranho não recebe detalhe de presença/sentinela.
             return
         mensagem = dados.get("message") or {}
@@ -791,6 +793,26 @@ def _pulso(metodo: str, caminho: str, ip: str, ua: str, pais: str) -> None:
 def _vivo() -> list:
     with _VIVO_LOCK:
         return list(_VIVO)
+
+
+def _vm_ok(callback: dict) -> dict:
+    """Botão Entendi do lembrete da VM Oracle: grava a bandeira no
+    cofre (docs/oracle-vm.json) que o vigia lê pra parar de lembrar."""
+    import cofre
+    dados_cb = callback or {}
+    chat = str(((dados_cb.get("message") or {}).get("chat") or {})
+               .get("id") or "")
+    presenca._api("answerCallbackQuery",
+                  {"callback_query_id": dados_cb.get("id") or ""})
+    if chat != presenca.chat_dono():
+        return {"ok": False, "erro": "chat não autorizado"}
+    cofre.gravar("docs", "oracle-vm.json", {
+        "reconhecido": True,
+        "quando": datetime.now().isoformat(timespec="seconds"),
+    })
+    presenca._enviar("✅ Anotado! O vigia do Oracle para de lembrar.",
+                     com_botoes=False)
+    return {"ok": True}
 
 
 def _responder_sec(callback: dict) -> dict:
