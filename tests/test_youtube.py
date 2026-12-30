@@ -86,3 +86,17 @@ def test_resposta_perdida_do_ultimo_bloco_nao_reenvia(monkeypatch):
 
     assert youtube._enviar_blocos("https://upload", video, "token") == pronto
     assert chamadas["n"] == 2
+
+
+def test_upload_declara_rotulo_ia(monkeypatch):
+    capturado = {}
+    monkeypatch.setattr(youtube, "_access_token", lambda: "token")
+    monkeypatch.setattr(youtube, "_baixar_video", lambda url: b"video")
+    def sessao(token, tamanho, metadados):
+        capturado.update(metadados)
+        return "https://upload"
+    monkeypatch.setattr(youtube, "_sessao_resumivel", sessao)
+    monkeypatch.setattr(youtube, "_enviar_blocos",
+                        lambda uri, video, token: {"id": "abc"})
+    assert youtube.publicar("https://x/v.mp4", "t", "d").endswith("abc")
+    assert capturado["status"]["containsSyntheticMedia"] is True

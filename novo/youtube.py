@@ -273,6 +273,9 @@ def publicar(video_url: str, titulo: str, descricao: str) -> str:
         "status": {
             "privacyStatus": "public",
             "selfDeclaredMadeForKids": False,
+            # Rótulo de IA ligado também no YouTube (ordem do dono):
+            # sem ele a declaração de conteúdo sintético não vai.
+            "containsSyntheticMedia": True,
         },
     }
     uri = _sessao_resumivel(token, len(video), metadados)
