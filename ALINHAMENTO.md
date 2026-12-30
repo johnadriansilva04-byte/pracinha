@@ -1204,3 +1204,15 @@ Brasil 30/12 6h30, Comercial 31/12 11h30, Personagens 01/01
 faltam roteiros de meio-dia a partir de 02/01: pauta nova, sem
 inventar na maquina. Prova final: Voz 29/12 19h30 e longo 22h
 publicando na janela, nada fora dela.
+
+## Fila unica limpa (29/12/2026, ordem do dono)
+Dono mandou apagar tudo da fila antiga, sem trava nova: so uma
+fila, grade atualizada limpa. `grade.remapear` agora APAGA da
+fila/programados resto velho (arquivado/duplicado, erro/barrado/
+produzido de vaga passada, pronto/producao/fila fora da grade ou
+com vaga perdida) e copia duplicada/vaga ocupada, em vez de
+marcar status e deixar ocupando a lista. Acervo publicado e
+outro arquivo (publicados.json) e nao e tocado; urgente
+autorizado nao apaga. Fica so futuro da grade vigente
+6h30/11h30/19h30 (+ longo 22h na fila dele). Prova: estado
+pos-deploy com programados so futuros e fila so futura.

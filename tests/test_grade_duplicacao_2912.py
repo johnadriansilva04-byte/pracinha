@@ -28,13 +28,14 @@ def _item(serie, quando, status="fila", **kw):
     return item
 
 
-def test_vaga_passada_pronta_nao_remapeia_publica_atrasado():
+def test_vaga_passada_perdida_apaga_nao_remapeia():
+    # Ordem do dono 29/12: apague tudo, so uma fila limpa.
+    # Vaga perdida nao publica atrasado nem remapeia: some.
     item = _item("personagens", "2026-12-29T06:30:00-03:00",
                  tema="Oswaldo Cruz")
-    assert grade.remapear([item], AGORA, grade.STATUS_VIVOS) == 0
-    assert item["quando"] == "2026-12-29T06:30:00-03:00"
-    assert item["id"] == "personagens-2026-12-29-0630"
-    assert item["status"] == "fila"  # devido pro publicador
+    itens = [item]
+    assert grade.remapear(itens, AGORA, grade.STATUS_VIVOS) == 1
+    assert itens == []
 
 
 def test_passado_nao_desloca_episodio_da_vaga_futura():
@@ -43,7 +44,8 @@ def test_passado_nao_desloca_episodio_da_vaga_futura():
     landell = _item("personagens", "2027-01-01T06:30:00-03:00",
                     status="pronto", tema="Landell de Moura")
     itens = [passado, landell]
-    assert grade.remapear(itens, AGORA, grade.STATUS_VIVOS) == 0
+    assert grade.remapear(itens, AGORA, grade.STATUS_VIVOS) == 1
+    assert itens == [landell]
     assert landell["quando"] == "2027-01-01T06:30:00-03:00"
     assert landell["status"] == "pronto"
 
@@ -58,12 +60,10 @@ def test_comercial_mesmo_video_nao_duplica_vaga_futura():
     itens = [a, b]
     assert grade.remapear(itens, AGORA, grade.STATUS_VIVOS) == 1
     assert a["status"] == "fila"
-    assert b["status"] == "duplicado"
-    assert b["duplicado_de"] == a["id"]
-    assert "Lei 1" in b["erro"]
-    # Idempotente e sem apagar acervo: segunda passada nao mexe.
+    assert itens == [a]  # copia apagada da fila
+    # Idempotente: segunda passada nao mexe.
     assert grade.remapear(itens, AGORA, grade.STATUS_VIVOS) == 0
-    assert len(itens) == 2
+    assert len(itens) == 1
 
 
 def test_mesmo_tema_roteiro_nao_duplica_cuba():
@@ -71,9 +71,9 @@ def test_mesmo_tema_roteiro_nao_duplica_cuba():
               roteiro={"tema": "Cuba sob ataque"})
     b = _item("guerra", "2027-01-11T19:30:00-03:00", status="pronto",
               roteiro={"tema": "Cuba sob ataque"})
-    grade.remapear([a, b], AGORA, grade.STATUS_VIVOS)
-    assert a["status"] == "pronto"
-    assert b["status"] == "duplicado"
+    itens = [a, b]
+    grade.remapear(itens, AGORA, grade.STATUS_VIVOS)
+    assert itens == [a]
 
 
 def test_copia_mesmo_id_nao_reseta_lote_nem_ganha_vaga():
@@ -83,8 +83,8 @@ def test_copia_mesmo_id_nao_reseta_lote_nem_ganha_vaga():
     b = dict(a)  # copia com o mesmo id/chave/video
     assert not any(grade.remapear_item(i, AGORA) for i in [a, b])
     assert a["status"] == "fila"
-    assert b["status"] == "duplicado"
-    assert b["quando"] == "2026-12-31T11:30:00-03:00"
+    # remapear_item e lote interno: copia sai do lote, nao ganha vaga
+    assert b not in grade._lote["itens"]
 
 
 def test_futuro_fora_da_vaga_migra_so_pra_predestinada():
@@ -212,12 +212,12 @@ def test_programado_mesmo_tema_outra_vaga_nao_duplica(monkeypatch):
 def test_vaga_predestinada_ocupada_nao_remapeia():
     item = _item("maquinas", "2026-12-29T19:30:00-03:00",
                  status="pronto", tema="Voz das Maquinas")
-    grade.remapear([item], datetime(2026, 12, 29, 18, 0,
+    itens = [item]
+    grade.remapear(itens, datetime(2026, 12, 29, 18, 0,
                                     tzinfo=grade.FUSO),
                    grade.STATUS_VIVOS,
                    ocupados=["2026-12-29T19:30:00-03:00"])
-    assert item["status"] == "duplicado"
-    assert item["quando"] == "2026-12-29T19:30:00-03:00"
+    assert itens == []  # copia apagada, sem remapear
 
 
 def test_produzido_barrado_refaz_mesma_vaga(monkeypatch):

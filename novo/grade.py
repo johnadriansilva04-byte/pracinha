@@ -285,26 +285,48 @@ def remapear(itens, agora, status_vivos, ocupados=(), guardioes_ext=()):
       episódio já programado nela (Personagens 29/12 6h30 ->
       01/01 por cima do Landell).
     - Mesmo tema/vídeo/chave não ganha segunda vaga futura: a
-      cópia vira status `duplicado` com o motivo gravado, sem
-      apagar acervo (Comercial mesmo vídeo 31/12 e 02/01; Cuba
-      duplicada em 11/01).
+      cópia é APAGADA da fila/programados (ordem do dono
+      29/12/2026: apague tudo, só uma fila limpa). Acervo
+      publicado é outro arquivo e não é tocado.
     - Futuro fora da vaga predestinada (grade velha) migra, na
       ordem, pra primeira vaga futura livre da própria série,
       chave original guardada em `chave_original`.
     Devolve quantos itens mudaram (migração ou duplicado marcado).
     """
     ocupadas = {str(q)[:16] for q in ocupados if q}
+    # Fila unica limpa (ordem do dono 29/12/2026): resto velho
+    # nao fica arquivado/duplicado/erro ocupando a lista — apaga
+    # da fila/programados. Publicado (acervo, outro arquivo) e
+    # urgente autorizado nao entram aqui. Produzido de vaga
+    # passada ja saiu; produzido futuro e o episodio vivo na fila.
+    antes = len(itens)
+    def _lixo(item):
+        if not isinstance(item, dict):
+            return True
+        if item.get("urgente") is True or item.get("recibos"):
+            return False
+        status = item.get("status")
+        if status in ("arquivado", "duplicado"):
+            return True
+        quando = _quando(item)
+        if quando is None:
+            return status not in ("publicado", "publicando")
+        passado = quando <= agora
+        if status in ("erro", "barrado", "produzido"):
+            return passado
+        return False
+    itens[:] = [i for i in itens if not _lixo(i)]
     candidatos = []
     guardioes = list(guardioes_ext or ())  # ja saiu: bloqueia copia
-    mudados = 0
-    for item in itens:
+    mudados = antes - len(itens)
+    for item in list(itens):
         # Inspeccao 29/12: resto de grade velha vivo (pronto/
         # producao/fila antes da grade vigente, serie fora da
         # grade, ou vaga passada fora da janela de publicacao)
         # trancava a esteira: o tick produzia o mais antigo
         # (comercial 27/12 20h) e a vaga de hoje nunca nascia.
-        # Arquiva sem apagar acervo; produzido/publicado e
-        # historico e nao mexe. Urgente autorizado nao arquiva.
+        # Apaga da fila/programados; acervo publicado e outro
+        # arquivo. Urgente autorizado nao apaga.
         if not isinstance(item, dict):
             continue
         if item.get("status") not in ("pronto", "producao", "fila"):
@@ -323,11 +345,7 @@ def remapear(itens, agora, status_vivos, ocupados=(), guardioes_ext=()):
                    and (agora - quando).total_seconds()
                    > JANELA_PUBLICACAO_MIN * 60)
         if velha or perdida:
-            item["status"] = "arquivado"
-            item["erro"] = ("fora da grade vigente "
-                            "6h30/11h30/19h30 ou vaga perdida: "
-                            "arquivado sem apagar acervo "
-                            "(inspecao 29/12/2026)")
+            itens.remove(item)
             mudados += 1
     for item in itens:
         if not isinstance(item, dict):
@@ -359,11 +377,8 @@ def remapear(itens, agora, status_vivos, ocupados=(), guardioes_ext=()):
             continue
         dono = duplicado_de(item, guardioes)
         if dono is not None:
-            item["status"] = "duplicado"
-            item["duplicado_de"] = dono.get("id") or ""
-            item["erro"] = (
-                f"duplicado de {dono.get('id') or '?'}: mesmo "
-                "tema/video/chave (Lei 1); nao ocupa vaga futura")
+            if item in itens:
+                itens.remove(item)
             mudados += 1
             continue
         if quando <= agora:
@@ -372,10 +387,8 @@ def remapear(itens, agora, status_vivos, ocupados=(), guardioes_ext=()):
             # fica duplicado com erro gravado (acervo intacto).
             vaga = (item.get("serie"), quando.isoformat()[:16])
             if vaga in vagas_devidas:
-                item["status"] = "duplicado"
-                item["erro"] = ("mesma vaga passada ja ocupada por "
-                                "outro episodio vivo; nao publica "
-                                "duplicado nem remapeia")
+                if item in itens:
+                    itens.remove(item)
                 mudados += 1
                 continue
             vagas_devidas.add(vaga)
@@ -384,11 +397,10 @@ def remapear(itens, agora, status_vivos, ocupados=(), guardioes_ext=()):
         serie = item["serie"]
         if vaga_predestinada(serie, quando):
             if quando.isoformat()[:16] in ocupadas:
-                # Vaga predestinada ja tem dono: copia nao remapeia
-                # pra vaga futura deslocando o proximo (29/12).
-                item["status"] = "duplicado"
-                item["erro"] = ("vaga predestinada ja ocupada; "
-                                "nao remapeia nem duplica")
+                # Vaga predestinada ja tem dono: copia apaga, nao
+                # remapeia pra vaga futura deslocando o proximo.
+                if item in itens:
+                    itens.remove(item)
                 mudados += 1
                 continue
             ocupadas.add(quando.isoformat()[:16])
