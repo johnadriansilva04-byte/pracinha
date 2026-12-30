@@ -25,15 +25,15 @@ from .registro import Registro
 from .roteiros import aprovar
 
 
-def produzir_pedido(serie, quando, roteiro, cfg=None):
+def produzir_pedido(serie, quando, roteiro, cfg=None, chave=None, urgente=False):
     """Roteiro pronto -> motor -> fila. Devolve o episódio enfileirado."""
     cfg = cfg or Config()
     registro = Registro(cfg.data_dir)
     fila = Fila(cfg, registro)
     serie = serie.strip().lower()
     nome = grade.NOME.get(serie, serie.upper())
-    vaga = {"serie": serie, "nome": nome, "quando": quando}
-    chave = grade.chave_episodio(serie, quando)
+    vaga = {"serie": serie, "nome": nome, "quando": quando, "urgente": urgente}
+    chave = chave or grade.chave_episodio(serie, quando)
     if chave in fila.chaves_vivas():
         raise RuntimeError(f"{chave} já existe na fila")
     roteiro = aprovar(roteiro, serie)
@@ -61,6 +61,7 @@ def produzir_pedido(serie, quando, roteiro, cfg=None):
         raise RuntimeError(f"motor recusou {chave}: HTTP {exc.code} {detalhe}")
     if episodio.get("chave") != chave or not episodio.get("video"):
         raise RuntimeError(f"motor devolveu episódio inválido: {episodio}")
+    episodio["urgente"] = urgente
     episodio["legenda"] = legenda.montar(
         roteiro["tema"], roteiro["roteiro"], serie, quando)
     registro.gravar("produzir", "PRONTO_MANUAL",

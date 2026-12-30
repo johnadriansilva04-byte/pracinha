@@ -634,6 +634,12 @@ class Extensao:
                 return 503, {"ok": False, "erro": "formato longo desligado"}
             return 200, self.longo.disparar_agora(
                 str(corpo.get("id") or ""))
+        if caminho == "/muse/urgente":
+            try:
+                item,novo=self.cerebro.programados.adicionar_urgente(corpo.get("chave") or corpo.get("id") or "", corpo.get("serie") or "guerra", corpo.get("roteiro") or {})
+            except Exception as exc:
+                return 422,{"ok":False,"erro":str(exc)[:300]}
+            return 200,{"ok":True,"id":item["id"],"novo":novo,"urgente":True}
         if caminho == "/muse/programados/remover":
             prog = self.cerebro.programados
             rid = str(corpo.get("id") or corpo.get("chave") or "")

@@ -394,14 +394,18 @@ def _loop_dm(atendente, espera=30, voltas=None, dormir=time.sleep):
         dormir(espera)
 
 
-def _loop_longo(longo_mgr, espera=60, voltas=None, dormir=time.sleep):
+def _loop_longo(longo_mgr, cerebro=None, espera=60, voltas=None, dormir=time.sleep):
     """Um vídeo longo por dia no YouTube, no horário nobre."""
     feitas = 0
     while voltas is None or feitas < voltas:
         feitas += 1
         try:
-            with _produzindo():
-                estado = longo_mgr.tick()
+            if cerebro is not None and cerebro.programados.tem_urgente():
+                cerebro.programados.pausar_motor()
+                estado={"disparou":"","motivo":"urgente na frente"}
+            else:
+                with _produzindo():
+                    estado = longo_mgr.tick()
             ESTADO["longo"] = {
                 **estado,
                 "resumo": longo_mgr.resumo(),
@@ -877,7 +881,7 @@ def servir():
                      daemon=True).start()
     threading.Thread(target=_loop_funil, args=(atendente,),
                      daemon=True).start()
-    threading.Thread(target=_loop_longo, args=(longo_mgr,),
+    threading.Thread(target=_loop_longo, args=(longo_mgr, cerebro),
                      daemon=True).start()
     threading.Thread(target=_loop_funil_youtube, args=(funil_yt,),
                      daemon=True).start()

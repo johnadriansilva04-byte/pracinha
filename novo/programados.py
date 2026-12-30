@@ -135,6 +135,32 @@ class Programados:
             self._gravar(itens)
         return item, True
 
+    def adicionar_urgente(self, chave, serie, roteiro):
+        """Noticia pesada: fura grade, pausa o resto, publica ja."""
+        serie=str(serie or "").strip().lower(); chave=str(chave or "").strip()
+        if not chave or not serie: raise ValueError("urgente precisa chave e serie")
+        roteiro=aprovar(dict(roteiro or {}), serie)
+        agora=datetime.now(grade.FUSO).isoformat(timespec="seconds")
+        with self._trava:
+            itens=self._ler()
+            for item in itens:
+                if item.get("id")==chave: return item, False
+            dono=grade.duplicado_de({"serie":serie,"tema":roteiro.get("tema") or ""},[i for i in itens if i.get("status") in ("pronto","producao","produzido")])
+            if dono is not None: return dono, False
+            item={"id":chave,"serie":serie,"quando":agora,"roteiro":roteiro,"status":"pronto","tentativas":0,"erro":"","criado_em":agora,"urgente":True}
+            itens.append(item); self._gravar(itens)
+        self.pausar_motor()
+        return item, True
+
+    def pausar_motor(self):
+        try:
+            req=urllib.request.Request(f"{self.cfg.cortes_url}/pausar",data=b"{}",method="POST",headers={"Content-Type":"application/json",**({"X-Cortes-Chave":self.cfg.cortes_chave} if self.cfg.cortes_chave else {})})
+            urllib.request.urlopen(req,timeout=5).read()
+        except Exception: pass
+
+    def tem_urgente(self):
+        return any(i.get("urgente") and i.get("status") in ("pronto","producao") for i in self._ler())
+
     def remover(self, rid: str) -> bool:
         """Exclui um roteiro programado não produzido (ordem do dono:
         substituto direto publicado fora não pode duplicar quando a
@@ -280,8 +306,10 @@ class Programados:
             # kids 08:30 e 09:00 ao mesmo tempo, duplicando a vaga
             # das 8h e prendendo o motor. Orfa de deploy (sem
             # thread viva) quem recupera e _recuperar_travados.
-            if any(i.get("status") == "producao"
-                   and i.get("id") in self._vivos for i in itens):
+            if any(i.get("urgente") and i.get("status")=="pronto" for i in itens):
+                self.pausar_motor()
+            if any(i.get("status") == "producao" and not i.get("urgente")
+                   and i.get("id") in self._vivos for i in itens) and not any(i.get("urgente") and i.get("status")=="pronto" for i in itens):
                 self.ultimo_estado = {
                     "pausado": True,
                     "motivo": "producao em curso — um render por vez"}
@@ -299,8 +327,7 @@ class Programados:
                     vaga = vaga.replace(tzinfo=grade.FUSO)
                 # So grade vigente: vaga predestinada futura (ou
                 # na janela). Resto velho nao produz nem tranca.
-                if vaga > agora and grade.vaga_predestinada(
-                        str(i.get("serie") or ""), vaga):
+                if i.get("urgente") or (vaga > agora and grade.vaga_predestinada(str(i.get("serie") or ""), vaga)):
                     candidatos.append(i)
             if not candidatos:
                 self.ultimo_estado = {
@@ -308,13 +335,13 @@ class Programados:
                     "motivo": "sem roteiro programado — máquina parada "
                               "esperando roteiro do assistente"}
                 return []
-            candidatos.sort(key=lambda i: i.get("quando") or "")
+            candidatos.sort(key=lambda i: (not i.get("urgente"), i.get("quando") or ""))
             # Janela de estoque: curto só produz até 24h antes da
             # vaga. Sem isso a esteira torra o motor em vídeo de
             # depois de amanhã e o longo (vaga vencida) fica faminto
             # no 409 pra sempre (25/12/2026 23:55).
             limite = (agora + timedelta(hours=24)).isoformat()
-            if str(candidatos[0].get("quando") or "") > limite:
+            if not candidatos[0].get("urgente") and str(candidatos[0].get("quando") or "") > limite:
                 self.ultimo_estado = {
                     "pausado": True,
                     "motivo": "estoque cheio na janela de 24h — "
@@ -330,8 +357,10 @@ class Programados:
         self.ultimo_estado = {"pausado": False,
                               "motivo": f"produzindo {item['id']}"}
         try:
-            episodio = self._produzir(item["serie"], item["quando"],
-                                      item["roteiro"], cfg=self.cfg)
+            try:
+                episodio = self._produzir(item["serie"], item["quando"], item["roteiro"], cfg=self.cfg, chave=item["id"], urgente=bool(item.get("urgente")))
+            except TypeError:
+                episodio = self._produzir(item["serie"], item["quando"], item["roteiro"], cfg=self.cfg)
         except Exception as exc:
             if "chave do motor" in str(exc) or "403" in str(exc):
                 # Chave divergente bot x motor não é erro do roteiro:
@@ -345,7 +374,7 @@ class Programados:
                               "pausada sem queimar tentativa"}
                 aviso.avisar_falha("motor", "CORTES_CHAVE", exc)
                 return []
-            if "409" in str(exc) or "motor ocupado" in str(exc).lower():
+            if "pausad" in str(exc).lower() or "409" in str(exc) or "motor ocupado" in str(exc).lower():
                 # Motor ocupado produzindo outro episódio não é erro do
                 # roteiro: PAUSA sem queimar tentativa (teto 5) e sem
                 # avançar pro próximo. Em 25/12/2026 o tick torrou 3
