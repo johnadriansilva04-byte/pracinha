@@ -28,7 +28,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import (achadinhos, agenda, aviso, curtidas, desempenho, dono,
-               emergencia, funil_youtube, grade, loja, longo, painel,
+               emergencia, funil_youtube, grade, limpeza, loja, longo, painel,
                parcerias, pinterest, presenca, redes, sentinela,
                telegram_venda, tiktok, webhook, youtube)
 from .cerebro import Cerebro
@@ -296,6 +296,36 @@ def _svg_personagem():
     return _SVG
 
 
+_DESAFOGAR_ULTIMO = [0.0]
+
+
+def _desafogar_cofre(motivo):
+    """Vídeo velho fora do balde público, no máximo 1x/hora.
+
+    30/12/2026: balde com 1,86 GB estourou a cota free do Supabase,
+    veio 402 em tudo e a grade parou (fila/longo/token ilegíveis).
+    No 402 tenta na hora; na rotina, mantém o balde pequeno pra cota
+    nunca mais estourar. Falha aqui não derruba o laço: só registra.
+    """
+    agora = time.time()
+    if agora - _DESAFOGAR_ULTIMO[0] < 3600:
+        return
+    _DESAFOGAR_ULTIMO[0] = agora
+    try:
+        resumo = limpeza.desafogar()
+    except Exception as exc:
+        ESTADO["cofre_desafogar"] = {"erro": str(exc)[:200],
+                                     "motivo": motivo}
+        print(f"[novo] desafogar cofre falhou ({motivo}): {exc}",
+              flush=True)
+        return
+    ESTADO["cofre_desafogar"] = dict(resumo, motivo=motivo)
+    if resumo.get("apagados"):
+        print(f"[novo] cofre desafogado ({motivo}): "
+              f"{resumo['apagados']} arquivos, {resumo['mb']} MB",
+              flush=True)
+
+
 def _loop_publicar(cerebro, publicador, espera=30, voltas=None,
                    dormir=time.sleep):
     """Publicar nunca espera produzir.
@@ -319,10 +349,14 @@ def _loop_publicar(cerebro, publicador, espera=30, voltas=None,
             ESTADO.update(ok=True, ultimo_erro="",
                           ultima_volta=datetime.now(grade.FUSO).isoformat(),
                           fila=len(prontos))
+            _desafogar_cofre("rotina")
         except Exception as exc:
             ESTADO.update(ok=False, ultimo_erro=str(exc)[:300],
                           ultima_volta=datetime.now(grade.FUSO).isoformat())
             print(f"[novo] ERRO_ALTO publicar: {exc}", flush=True)
+            if "402" in str(exc):
+                _DESAFOGAR_ULTIMO[0] = 0.0
+                _desafogar_cofre("402")
             traceback.print_exc()
             # Laço morto é silêncio: o dono só descobria horas depois.
             aviso.avisar_falha("publicar", "ciclo", exc)

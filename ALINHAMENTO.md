@@ -1216,3 +1216,25 @@ outro arquivo (publicados.json) e nao e tocado; urgente
 autorizado nao apaga. Fica so futuro da grade vigente
 6h30/11h30/19h30 (+ longo 22h na fila dele). Prova: estado
 pos-deploy com programados so futuros e fila so futura.
+## Cofre 402: cota do Supabase estourada (30/12/2026 ~19h44)
+Healthz: `cofre ilegivel ... HTTP 402` em fila/longo/token/funil.
+Causa conferida via Management API: balde publico `posts` com 932
+objetos / 1856 MB (506 mp4) + `docs` 227 MB = ~2,08 GB, acima de
+1 GB do plano free; Supabase restringiu o projeto (Fair Use) e
+baixar/subir virou 402. Listar/apagar segue permitido restrito.
+Video publicado nunca era apagado: acumulou desde 17/12.
+Conserto: `limpeza.desafogar()` apaga so video de vaga passada
+(data no nome < hoje) e temp sem data com +2 dias, no topo do
+balde; preserva hoje/futuro (estoque), JSON e subpasta
+(comercial/ e material do site). Lista do que saiu fica em
+`videos-apagados-<marca>.json`. `_loop_publicar` chama no 402 e
+de hora em hora na rotina; resumo em `cofre_desafogar` no healthz.
+De quebra, `limpeza._cofre` nao cai mais em POSTS_BUCKET (docs).
+Estimativa na hora do conserto: sai ~641 arquivos / ~1,48 GB,
+fica posts ~376 MB + docs 227 MB (abaixo de 1 GB). ATENCAO: a
+restricao 402 nao cai na hora da limpeza — uso e media do ciclo;
+cai quando o ciclo virar com uso abaixo da cota, ou com upgrade
+Pro (decisao do dono). Ate la fila/longo seguem ilegiveis e a
+grade nao publica; nao e roteiro faltando. Prova pendente:
+healthz com `cofre_desafogar.apagados` > 0 e, pos-restricao,
+estado sem 402 e video na vaga.

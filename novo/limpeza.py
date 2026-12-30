@@ -8,7 +8,9 @@ Storage não tem lixeira: sai de vez, e por isso o padrão é só mostrar.
 from __future__ import annotations
 
 import os
-from datetime import datetime
+import re
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -67,8 +69,9 @@ def _cofre() -> tuple[str, str, str]:
     url, chave = posts._cofre()
     if not url or not chave:
         raise RuntimeError("Supabase não configurado (SUPABASE_URL/SUPABASE_KEY)")
-    balde = (os.environ.get("POSTS_BUCKET_PUBLICO")
-             or os.environ.get("POSTS_BUCKET") or "posts")
+    # POSTS_BUCKET é o balde dos JSONs do cofre (docs), nunca o dos
+    # vídeos: cair nele aqui apagaria acervo, não vídeo velho.
+    balde = (os.environ.get("POSTS_BUCKET_PUBLICO") or "posts").strip()
     return url, chave, balde
 
 
@@ -122,6 +125,56 @@ def videos(ate: str | None = None, confirmar: bool = False) -> dict:
               "exemplos": [i["name"] for i in alvo[:5]]}
     if not confirmar or not alvo:
         return dict(resumo, apagado=False)
+    marca = _marca()
+    posts._gravar_em(f"videos-apagados-{marca}.json",
+                     posts.DATA_DIR / f"videos-apagados-{marca}.jsonl", alvo)
+    apagados = _apagar(url, chave, balde, [i["name"] for i in alvo])
+    return dict(resumo, apagado=True, apagados=apagados, lista=marca)
+
+
+_DATA_NOME = re.compile(r"20\d{2}-\d{2}-\d{2}")
+FUSO = ZoneInfo("America/Sao_Paulo")
+
+
+def _velho(item: dict, hoje) -> bool:
+    """Vídeo que já não publica mais: data da vaga no nome já passou,
+    ou arquivo solto sem data com mais de 2 dias (clipe/temp do motor).
+    JSON nunca sai; subpasta nunca sai (comercial/ é material do site);
+    hoje e futuro ficam, mesmo criados dias antes (estoque)."""
+    nome = str(item.get("name") or "")
+    if not nome or "/" in nome or nome.lower().endswith(".json"):
+        return False
+    if not (item.get("metadata") or {}).get("size"):
+        return False
+    achada = _DATA_NOME.search(nome)
+    if achada:
+        return achada.group(0) < hoje.isoformat()
+    criado = _quando(item)
+    return bool(criado) and criado < (hoje - timedelta(days=2)).isoformat()
+
+
+def desafogar(hoje=None) -> dict:
+    """Libera o cofre quando o Supabase devolve 402 (cota do plano free).
+
+    30/12/2026: o balde público acumulou 506 mp4 (1,86 GB) porque vídeo
+    publicado nunca era apagado; passou de 1 GB do free, o Supabase
+    restringiu o projeto e todo JSON do cofre virou 402 — fila, longo e
+    token ilegíveis, grade parada. Listar/apagar segue permitido mesmo
+    restrito; baixar/subir, não. Apaga só o velho (ver `_velho`), guarda
+    a lista do que saiu e devolve o resumo pro healthz. A restrição em
+    si só cai quando o uso volta pra baixo da cota no ciclo — por isso
+    isto roda também como rotina, não só no 402: balde pequeno sempre.
+    """
+    hoje = hoje or datetime.now(FUSO).date()
+    url, chave, balde = _cofre()
+    itens = _listar(url, chave, balde)
+    alvo = [i for i in itens if _velho(i, hoje)]
+    resumo = {"balde": balde, "total": len(itens), "sai": len(alvo),
+              "mb": round(sum(int((i.get("metadata") or {}).get("size") or 0)
+                              for i in alvo) / 1_048_576, 1),
+              "quando": datetime.now(FUSO).isoformat(timespec="seconds")}
+    if not alvo:
+        return dict(resumo, apagado=False, apagados=0)
     marca = _marca()
     posts._gravar_em(f"videos-apagados-{marca}.json",
                      posts.DATA_DIR / f"videos-apagados-{marca}.jsonl", alvo)
