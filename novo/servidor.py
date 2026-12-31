@@ -1319,16 +1319,20 @@ def servir():
                     "text/html; charset=utf-8")
                 return
             if rota == "logs":
-                # Cauda do registro.jsonl pro painel: sem senha de
-                # console, mesma porta do /painel.
-                try:
-                    arq = cfg.data_dir / "registro.jsonl"
-                    linhas = arq.read_text(
-                        encoding="utf-8",
-                        errors="replace").splitlines()[-80:]
-                except Exception:
-                    linhas = []
-                self._responder(200, {"ok": True, "linhas": linhas})
+                # Mesmo payload do /auth/console/dados, mas na porta do
+                # painel: quem ja entrou no /painel nao pede senha de novo.
+                evs = sentinela.eventos(200)
+                for e in evs:
+                    e["cor"] = sentinela.cor_do_evento(e)
+                    e["nivel"] = sentinela.nivel(e)
+                    e["texto"] = sentinela.descrever(e)
+                vivo = _vivo()
+                for e in vivo:
+                    e["cor"] = "pulso"
+                    e["nivel"] = "info"
+                    e["texto"] = sentinela.descrever(e)
+                self._responder(200, {"ok": True, "eventos": evs,
+                                      "vivo": vivo})
                 return
             if rota == "healthz":
                 self._responder(200, {"ok": True, "novo": True, **ESTADO})

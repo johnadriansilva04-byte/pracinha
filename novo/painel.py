@@ -294,6 +294,49 @@ font:700 10px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em}
 @media (min-width:720px){
 #aba-producao{grid-template-rows:auto minmax(0,1fr) auto}
 #aba-producao.com-erro{grid-template-rows:auto auto minmax(0,1fr) auto}}
+
+/* ---------- logs: console de duas zonas (mesmo do /auth/console) ---------- */
+#aba-logs.on{grid-template-rows:auto minmax(0,1fr)}
+.console{display:flex;flex-direction:column;min-height:0;height:100%;
+gap:8px}
+#zstats{color:#2ea84f;font-size:10px;letter-spacing:.5px;padding:0 2px}
+#aviso{padding:9px 12px;border:1px solid #14532d;border-radius:8px;
+color:#33ff66;font-size:10.5px;line-height:1.55;position:relative;z-index:2}
+#aviso.alerta{border-color:#7a1f1f;color:#ff8a8a;background:#150707}
+#zonas{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+#critico,#geral{border:1px solid #14532d;border-radius:10px;
+background:rgba(3,10,6,.9);overflow:hidden;display:flex;
+flex-direction:column;min-height:0}
+#critico{border-color:#5c1a1a;box-shadow:0 0 14px rgba(255,60,60,.15)}
+.zcab{padding:10px 14px;font-size:10px;letter-spacing:2px;font-weight:700;
+border-bottom:1px solid #14532d;display:flex;justify-content:space-between;
+align-items:center;gap:8px;flex-wrap:wrap}
+#critico .zcab{color:#ff6b6b;border-bottom-color:#5c1a1a}
+#geral .zcab{color:#33ff66}
+#contador{color:#2ea84f;font-size:10px;letter-spacing:1px}
+.zbtn{background:#03130a;border:1px solid #14532d;color:#33ff66;
+font:700 9px/1 ui-monospace,Consolas,monospace;padding:8px 12px;
+cursor:pointer;letter-spacing:1px;border-radius:8px}
+.zbtn:hover{border-color:#33ff66;box-shadow:0 0 10px rgba(51,255,102,.35)}
+.zbtn[disabled]{opacity:.35;cursor:default}
+.zcorpo{display:flex;overflow:hidden;flex:1;min-height:0}
+.znums{color:#1e5c36;text-align:right;padding:8px 8px 8px 12px;
+user-select:none;white-space:pre;font-size:11px;line-height:1.75;
+flex:0 0 auto;overflow:hidden}
+.zlinhas{flex:1;padding:8px 10px 8px 4px;overflow-y:auto;
+overscroll-behavior:contain;min-height:0}
+.l{position:relative;min-height:1.5em;white-space:pre-wrap;
+word-break:break-word;font-size:11px;line-height:1.7}
+.l .t{color:#6b7f74;font-size:9.5px;margin-right:8px}
+.l .lnk{color:#7be7ff}
+.v{color:#f2fff2}.a{color:#55aaff}.y{color:#ffcc33}
+.r{color:#ff5555;font-weight:700}.g{color:#66ff99}.p{color:#7d8a99}
+.zlinhas::-webkit-scrollbar{width:4px}
+.zlinhas::-webkit-scrollbar-thumb{background:#14532d}
+@media(min-width:1024px){
+#zonas{flex-direction:row;align-items:stretch}
+#critico{flex:0 0 34%}
+#geral{flex:1}}
 """
 
 
@@ -547,10 +590,28 @@ def pagina(estado, fila, vagas, series, svg=""):
 
 <div class="aba" id="aba-logs">
 <div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button></div>
-<section class="card" style="min-height:0">
-<h2>LOGS AO VIVO</h2>
-<pre class="logs" id="logs-corpo">lendo…</pre>
-</section>
+<div class="console">
+<div id="zstats">conectando ao cofre…</div>
+<div id="aviso" style="display:none"></div>
+<div id="zonas">
+<div id="critico">
+<div class="zcab"><span>&#9888; ALERTAS — PRECISA DE VOCÊ</span>
+<span id="contador"></span></div>
+<div class="zcorpo"><div class="znums" id="cnums"></div>
+<div class="zlinhas" id="clinhas"></div></div>
+</div>
+<div id="geral">
+<div class="zcab"><span>&#9646; HISTÓRICO GERAL — TUDO QUE ACONTECE</span>
+<span style="display:flex;gap:6px">
+<button id="exportar" class="zbtn" type="button">&#8681; EXPORTAR</button>
+<button id="pausar" class="zbtn" type="button">&#10074;&#10074; PAUSAR</button>
+<button id="limpar" class="zbtn" type="button">&#10005; LIMPAR</button>
+</span></div>
+<div class="zcorpo"><div class="znums" id="nums"></div>
+<div class="zlinhas" id="linhas"></div></div>
+</div>
+</div>
+</div>
 </div>
 
 <div class="aba" id="aba-sistema">
@@ -593,15 +654,89 @@ if(document.getElementById("tela").classList.contains("on"))return;
 location.reload();},60000);
 if("serviceWorker" in navigator){
 navigator.serviceWorker.register("/sw.js").catch(function(){});}
-function pintarLogs(){
-var alvo=document.getElementById("logs-corpo");
-if(!alvo||document.body.dataset.aba!=="logs")return;
-fetch("/painel/logs").then(function(r){return r.json();}).then(function(j){
-alvo.textContent=(j.linhas||[]).join("\\n")||"sem registros ainda";
-alvo.scrollTop=alvo.scrollHeight;}).catch(function(){
-alvo.textContent="não consegui ler os logs agora";});}
-pintarLogs();
-setInterval(pintarLogs,10000);
+var CORES={verde:"g",azul:"a",amarelo:"y",vermelho:"r",dono:"v",
+passagem:"p",pulso:"p"};
+var ULT={},ULTC={},PAUSADO=0;
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){
+return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function hora(q){var h=new Date(q*1000);return ("0"+h.getHours()).slice(-2)+":"+
+("0"+h.getMinutes()).slice(-2)+":"+("0"+h.getSeconds()).slice(-2);}
+function linha(e){var cor=CORES[e.cor]||"a";var txt=esc(e.texto||"");
+if(!txt){var det=[];
+if(e.pais)det.push(esc(e.pais));if(e.cidade)det.push(esc(e.cidade));
+if(e.isp)det.push(esc(e.isp));
+if(e.webrtc&&e.webrtc.length)det.push("WEBRTC:"+esc(e.webrtc.join(",")));
+if(e.navegador)det.push(esc(e.navegador));if(e.tz)det.push(esc(e.tz));
+var tag=e.dono?"[DONO] ":e.tipo==="passagem"?("[rota "+esc(e.rota||"")+"] "):
+e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":
+e.tipo==="pulso"?("["+esc(e.metodo||"GET")+" "+esc(e.rota||"/")+"] "):"";
+txt=esc(e.ip||"?")+"  "+tag+det.join(" · ");}
+var link=e.link?'<br><span class="lnk">&#128279; '+esc(e.link)+"</span>":"";
+return '<div class="l '+cor+'"><span class="t">'+hora(e.quando)+
+"</span>"+txt+link+"</div>";}
+function numerar(box,nnums){var n=document.getElementById(nnums),
+l=document.getElementById(box),c=l.children.length;n.textContent="";
+for(var i=0;i<c;i++)n.textContent+=(i+1)+String.fromCharCode(10);}
+function avisoC(txt,alerta){var a=document.getElementById("aviso");
+if(!a)return;if(!txt){a.style.display="none";return;}
+a.innerHTML=txt;a.style.display="block";a.className=alerta?"alerta":"";}
+function statsC(total,ultimo){var z=document.getElementById("zstats");
+if(z)z.textContent=(total||0)+" eventos · último "+(ultimo||"—")+
+" · lido às "+new Date().toLocaleTimeString("pt-BR");}
+function puxarLogs(){if(document.body.dataset.aba!=="logs")return;
+fetch("/painel/logs",{credentials:"same-origin"}).then(function(r){
+if(!r.ok){avisoC("servidor respondeu "+r.status,1);return null;}
+return r.json();}).then(function(d){
+if(!d)return;
+var ev=(d.eventos||[]).concat(d.vivo||[]).sort(function(a,b){
+return (b.quando||0)-(a.quando||0);}).slice(0,250);
+if(PAUSADO){statsC(ev.length,ev.length?hora(ev[ev.length-1].quando):"");
+return;}
+var primeira=!ULT.__ok,html="",novasG=[],novasC=[];
+for(var i=0;i<ev.length;i++){var e=ev[i];e.texto=e.texto||"";
+var k=e.quando+"|"+e.ip+"|"+(e.tipo||"")+"|"+(e.rota||"")+"|"+(e.metodo||"");
+var era=ULT[k];ULT[k]=1;
+var crit=(e.nivel==="critico"||e.cor==="vermelho");
+var eraC=ULTC[k];ULTC[k]=1;
+if(primeira){html+=linha(e);}
+else if(!era){novasG.push(e);if(crit)novasC.push(e);}}
+if(primeira){
+document.getElementById("linhas").innerHTML=html||"";
+var hc="";for(var j=0;j<ev.length;j++){var ce=ev[j];
+if(ce.nivel==="critico"||ce.cor==="vermelho")hc+=linha(ce);}
+document.getElementById("clinhas").innerHTML=hc||
+'<div class="l p" style="opacity:1">nada urgente agora — o que exigir você aparece aqui</div>';
+numerar("linhas","nums");numerar("clinhas","cnums");
+ULT.__ok=1;ULTC.__ok=1;
+avisoC(ev.length?"":"NADA REGISTRADO AINDA — visita, login e alerta aparecem aqui.",0);
+statsC(ev.length,ev.length?hora(ev[0].quando):"");return;}
+for(var m=novasG.length-1;m>=0;m--){(function(ee){
+var tmp=document.createElement("div");tmp.innerHTML=linha(ee);
+document.getElementById("linhas").insertBefore(tmp.firstChild,
+document.getElementById("linhas").firstChild);
+var box=document.getElementById("linhas");
+while(box.children.length>420){var velho=box.lastElementChild;
+if(!velho)break;velho.remove();}})(novasG[m]);}
+for(var n=0;n<novasC.length;n++){var ec=document.createElement("div");
+ec.innerHTML=linha(novasC[n]);
+var cb=document.getElementById("clinhas");
+cb.appendChild(ec.firstChild);
+cb.scrollTop=cb.scrollHeight;}
+numerar("linhas","nums");numerar("clinhas","cnums");
+statsC(ev.length,ev.length?hora(ev[0].quando):"");});}
+puxarLogs();setInterval(puxarLogs,3000);
+document.getElementById("pausar").onclick=function(){PAUSADO=PAUSADO?0:1;
+this.innerHTML=PAUSADO?"&#9654; RETOMAR":"&#10074;&#10074; PAUSAR";};
+document.getElementById("limpar").onclick=function(){
+document.getElementById("linhas").innerHTML="";
+document.getElementById("clinhas").innerHTML="";
+document.getElementById("nums").textContent="";
+document.getElementById("cnums").textContent="";};
+document.getElementById("exportar").onclick=function(){
+fetch("/painel/logs").then(function(r){return r.json();}).then(function(d){
+var blob=new Blob([JSON.stringify(d,null,2)],{type:"application/json"});
+var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+a.download="console-"+Date.now()+".json";a.click();});};
 """
     rodape = ('<footer>Atualiza sozinho a cada minuto · quem produz e publica '
               "é a máquina do dono · "
