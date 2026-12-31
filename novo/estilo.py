@@ -325,6 +325,10 @@ border:1px solid transparent;background:transparent}
 .msg.erro{color:#ffc9c9;border-color:#7a1f1f;background:rgba(40,8,8,.9)}
 iframe.logs{width:100%;height:100%;flex:1 1 auto;min-height:0;border:1px solid var(--linha);
 border-radius:12px;background:#020a06}
+pre.logs{display:block;overflow:auto;white-space:pre-wrap;word-break:break-all;
+background:#020604;padding:8px;font-size:11px;line-height:1.5;margin:0;
+width:100%;height:100%;min-height:0;border:1px solid var(--linha);
+border-radius:12px}
 .sysgrid{display:grid;gap:8px;
 grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 .sysgrid a{display:grid;place-items:center;gap:3px;border:1px solid var(--linha);

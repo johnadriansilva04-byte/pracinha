@@ -1318,6 +1318,18 @@ def servir():
                         _svg_personagem()),
                     "text/html; charset=utf-8")
                 return
+            if rota == "logs":
+                # Cauda do registro.jsonl pro painel: sem senha de
+                # console, mesma porta do /painel.
+                try:
+                    arq = cfg.data_dir / "registro.jsonl"
+                    linhas = arq.read_text(
+                        encoding="utf-8",
+                        errors="replace").splitlines()[-80:]
+                except Exception:
+                    linhas = []
+                self._responder(200, {"ok": True, "linhas": linhas})
+                return
             if rota == "healthz":
                 self._responder(200, {"ok": True, "novo": True, **ESTADO})
             elif rota == "estado":

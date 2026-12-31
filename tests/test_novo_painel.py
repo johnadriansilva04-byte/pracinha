@@ -6,8 +6,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from novo import painel
 
-SERIES = [("brasil", "BRASIL", "07:00"),
-          ("comercial", "COMERCIAL", "15:00")]
+SERIES = [("brasil", "BRASIL", "19:30"),
+          ("comercial", "COMERCIAL", "11:30")]
 
 
 def test_rotas():
@@ -21,12 +21,12 @@ def test_rotas():
 
 
 def test_pagina_e_painel_nao_json():
-    fila = [{"serie": "comercial", "quando": "2026-12-20T15:00:00-03:00",
+    fila = [{"serie": "comercial", "quando": "2026-12-20T19:30:00-03:00",
              "tema": "Pracinha quer ser adotado", "status": "fila",
              "capa": "https://exemplo/capa.jpg",
              "imagem": "https://exemplo/video.mp4"}]
     vagas = [{"serie": "comercial", "nome": "COMERCIAL",
-              "quando": "2026-12-20T15:00:00-03:00"}]
+              "quando": "2026-12-20T19:30:00-03:00"}]
     pagina = painel.pagina(
         {"ok": True, "ultima_volta": "2026-12-20T12:05:13-03:00",
          "ultimo_erro": ""},
@@ -36,11 +36,11 @@ def test_pagina_e_painel_nao_json():
     assert "PRÓXIMA VAGA" in pagina
     assert "Pracinha quer ser adotado" in pagina
     assert "FILA PRONTA · 1" in pagina
-    assert "BRASIL" in pagina and "07:00" in pagina
+    assert "BRASIL" in pagina and "19:30" in pagina
 
 
 def test_pagina_escapa_tema():
-    fila = [{"serie": "brasil", "quando": "2026-12-21T12:00:00-03:00",
+    fila = [{"serie": "brasil", "quando": "2026-12-21T11:30:00-03:00",
              "tema": "<script>alert(1)</script>", "status": "fila"}]
     pagina = painel.pagina({"ok": True}, fila, [], SERIES)
     assert "<script>alert(1)</script>" not in pagina
@@ -52,7 +52,7 @@ def _html(estado=None, fila=None):
         estado or {"ok": True, "ultima_volta": "2026-12-20T12:05:13-03:00",
                    "ultimo_erro": ""},
         fila or [], [{"serie": "comercial", "nome": "COMERCIAL",
-                      "quando": "2026-12-20T15:00:00-03:00"}],
+                      "quando": "2026-12-20T19:30:00-03:00"}],
         SERIES, svg="<svg></svg>")
 
 
@@ -77,7 +77,7 @@ def test_erro_aparece_antes_da_fila():
 def test_grade_do_dia_esta_na_capa_do_painel():
     pagina = _html()
     assert "GRADE DO DIA" in pagina
-    assert "COMERCIAL" in pagina and "15:00" in pagina
+    assert "COMERCIAL" in pagina and "11:30" in pagina
 
 
 def test_parceria_sem_clique_nao_ocupa_espaco(monkeypatch):
@@ -90,7 +90,7 @@ def test_parceria_sem_clique_nao_ocupa_espaco(monkeypatch):
 def test_video_toca_dentro_do_app():
     """Nada de aba nova: o episódio abre no player da própria página."""
     fila = [{"id": "ep-1", "serie": "comercial",
-             "quando": "2026-12-20T15:00:00-03:00", "tema": "x",
+             "quando": "2026-12-20T19:30:00-03:00", "tema": "x",
              "status": "fila", "imagem": "https://exemplo/video.mp4"}]
     pagina = _html(fila=fila)
     assert 'target="_blank"' not in pagina
@@ -137,7 +137,7 @@ def _painel_com_numeros(monkeypatch, fila=None, publicados=None):
                         lambda self: publicados or [])
     return painel.pagina({"ok": True}, fila or [],
                          [{"serie": "comercial", "nome": "COMERCIAL",
-                           "quando": "2026-12-27T15:00:00-03:00"}], SERIES)
+                           "quando": "2026-12-27T19:30:00-03:00"}], SERIES)
 
 
 def test_aba_de_entrada_e_producao(monkeypatch):
@@ -152,10 +152,11 @@ def test_metrica_aparece_uma_vez_so(monkeypatch):
     """Ordem do dono (26/12): o total em cima e a rede embaixo repetiam o
     mesmo número. Menos informação: o número mora só no card da rede."""
     pagina = _painel_com_numeros(monkeypatch)
-    producao = pagina.split('id="aba-redes"')[0]
+    producao, redes = pagina.split('id="aba-redes"')
     assert "MÉTRICAS" not in pagina
-    assert producao.count("128,4k") == 1
-    assert "173,6 mil" not in producao and "173,6k" not in producao
+    assert "128,4k" not in producao
+    assert redes.count("128,4k") == 1
+    assert "173,6 mil" not in pagina and "173,6k" not in pagina
 
 
 def test_cada_rede_mostra_os_proprios_numeros(monkeypatch):

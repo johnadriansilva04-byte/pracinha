@@ -23,6 +23,8 @@ def rota(caminho):
     limpo = (caminho or "/").partition("?")[0].rstrip("/") or "/"
     if limpo in ("/", "/painel"):
         return "painel"
+    if limpo == "/painel/logs":
+        return "logs"
     if limpo in ("/healthz", "/estado", "/webhook"):
         return limpo[1:]
     if limpo == "/manifest.json":
@@ -440,10 +442,9 @@ def pagina(estado, fila, vagas, series, svg=""):
 </details>
 </div>
 
-<section class="card" aria-label="redes">
-<h2>REDES · {conectados} DE {len(canais)} NO AR</h2>
-<div class="canais">{cards_canal or '<p class="vazio">sem leitura dos canais</p>'}</div>
-<div class="gradeDia"><span class="rotulo">GRADE DO DIA</span>{chips_grade}</div>
+<section class="card" aria-label="grade do dia">
+<h2>GRADE DO DIA</h2>
+<div class="gradeDia">{chips_grade}</div>
 </section>
 </div>
 
@@ -468,8 +469,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 <div class="aba" id="aba-logs">
 <section class="card" style="min-height:0">
 <h2>LOGS AO VIVO</h2>
-<iframe class="logs" src="/auth/console" title="console de logs"
-loading="lazy"></iframe>
+<pre class="logs" id="logs-corpo">lendo…</pre>
 </section>
 </div>
 
@@ -498,6 +498,15 @@ if(document.getElementById("tela").classList.contains("on"))return;
 location.reload();},60000);
 if("serviceWorker" in navigator){
 navigator.serviceWorker.register("/sw.js").catch(function(){});}
+function pintarLogs(){
+var alvo=document.getElementById("logs-corpo");
+if(!alvo||document.body.dataset.aba!=="logs")return;
+fetch("/painel/logs").then(function(r){return r.json();}).then(function(j){
+alvo.textContent=(j.linhas||[]).join("\\n")||"sem registros ainda";
+alvo.scrollTop=alvo.scrollHeight;}).catch(function(){
+alvo.textContent="não consegui ler os logs agora";});}
+pintarLogs();
+setInterval(pintarLogs,10000);
 """
     rodape = ('<footer>Atualiza sozinho a cada minuto · quem produz e publica '
               "é a máquina do dono · "
