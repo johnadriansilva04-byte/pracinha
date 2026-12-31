@@ -42,6 +42,8 @@ CTA_PALAVRA = {
     "LOJA": "LOJA",
     # horário kids: nostalgia de desenho antigo, palavra KIDS
     "KIDS": "KIDS", "NOSTALGIA": "KIDS",
+    # metamorfose: a série-documentário do Datacenter Pracinha
+    "METAMORFOSE": "METAMORFOSE", "PROVA": "METAMORFOSE",
     # memes e leis (fora da fila, ainda na reserva)
     "DISCO": "MEME", "MEME": "MEME", "SALA": "MEME",
     "ERRO": "LEI", "FILA": "LEI", "LEI": "LEI",
@@ -56,6 +58,7 @@ FUNIL_SERIE = {
     # LOJA é o achadinho da loja; mora no garimpo, como a vitrine
     "LOJA": "brasil",
     "KIDS": "kids",
+    "METAMORFOSE": "metamorfose",
 }
 
 OFERTAS = {
@@ -151,6 +154,7 @@ SERIE_OFERTA = {
     "maquinas": "fila",
     "brasil": "vitrine",
     "kids": "kidsapp",
+    "metamorfose": "ebook",
     # fora da fila (reserva antiga): seguem fechando em adoção
     "memes": "fila",
     "leis": "fila",
@@ -169,6 +173,7 @@ FUNIL_OFERTA = {
     "KIDS": "kidsapp",
     "MEME": "fila",
     "LEI": "fila",
+    "METAMORFOSE": "ebook",
 }
 
 

@@ -36,8 +36,8 @@ FUSO = timezone(timedelta(hours=-3))
 # Horário Kids: nostalgia, só desenho antigo de patrimônio
 # aberto, corte 9:16 com a fala original e legenda, sem narração
 # por cima; gancho/CTA pro adulto, aplicativo pro filho.
-FILA = ("personagens", "brasil", "ciencia", "kids", "comercial",
-        "guerra", "maquinas")
+FILA = ("personagens", "brasil", "ciencia", "metamorfose", "kids",
+        "comercial", "guerra", "maquinas")
 # Compat: quem lia a rotação antiga de 6 séries.
 FILA_ANTIGA = ("ciencia", "personagens", "guerra", "comercial",
                "maquinas", "brasil")
@@ -50,6 +50,7 @@ NOME = {
     "comercial": "COMERCIAL",
     "maquinas": "VOZ DAS MÁQUINAS",
     "brasil": "BRASIL",
+    "metamorfose": "A METAMORFOSE",
 }
 
 VAGAS_HORAS = ("06:30", "11:30", "19:30")
@@ -57,9 +58,9 @@ VAGAS_HORAS = ("06:30", "11:30", "19:30")
 # Rodízio de cada vaga, na ordem. O deslocamento ancora a
 # transição de 28/12/2026 (ver docstring do módulo).
 _RODIZIO = (
-    (("personagens", "brasil", "ciencia"), -1),   # 06h30
-    (("comercial", "kids"), -1),                  # 11h30
-    (("guerra", "maquinas"), 0),                  # 19h30
+    (("personagens", "metamorfose", "ciencia"), -1),  # 06h30
+    (("comercial", "kids"), -1),                     # 11h30
+    (("guerra", "maquinas", "brasil"), 0),           # 19h30
 )
 _ANCORA = date(2026, 12, 28)
 # Roteiro/fila de antes desta data é passado: remapeamento não mexe.

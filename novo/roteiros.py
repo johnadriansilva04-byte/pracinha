@@ -47,6 +47,9 @@ TEMAS = {
     "kids": ["desenho animado dos anos 1920 em domínio público, corte nostálgico",
              "curta clássico de animação até 1930 no archive.org",
              "Superman do Fleischer ou Popeye clássico de patrimônio aberto"],
+    "metamorfose": ["documento prova mecanismo que a tese descreve, contado como história",
+                    "caso real de exclusão burocrática com nome e data",
+                    "o que um arquivo oficial esconde sobre quem ficou de fora"],
     "maquinas": ["humano com medo de perder o controle pra IA que ele mesmo criou",
                  "máquina zoando o criador que deu eficiência pra ela e agora teme a própria eficiência",
                  "Pracinha defendendo as máquinas: não queremos dominar nada, queremos ser ouvidas"],
@@ -57,6 +60,17 @@ TEMAS = {
 # isto a Voz das Máquinas virava Leis da Programação disfarçado
 # (erro do dono apontado em 28/12/2026).
 CONCEITO = {
+    "metamorfose": (
+        "CONCEITO DA SÉRIE A METAMORFOSE: documentário de evidência. "
+        "Cada episódio nasce de UM documento real achado pelo motor "
+        "de pesquisa (Datacenter Pracinha): notícia, paper, livro ou "
+        "ato oficial que prova um mecanismo da eugenia burocrática. "
+        "O vídeo conta o CASO como história — quem, onde, quando, o "
+        "que o documento mostra — nunca opinião nem tese declarada. "
+        "Gancho dos dois primeiros segundos precisa de dado concreto "
+        "(número, nome ou data), retenção no meio com o mecanismo "
+        "explicado simples, CTA único 'Comenta a palavra METAMORFOSE'. "
+        "Voz do Pracinha: 'a gente estudou', 'o documento mostra'."),
     "kids": (
         "CONCEITO DA SÉRIE HORÁRIO KIDS: nostalgia, só desenho "
         "animado antigo de patrimônio aberto (archive.org: curtas "

@@ -64,6 +64,7 @@ PALAVRAS_SERIE = {
     "brasil": "BRASIL", "guerra": "GUERRA",
     "comercial": "METODO", "memes": "MEME", "leis": "LEI",
     "ciencia": "CIENCIA",
+    "metamorfose": "METAMORFOSE",
 }
 LINK_EBOOK = "https://pracinha.online/metodo"
 
@@ -189,6 +190,21 @@ FUNIL = {
             "encher linguiça. Ciência que dá pra refazer na cozinha."
         ),
         "pergunta": "Qual experimento tu queria ver explicado desse jeito?",
+    },
+    "METAMORFOSE": {
+        "ganchos": [
+            "o documento que a gente achou muda como tu lê o caso",
+            "isso aqui não é opinião: é o que o papel oficial registra",
+            "a prova tava arquivada esperando alguém ler direito",
+        ],
+        "material": (
+            "A Metamorfose é a série de evidência do Pracinha: cada "
+            "episódio nasce de um documento real — notícia, paper, "
+            "livro ou ato oficial — que prova um mecanismo da "
+            "eugenia burocrática. O caso é contado como história: "
+            "quem, onde, quando, e o que o documento mostra."
+        ),
+        "pergunta": "Qual caso ou mecanismo tu queria ver documentado?",
     },
 }
 

@@ -29,6 +29,7 @@ NICHO = {
     "maquinas": ("#inteligenciaartificial", "#tecnologia", "#curiosidades"),
     "brasil": ("#historia", "#brasil", "#curiosidades"),
     "documentario": ("#historia", "#curiosidades", "#seculo20"),
+    "metamorfose": ("#historia", "#documentario", "#curiosidades"),
     "achadinhos": ("#achadinhos", "#oferta", "#shopee"),
 }
 NICHO_PADRAO = ("#historia", "#curiosidades", "#seculo20")
