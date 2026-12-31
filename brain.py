@@ -1,5 +1,6 @@
 """Generates the reply text sent back to the customer."""
 
+import json
 import os
 import random
 import re
@@ -70,6 +71,30 @@ def _client() -> tuple[AsyncOpenAI, str] | None:
         AsyncOpenAI(timeout=75, max_retries=0, base_url=os.environ.get("LLM_BASE_URL", "https://api.meta.ai/v1"), api_key=key),
         os.environ.get("LLM_MODEL", "muse-spark-1.3"),
     )
+
+
+def _pool() -> list[tuple[AsyncOpenAI, str]]:
+    """Provedores gratuitos do LLM_POOL (JSON no .env), na ordem da lista.
+
+    Mesmo formato do Datacenter: [{"url","key","model"}]. Cada chave
+    tem cota propria — 3 chaves do mesmo provedor contam como 3.
+    """
+    bruto = (os.environ.get("LLM_POOL") or "").strip()
+    if not bruto:
+        return []
+    try:
+        itens = json.loads(bruto)
+    except Exception:
+        return []
+    saida = []
+    for p in itens if isinstance(itens, list) else []:
+        url = (p.get("url") or "").strip()
+        key = (p.get("key") or "").strip()
+        if url and key:
+            saida.append((AsyncOpenAI(timeout=75, max_retries=0,
+                                     base_url=url, api_key=key),
+                          (p.get("model") or "default").strip()))
+    return saida
 
 
 def reservas() -> list[tuple[AsyncOpenAI, str]]:
@@ -277,10 +302,16 @@ async def generate_reply(
         return _resposta_de_bloqueio()
     if veredito["motivos"]:
         inspecao.registrar("brain", veredito)
-    configured = _client()
-    if configured is None:
+    # Ordem: pool gratuito primeiro, principal (CF) depois, reserva
+    # paga (LLM_RESERVA_*) por ultimo — ela so entra quando as
+    # gratuitas e o CF ja falharam.
+    providers = _pool()
+    principal = _client()
+    if principal:
+        providers.append(principal)
+    providers.extend(r for r in reservas() if r != principal)
+    if not providers:
         return _fallback_reply(channel, recent)
-    client, model = configured
 
     system = os.environ.get("BUSINESS_PROMPT") or _prompt_do_arquivo() or DEFAULT_PROMPT
     dossie = _dossie()
@@ -327,17 +358,24 @@ async def generate_reply(
     # o texto do público vai embrulhado como dado: é o único canal de entrada do modelo
     messages.append({"role": "user", "content": inspecao.como_dado(text)})
 
-    try:
-        response = await client.chat.completions.create(
-            model=model, messages=messages, max_tokens=int(os.environ.get("LLM_MAX_TOKENS", "160"))
-        )
-    except Exception as exc:  # a bad key or a provider hiccup must not drop the DM
-        print(f"[brain] falha no modelo: {exc}", flush=True)
-        await _avisar_falhas_modelo(str(exc))
-        return _fallback_reply(channel, recent)
-
-    reply = (response.choices[0].message.content or "").strip()
-    _FALHAS_MODELO["n"] = 0
+    reply = ""
+    ultimo_erro = ""
+    for client, model in providers:
+        try:
+            response = await client.chat.completions.create(
+                model=model, messages=messages,
+                max_tokens=int(os.environ.get("LLM_MAX_TOKENS", "160"))
+            )
+            reply = (response.choices[0].message.content or "").strip()
+        except Exception as exc:  # um provedor ruim nao pode derrubar o direct
+            ultimo_erro = str(exc)
+            print(f"[brain] {model} falhou: {exc}", flush=True)
+            continue
+        if reply:
+            break
     if not reply:
+        if ultimo_erro:
+            await _avisar_falhas_modelo(ultimo_erro)
         return _fallback_reply(channel, recent)
+    _FALHAS_MODELO["n"] = 0
     return _ajustar_tamanho(_sem_pergunta_repetida(_sem_enrolacao(reply), recent))
