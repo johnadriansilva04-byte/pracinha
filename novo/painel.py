@@ -252,6 +252,51 @@ def _card_canal(chave, nome, cor, rotulo, classe, numero):
             f"</div></a>")
 
 
+CSS_HOME = """
+/* ---------- hub: capa de cartoes, telas abrem por cima ---------- */
+#aba-inicio{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+gap:14px;align-content:center;overflow-y:auto;padding:12px 4px}
+.hub{display:contents}
+.mod{position:relative;display:flex;flex-direction:column;gap:7px;
+min-height:122px;padding:14px 14px 12px;border:1px solid var(--linha);
+border-radius:16px;background:linear-gradient(165deg,rgba(6,26,16,.95),
+rgba(3,14,9,.95));text-decoration:none;color:inherit;overflow:hidden;
+box-shadow:inset 0 1px 0 rgba(49,255,168,.08),0 10px 26px rgba(0,0,0,.45);
+transition:transform .16s,border-color .16s,box-shadow .16s}
+.mod::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+background:var(--tom,var(--verde));opacity:.75}
+.mod::after{content:"";position:absolute;right:-18px;bottom:-24px;width:90px;
+height:90px;border-radius:50%;background:radial-gradient(circle,
+color-mix(in srgb,var(--tom,var(--verde)) 16%,transparent),transparent 70%);
+pointer-events:none}
+.mod:hover{transform:translateY(-3px);border-color:var(--tom,var(--verde));
+box-shadow:0 0 24px rgba(49,255,168,.22),inset 0 1px 0 rgba(49,255,168,.14)}
+.mod:active{transform:scale(.985)}
+.mod-head{display:flex;justify-content:space-between;align-items:center}
+.mod-ico{font-size:19px;color:var(--tom);text-shadow:0 0 12px var(--tom)}
+.led{width:7px;height:7px;border-radius:50%;background:var(--tom);
+box-shadow:0 0 9px var(--tom)}
+.mod-nome{font-size:11px;font-weight:700;letter-spacing:.22em;
+color:var(--texto)}
+.mod-num{font-size:30px;font-weight:700;line-height:1.05;color:var(--tom);
+text-shadow:0 0 14px var(--tom)}
+.mod-num small{font-size:8.5px;font-weight:700;letter-spacing:.16em;
+color:var(--fraco);margin-left:7px}
+.mod-dica{font-size:9.5px;letter-spacing:.04em;color:var(--fraco);
+line-height:1.35}
+.mod-seta{position:absolute;right:12px;bottom:10px;font-size:17px;
+color:var(--tom);opacity:.55}
+.voltarBar{display:flex}
+.voltar{border:1px solid var(--linha2);border-radius:10px;padding:8px 14px;
+background:rgba(4,18,12,.92);color:var(--verde);cursor:pointer;
+font:700 10px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em}
+.voltar:hover{border-color:var(--verde);box-shadow:0 0 14px rgba(49,255,168,.35)}
+@media (min-width:720px){
+#aba-producao{grid-template-rows:auto minmax(0,1fr) auto}
+#aba-producao.com-erro{grid-template-rows:auto auto minmax(0,1fr) auto}}
+"""
+
+
 def pagina(estado, fila, vagas, series, svg=""):
     """HTML da aba PRODUÇÃO: métricas em cima, redes no meio, fluxo embaixo.
 
@@ -412,8 +457,40 @@ def pagina(estado, fila, vagas, series, svg=""):
                  if capa_proximo.startswith("https://")
                  else '<span>capa chega junto com o vídeo</span>')
 
+    prox_nome = _esc(proxima.get("nome") or "—")
+    prox_hora = _esc(_quando(proxima.get("quando")) or "—")
+    hub = [
+        ("producao", "PRODUÇÃO", "&#9654;", str(len(fila)), "NA FILA",
+         "próxima " + prox_nome + " · " + prox_hora, "var(--verde)"),
+        ("videos", "VÍDEOS", "&#9638;", str(len(publicados)), "NO AR",
+         str(len(fila)) + " prontos esperando a vez", "var(--ciano)"),
+        ("redes", "REDES", "&#9678;", str(conectados) + "/" + str(len(canais)),
+         "CANAIS", "números, autorização e postagem", "var(--rosa)"),
+        ("logs", "LOGS", "&#8801;", "AO VIVO", "REGISTRO",
+         "últimas linhas do bot", "var(--ambar)"),
+        ("sistema", "SISTEMA", "&#10010;", "4", "ATALHOS",
+         "saúde, estado e console", "var(--verde2)"),
+    ]
+    cartoes_home = "".join(
+        '<a class="mod" data-ir="' + aba + '" href="#' + aba + '" '
+        'style="--tom:' + cor + '">'
+        '<span class="mod-head"><i class="led"></i>'
+        '<span class="mod-ico">' + ico + '</span></span>'
+        '<b class="mod-nome">' + nome + '</b>'
+        '<span class="mod-num">' + _esc(num) + '<small>' + rotulo +
+        '</small></span>'
+        '<span class="mod-dica">' + _esc(dica) + '</span>'
+        '<span class="mod-seta">&#8594;</span></a>'
+        for aba, nome, ico, num, rotulo, dica, cor in hub)
+    voltar = ('<div class="voltarBar"><button class="voltar" type="button" '
+              'data-ir="inicio">&#8249; INÍCIO</button></div>')
     corpo = f"""
-<div class="aba on{" com-erro" if erro else ""}" id="aba-producao">
+<div class="aba on" id="aba-inicio">
+<div class="hub">{cartoes_home}</div>
+</div>
+
+<div class="aba{" com-erro" if erro else ""}" id="aba-producao">
+{voltar}
 {card_erro}
 <div class="painelGrid">
 <section class="card destaque" aria-label="próxima vaga">
@@ -449,6 +526,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 </div>
 
 <div class="aba" id="aba-videos">
+<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button></div>
 <section class="card" aria-label="vídeos prontos">
 <h2>VÍDEOS · TOQUE PRA ASSISTIR</h2>
 <div class="gradeVideos">{grade_videos}</div>
@@ -456,6 +534,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 </div>
 
 <div class="aba" id="aba-redes">
+<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button></div>
 <div class="pilha">
 <a class="card" href="/redes" style="text-decoration:none;color:inherit">
 <h2>REDES · ABRIR →</h2>
@@ -467,6 +546,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 </div>
 
 <div class="aba" id="aba-logs">
+<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button></div>
 <section class="card" style="min-height:0">
 <h2>LOGS AO VIVO</h2>
 <pre class="logs" id="logs-corpo">lendo…</pre>
@@ -474,6 +554,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 </div>
 
 <div class="aba" id="aba-sistema">
+<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button></div>
 <div class="pilha">
 <div class="sysgrid">
 <a href="/healthz">SAÚDE<small>healthz</small></a>
@@ -489,10 +570,24 @@ Este painel só mostra; quem decide é a automação.</p></section>
 """
 
     extra_js = """
-// Só a produção se atualiza sozinha, e só quando está visível: recarregar
+
+function mostrarTela(aba){
+if(!document.getElementById("aba-"+aba))aba="inicio";
+document.querySelectorAll(".aba").forEach(function(e){
+e.classList.toggle("on",e.id==="aba-"+aba);});
+document.body.dataset.aba=aba;
+if(history.replaceState)history.replaceState(null,"","#"+aba);
+window.scrollTo(0,0);}
+document.querySelectorAll("[data-ir]").forEach(function(a){
+a.addEventListener("click",function(ev){ev.preventDefault();
+mostrarTela(a.dataset.ir);});});
+(function(){var h=(location.hash||"").replace(/^#\/?/,"");
+if(h&&document.getElementById("aba-"+h))mostrarTela(h);})();
+// A capa e a produção se atualizam sozinhas, e só quando está visível: recarregar
 // com o console aberto derrubava a leitura no meio.
 setInterval(function(){
-if(document.body.dataset.aba!=="producao")return;
+var abaAtual=document.body.dataset.aba;
+if(abaAtual!=="inicio"&&abaAtual!=="producao")return;
 if(document.visibilityState!=="visible")return;
 if(document.getElementById("tela").classList.contains("on"))return;
 location.reload();},60000);
@@ -512,6 +607,7 @@ setInterval(pintarLogs,10000);
               "é a máquina do dono · "
               '<a href="/termos">Termos</a> · '
               '<a href="/privacidade">Privacidade</a></footer>')
-    return estilo.casca("Produção", corpo, ativo="producao",
+    return estilo.casca("Pracinha", corpo, ativo="inicio",
                         cabecalho=cabecalho, rodape=rodape,
-                        extra_js=extra_js)
+                        extra_css=CSS_HOME, extra_js=extra_js,
+                        mostra_nav=False)

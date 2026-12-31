@@ -17,6 +17,7 @@ def test_rotas():
     assert painel.rota("/healthz") == "healthz"
     assert painel.rota("/estado") == "estado"
     assert painel.rota("/webhook") == "webhook"
+    assert painel.rota("/painel/logs") == "logs"
     assert painel.rota("/qualquer-coisa") is None
 
 
@@ -100,10 +101,17 @@ def test_video_toca_dentro_do_app():
     assert 'id="aba-videos"' in pagina
 
 
-def test_abas_tem_papel_de_aba():
+def test_capa_de_cartoes_abre_telas():
+    """Ordem do dono: a entrada é uma capa de cartões; cada cartão abre
+    a sua tela em página única, com caminho de volta."""
     pagina = _html()
-    assert 'role="tablist"' in pagina
-    assert 'aria-selected="true"' in pagina
+    assert 'id="aba-inicio"' in pagina
+    assert 'class="aba on" id="aba-inicio"' in pagina
+    for secao in ("producao", "videos", "redes", "logs", "sistema"):
+        assert f'data-ir="{secao}"' in pagina
+        assert f'id="aba-{secao}"' in pagina
+    assert pagina.count("voltarBar") >= 5
+    assert "mostrarTela" in pagina
 
 
 def test_grade_do_dia_mostra_a_hora_de_cada_vaga():
@@ -140,12 +148,12 @@ def _painel_com_numeros(monkeypatch, fila=None, publicados=None):
                            "quando": "2026-12-27T19:30:00-03:00"}], SERIES)
 
 
-def test_aba_de_entrada_e_producao(monkeypatch):
-    """Ordem do dono (26/12): a página abre em PRODUÇÃO, não em PAINEL."""
+def test_aba_de_entrada_e_a_capa(monkeypatch):
+    """Ordem do dono: a página abre na capa de cartões, não numa seção."""
     pagina = _painel_com_numeros(monkeypatch)
-    assert 'id="aba-producao"' in pagina
-    assert "PRODUÇÃO" in pagina
-    assert "PAINEL" not in pagina
+    assert 'class="aba on" id="aba-inicio"' in pagina
+    assert 'data-ir="producao"' in pagina
+    assert 'data-ir="logs"' in pagina
 
 
 def test_metrica_aparece_uma_vez_so(monkeypatch):
