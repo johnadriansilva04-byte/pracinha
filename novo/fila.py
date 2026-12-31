@@ -67,11 +67,24 @@ class Fila:
                     # erro. Derrubar a volta por historico ausente
                     # segurava a fila inteira (21/12/2026).
                     return []
-                # Cofre ligado e leitura falhou: NUNCA cair no arquivo
-                # local velho. Em 20/12/2026 isso ressuscitou um item
-                # cancelado (comercial torto de 19/12) por cima da fila
-                # atual e ele publicou as 15h. Falha fechada: erro alto,
-                # volta seguinte tenta de novo, nada grava por cima.
+                # Cofre ligado e leitura falhou: o arquivo local só
+                # entra se for RECENTE. O _gravar_objeto grava o
+                # arquivo ANTES da nuvem em toda escrita, então ele
+                # nunca é mais velho que a última gravação deste bot
+                # — diferente do acidente de 20/12, quando a cópia
+                # local era de antes do cofre existir. Sem frescor
+                # não usa: falha fechada, erro alto, volta tenta.
+                try:
+                    if arquivo.exists() and                             time.time() - arquivo.stat().st_mtime < 7 * 86400:
+                        dados = json.loads(
+                            arquivo.read_text(encoding="utf-8"))
+                        itens = dados if isinstance(dados, list) else []
+                        self.registro.gravar(
+                            "fila", "COFRE_FORA_USA_LOCAL", str(exc))
+                        return [i for i in itens
+                                if isinstance(i, dict)]
+                except Exception:
+                    pass
                 self.registro.gravar("fila", "ERRO_LEITURA_COFRE", str(exc))
                 raise RuntimeError(
                     f"cofre ilegivel ({objeto}), nao uso copia local: {exc}")
