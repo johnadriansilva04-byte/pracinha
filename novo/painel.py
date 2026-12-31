@@ -254,11 +254,13 @@ def _card_canal(chave, nome, cor, rotulo, classe, numero):
 
 CSS_HOME = """
 /* ---------- hub: capa de cartoes, telas abrem por cima ---------- */
-#aba-inicio{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
-gap:14px;align-content:center;overflow-y:auto;padding:12px 4px}
-.hub{display:contents}
-.mod{position:relative;display:flex;flex-direction:column;gap:7px;
-min-height:122px;padding:14px 14px 12px;border:1px solid var(--linha);
+body[data-aba="inicio"]>header,body[data-aba="inicio"]>footer{display:none}
+#aba-inicio{height:100%;overflow-y:auto;padding:14px}
+.hub{display:grid;gap:18px;height:100%;
+grid-template-columns:repeat(2,minmax(0,240px));
+grid-auto-rows:min-content;justify-content:center;align-content:center}
+.mod{position:relative;display:flex;flex-direction:column;gap:8px;
+min-height:140px;padding:18px 18px 14px;border:1px solid var(--linha);
 border-radius:16px;background:linear-gradient(165deg,rgba(6,26,16,.95),
 rgba(3,14,9,.95));text-decoration:none;color:inherit;overflow:hidden;
 box-shadow:inset 0 1px 0 rgba(49,255,168,.08),0 10px 26px rgba(0,0,0,.45);
@@ -278,7 +280,7 @@ box-shadow:0 0 24px rgba(49,255,168,.22),inset 0 1px 0 rgba(49,255,168,.14)}
 box-shadow:0 0 9px var(--tom)}
 .mod-nome{font-size:11px;font-weight:700;letter-spacing:.22em;
 color:var(--texto)}
-.mod-num{font-size:30px;font-weight:700;line-height:1.05;color:var(--tom);
+.mod-num{font-size:32px;font-weight:700;line-height:1.05;color:var(--tom);
 text-shadow:0 0 14px var(--tom)}
 .mod-num small{font-size:8.5px;font-weight:700;letter-spacing:.16em;
 color:var(--fraco);margin-left:7px}
@@ -291,6 +293,9 @@ color:var(--tom);opacity:.55}
 background:rgba(4,18,12,.92);color:var(--verde);cursor:pointer;
 font:700 10px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em}
 .voltar:hover{border-color:var(--verde);box-shadow:0 0 14px rgba(49,255,168,.35)}
+@media (max-width:719px){
+.hub{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mod{min-height:120px;padding:14px}}
 @media (min-width:720px){
 #aba-producao{grid-template-rows:auto minmax(0,1fr) auto}
 #aba-producao.com-erro{grid-template-rows:auto auto minmax(0,1fr) auto}}
