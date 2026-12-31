@@ -811,7 +811,8 @@ from collections import deque
 _VIVO = deque(maxlen=400)
 _VIVO_LOCK = threading.Lock()
 _PULSO_IGNORA = (
-    "/auth/console/dados", "/auth/session", "/healthz", "/saude",
+    "/auth/console/dados", "/painel/logs", "/auth/session",
+    "/healthz", "/saude",
     "/edge/agent", "/edge/eventos", "/telegram", "/mp/webhook",
     "/sw.js", "/sw-console.js", "/manifest.json",
     "/manifest-console.json", "/icone-192.png", "/icone-512.png",

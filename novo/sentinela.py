@@ -285,6 +285,8 @@ def descrever(evento: dict) -> str:
                                   e.get("isp")) if x)
     if tipo == "maquina":
         return str(e.get("texto") or "evento da máquina")
+    if tipo == "decisao":
+        return str(e.get("texto") or "decisão registrada")
     if tipo == "login_falhou":
         nav = str(e.get("navegador") or "")
         n = int(e.get("falhas") or 0)

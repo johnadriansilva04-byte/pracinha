@@ -201,7 +201,7 @@ grid-auto-rows:auto;height:auto;overflow-y:auto;overscroll-behavior:contain}
 .capaGrande{aspect-ratio:16/9;flex:0 0 auto}
 }
 /* ---------- produção: métricas e fluxo ---------- */
-#aba-producao{display:grid;gap:10px;min-height:0;overflow:hidden;
+#aba-producao.on{display:grid;gap:10px;min-height:0;overflow:hidden;
 grid-template-rows:minmax(0,1fr) auto}
 .fluxo{display:grid;gap:7px;min-height:0;overflow-y:auto;
 overscroll-behavior:contain}
@@ -364,7 +364,7 @@ footer{font-size:8.5px}
 /* Painel no celular: rola, mas nada cortado. */
 main{height:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .aba.on{grid-auto-rows:max-content}
-#aba-producao{grid-template-rows:none;grid-auto-rows:max-content;
+#aba-producao.on{grid-template-rows:none;grid-auto-rows:max-content;
 height:auto;overflow:visible}
 .painelGrid{grid-auto-rows:max-content}
 .card{height:auto}
