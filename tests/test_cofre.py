@@ -58,7 +58,9 @@ def test_sem_nuvem_nao_abre_cliente(monkeypatch):
     monkeypatch.setattr(cofre, "_cliente", explodir)
 
     assert cofre.ler("docs", "fila.json") == {}
-    assert cofre.gravar("docs", "fila.json", {}) is False
+    # Sem nuvem o gravar ainda retorna True: o espelho local em
+    # DATA_DIR/cofre-espelho guardou o dado (ressincroniza na volta).
+    assert cofre.gravar("docs", "fila.json", {}) is True
 
 
 class ClienteQuebrado:

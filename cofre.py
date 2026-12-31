@@ -12,6 +12,7 @@ import threading
 import uuid
 
 import httpx
+from pathlib import Path
 
 _CLIENTE: httpx.Client | None = None
 _TRAVA = threading.Lock()
@@ -71,6 +72,49 @@ def reserva_se_preciso(timeout: float = 8) -> bool:
     print(f"[cofre] supabase principal fora, assumindo reserva {rurl}", flush=True)
     return True
 
+
+
+
+_ULTIMO_OK_NUVEM = [0.0]
+
+
+def _espelho(cofre: str, objeto: str) -> "Path":
+    base = Path(os.environ.get("DATA_DIR")
+                or Path(__file__).resolve().parent / "dados")
+    c = cofre.replace("..", "_").strip("/")
+    o = objeto.replace(chr(92), "/").replace("..", "_").lstrip("/")
+    return base / "cofre-espelho" / c / o
+
+
+def _gravar_espelho(cofre: str, objeto: str, dados) -> bool:
+    try:
+        alvo = _espelho(cofre, objeto)
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        tmp = alvo.with_name(alvo.name + ".tmp")
+        tmp.write_text(json.dumps(dados, ensure_ascii=False),
+                       encoding="utf-8")
+        tmp.replace(alvo)
+        return True
+    except Exception:
+        return False
+
+
+def _ler_espelho(cofre: str, objeto: str, tipo: type):
+    try:
+        alvo = _espelho(cofre, objeto)
+        if not alvo.exists():
+            return None
+        dados = json.loads(alvo.read_text(encoding="utf-8"))
+        return dados if isinstance(dados, tipo) else None
+    except Exception:
+        return None
+
+
+def _apagar_espelho(cofre: str, objeto: str) -> None:
+    try:
+        _espelho(cofre, objeto).unlink(missing_ok=True)
+    except Exception:
+        pass
 
 def _e_nao_existe(resposta) -> bool:
     """O Supabase devolve 400 (não 404) pra objeto inexistente:
@@ -133,7 +177,8 @@ def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None,
     vazio = padrao if padrao is not None else tipo()
     url, chave_ = chave()
     if not (url and chave_):
-        return vazio
+        esp = _ler_espelho(cofre, objeto, tipo)
+        return esp if esp is not None else vazio
     try:
         # Retry só no estrito: é quem levanta erro e acorda o dono;
         # leitura comum devolve vazio e a próxima volta relê, e o
@@ -147,6 +192,18 @@ def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None,
         if resposta.status_code == 200:
             dados = resposta.json()
             if isinstance(dados, tipo):
+                esp_path = _espelho(cofre, objeto)
+                try:
+                    pendente = esp_path.exists() and esp_path.stat().st_mtime > _ULTIMO_OK_NUVEM[0]
+                except Exception:
+                    pendente = False
+                if pendente:
+                    local = _ler_espelho(cofre, objeto, tipo)
+                    if local is not None:
+                        gravar(cofre, objeto, local)
+                        return local
+                _gravar_espelho(cofre, objeto, dados)
+                _ULTIMO_OK_NUVEM[0] = time.time()
                 return dados
             print(f"[cofre] {objeto}: tipo inesperado, usando vazio", flush=True)
             if estrito:
@@ -154,9 +211,13 @@ def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None,
                     f"cofre ilegivel ({objeto}), nao uso copia local: "
                     f"tipo inesperado {type(dados).__name__}")
         elif resposta.status_code == 404 or _e_nao_existe(resposta):
-            pass
+            _apagar_espelho(cofre, objeto)
         else:
             print(f"[cofre] ler {objeto}: HTTP {resposta.status_code}", flush=True)
+            esp = _ler_espelho(cofre, objeto, tipo)
+            if esp is not None:
+                print(f"[cofre] {objeto}: nuvem falhou, espelho local", flush=True)
+                return esp
             if estrito:
                 raise RuntimeError(
                     f"cofre ilegivel ({objeto}), nao uso copia local: "
@@ -165,6 +226,10 @@ def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None,
         raise
     except Exception as exc:
         print(f"[cofre] ler {objeto} falhou: {type(exc).__name__} {exc}", flush=True)
+        esp = _ler_espelho(cofre, objeto, tipo)
+        if esp is not None:
+            print(f"[cofre] {objeto}: nuvem falhou, espelho local", flush=True)
+            return esp
         if estrito:
             raise RuntimeError(
                 f"cofre ilegivel ({objeto}), nao uso copia local: {exc}")
@@ -172,10 +237,16 @@ def ler(cofre: str, objeto: str, tipo: type = dict, padrao=None,
 
 
 def gravar(cofre: str, objeto: str, dados, timeout: float = 30) -> bool:
-    """Sobe o JSON. `True` quando a nuvem aceitou; sem nuvem, `False`."""
+    """Sobe o JSON. `True` quando o dado ficou guardado (nuvem ou espelho).
+
+    O espelho local e escrito SEMPRE, antes da tentativa na nuvem: se o
+    Supabase estiver fora, nada se perde — e quando ele volta, o proximo
+    ler detecta o espelho pendente e reenvia.
+    """
+    local_ok = _gravar_espelho(cofre, objeto, dados)
     url, chave_ = chave()
     if not (url and chave_):
-        return False
+        return local_ok
     try:
         resposta = _pedir(
             "post", f"{url}/storage/v1/object/{cofre}/{objeto}",
@@ -188,9 +259,12 @@ def gravar(cofre: str, objeto: str, dados, timeout: float = 30) -> bool:
             },
             content=json.dumps(dados, ensure_ascii=False).encode(),
         )
-        if resposta.status_code >= 300:
-            print(f"[cofre] gravar {objeto}: HTTP {resposta.status_code}", flush=True)
-        return resposta.status_code < 300
+        if resposta.status_code < 300:
+            _ULTIMO_OK_NUVEM[0] = time.time()
+            return True
+        print(f"[cofre] gravar {objeto}: HTTP {resposta.status_code}", flush=True)
     except Exception as exc:
         print(f"[cofre] gravar {objeto} falhou: {type(exc).__name__} {exc}", flush=True)
-        return False
+    if not local_ok:
+        print(f"[cofre] gravar {objeto}: nem nuvem nem espelho", flush=True)
+    return local_ok
