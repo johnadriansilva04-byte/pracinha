@@ -581,7 +581,7 @@ window.scrollTo(0,0);}
 document.querySelectorAll("[data-ir]").forEach(function(a){
 a.addEventListener("click",function(ev){ev.preventDefault();
 mostrarTela(a.dataset.ir);});});
-(function(){var h=(location.hash||"").replace(/^#\/?/,"");
+(function(){var h=(location.hash||"").replace("#","");
 if(h&&document.getElementById("aba-"+h))mostrarTela(h);})();
 // A capa e a produção se atualizam sozinhas, e só quando está visível: recarregar
 // com o console aberto derrubava a leitura no meio.
