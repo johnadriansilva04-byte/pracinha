@@ -324,6 +324,15 @@ font:700 9px/1 ui-monospace,Consolas,monospace;padding:8px 12px;
 cursor:pointer;letter-spacing:1px;border-radius:8px}
 .zbtn:hover{border-color:#33ff66;box-shadow:0 0 10px rgba(51,255,102,.35)}
 .zbtn[disabled]{opacity:.35;cursor:default}
+.mini{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.mini button{background:#1a0505;border:1px solid #7a1f1f;color:#ff8a8a;
+font:700 9px/1 ui-monospace,Consolas,monospace;padding:7px 11px;
+cursor:pointer;letter-spacing:1px;border-radius:7px}
+.mini button:hover{background:#3a0d0d;box-shadow:0 0 10px rgba(255,80,80,.5)}
+.mini button.ok{background:#03130a;border-color:#14532d;color:#33ff66}
+.mini button:disabled{opacity:.35;cursor:default}
+#statuscmd{font-size:9.5px;color:#ffcc33;min-height:1.1em;padding:7px 14px;
+border-top:1px solid #5c1a1a}
 .zcorpo{display:flex;overflow:hidden;flex:1;min-height:0}
 .znums{color:#1e5c36;text-align:right;padding:8px 8px 8px 12px;
 user-select:none;white-space:pre;font-size:11px;line-height:1.75;
@@ -607,6 +616,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 <span id="contador"></span></div>
 <div class="zcorpo"><div class="znums" id="cnums"></div>
 <div class="zlinhas" id="clinhas"></div></div>
+<div id="statuscmd"></div>
 </div>
 <div id="geral">
 <div class="zcab"><span>&#9646; HISTÓRICO GERAL — TUDO QUE ACONTECE</span>
@@ -669,7 +679,7 @@ function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){
 return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function hora(q){var h=new Date(q*1000);return ("0"+h.getHours()).slice(-2)+":"+
 ("0"+h.getMinutes()).slice(-2)+":"+("0"+h.getSeconds()).slice(-2);}
-function linha(e){var cor=CORES[e.cor]||"a";var txt=esc(e.texto||"");
+function linha(e,acoes){var cor=CORES[e.cor]||"a";var txt=esc(e.texto||"");
 if(!txt){var det=[];
 if(e.pais)det.push(esc(e.pais));if(e.cidade)det.push(esc(e.cidade));
 if(e.isp)det.push(esc(e.isp));
@@ -680,8 +690,17 @@ e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":
 e.tipo==="pulso"?("["+esc(e.metodo||"GET")+" "+esc(e.rota||"/")+"] "):"";
 txt=esc(e.ip||"?")+"  "+tag+det.join(" · ");}
 var link=e.link?'<br><span class="lnk">&#128279; '+esc(e.link)+"</span>":"";
+var mini="";
+if(acoes){var alvo=e.alvo||(e.proc?{proc:String(e.proc)}:{});
+var aj="";try{aj=encodeURIComponent(JSON.stringify(alvo));}catch(x){}
+mini='<div class="mini">'+
+(alvo.proc?'<button data-acao="bloquear" data-alvo="'+aj+'">&#128683; BLOQUEAR</button>':"")+
+'<button data-acao="trancar" data-alvo="'+aj+'">&#128274; TRANCAR</button>'+
+'<button data-acao="isolar" data-alvo="'+aj+'">&#128683; ISOLAR</button>'+
+'<button data-acao="desligar" data-alvo="'+aj+'">&#9940; DESLIGAR</button>'+
+'<button class="ok" data-acao="paz" data-alvo="'+aj+'">&#9989; PAZ</button></div>';}
 return '<div class="l '+cor+'"><span class="t">'+hora(e.quando)+
-"</span>"+txt+link+"</div>";}
+"</span>"+txt+link+mini+"</div>";}
 function numerar(box,nnums){var n=document.getElementById(nnums),
 l=document.getElementById(box),c=l.children.length;n.textContent="";
 for(var i=0;i<c;i++)n.textContent+=(i+1)+String.fromCharCode(10);}
@@ -711,7 +730,7 @@ else if(!era){novasG.push(e);if(crit)novasC.push(e);}}
 if(primeira){
 document.getElementById("linhas").innerHTML=html||"";
 var hc="";for(var j=0;j<ev.length;j++){var ce=ev[j];
-if(ce.nivel==="critico"||ce.cor==="vermelho")hc+=linha(ce);}
+if(ce.nivel==="critico"||ce.cor==="vermelho")hc+=linha(ce,1);}
 document.getElementById("clinhas").innerHTML=hc||
 '<div class="l p" style="opacity:1">nada urgente agora — o que exigir você aparece aqui</div>';
 numerar("linhas","nums");numerar("clinhas","cnums");
@@ -726,12 +745,26 @@ var box=document.getElementById("linhas");
 while(box.children.length>420){var velho=box.lastElementChild;
 if(!velho)break;velho.remove();}})(novasG[m]);}
 for(var n=0;n<novasC.length;n++){var ec=document.createElement("div");
-ec.innerHTML=linha(novasC[n]);
+ec.innerHTML=linha(novasC[n],1);
 var cb=document.getElementById("clinhas");
 cb.appendChild(ec.firstChild);
 cb.scrollTop=cb.scrollHeight;}
 numerar("linhas","nums");numerar("clinhas","cnums");
 statsC(ev.length,ev.length?hora(ev[0].quando):"");});}
+document.getElementById("clinhas").addEventListener("click",function(ev){
+var b=ev.target.closest?ev.target.closest("button[data-acao]"):null;
+if(!b)return;
+var alvo={};try{alvo=JSON.parse(decodeURIComponent(b.dataset.alvo||""));}catch(x){}
+b.disabled=true;
+fetch("/auth/console/acao",{method:"POST",credentials:"same-origin",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({acao:b.dataset.acao,alvo:alvo})})
+.then(function(r){return r.json();}).then(function(j){
+var st=document.getElementById("statuscmd");
+if(st)st.textContent=(j&&j.ok?"OK — comando na fila":"falhou: "+
+(j&&(j.erro||"sem resposta")));}).catch(function(){
+var st=document.getElementById("statuscmd");
+if(st)st.textContent="não consegui falar com o bot";});});
 puxarLogs();setInterval(puxarLogs,3000);
 document.getElementById("pausar").onclick=function(){PAUSADO=PAUSADO?0:1;
 this.innerHTML=PAUSADO?"&#9654; RETOMAR":"&#10074;&#10074; PAUSAR";};
