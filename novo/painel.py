@@ -257,7 +257,7 @@ CSS_HOME = """
 body[data-aba="inicio"]>header,body[data-aba="inicio"]>footer{display:none}
 #aba-inicio{height:100%;overflow-y:auto;padding:14px}
 .hub{display:grid;gap:18px;height:100%;
-grid-template-columns:repeat(2,minmax(0,240px));
+grid-template-columns:repeat(var(--cols,3),minmax(0,240px));
 grid-auto-rows:min-content;justify-content:center;align-content:center}
 .mod{position:relative;display:flex;flex-direction:column;gap:8px;
 min-height:140px;padding:18px 18px 14px;border:1px solid var(--linha);
@@ -294,7 +294,7 @@ background:rgba(4,18,12,.92);color:var(--verde);cursor:pointer;
 font:700 10px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em}
 .voltar:hover{border-color:var(--verde);box-shadow:0 0 14px rgba(49,255,168,.35)}
 @media (max-width:719px){
-.hub{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hub{--cols:2 !important;gap:12px}
 .mod{min-height:120px;padding:14px}}
 @media (min-width:720px){
 #aba-producao{grid-template-rows:auto minmax(0,1fr) auto}
@@ -519,6 +519,9 @@ def pagina(estado, fila, vagas, series, svg=""):
         ("sistema", "SISTEMA", "&#10010;", "4", "ATALHOS",
          "saúde, estado e console", "var(--verde2)"),
     ]
+    cols = 1
+    while cols * cols < len(hub):
+        cols += 1
     cartoes_home = "".join(
         '<a class="mod" data-ir="' + aba + '" href="#' + aba + '" '
         'style="--tom:' + cor + '">'
@@ -534,7 +537,7 @@ def pagina(estado, fila, vagas, series, svg=""):
               'data-ir="inicio">&#8249; INÍCIO</button></div>')
     corpo = f"""
 <div class="aba on" id="aba-inicio">
-<div class="hub">{cartoes_home}</div>
+<div class="hub" style="--cols:{cols}">{cartoes_home}</div>
 </div>
 
 <div class="aba{" com-erro" if erro else ""}" id="aba-producao">
