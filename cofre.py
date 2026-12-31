@@ -38,6 +38,36 @@ def chave() -> tuple[str, str]:
     return url, (os.environ.get("SUPABASE_KEY") or "").strip()
 
 
+def reserva_se_preciso(timeout: float = 8) -> bool:
+    """Supabase principal fora do ar e reserva configurada: assume a reserva.
+
+    Troca SUPABASE_URL/SUPABASE_KEY pelo par SUPABASE_RESERVA_* por
+    processo, antes de qualquer modulo ler o env. Reserva so entra
+    quando o principal nao responde; sem reserva no env, nao faz nada.
+    """
+    rurl = (os.environ.get("SUPABASE_RESERVA_URL") or "").strip().rstrip("/")
+    rkey = (os.environ.get("SUPABASE_RESERVA_KEY") or "").strip()
+    if not (rurl and rkey):
+        return False
+    url, key = chave()
+    if not (url and key) or url == rurl:
+        return False
+    try:
+        resposta = httpx.get(
+            f"{url}/storage/v1/bucket",
+            headers={"apikey": key, "Authorization": f"Bearer {key}"},
+            timeout=min(timeout, 10),
+        )
+        if resposta.status_code < 500:
+            return False
+    except Exception:
+        pass
+    os.environ["SUPABASE_URL"] = rurl
+    os.environ["SUPABASE_KEY"] = rkey
+    print(f"[cofre] supabase principal fora, assumindo reserva {rurl}", flush=True)
+    return True
+
+
 def _e_nao_existe(resposta) -> bool:
     """O Supabase devolve 400 (não 404) pra objeto inexistente:
     {"statusCode":"404","code":"NoSuchKey"}. Isso é ausência normal,

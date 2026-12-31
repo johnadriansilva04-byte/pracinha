@@ -9,6 +9,8 @@ from .servidor import servir
 
 
 def main():
+    from cofre import reserva_se_preciso
+    reserva_se_preciso()
     comando = sys.argv[1] if len(sys.argv) > 1 else "servidor"
     if comando == "estado":
         cerebro = Cerebro()
