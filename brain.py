@@ -3,8 +3,10 @@
 import os
 import random
 import re
+import time
 from pathlib import Path
 
+import httpx
 from openai import AsyncOpenAI
 
 import artigos
@@ -225,6 +227,43 @@ FORMATO = (
 )
 
 
+_FALHAS_MODELO = {"n": 0, "avisado_em": 0.0}
+
+
+async def _avisar_falhas_modelo(ultimo_erro: str) -> None:
+    """Cota do Workers AI estourada não pode passar batido: o bot
+    segue no fallback, mas o dono precisa saber que o modelo ficou
+    mudo. Avisa no Telegram a cada 3 falhas seguidas, máx 1x/hora."""
+    _FALHAS_MODELO["n"] += 1
+    agora = time.time()
+    if _FALHAS_MODELO["n"] < 3:
+        return
+    if agora - _FALHAS_MODELO["avisado_em"] < 3600:
+        return
+    _FALHAS_MODELO["avisado_em"] = agora
+    token = os.environ.get("TELEGRAM_TOKEN", "")
+    dono = os.environ.get("TELEGRAM_DONO", "")
+    if not (token and dono):
+        return
+    try:
+        async with httpx.AsyncClient(timeout=10) as cli:
+            await cli.post(
+                f"https://api.telegram.org/bot{token}/sendMessage",
+                json={"chat_id": dono,
+                      "text": ("⚠️ <b>Bot Instagram: modelo "
+                               "fora do ar.</b>\n\n"
+                               f"{_FALHAS_MODELO['n']} falhas "
+                               "seguidas — provável cota do Workers "
+                               "AI. O bot segue com respostas de "
+                               "reserva, mas o direct está no "
+                               "fallback.\n\n"
+                               "<i>último erro: "
+                               + ultimo_erro[:180] + "</i>"),
+                      "parse_mode": "HTML"})
+    except Exception:
+        pass
+
+
 async def generate_reply(
     text: str,
     channel: str = "instagram",
@@ -294,9 +333,11 @@ async def generate_reply(
         )
     except Exception as exc:  # a bad key or a provider hiccup must not drop the DM
         print(f"[brain] falha no modelo: {exc}", flush=True)
+        await _avisar_falhas_modelo(str(exc))
         return _fallback_reply(channel, recent)
 
     reply = (response.choices[0].message.content or "").strip()
+    _FALHAS_MODELO["n"] = 0
     if not reply:
         return _fallback_reply(channel, recent)
     return _ajustar_tamanho(_sem_pergunta_repetida(_sem_enrolacao(reply), recent))
