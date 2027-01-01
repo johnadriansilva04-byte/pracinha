@@ -1,0 +1,53 @@
+{
+ "roteiros": [
+  {
+   "serie": "mundo",
+   "quando": "2027-01-03T11:30:00-03:00",
+   "roteiro": {
+    "tema": "Quem manda no mundo?",
+    "clima": "ruim",
+    "pesquisa": "IBGE Desigualdades Sociais por Cor ou Raça 2025: pretos e pardos 55,1% dos ocupados e 30,7% dos cargos gerenciais no Brasil em 2025; 19,6% nos cargos gerenciais mais bem pagos. ONU Mulheres Women in Politics 2025: mulheres 22,9% dos ministérios no mundo em 2025. Hipótese do dono como pergunta aberta, sem afirmar elite secreta nem conspiração.",
+    "fonte": "https://knowledge.unwomen.org/en/digital-library/publications/2025/03/women-in-politics-map-2025",
+    "busca": [
+     "mulher negra poder liderança retrato",
+     "black woman leader portrait power",
+     "congresso brasileiro plenário Brasília"
+    ],
+    "termos": [
+     "mulher negra",
+     "poder",
+     "liderança",
+     "preconceito"
+    ],
+    "termos_obrigatorios": [
+     "mulher negra",
+     "poder"
+    ],
+    "cenas": [
+     {
+      "visual": "acao",
+      "descricao": "Imagem grande de frente: mulher negra de terno em pé diante de uma mesa de reunião vazia, corpo inteiro, mãos inteiras apoiadas na mesa, olhando pra câmera; ilustra quem aparece mandando.",
+      "prompt": "front view, full body Black woman in a suit standing at a boardroom table, whole hands, looking at camera, cinematic, no text"
+     },
+     {
+      "visual": "paisagem",
+      "descricao": "Imagem grande de frente: plenário de congresso com cadeiras vazias em fileiras, cenário amplo; ilustra os cargos de gerência e ministérios dos dados.",
+      "prompt": "front view of an empty parliament chamber with rows of seats, wide shot, cinematic, no text"
+     },
+     {
+      "visual": "detalhe",
+      "descricao": "Imagem grande de frente: cortina escura entreaberta com luz forte atrás e silhueta de mulher de cabelo crespo; ilustra a hipótese de quem comandaria atrás da cortina.",
+      "prompt": "front view, dark curtain half open with strong light behind, silhouette of a woman with afro hair, cinematic, no text"
+     },
+     {
+      "visual": "acao",
+      "descricao": "Imagem grande de frente: mulher negra sorrindo de braços cruzados diante de uma cidade ao entardecer, corpo inteiro, mãos inteiras; ilustra o poder que ela sabe que tem.",
+      "prompt": "front view, full body Black woman smiling with crossed arms in front of a city at dusk, whole hands, cinematic, no text"
+     }
+    ],
+    "cta": "MUNDO",
+    "roteiro": "Você sabe o que aconteceu? Repara quem quase sempre aparece mandando. No Brasil, pretos e pardos eram cinquenta e cinco vírgula um por cento dos ocupados em dois mil e vinte e cinco, mas só trinta vírgula sete por cento da gerência, segundo o IBGE. No mundo, as mulheres ocupavam só vinte e dois vírgula nove por cento dos ministérios, segundo a ONU Mulheres. Junta raça e gênero, e a porta fica ainda mais estreita pra mulher negra chegar ao topo. Agora imagina comigo, só imagina: e se quem comanda tudo, atrás da cortina, fosse uma mulher negra? E se o preconceito fosse gerado por ela mesma, justamente porque ela sabe o poder que ela tem, e sabe o que acontece se esse povo inteiro descobrir o próprio poder? Número não prova conspiração nenhuma. Mas a pergunta fica: quem ganha quando o preconceito decide quem pode subir? Estamos no mesmo mundo? Segue aqui e comenta a palavra MUNDO que eu te mando o resto no direct."
+   }
+  }
+ ]
+}

@@ -1305,3 +1305,31 @@ literal (subtítulo falado na mesma voz, transição sem corte,
 brasão no canto, fecho) e publicado na vaga com recibo — merge
 não é pronto. Reel de teste do Instagram não tem rota no
 instagram-cli; teste é pelo app do dono ou publicação normal.
+
+## Próxima vaga Mundo: "Quem manda no mundo?" (01/01/2027 17h05, ordem do dono)
+Ordem: o episódio "Quem manda no mundo?" entra na PRÓXIMA vaga
+Mundo da grade e, daqui pra frente, TODOS os vídeos saem no
+padrão Mesmo Mundo (vinheta inteira, subtítulo do tema narrado na
+mesma voz, transição suave, brasão no canto, fecho em VARIAÇÃO —
+não repetir o mesmo final — e CTA único seguir + comentar MUNDO).
+Rodízio 11h30 (novo/grade.py, âncora 28/12): 02/01 Comercial,
+03/01 Mundo, 04/01 Comercial, 05/01 Mundo. Logo a vaga é
+2027-01-03T11:30:00-03:00, série "mundo", chave
+mundo-2027-01-03-1130. Essa vaga tinha o roteiro Kids Felix
+programado (pauta de 01/01, antes do cancelamento): Kids está
+cancelado, o roteiro sai e NÃO ganha vaga nova; Quem manda ocupa
+a mesma vaga/chave, sem duplicar e sem deslocar o Comercial de
+02/01 nem os próximos. Roteiro pronto em
+pauta/mundo-2027-01-03-quem-manda.json (payload de
+POST /muse/programados). Hipótese do dono explícita como PERGUNTA
+aberta, sem afirmar conspiração: e se quem comanda tudo fosse uma
+mulher negra, e o preconceito fosse gerado por ela mesma porque
+ela sabe o poder que ela tem? Dados IBGE/ONU Mulheres com fonte
+no roteiro. Bloqueio conferido 01/01 17h05: /muse/estado e
+/muse/programados retornam 403 "chave do Muse não confere" e
+healthz mostra fila 5, producao_auto false — por isso o episódio
+NÃO foi inserido daqui; inserir na máquina (programados, mesma
+chave, conferir antes se já existe pra não duplicar), alinhar
+PRODUCAO_AUTO/chaves e provar: programado na vaga 03/01 11h30,
+vídeo nascido pelo motor no padrão, conferido no literal e
+publicado na janela com recibo. Merge/registro não é pronto.
