@@ -17,7 +17,7 @@ from datetime import datetime, time as hora_do_dia
 
 import cofre
 
-from . import aviso, grade, legenda, youtube
+from . import aviso, grade, legenda, mundo, youtube
 
 OBJETO = "longo-roteiros.json"
 TETO_LONGO_SEG = 10800         # história real passa de 1h com downloads
@@ -32,13 +32,14 @@ TRAVA_ORFA_MIN = 15            # producao sem thread viva = órfã de deploy
 # a hora, o motor reconfere o guardado no arquivo antes de
 # publicar e, reprovando, regera/segura com erro alto — nunca
 # publica torto pra proteger a vaga.
-FORMATO_LONGO_VERSAO = 5
+FORMATO_LONGO_VERSAO = 6  # 6 = vinheta/pauta mesmo mundo
 # Itens que a conferência do longo tem que provar; ausência reprova.
 ITENS_LONGO_OBRIGATORIOS = ("audio_estereo_48k",
                             "filme_movimento_real",
                             "audio_lufs_-14_aprox", "sem_chiado",
                             "sem_marca_fonte", "sem_congelamento",
-                            "capa_existe")
+                            "capa_existe", "vinheta_mundo",
+                            "pauta_mesmo_mundo")
 
 
 def _conferencia_longo_ok(resultado) -> list:
@@ -63,7 +64,18 @@ class Longo:
     def _ler(self) -> list:
         dados = cofre.ler(self.cfg.posts_bucket, OBJETO, list,
                           padrao=[], estrito=True)
-        return dados if isinstance(dados, list) else []
+        itens = dados if isinstance(dados, list) else []
+        mudou = False
+        for item in itens:
+            if item.get("status") in ("pronto", "erro", "aguardando"):
+                novo = mundo.adaptar_longo(item.get("roteiro") or {})
+                if novo != item.get("roteiro"):
+                    item["roteiro"] = novo
+                    item["descricao"] = novo.get("descricao") or ""
+                    mudou = True
+        if mudou:
+            self._gravar(itens)
+        return itens
 
     def _gravar(self, itens: list) -> None:
         cofre.gravar(self.cfg.posts_bucket, OBJETO, itens)
@@ -86,7 +98,7 @@ class Longo:
         não pode bloquear a fila pra sempre sem rota de troca. Item em
         produção ou publicado nunca é mexido (Lei 1: não duplicar).
         """
-        roteiro = dict(roteiro or {})
+        roteiro = mundo.adaptar_longo(dict(roteiro or {}))
         titulo = str(roteiro.get("titulo") or "").strip()
         cenas = roteiro.get("cenas")
         if not titulo or not isinstance(cenas, list) or not cenas:
@@ -405,6 +417,7 @@ class Longo:
         rid = item["id"]
         try:
             roteiro = dict(item.get("roteiro") or {})
+            roteiro = mundo.adaptar_longo(roteiro)
             roteiro["descricao"] = legenda.com_hashtags(
                 str(roteiro.get("descricao")
                     or item.get("descricao") or ""),

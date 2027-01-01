@@ -26,6 +26,8 @@ def test_oferta_com_link_ou_pedido_de_direct():
 
 def test_toda_palavra_aponta_pra_serie_conhecida():
     for palavra, funil in ofertas.CTA_PALAVRA.items():
+        if funil == "KIDS":
+            continue  # legado app separado, fora da grade
         serie = ofertas.FUNIL_SERIE[funil]
         assert serie in ofertas.SERIE_OFERTA, f"{palavra} -> série {serie}"
 
@@ -54,19 +56,19 @@ def test_uma_oferta_por_conversa_sem_adoçao_colada():
     assert "ser adotado" not in direct
 
 
-def test_palavra_de_outra_serie_reprova_o_roteiro():
+def test_palavra_velha_migra_pra_pauta_unica():
     roteiro = {"roteiro": "palavra " * 95 + "Comenta a palavra ATAQUE. ok?",
                "busca": ["a"], "termos": ["b"], "cenas": [{"visual": "acao"}]}
-    assert roteiros.aprovar(roteiro, "guerra")["aprovado"]
-    with pytest.raises(RuntimeError, match="nao e da serie ciencia"):
-        roteiros.aprovar(roteiro, "ciencia")
+    aprovado = roteiros.aprovar(roteiro, "ciencia")
+    assert aprovado["aprovado"] and aprovado["cta"] == "MUNDO"
+    assert "ATAQUE" not in aprovado["roteiro"]
 
 
-def test_palavra_inventada_reprova_o_roteiro():
+def test_palavra_inventada_migra_pra_mundo():
     roteiro = {"roteiro": "palavra " * 95 + "Comenta a palavra ZZZTOP. ok?",
                "busca": ["a"], "termos": ["b"], "cenas": [{"visual": "acao"}]}
-    with pytest.raises(RuntimeError, match="sem funil"):
-        roteiros.aprovar(roteiro, "guerra")
+    aprovado = roteiros.aprovar(roteiro, "guerra")
+    assert aprovado["cta"] == "MUNDO" and "ZZZTOP" not in aprovado["roteiro"]
 
 
 def test_comentario_do_youtube_leva_o_link_da_serie(monkeypatch):

@@ -5,9 +5,10 @@ Ordem do dono (28/12/2026): 3 curtos/dia às 6h30, 11h30 e 19h30
 vagas entre si; cada vaga tem seu rodízio próprio:
 
 - 06h30 manhã: Personagens, Brasil e Ciência revezando (3 dias).
-- 11h30 meio-dia, a melhor vaga: Horário Kids alternando com
-  Comercial. Kids SÓ disputa o meio-dia — gancho é pro adulto
-  nostálgico, CTA pro aplicativo do filho.
+- 11h30 meio-dia, a melhor vaga: Mundo alternando com Comercial.
+  Kids foi cancelado pelo dono em 01/01/2027. Pauta única: todo
+  assunto abre "Você sabe o que aconteceu?", volta a "Estamos no
+  mesmo mundo?" e fecha seguindo + comentando MUNDO.
 - 19h30 noite adulta: Guerra e Voz das Máquinas alternando.
 
 Comercial fica no meio-dia (não entra na noite) pra não aparecer
@@ -33,17 +34,14 @@ FUSO = timezone(timedelta(hours=-3))
 # controle pra IA que ele mesmo criou e deixou eficiente, com as
 # máquinas zoando esse medo. Não é Leis da Programação (saiu da
 # grade) nem curiosidade de tech.
-# Horário Kids: nostalgia, só desenho antigo de patrimônio
-# aberto, corte 9:16 com a fala original e legenda, sem narração
-# por cima; gancho/CTA pro adulto, aplicativo pro filho.
-FILA = ("personagens", "brasil", "ciencia", "metamorfose", "kids",
+FILA = ("personagens", "brasil", "ciencia", "metamorfose", "mundo",
         "comercial", "guerra", "maquinas")
 # Compat: quem lia a rotação antiga de 6 séries.
 FILA_ANTIGA = ("ciencia", "personagens", "guerra", "comercial",
                "maquinas", "brasil")
 
 NOME = {
-    "kids": "HORÁRIO KIDS",
+    "mundo": "MESMO MUNDO?",
     "ciencia": "CIÊNCIA",
     "personagens": "PERSONAGENS",
     "guerra": "GUERRA",
@@ -59,7 +57,7 @@ VAGAS_HORAS = ("06:30", "11:30", "19:30")
 # transição de 28/12/2026 (ver docstring do módulo).
 _RODIZIO = (
     (("personagens", "metamorfose", "ciencia"), -1),  # 06h30
-    (("comercial", "kids"), -1),                     # 11h30
+    (("comercial", "mundo"), -1),                    # 11h30
     (("guerra", "maquinas", "brasil"), 0),           # 19h30
 )
 _ANCORA = date(2026, 12, 28)
@@ -186,7 +184,7 @@ def _norm(texto) -> str:
 # Tema-formato que se repete por desenho da série: não é identidade
 # de episódio (o vídeo/chave é que separa um comercial do outro).
 _TEMAS_GENERICOS = {"comercial", "comercial pracinha", "pracinha",
-                    "horario kids", "kids", "loja", "achadinho"}
+                    "mesmo mundo", "mundo", "loja", "achadinho"}
 
 
 def tema_do_item(item) -> str:

@@ -40,7 +40,9 @@ CTA_PALAVRA = {
     "RIO": "BRASIL", "BRASIL": "BRASIL",
     # achadinho da loja do dono no TikTok Shop
     "LOJA": "LOJA",
-    # horário kids: nostalgia de desenho antigo, palavra KIDS
+    # pauta única do canal: toda série fecha em MUNDO. KIDS fica
+    # só como legado de comentário antigo/app separado, fora da grade.
+    "MUNDO": "MUNDO",
     "KIDS": "KIDS", "NOSTALGIA": "KIDS",
     # metamorfose: a série-documentário do Datacenter Pracinha
     "METAMORFOSE": "METAMORFOSE", "PROVA": "METAMORFOSE",
@@ -57,8 +59,7 @@ FUNIL_SERIE = {
     "ADOTA": "comercial", "MEME": "memes", "LEI": "leis",
     # LOJA é o achadinho da loja; mora no garimpo, como a vitrine
     "LOJA": "brasil",
-    "KIDS": "kids",
-    "METAMORFOSE": "metamorfose",
+    "METAMORFOSE": "metamorfose", "MUNDO": "mundo",
 }
 
 OFERTAS = {
@@ -153,7 +154,7 @@ SERIE_OFERTA = {
     "ciencia": "curso",
     "maquinas": "fila",
     "brasil": "vitrine",
-    "kids": "kidsapp",
+    "mundo": "ebook",
     "metamorfose": "ebook",
     # fora da fila (reserva antiga): seguem fechando em adoção
     "memes": "fila",
@@ -170,6 +171,7 @@ FUNIL_OFERTA = {
     "BRASIL": "vitrine",
     "ADOTA": "fila",
     "LOJA": "tiktokshop",
+    "MUNDO": "ebook",
     "KIDS": "kidsapp",
     "MEME": "fila",
     "LEI": "fila",
@@ -237,14 +239,27 @@ def fluxo(serie: str) -> tuple:
 
 
 def palavras_da_serie(serie: str) -> list:
-    """Palavras de CTA que o funil desta série reconhece."""
-    return sorted(p for p, f in CTA_PALAVRA.items()
-                  if FUNIL_SERIE.get(f) == serie)
+    """Palavras de CTA que o funil desta série reconhece.
+
+    Pauta única (01/01/2027): MUNDO é a palavra de todas as
+    séries ativas; as antigas seguem reconhecidas no comentário.
+    """
+    palavras = sorted(p for p, f in CTA_PALAVRA.items()
+                      if FUNIL_SERIE.get(f) == serie)
+    if serie in {"personagens", "metamorfose", "ciencia", "mundo",
+                 "comercial", "guerra", "maquinas", "brasil"}:
+        return ["MUNDO"] + [p for p in palavras if p != "MUNDO"]
+    return palavras
 
 
 def palavra_da_serie(palavra: str, serie: str) -> bool:
     """A palavra prometida no vídeo pertence mesmo a esta série?"""
-    funil = CTA_PALAVRA.get(str(palavra or "").upper())
+    palavra = str(palavra or "").upper()
+    if palavra == "MUNDO":
+        return serie in {"personagens", "metamorfose", "ciencia",
+                         "mundo", "comercial", "guerra", "maquinas",
+                         "brasil"}
+    funil = CTA_PALAVRA.get(palavra)
     if not funil:
         return False
     return FUNIL_SERIE.get(funil) == serie

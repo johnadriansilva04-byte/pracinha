@@ -23,6 +23,7 @@ from datetime import datetime, timedelta
 import cofre
 
 from . import aviso, grade
+from . import mundo
 from .roteiros import aprovar
 
 OBJETO = "roteiros-programados.json"
@@ -64,6 +65,16 @@ class Programados:
         # só; roteiro de vaga passada NAO remapeia pra vaga futura
         # (produz/publica atrasado ou erro real) e mesmo tema nao
         # ganha segunda vaga (duplicado marcado) — 29/12/2026.
+        # Pauta única: roteiro futuro ainda não produzido entra no
+        # padrão na leitura, mesma chave/vaga, sem duplicar. Kids
+        # sai pelo remapear (série fora da grade).
+        adaptou = False
+        for item in itens:
+            if item.get("status") in ("pronto", "erro") and item.get("serie") != "kids":
+                novo = mundo.adaptar_roteiro(item.get("roteiro") or {})
+                if novo != item.get("roteiro"):
+                    item["roteiro"] = novo
+                    adaptou = True
         guardioes = []
         if self.fila is not None:
             try:
@@ -75,7 +86,7 @@ class Programados:
                 guardioes = []
         if grade.remapear(itens, datetime.now(grade.FUSO),
                           grade.STATUS_VIVOS,
-                          guardioes_ext=guardioes):
+                          guardioes_ext=guardioes) or adaptou:
             self._gravar(itens)
         return itens
 

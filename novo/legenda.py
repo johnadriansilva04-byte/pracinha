@@ -21,7 +21,7 @@ ALCANCE = ("#fyp", "#foryou", "#foryoupage", "#viral", "#trending",
            "#viralvideo", "#tiktokviral", "#explorepage")
 
 NICHO = {
-    "kids": ("#desenhoantigo", "#nostalgia", "#seculo20"),
+    "mundo": ("#historia", "#curiosidades", "#seculo20"),
     "ciencia": ("#ciencia", "#curiosidades", "#seculo20"),
     "personagens": ("#historia", "#curiosidades", "#seculo20"),
     "guerra": ("#historia", "#segundaguerra", "#curiosidades"),
@@ -93,5 +93,7 @@ def com_hashtags(texto: str, serie: str, quando: str = "") -> str:
 def montar(tema: str, texto: str, serie: str, quando: str = "") -> str:
     """Legenda pronta: tema, fala, selo e hashtags."""
     serie = (serie or "").strip().lower()
+    from . import mundo
+    texto = mundo.adaptar_texto(texto)
     corpo = f"{(tema or '').strip()}\n\n{(texto or '').strip()}".strip()
     return com_hashtags(f"{corpo}\n\n{selo(serie, quando)}", serie, quando)

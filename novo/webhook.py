@@ -60,11 +60,9 @@ OBJETO_DM_VISTOS = "webhook-dm-vistos.json"
 # pública com gancho curto. Uma vez só por comment_id (Lei 1):
 # recibo de etapa só após HTTP ok, erro tenta de novo com teto.
 PALAVRAS_SERIE = {
-    "personagens": "PERSONAGENS", "maquinas": "MAQUINAS",
-    "brasil": "BRASIL", "guerra": "GUERRA",
-    "comercial": "METODO", "memes": "MEME", "leis": "LEI",
-    "ciencia": "CIENCIA",
-    "metamorfose": "METAMORFOSE",
+    serie: "MUNDO" for serie in (
+        "personagens", "maquinas", "brasil", "guerra", "comercial",
+        "ciencia", "metamorfose", "mundo")
 }
 LINK_EBOOK = "https://pracinha.online/metodo"
 
@@ -72,6 +70,19 @@ LINK_EBOOK = "https://pracinha.online/metodo"
 # pergunta que engaja e convite de adoção com um próximo passo só.
 # Variantes por comentário pra não virar frase pronta repetida.
 FUNIL = {
+    "MUNDO": {
+        "ganchos": [
+            "você sabe o que aconteceu, ou só viu a versão resumida?",
+            "mesmo planeta, mas será que estamos no mesmo mundo?",
+            "isso aconteceu de verdade: por que quase ninguém conta?",
+        ],
+        "material": (
+            "Aqui todo assunto volta à mesma pergunta: você sabe o "
+            "que aconteceu? Estamos no mesmo mundo? A gente conta a "
+            "história com fato, nome, data e prova, sem resumo pronto."
+        ),
+        "pergunta": "Qual fato tu só acreditou depois de ver a prova?",
+    },
     "METODO": {
         "ganchos": [
             "quer aprender uma nova forma de manipular informações?",
@@ -285,11 +296,11 @@ _ANGULOS_SERIE = {
         "Quem já pagou caro pelo erro que {tema} tenta evitar?",
         "O que {tema} ensina pra qualquer sistema, não só pra esse?",
     ],
-    "KIDS": [
-        "{tema} — quem da tua família te apresentou esse desenho?",
-        "E se {tema} passasse hoje na TV aberta, a criançada parava pra ver?",
-        "Qual cena de {tema} ficou gravada na tua cabeça até hoje?",
-        "O que {tema} fazia sem computador que desenho de hoje não faz?",
+    "MUNDO": [
+        "{tema} — você sabe o que aconteceu ou só conhece a versão resumida?",
+        "E se {tema} prova que nem todo mundo vive no mesmo mundo?",
+        "Quem ficou de fora da história de {tema}?",
+        "O que o documento de {tema} mostra que o resumo não mostra?",
     ],
     "LOJA": [
         "{tema} — tu pagaria o preço cheio nisso ou espera o achadinho?",
@@ -383,6 +394,21 @@ def montar_funil(comentario, palavra, legenda=""):
         f"então direto ao ponto: {material}\n\n{pergunta}")
     chave_funil = palavra if palavra in FUNIL else CTA_PALAVRA.get(palavra, "")
     fecho = ofertas.chamada_do_funil(chave_funil)
+    # MUNDO é a palavra única; no achadinho o direct entrega o
+    # produto/vitrine daquele vídeo, não o ebook genérico.
+    legenda_baixa = (legenda or "").lower()
+    if palavra == "MUNDO" and any(m in legenda_baixa for m in
+                                  ("achadinho", "vitrine", "tiktok shop")):
+        material = ("O resto desse achadinho tá na vitrine: eu "
+                    "garimpei, conferi o preço e só pus o que eu "
+                    "compraria. Estamos no mesmo mundo, mas nem "
+                    "todo mundo paga o mesmo preço.")
+        direct = (f"Oi{', ' + nome if nome else ''}! Tu comentou "
+                  f"{palavra}, então direto ao ponto: {material}\n\n"
+                  "O que tu tá procurando pra resolver primeiro?")
+        oferta_nome = ("tiktokshop" if "tiktok shop" in legenda_baixa
+                       else "vitrine")
+        fecho = ofertas._fechar(ofertas.oferta(oferta_nome))
     if fecho:
         direct += "\n\n" + fecho
     elif not (dados or {}).get("sem_adocao"):

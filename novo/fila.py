@@ -14,7 +14,7 @@ import urllib.request
 import uuid
 from datetime import datetime
 
-from . import grade
+from . import grade, mundo
 
 _TRAVA = threading.Lock()
 
@@ -229,8 +229,28 @@ class Fila:
         # marcado, acervo intacto) — 29/12/2026. Mudou, grava já:
         # o any(remapear_item) antigo nunca gravava e o lote por id
         # resetava na cópia duplicada, que ganhava vaga futura.
-        if grade.remapear(itens, datetime.now(grade.FUSO),
-                          grade.STATUS_VIVOS):
+        mudou = grade.remapear(itens, datetime.now(grade.FUSO),
+                               grade.STATUS_VIVOS)
+        # Pauta única: vídeo futuro já nascido sem vinheta/CTA MUNDO
+        # não publica no padrão velho. Sai da fila e o roteiro
+        # programado refaz a MESMA vaga; publicado/recibo não mexe.
+        agora = datetime.now(grade.FUSO)
+        vivos = []
+        for item in itens:
+            quando = grade._quando(item)
+            conferencia = item.get("conferencia") or {}
+            itens_conf = conferencia.get("itens") or {}
+            velho = (
+                item.get("status") == "fila"
+                and not item.get("recibos")
+                and quando is not None and quando > agora
+                and not itens_conf.get("vinheta_mundo"))
+            if velho:
+                mudou = mudou or 1
+                continue
+            vivos.append(item)
+        itens = vivos
+        if mudou:
             self._gravar_tolerante(self.cfg.posts_objeto, self.arquivo,
                                    itens)
         return itens

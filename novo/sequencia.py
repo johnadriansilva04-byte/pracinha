@@ -40,10 +40,10 @@ def validar_mestre(partes, aprovar_parte):
     aprovadas = [aprovar_parte(p) for p in partes]
     palavras = sum(p["palavras"] for p in aprovadas)
     duracao_est = palavras / 3.14 + PARTES * 2.5
-    if not 180 <= duracao_est <= 210:
+    if not 180 <= duracao_est <= 245:  # + pauta/vinheta por parte
         raise RuntimeError(
             f"sequencia: mestre estimado em {duracao_est:.0f}s, "
-            "fora de 3:00-3:30")
+            "fora da faixa do mestre")
     trechos = [(p.get("trecho") or {}).get("inicio_s", 0) for p in partes]
     if trechos != sorted(trechos):
         raise RuntimeError("sequencia: trechos do filme nao avancam")

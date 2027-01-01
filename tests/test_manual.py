@@ -39,8 +39,8 @@ ROTEIRO = {
 }
 
 
-QUANDO = "2026-12-26T09:00:00-03:00"
-CHAVE = "personagens-2026-12-26-0900"
+QUANDO = "2027-01-04T06:30:00-03:00"
+CHAVE = "personagens-2027-01-04-0630"
 
 
 class Resposta:
@@ -70,7 +70,7 @@ def _motor_ok(captura):
             "duracao_s": 42.0,
             "filme": "f1",
             "licenca_filme": "CC",
-            "conferencia": {"aprovado": True},
+            "conferencia": {"aprovado": True, "itens": {"vinheta_mundo": True}},
         })
     return fake_urlopen
 

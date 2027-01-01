@@ -34,7 +34,7 @@ from datetime import datetime
 import cofre
 import pagamento
 import vitrine
-from . import aviso, grade, pinterest, registro as reg_mod, tiktok, trava, youtube
+from . import aviso, grade, mundo, pinterest, registro as reg_mod, tiktok, trava, youtube
 
 GQL = "https://collshp.com/api/v3/gql/"
 IMG = "https://cf.shopee.com.br/file/"
@@ -523,7 +523,7 @@ def escolher(excluir: set | None = None,
     return random.choice(cat) if cat else None
 
 
-def _narracao(p: dict, palavra: str) -> str:
+def _narracao_base(p: dict, palavra: str) -> str:
     """Roteiro base do comercial; o Muse pode mandar o dele pronto."""
     if p.get("produto_proprio"):
         partes = [f"{p['nome']}: {p.get('descricao') or 'fechado pela casa'}."]
@@ -557,14 +557,20 @@ def _narracao(p: dict, palavra: str) -> str:
     return " ".join(partes)
 
 
-def _legenda(p: dict, palavra: str) -> str:
+def _narracao(p: dict, palavra: str = "MUNDO") -> str:
+    """Comercial também volta à pauta única e fecha em MUNDO."""
+    return mundo.adaptar_texto(_narracao_base(p, "MUNDO"))
+
+
+def _legenda(p: dict, palavra: str = "MUNDO") -> str:
     if p.get("produto_proprio"):
         linhas = ["🏠 Da casa Pracinha", "", p["nome"]]
         if p.get("descricao"):
             linhas.append(p["descricao"])
         if p["preco"]:
             linhas.append(f"Por {p['preco']}")
-        linhas += ["", f"Comenta {palavra} que eu te explico. 👇",
+        linhas += ["", "Você sabe o que aconteceu? Estamos no mesmo mundo?",
+                   "Segue aqui e comenta a palavra MUNDO que eu te mando o resto no direct. 👇",
                    "", "#fyp #foryou #pracinha #metodo #codigo"]
         return "\n".join(linhas)[:2200]
     if p.get("fonte") == "tiktok_shop":
@@ -583,10 +589,12 @@ def _legenda(p: dict, palavra: str) -> str:
         perfil = (os.environ.get("TIKTOK_PERFIL")
                   or "@j_adrianprimeiro").strip()
         linhas += ["", f"🛒 Na vitrine do perfil {perfil}",
-                   f"Comenta {palavra} que eu te mando o link. 👇",
+                   "Você sabe o que aconteceu? Estamos no mesmo mundo?",
+                   "Segue aqui e comenta a palavra MUNDO que eu te mando o resto no direct. 👇",
                    "", "#fyp #viral #tiktokshop #achadinhos #pracinha"]
     else:
-        linhas += ["", f"Comenta {palavra} que eu te mando o link. 🛒",
+        linhas += ["", "Você sabe o que aconteceu? Estamos no mesmo mundo?",
+                   "Segue aqui e comenta a palavra MUNDO que eu te mando o resto no direct. 🛒",
                    "", "#fyp #foryou #achadinhos #shopee #pracinha"]
     return "\n".join(linhas)[:2200]
 
@@ -698,8 +706,11 @@ def _produzir_um(cfg, publicador, registro, produto=None,
             palavra = "LOJA"
     if not p.get("produto_proprio"):
         p = {**p, "nome": nome_bonito(p["nome"])}
+    palavra = "MUNDO"  # pauta única: produto também fecha em MUNDO
     if narracao is None:
         narracao = _narracao(p, palavra)
+    else:
+        narracao = mundo.adaptar_texto(narracao)
     oferta = p["preco"] or "" if p.get("produto_proprio") \
         else oferta_texto(p)
     prefixo = ("Da casa: " if p.get("produto_proprio")
@@ -712,9 +723,7 @@ def _produzir_um(cfg, publicador, registro, produto=None,
         "textos": {
             "titulo": p["nome"][:80],
             "oferta": oferta,
-            "cta": (f"Comenta {palavra} que eu te explico como conseguir"
-                    if p.get("produto_proprio")
-                    else f"Comenta {palavra} que eu te mando o link"),
+            "cta": "Segue aqui e comenta a palavra MUNDO",
         },
         "serie": "proprios" if p.get("produto_proprio") else "achadinhos",
         "chave": f"{'proprio' if p.get('produto_proprio') else 'ttshop' if p.get('fonte') == 'tiktok_shop' else 'achadinho'}-{p['id'] or hashlib_id(p)}",

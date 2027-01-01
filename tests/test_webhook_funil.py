@@ -88,11 +88,9 @@ def test_metodo_publico_instiga_e_direct_leva_link_sem_adocao():
 
 
 def test_palavras_fixas_das_series():
-    assert webhook.PALAVRAS_SERIE == {
-        "personagens": "PERSONAGENS", "maquinas": "MAQUINAS",
-        "brasil": "BRASIL", "guerra": "GUERRA",
-        "comercial": "METODO", "memes": "MEME", "leis": "LEI",
-        "ciencia": "CIENCIA"}
+    # Pauta única: toda série ativa fecha em MUNDO.
+    assert set(webhook.PALAVRAS_SERIE.values()) == {"MUNDO"}
+    assert "kids" not in webhook.PALAVRAS_SERIE
     for palavra in webhook.PALAVRAS_SERIE.values():
         assert palavra in webhook.FUNIL
         publico, direct = webhook.montar_funil(
@@ -115,7 +113,7 @@ def test_incognita_coerente_com_episodio_e_serie():
                "falta de carimbo? Comenta a palavra CODIGO que "
                "eu te mando o resto no direct.")
     publico, _ = webhook.montar_funil(
-        {"id": "c2", "autor": "fulana"}, "CODIGO", legenda)
+        {"id": "c2", "autor": "fulana"}, "MUNDO", legenda)
     assert "ignorada hoje" not in publico
     assert "Ada Lovelace" in publico
     assert "pesquisar comigo" in publico and "direct" in publico
@@ -123,6 +121,6 @@ def test_incognita_coerente_com_episodio_e_serie():
     # Sem pergunta na legenda: gatilho próprio de cada série.
     gatilhos = {webhook.incognita(f"Tema X\n\ncorpo.", p)
                 for p in ("BRASIL", "PERSONAGENS", "GUERRA",
-                          "CIENCIA", "MAQUINAS", "METODO", "KIDS")}
+                          "CIENCIA", "MAQUINAS", "METODO", "MUNDO")}
     assert len(gatilhos) == 7
     assert all("Tema X" in g and g.endswith("?") for g in gatilhos)

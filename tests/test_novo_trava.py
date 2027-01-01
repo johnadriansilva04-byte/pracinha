@@ -16,7 +16,7 @@ CONF_OK = {"itens": {"filme_do_tema": True, "sem_cartao_texto": True,
                      "audio_estereo_48k": True, "filme_movimento_real": True,
                      "audio_lufs_-14_aprox": True, "sem_chiado": True,
                      "sem_marca_fonte": True, "sem_congelamento": True,
-                     "capa_do_video": True},
+                     "capa_do_video": True, "vinheta_mundo": True},
            "fracao_cartao": 0.0, "abertura": {"aprovada": True}}
 
 
@@ -25,7 +25,7 @@ def item(**kw):
             "chave_idempotencia": "brasil-2026-12-22-0700",
             "serie": "brasil", "quando": "2026-12-22T07:00:00-03:00",
             "tema": "Belo Horizonte, parte 2",
-            "legenda": "Belo Horizonte, parte 2\n\nroteiro\n\n#brasil",
+            "legenda": "Belo Horizonte, parte 2\n\nVocê sabe o que aconteceu? Estamos no mesmo mundo? Segue aqui e comenta a palavra MUNDO\n\n#brasil",
             "imagem": "https://exemplo/novo-brasil-2.mp4",
             "filme": "BeloHorizonte1949", "conferencia": CONF_OK,
             "status": "fila"}
@@ -130,11 +130,11 @@ def test_legenda_valida_reescrita_passa():
                   "filme_movimento_real": True,
                   "audio_lufs_-14_aprox": True, "sem_chiado": True,
                   "sem_marca_fonte": True, "sem_congelamento": True,
-                  "capa_do_video": True}},
+                  "capa_do_video": True, "vinheta_mundo": True}},
               tema="Ebook Método Pracinha — R$ 49,99 — Dr. John A.",
               legenda=("Um papel pode te calar... É isso que o Método "
                        "Pracinha, ebook do Dr. John A., ensina. "
-                       "R$ 49,99. Comenta MÉTODO."))
+                       "R$ 49,99. Segue aqui e comenta a palavra MUNDO."))
     assert trava.conferir(ep, [], []) == []
 
 

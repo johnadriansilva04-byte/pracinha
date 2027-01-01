@@ -2,7 +2,7 @@
 
 3 curtos/dia às 6h30, 11h30 e 19h30 + 1 longo às 22h. Cada série
 disputa só a sua vaga: manhã Personagens/Brasil/Ciência, meio-dia
-Kids alternando Comercial, noite Guerra/Voz das Máquinas.
+Mundo alternando Comercial (Kids cancelado 01/01/2027), noite Guerra/Voz/Brasil.
 """
 from datetime import datetime, timedelta
 
@@ -23,9 +23,9 @@ def test_transicao_28_e_29():
     assert _dia(2026, 12, 29) == {"personagens": "06:30",
                                   "comercial": "11:30",
                                   "maquinas": "19:30"}
-    assert _dia(2026, 12, 30) == {"brasil": "06:30",
-                                  "kids": "11:30",
-                                  "guerra": "19:30"}
+    assert _dia(2026, 12, 30) == {"metamorfose": "06:30",
+                                  "mundo": "11:30",
+                                  "brasil": "19:30"}
 
 
 def test_cada_serie_so_na_sua_vaga_sem_orfa():
@@ -36,10 +36,10 @@ def test_cada_serie_so_na_sua_vaga_sem_orfa():
         for serie, _nome, hora in grade.grade_do_dia(dia):
             vistas.setdefault(serie, set()).add(hora)
     assert vistas == {
-        "personagens": {"06:30"}, "brasil": {"06:30"},
-        "ciencia": {"06:30"}, "kids": {"11:30"},
+        "personagens": {"06:30"}, "metamorfose": {"06:30"},
+        "ciencia": {"06:30"}, "mundo": {"11:30"},
         "comercial": {"11:30"}, "guerra": {"19:30"},
-        "maquinas": {"19:30"}}
+        "brasil": {"19:30"}, "maquinas": {"19:30"}}
 
 
 def test_remapear_grade_velha_sem_duplicar():
@@ -57,12 +57,13 @@ def test_remapear_grade_velha_sem_duplicar():
         {"id": "kids-2027-01-08-1500", "serie": "kids",
          "quando": "2027-01-08T15:00:00-03:00", "status": "pronto"},
     ]
+    # Kids futuro sai da fila (cancelado), sem ganhar vaga nova.
     assert grade.remapear(itens, agora, ("pronto", "fila")) == 5
     assert [i["quando"] for i in itens] == [
         "2026-12-29T06:30:00-03:00", "2026-12-28T19:30:00-03:00",
-        "2026-12-29T11:30:00-03:00", "2026-12-30T11:30:00-03:00",
-        "2027-01-01T11:30:00-03:00"]
-    assert len({i["quando"] for i in itens}) == 5
+        "2026-12-29T11:30:00-03:00"]
+    assert all(i["serie"] != "kids" for i in itens)
+    assert len({i["quando"] for i in itens}) == 3
     assert itens[2]["chave_original"] == "comercial-2026-12-29-0800"
     # Idempotente: segunda passada não mexe em nada.
     assert grade.remapear(itens, agora, ("pronto", "fila")) == 0

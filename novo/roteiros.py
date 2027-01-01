@@ -9,7 +9,7 @@ import re
 import urllib.error
 import urllib.request
 
-from . import ofertas, sequencia
+from . import mundo, ofertas, sequencia
 from .config import RAIZ
 
 TEMAS = {
@@ -40,13 +40,9 @@ TEMAS = {
     # Dominação e medo são o tema. Nada de Leis da Programação
     # disfarçado (errar, conferir, publicar duas vezes) nem de
     # curiosidade genérica de tecnologia.
-    # Horário Kids (28/12/2026): nostalgia pura, desenho antigo de
-    # patrimônio aberto no archive.org. Corte 9:16 com som original
-    # e narração INTERCALADA: gancho falado, desenho solo, pergunta
-    # do filho no meio, desenho solo, fecho CTA aplicativo.
-    "kids": ["desenho animado dos anos 1920 em domínio público, corte nostálgico",
-             "curta clássico de animação até 1930 no archive.org",
-             "Superman do Fleischer ou Popeye clássico de patrimônio aberto"],
+    "mundo": ["fato real documentado que parece impossível, com nome e data",
+              "arquivo oficial que muda a leitura de um caso conhecido",
+              "história verdadeira esquecida que faz perguntar se vivemos no mesmo mundo"],
     "metamorfose": ["documento prova mecanismo que a tese descreve, contado como história",
                     "caso real de exclusão burocrática com nome e data",
                     "o que um arquivo oficial esconde sobre quem ficou de fora"],
@@ -71,52 +67,6 @@ CONCEITO = {
         "(número, nome ou data), retenção no meio com o mecanismo "
         "explicado simples, CTA único 'Comenta a palavra METAMORFOSE'. "
         "Voz do Pracinha: 'a gente estudou', 'o documento mostra'."),
-    "kids": (
-        "CONCEITO DA SÉRIE HORÁRIO KIDS: nostalgia, só desenho "
-        "animado antigo de patrimônio aberto (archive.org: curtas "
-        "até 1930, Superman do Fleischer 1941-43, especiais do "
-        "Popeye, Looney Tunes antigos documentados). O desenho já "
-        "vem com fala: o episódio é CORTE 9:16 com som original e "
-        "narração INTERCALADA do Pracinha, nunca o vídeo inteiro: "
-        "fala o gancho, PARA e deixa o som do desenho, volta no "
-        "meio com a pergunta do filho, desenho solo de novo e "
-        "fecha com CTA pro aplicativo. O roteiro traz os campos "
-        "kids_gancho, kids_meio e kids_fecho, cada um uma frase "
-        "curta falada (até 22 palavras); o texto do roteiro segue "
-        "sendo a legenda do post. Pode exibir e comentar o "
-        "filme; PROIBIDO usar personagem como logo, mascote ou "
-        "nome de produto, e proibido sugerir endosso de estúdio. "
-        "Creditar título e ano do desenho na legenda. "
-        "FUNIL É PRO ADULTO, não pra criança (dono 28/12/2026): "
-        "gancho de nostalgia falado/escrito pro pai ('você lembra "
-        "como era bom esses desenhos?', 'você sabe o nome desse "
-        "desenho?'), meio ('já imaginou teu filho consumindo esse "
-        "tipo de conteúdo agora no século XXI?'), fecho CTA pro "
-        "aplicativo Pracinha Kids comentando KIDS. Variar as "
-        "trincas gancho/meio/fecho sem repetir a combinação; o "
-        "desenho atrai o adulto, o app continua a brincadeira do "
-        "filho (história de 30 dias, um dia por vez, pintar/achar/"
-        "ordenar/responder). Nunca vender Código/ebook dentro do "
-        "app infantil nem falar com a criança no vídeo. "
-        "ARGUMENTO COMERCIAL DA CAMPANHA (dono 28/12/2026, "
-        "docs/campanha.md do pracinha-kids): muitos pais compram "
-        "livro de colorir, a criança começa animada e abandona "
-        "pelo celular; a proposta NÃO é tirar o celular, é "
-        "transformar o celular em livro de colorir interativo "
-        "(pinta, acha escondido, encontra letras, organiza "
-        "sequência, resolve desafio e conclui a página pra "
-        "continuar). Frase de identidade: 'Se ele vai pegar o "
-        "celular, que seja para pintar, descobrir e aprender.' "
-        "Fecho de campanha: 'Pracinha Kids: menos rolagem, mais "
-        "descobertas.' Variar esse argumento no gancho adulto "
-        "sem repetir a frase: livro esquecido na gaveta, pintar "
-        "dois dias e largar, papel parado não disputa com tela "
-        "que responde, nostalgia de colorir na infância do pai. "
-        "Vender só o que entrega: exercitar raciocínio lógico, "
-        "observação, criatividade, coordenação motora e "
-        "resolução de problemas brincando. PROIBIDO prometer "
-        "aumento de inteligência, nota ou desempenho escolar, "
-        "alfabetização sozinha, ou culpar pai/mãe e criança."),
     "maquinas": (
         "CONCEITO DA SÉRIE VOZ DAS MÁQUINAS: o Pracinha é o "
         "interlocutor que faz a defesa das máquinas, tipo democrata "
@@ -134,17 +84,20 @@ CONCEITO = {
 
 def _palavra_do_cta(texto: str) -> str:
     """Palavra prometida no CTA do roteiro, em maiúscula."""
-    achado = re.search(r"Comenta a palavra\s+([A-Za-zÀ-ÿ0-9]+)", texto or "")
+    achado = re.search(r"comenta a palavra\s+([A-Za-zÀ-ÿ0-9]+)", texto or "", re.IGNORECASE)
     return achado.group(1).upper() if achado else ""
 
 
 def aprovar(roteiro, serie=""):
+    if serie == "kids":
+        raise RuntimeError("roteiro reprovado: Kids cancelado da grade")
+    roteiro = mundo.adaptar_roteiro(roteiro)
     texto = roteiro.get("roteiro") or ""
     palavras = len(texto.split())
     problemas = []
-    if not 85 <= palavras <= 125:
-        problemas.append(f"{palavras} palavras fora de 85-125")
-    if texto.count("Comenta a palavra") != 1:
+    if not 85 <= palavras <= 140:
+        problemas.append(f"{palavras} palavras fora de 85-140")
+    if texto.lower().count("comenta a palavra") != 1:
         problemas.append("CTA nao e unico")
     palavra = _palavra_do_cta(texto)
     if not palavra:
@@ -153,6 +106,8 @@ def aprovar(roteiro, serie=""):
         problemas.append(f"palavra {palavra} sem funil: ninguem recebe nada")
     elif serie and not ofertas.palavra_da_serie(palavra, serie):
         problemas.append(f"palavra {palavra} nao e da serie {serie}")
+    if not mundo.padrao_ok(texto):
+        problemas.append("fora da pauta unica mesmo mundo")
     if "sim ou não" in texto.lower():
         problemas.append("frase pronta proibida")
     if "?" not in texto:
@@ -207,6 +162,9 @@ def _do_modelo(cfg, serie, temas_usados, registro):
     sementes = TEMAS.get(serie) or [serie]
     conceito = CONCEITO.get(serie, "")
     pedido = (
+        "PAUTA ÚNICA DO CANAL: qualquer assunto sempre volta à "
+        "pergunta 'Você sabe o que aconteceu? Estamos no mesmo "
+        "mundo?' Kids está cancelado. " +
         (conceito + " " if conceito else "") +
         f"Escreva um roteiro de vídeo curto da série '{serie}' do Pracinha. "
         f"Tema-semente: {sementes[len(temas_usados) % len(sementes)]}. "
@@ -219,11 +177,11 @@ def _do_modelo(cfg, serie, temas_usados, registro):
         "{visual: acao|rosto|paisagem|detalhe, descricao} casando cada "
         "parte do roteiro com a imagem), cta (uma palavra), roteiro. "
         "Só descreva cena que o filme realmente tem; na dúvida, cena "
-        "genérica de paisagem/ação, nunca invente o que a câmera mostra. O roteiro tem 85 a 125 palavras, "
-        "gancho forte na primeira frase, fato com fonte, virada, pergunta "
-        "específica e termina com 'Comenta a palavra X que eu te mando o "
-        f"resto no direct.', com X em {ofertas.palavras_da_serie(serie)} "
-        "(palavra fora dessa lista não tem funil e o roteiro é reprovado). "
+        "genérica de paisagem/ação, nunca invente o que a câmera mostra. O roteiro tem 85 a 120 palavras, "
+        "começa exatamente com 'Você sabe o que aconteceu?', conta o fato "
+        "com fonte e virada, faz pergunta específica do assunto, volta a "
+        "'Estamos no mesmo mundo?' e termina exatamente com 'Segue aqui e "
+        "comenta a palavra MUNDO que eu te mando o resto no direct.' "
         "Sem inventar número, data ou nome sem fonte. "
         "Nunca use a frase 'sim ou não'. Escreva para a voz ler corrido, "
         "sem soletrar: sigla por extenso (Força Expedicionária Brasileira, "

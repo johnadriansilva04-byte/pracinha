@@ -92,9 +92,10 @@ def test_futuro_fora_da_vaga_migra_so_pra_predestinada():
                     status="pronto", tema="Radioatividade")
     kids = _item("kids", "2026-12-30T19:30:00-03:00",
                  status="pronto", tema="Desenho antigo")
-    grade.remapear([ciencia, kids], AGORA, grade.STATUS_VIVOS)
+    itens = [ciencia, kids]
+    grade.remapear(itens, AGORA, grade.STATUS_VIVOS)
     assert ciencia["quando"][:16] == "2027-01-06T06:30"
-    assert kids["quando"][:16] == "2026-12-30T11:30"
+    assert itens == [ciencia]  # Kids cancelado sai, sem vaga nova
     assert ciencia["chave_original"] == "ciencia-2027-01-06-0800"
 
 

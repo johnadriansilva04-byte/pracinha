@@ -27,7 +27,7 @@ def test_legenda_mantem_tema_fala_e_hashtags():
 
     linhas = pronta.split("\n")
     assert linhas[0] == "A ponte de 1944"
-    assert texto in pronta
+    assert "palavra MUNDO" in pronta and "ATAQUE" not in pronta
     tags = pronta.rstrip().split("\n\n")[-1].split()
     assert 3 <= len(tags) <= 5
     assert tags[-1] == "#pracinha"

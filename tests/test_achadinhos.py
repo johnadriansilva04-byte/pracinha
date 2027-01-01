@@ -51,7 +51,7 @@ def test_narracao_tem_gatilho():
          "preco_antigo": "R$ 74,90", "desconto": 47,
          "vendidos": "100mil+ Vendido(s)"}
     texto = ach._narracao(p, "VITRINE")
-    assert "Fone TWS" in texto and "VITRINE" in texto
+    assert "Fone TWS" in texto and "palavra MUNDO" in texto
     assert "39,90" in texto and "74,90" in texto
 
 
@@ -59,7 +59,7 @@ def test_legenda_tem_oferta_e_hashtag():
     p = {"nome": "Fone TWS", "preco": "R$ 39,90",
          "preco_antigo": "", "desconto": 0, "vendidos": ""}
     leg = ach._legenda(p, "VITRINE")
-    assert "VITRINE" in leg and "#achadinhos" in leg
+    assert "palavra MUNDO" in leg and "#achadinhos" in leg
 
 
 def test_catalogo_proprio_so_com_preco(monkeypatch):
@@ -78,7 +78,7 @@ def test_narracao_propria_aponta_gatilho():
          "descricao": "análise de disputas", "preco": "R$ 49,99",
          "produto_proprio": True}
     texto = ach._narracao(p, "METODO")
-    assert "Método Pracinha" in texto and "METODO" in texto
+    assert "Método Pracinha" in texto and "palavra MUNDO" in texto
     assert "49,99" in texto and "Achadinho" not in texto
 
 
@@ -170,9 +170,9 @@ def test_narracao_e_legenda_da_loja_tiktok_shop():
          "preco_antigo": "", "desconto": 0, "vendidos": "",
          "fonte": "tiktok_shop"}
     texto = ach._narracao(p, "LOJA")
-    assert "TikTok Shop" in texto and "LOJA" in texto
+    assert "TikTok Shop" in texto and "palavra MUNDO" in texto
     leg = ach._legenda(p, "LOJA")
-    assert "#tiktokshop" in leg and "LOJA" in leg
+    assert "#tiktokshop" in leg and "palavra MUNDO" in leg
     assert "http" not in leg  # link nunca na legenda
 
 
