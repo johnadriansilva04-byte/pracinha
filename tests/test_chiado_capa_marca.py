@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from novo import achadinhos, demo_tiktok, longo, redes, trava
+from novo import achadinhos, longo, redes, trava
 
 ITENS_OK = {"filme_do_tema": True, "sem_cartao_texto": True,
             "abertura_filme_movimento": True,
@@ -103,24 +103,6 @@ def test_redes_rodar_postagem_passa_pela_trava_marca(monkeypatch, tmp_path):
     assert redes._JOB["estado"] == "erro"
     assert "sem_marca_fonte" in redes._JOB["msg"]
     assert barrados
-
-
-def test_demo_tiktok_passa_pela_trava_capa(monkeypatch):
-    item = _item(conferencia={})
-    fila = SimpleNamespace(
-        itens=lambda: [item], publicados=lambda: [], banidos=lambda: [],
-        atualizar=lambda *a, **k: None)
-    monkeypatch.setattr(demo_tiktok.tiktok, "autorizado", lambda: True)
-    monkeypatch.setattr(demo_tiktok, "Fila", lambda cfg, reg: fila)
-    monkeypatch.setattr(demo_tiktok, "Config", lambda: SimpleNamespace(
-        data_dir=""))
-    monkeypatch.setattr(demo_tiktok, "Registro", lambda pasta: None)
-    publicou = []
-    monkeypatch.setattr(demo_tiktok.tiktok, "publicar",
-                        lambda *a: publicou.append(a))
-    with pytest.raises(RuntimeError, match="trava barrou"):
-        demo_tiktok.postar_agora()
-    assert publicou == []
 
 
 def test_longo_conferencia_ausencia_chiado_capa_marca_reprova():

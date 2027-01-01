@@ -627,7 +627,8 @@ def operacao() -> dict:
         "itens": (entrada.todas, []),
         "fotos": (banco.todas, []),
         "espaco": (_espaco, {}),
-        "pauta": (lambda: __import__("pauta").ler(), {"semana": "", "roteiros": {}}),
+        "pauta": (lambda: {"semana": "", "roteiros": {}},
+                {"semana": "", "roteiros": {}}),
         "producao": (_producao, {"repondo": False, "ultimo": ""}),
         "diario": (_diario, []),
     }
