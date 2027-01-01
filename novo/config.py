@@ -112,7 +112,15 @@ class Config:
             "POSTS_PUBLICADOS_OBJETO", "posts-publicados.json")
         self.cortes_url = (os.environ.get("CORTES_URL")
                            or "http://motor:8000").strip().rstrip("/")
-        self.cortes_chave = os.environ.get("CORTES_CHAVE") or ""
+        # Sem CORTES_CHAVE no .env do bot, reaproveita a senha que ja
+        # existe (doc acima: a chave do motor pode ser a mesma do
+        # PAINEL_SENHA). Sem o fallback, deploy que relê o .env do
+        # motor com chave e o do bot sem vira 403 bot x motor e a
+        # grade para com roteiro pronto (01/01/2027). Strip dos dois
+        # lados: espaco/CRLF no .env nao e chave diferente.
+        self.cortes_chave = (os.environ.get("CORTES_CHAVE")
+                             or os.environ.get("PAINEL_SENHA")
+                             or os.environ.get("MUSE_CHAVE") or "").strip()
         # Chave da extensão do Muse. Reaproveita a chave que já existe
         # (CORTES_CHAVE/PAINEL_SENHA) pra não inventar variável nova.
         self.muse_chave = (os.environ.get("MUSE_CHAVE")
