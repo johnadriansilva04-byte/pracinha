@@ -367,6 +367,11 @@ transition:all .15s}
 .fchip:hover{border-color:#33ff66;color:#33ff66}
 .fchip.on{color:#021207;background:#33ff66;border-color:#33ff66;
 box-shadow:0 0 12px rgba(51,255,102,.45)}
+#achados{font-size:9px;letter-spacing:1px;color:#2ea84f;
+white-space:nowrap;min-width:44px;text-align:right}
+mark{background:rgba(255,204,51,.25);color:#ffe9a8;
+border-radius:2px;padding:0 1px}
+#busca::-webkit-search-cancel-button{filter:invert(.7)}
 #critico,#geral{position:relative}
 #critico::before,#geral::before{content:"";position:absolute;left:-1px;
 top:-1px;width:15px;height:15px;border-left:2px solid #33ff66;
@@ -685,7 +690,8 @@ def pagina(estado, fila, vagas, series, svg=""):
 <div class="console">
 <div id="zstats">conectando ao cofre…</div>
 <div id="filtros">
-<input id="busca" type="search" placeholder="buscar ip, texto, rota, cidade…" autocomplete="off">
+<input id="busca" type="search" placeholder="buscar ip, texto, rota, cidade…  ( / )" autocomplete="off">
+<span id="achados"></span>
 <span class="fchip on" data-f="todos">TODOS</span>
 <span class="fchip" data-f="critico">&#9888; CRÍTICOS</span>
 <span class="fchip" data-f="login">LOGIN</span>
@@ -773,6 +779,10 @@ function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){
 return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function hora(q){var h=new Date(q*1000);return ("0"+h.getHours()).slice(-2)+":"+
 ("0"+h.getMinutes()).slice(-2)+":"+("0"+h.getSeconds()).slice(-2);}
+function escRe(t){return String(t).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");}
+function marca(t){if(!BUSCA)return t;
+try{return t.replace(new RegExp(escRe(BUSCA),"gi"),"<mark>$&</mark>");}
+catch(x){return t;}}
 function linha(e,acoes){var cor=CORES[e.cor]||"a";var txt=esc(e.texto||"");
 if(!txt){var det=[];
 if(e.pais)det.push(esc(e.pais));if(e.cidade)det.push(esc(e.cidade));
@@ -783,6 +793,7 @@ var tag=e.dono?"[DONO] ":e.tipo==="passagem"?("[rota "+esc(e.rota||"")+"] "):
 e.tipo==="login"?"[LOGIN] ":e.tipo==="visita"?"[visita] ":
 e.tipo==="pulso"?("["+esc(e.metodo||"GET")+" "+esc(e.rota||"/")+"] "):"";
 txt=esc(e.ip||"?")+"  "+tag+det.join(" · ");}
+txt=marca(txt);
 var link=e.link?'<br><span class="lnk">&#128279; '+esc(e.link)+"</span>":"";
 var mini="";
 if(acoes){var alvo=e.alvo||(e.proc?{proc:String(e.proc)}:{});
@@ -812,13 +823,19 @@ if(FILTRO==="maquina"&&e.tipo!=="maquina")return false;
 if(FILTRO==="decisao"&&e.tipo!=="decisao")return false;
 if(FILTRO==="pulso"&&e.tipo!=="pulso")return false;
 if(BUSCA){var blob=((e.ip||"")+" "+(e.texto||"")+" "+(e.rota||"")+" "+
-(e.pais||"")+" "+(e.cidade||"")+" "+(e.navegador||"")).toLowerCase();
+(e.pais||"")+" "+(e.cidade||"")+" "+(e.navegador||"")+" "+
+(e.isp||"")+" "+(e.tz||"")+" "+(e.metodo||"")+" "+(e.tipo||"")+" "+
+(e.nivel||"")).toLowerCase();
 if(blob.indexOf(BUSCA)<0)return false;}
 return true;}
-function renderGeral(){var html="";
-for(var i=0;i<EVS.length;i++){var e=EVS[i];if(passa(e))html+=linha(e,0);}
+function renderGeral(){var html="",vistos=0;
+for(var i=0;i<EVS.length;i++){var e=EVS[i];
+if(passa(e)){vistos++;html+=linha(e,0);}}
 document.getElementById("linhas").innerHTML=html||
 '<div class="l p" style="opacity:1">nada neste filtro</div>';
+var ach=document.getElementById("achados");
+if(ach)ach.textContent=(FILTRO!=="todos"||BUSCA)?
+vistos+"/"+EVS.length:"";
 numerar("linhas","nums");}
 function filtrar(tipo){FILTRO=tipo;
 document.querySelectorAll(".fchip").forEach(function(c){
@@ -826,8 +843,17 @@ c.classList.toggle("on",c.dataset.f===tipo);});
 renderGeral();}
 document.querySelectorAll(".fchip").forEach(function(c){
 c.addEventListener("click",function(){filtrar(c.dataset.f);});});
-document.getElementById("busca").addEventListener("input",function(){
-BUSCA=this.value.trim().toLowerCase();renderGeral();});
+var buscaEl=document.getElementById("busca"),buscaT=null;
+buscaEl.addEventListener("input",function(){
+clearTimeout(buscaT);var self=this;
+buscaT=setTimeout(function(){
+BUSCA=self.value.trim().toLowerCase();renderGeral();},120);});
+document.addEventListener("keydown",function(ev){
+var tag=(ev.target.tagName||"").toLowerCase();
+if(ev.key==="/"&&tag!=="input"&&tag!=="textarea"){
+ev.preventDefault();buscaEl.focus();buscaEl.select();}
+else if(ev.key==="Escape"&&document.activeElement===buscaEl){
+buscaEl.value="";BUSCA="";renderGeral();buscaEl.blur();}});
 function nodeDa(html){var t=document.createElement("div");
 t.innerHTML=html;return t.firstChild;}
 function puxarLogs(){if(document.body.dataset.aba!=="logs")return;
