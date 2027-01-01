@@ -1333,3 +1333,107 @@ chave, conferir antes se já existe pra não duplicar), alinhar
 PRODUCAO_AUTO/chaves e provar: programado na vaga 03/01 11h30,
 vídeo nascido pelo motor no padrão, conferido no literal e
 publicado na janela com recibo. Merge/registro não é pronto.
+
+## Chave Muse x conector x .env: 403 explicado e correção (01/01/2027 17h42, ordem do dono)
+
+### Sintoma conferido de fora
+
+- `GET /healthz` responde 200, `ok:true`, fila 5, última produção
+  recente, mas `producao_auto:false`.
+- `GET /muse/ferramentas` responde 200 e declara o header
+  `X-Muse-Chave`.
+- `GET /muse/estado`, `GET /muse/programados` e `GET /muse/longo`
+  respondem 403 `chave do Muse não confere`.
+- Resultado prático: de fora não dá pra ler fila/programados por
+  dentro, inserir o roteiro `pauta/mundo-2027-01-03-quem-manda.json`
+  na vaga Mundo 03/01 11h30, nem provar deploy vivo. Healthz verde
+  NÃO é esteira funcionando.
+
+### A chave do conector existe (não é variável de ambiente daqui)
+
+- O conector `custom.pracinha-muse` guarda uma credencial `api_key`
+  registrada no Muse para o host `app.pracinha.online`, placement
+  `custom_header:X-Muse-Chave`.
+- O helper `bin/pracinha_muse.py` NÃO contém o valor: ele anexa um
+  substituto seguro (`hsurr:`) e o Muse injeta o valor real no
+  header `X-Muse-Chave` só na requisição aprovada ao host registrado.
+- Portanto "chave do conector" não é a senha do painel por definição,
+  não está em `.env` deste lado e o valor nunca pode ir pra chat,
+  repo, log, print ou este MD.
+
+### O que o servidor espera (ordem exata)
+
+No bot, `novo/config.py` resolve a chave esperada nesta ordem, com
+strip de espaços nas pontas:
+
+1. `MUSE_CHAVE`
+2. se vazia/ausente, `CORTES_CHAVE`
+3. se vazia/ausente, `PAINEL_SENHA`
+
+`novo/servidor.py` lê o header `X-Muse-Chave` e `novo/extensao.py`
+compara com esse valor resolvido. Consequências:
+
+- A chave do Muse só é a mesma do painel se `MUSE_CHAVE` e
+  `CORTES_CHAVE` estiverem vazias/ausentes no `.env` do bot, ou se
+  tiverem exatamente o mesmo valor da `PAINEL_SENHA`.
+- Se `MUSE_CHAVE` existe com valor velho/divergente, ela GANHA dos
+  outros dois: trocar `PAINEL_SENHA` não muda nada pra extensão.
+- Se `MUSE_CHAVE` está vazia mas `CORTES_CHAVE` existe, o servidor
+  espera a `CORTES_CHAVE`, não a senha do painel.
+- 403 significa: servidor TEM chave configurada e o valor enviado
+  pelo conector está ausente ou diferente dela. Se nenhuma das três
+  existisse, a resposta seria 503, não 403. Logo não é "falta
+  configurar": é desalinhamento de valor.
+
+### Correção (agente local + dono, sem expor segredo)
+
+Caminho recomendado, dedicado e sem ambiguidade:
+
+1. No `.env` do BOT, definir `MUSE_CHAVE` explicitamente com um
+   valor próprio da extensão (não reusar `PAINEL_SENHA` nem
+   `CORTES_CHAVE`). Valor só no `.env` da máquina do dono.
+2. Reiniciar só o serviço do bot (sem reiniciar motor no meio de
+   render) pra ele reler o `.env`.
+3. Reconectar o conector pela caixinha segura do Muse
+   (`credentials.request_api_access`, provider `pracinha-muse`,
+   `auth_scheme: api_key`, placement `custom_header:X-Muse-Chave`,
+   host `app.pracinha.online`, `reconnect: true`) digitando NELA o
+   mesmo valor de `MUSE_CHAVE`. Nunca colar o valor no chat.
+4. Alternativa aceita: alinhar `MUSE_CHAVE` no servidor ao valor já
+   salvo no conector — mas quem está na máquina não enxerga esse
+   valor, então na prática o caminho 1–3 é o executável. Não tentar
+   adivinhar, não testar senha em loop, não desligar a autenticação.
+
+Separado disso, `CORTES_CHAVE` continua sendo a chave bot<->motor:
+tem que ser IGUAL no `.env` do bot e no `.env` do motor. Divergência
+aí dá 403 bot->motor e é outro defeito, não confundir com a chave
+do Muse. Não usar a mesma correção pra mascarar o outro erro.
+
+### PRODUCAO_AUTO
+
+- O código novo já tem padrão ligado, mas healthz segue
+  `producao_auto:false`: há `PRODUCAO_AUTO=0` (ou equivalente falso)
+  explícito no `.env` do bot, ou o deploy novo ainda não caiu.
+- Correção: no `.env` do bot, `PRODUCAO_AUTO=1` (ou apagar a linha
+  depois de confirmar o deploy com padrão ligado). Reiniciar só o
+  bot e conferir healthz.
+- Automática ligada não inventa tema por cima de roteiro: roteiro
+  programado vem primeiro; ela só preenche vaga vazia sem roteiro
+  na janela, sem duplicar chave/vaga.
+
+### Prova que conta (nesta ordem, sem pular)
+
+1. `GET /muse/estado` 200 pelo conector (não só healthz/ferramentas).
+2. `GET /muse/programados` e `GET /muse/longo` 200.
+3. Healthz com `producao_auto:true`.
+4. Inserir `pauta/mundo-2027-01-03-quem-manda.json` conferindo
+   antes pela chave `mundo-2027-01-03-1130` se já existe (Lei 1:
+   tempo máximo + chave única; estourou, confere pela chave antes
+   de repetir, nunca às cegas, nunca duplicar).
+5. Vídeo nascido pelo motor no padrão Mesmo Mundo, conferido no
+   literal (vinheta inteira, subtítulo narrado na mesma voz,
+   transição suave, brasão, fecho em variação, CTA MUNDO) e
+   publicado na vaga 03/01 11h30 com recibo por canal.
+6. Registrar aqui o que foi feito e provado, sem nenhum valor de
+   chave. Merge, healthz verde ou "chave alinhada" sem os itens
+   1–5 NÃO é pronto.
