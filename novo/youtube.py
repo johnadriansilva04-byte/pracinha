@@ -28,12 +28,63 @@ UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
 COFRE, OBJETO = "docs", "youtube-token.json"
 
 
+def _limpar_env(valor) -> str:
+    # .env com aspas (YOUTUBE_CLIENT_ID="123...apps...") nao pode
+    # mandar as aspas pro Google: client_id com aspas nao existe
+    # la e o refresh volta invalid_client.
+    texto = (valor or "").strip()
+    while len(texto) >= 2 and texto[0] == texto[-1] \
+            and texto[0] in ("'", '"'):
+        texto = texto[1:-1].strip()
+    return texto
+
+
 def _client_id() -> str:
-    return (os.environ.get("YOUTUBE_CLIENT_ID") or "").strip()
+    return _limpar_env(os.environ.get("YOUTUBE_CLIENT_ID"))
 
 
 def _client_secret() -> str:
-    return (os.environ.get("YOUTUBE_CLIENT_SECRET") or "").strip()
+    return _limpar_env(os.environ.get("YOUTUBE_CLIENT_SECRET"))
+
+
+def _erro_token(exc) -> RuntimeError:
+    """Falha no endpoint de token, com a causa acionavel.
+
+    invalid_client (01/01/2027): o Google nao reconhece o
+    client_id do .env -- cliente apagado/trocado no Google Cloud
+    ou valor errado na maquina. Reautorizar com o mesmo cliente
+    nao resolve; corrige o cliente primeiro. invalid_grant e o
+    refresh token caido: ai sim /youtube/auth resolve. Nunca
+    inclui segredo nem token na mensagem, so o formato do id.
+    """
+    bruto = exc.read().decode("utf-8", "replace")[:400]
+    try:
+        dados = json.loads(bruto or "{}")
+    except Exception:
+        dados = {}
+    erro = str(dados.get("error") or "").strip()
+    detalhe = str(dados.get("error_description") or "").strip()
+    if erro == "invalid_client":
+        cid = _client_id()
+        formato = ("ok" if cid.endswith(".apps.googleusercontent.com")
+                   else "estranho")
+        return RuntimeError(
+            "youtube: cliente OAuth recusado pelo Google "
+            f"(invalid_client: {detalhe or 'client_id nao encontrado'}; "
+            f"formato do YOUTUBE_CLIENT_ID {formato}, "
+            f"{len(cid)} caracteres). Confira no Google Cloud se o "
+            "cliente existe e se YOUTUBE_CLIENT_ID/SECRET do .env da "
+            "maquina sao dele (sem aspas), reinicie o bot; "
+            "reautorizar nao resolve ate corrigir o cliente. "
+            "Trocou o cliente, faca /youtube/auth de novo.")
+    if erro == "invalid_grant":
+        return RuntimeError(
+            "youtube: refresh token recusado pelo Google "
+            f"(invalid_grant: {detalhe or 'revogado ou expirado'}); "
+            "faca /youtube/auth de novo.")
+    return RuntimeError(
+        f"youtube: token recusado HTTP {exc.code}: "
+        f"{erro or bruto[:200] or 'sem detalhe'}")
 
 
 def _redirect_uri() -> str:
@@ -105,8 +156,11 @@ def trocar_codigo(code: str) -> bool:
     req = urllib.request.Request(TOKEN_URL, data=corpo, method="POST",
                                  headers={"Content-Type":
                                           "application/x-www-form-urlencoded"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        dados = json.loads(r.read().decode() or "{}")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            dados = json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as exc:
+        raise _erro_token(exc) from None
     if not dados.get("refresh_token"):
         return False
     dados["obtido_em"] = time.time()
@@ -133,8 +187,11 @@ def _access_token(forcar=False) -> str:
     req = urllib.request.Request(TOKEN_URL, data=corpo, method="POST",
                                  headers={"Content-Type":
                                           "application/x-www-form-urlencoded"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        novo = json.loads(r.read().decode() or "{}")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            novo = json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as exc:
+        raise _erro_token(exc) from None
     if not novo.get("access_token"):
         raise RuntimeError("youtube: refresh recusado "
                            f"({novo.get('error') or 'sem token'})")
@@ -298,14 +355,19 @@ def _com_refresh(fazer):
     """Roda a chamada; 401 força UM refresh e repete uma vez.
     Persistindo, o erro sai com o detalhe real do Google —
     aí é refresh caído e o dono reautoriza em /youtube/auth."""
+    # Token fora do try: se quem falha e o refresh (ex.:
+    # invalid_client), o erro sobe com a causa real, sem repetir
+    # o refresh nem disfarcar de "401 apos refresh".
+    token = _access_token()
     try:
-        return fazer(_access_token())
+        return fazer(token)
     except urllib.error.HTTPError as exc:
         if exc.code != 401:
             raise
         exc.read()
+    token = _access_token(forcar=True)
     try:
-        return fazer(_access_token(forcar=True))
+        return fazer(token)
     except urllib.error.HTTPError as exc:
         detalhe = exc.read().decode("utf-8", "replace")[:300]
         raise RuntimeError(

@@ -1269,3 +1269,6 @@ cancelado fora da graca (2d), fila viva protegida. Funil: midia
 410 vira morta igual 400; YouTube 401 forca um refresh e repete.
 Prova: healthz producao_auto true, fila legivel na loja ativa,
 video limpo nascido e grade na janela sem duplicar.
+
+## YouTube invalid_client (01/01/2027 15h04)
+Funil de comentarios caiu com `youtube HTTP 401 apos refresh: invalid_client / The OAuth client was not found`. Conferido no vivo: healthz 200, fila 5, longo em estoque pra 22h, `/youtube/auth` responde 302 (YOUTUBE_CLIENT_ID/SECRET presentes no .env), mas o Google nao reconhece esse client_id -- cliente apagado/trocado no Google Cloud ou valor errado na maquina. Upload da grade cai junto quando o access token vence. Codigo mascarava: falha do refresh era tratada como 401 da API, o refresh repetia e o erro sugeria reautorizar, que nao resolve com cliente invalido. Agora `novo/youtube.py` limpa aspas do env, classifica invalid_client (corrigir cliente no Google Cloud/.env e reiniciar; trocou o cliente, /youtube/auth de novo) x invalid_grant (reautorizar) e nao repete refresh falho. Testes em `tests/test_youtube_refresh.py` (5). Prova final: healthz sem erro no ytfunil e comentario respondido / video com recibo no YouTube apos corrigir o cliente na maquina -- isso e acao do dono no Google Cloud/.env, codigo sozinho nao cria cliente OAuth valido.
