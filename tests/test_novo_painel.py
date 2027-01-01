@@ -36,7 +36,7 @@ def test_pagina_e_painel_nao_json():
     assert "PRACINHA" in pagina
     assert "PRÓXIMA VAGA" in pagina
     assert "Pracinha quer ser adotado" in pagina
-    assert "FILA PRONTA · 1" in pagina
+    assert "NA FILA · 1 PRONTOS" in pagina
     assert "BRASIL" in pagina and "19:30" in pagina
 
 
@@ -72,7 +72,7 @@ def test_pagina_nao_rola():
 def test_erro_aparece_antes_da_fila():
     """Quem abre o painel quer saber primeiro se algo quebrou."""
     pagina = _html({"ok": False, "ultima_volta": "", "ultimo_erro": "motor fora"})
-    assert pagina.index("ÚLTIMO ERRO") < pagina.index("FILA PRONTA")
+    assert pagina.index("ÚLTIMO ERRO") < pagina.index("GRADE DO DIA")
 
 
 def test_grade_do_dia_esta_na_capa_do_painel():

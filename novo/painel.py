@@ -448,6 +448,9 @@ border-top:2px solid var(--fraco);transform:translateY(-65%) rotate(45deg)}
 border-bottom:2px solid var(--fraco);transform:translateY(-35%) rotate(45deg)}
 .sysgrid a:hover::before,.sysgrid a:hover::after{border-color:var(--verde);
 filter:drop-shadow(0 0 4px var(--verde))}
+.videosSub{font-size:9px;font-weight:700;letter-spacing:.22em;
+color:var(--ciano);text-shadow:0 0 10px rgba(94,241,255,.4);
+border-top:1px solid var(--linha);padding-top:9px;margin-top:4px}
 """
 
 
@@ -500,41 +503,6 @@ def pagina(estado, fila, vagas, series, svg=""):
         for c in canais)
     conectados = len([c for c in canais if c["classe"] == "ok"])
 
-    linhas = []
-    for item in fila[:8]:
-        capa = str(item.get("capa") or "")
-        video = str(item.get("imagem") or "")
-        thumb = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
-                 if capa.startswith("https://")
-                 else '<span class="vazioThumb">sem<br>capa</span>')
-        toca = (f'<button class="toca" type="button" '
-                f'data-video="{_esc(item.get("id"))}" '
-                f'data-url="{_esc(video)}" '
-                f'data-tema="{_esc(item.get("tema") or item.get("serie"))}">'
-                f"VER</button>" if video.startswith("https://") else "")
-        linhas.append(
-            f'<div class="linha">{thumb}<div>'
-            f'<b>{_esc(item.get("tema") or item.get("serie"))}</b>'
-            f'<small>{_esc(str(item.get("serie") or "").upper())} · '
-            f'{_esc(_quando(item.get("quando")))} · '
-            f'{_esc(item.get("status") or "fila")}</small></div>{toca}</div>')
-    lista_fila = "".join(linhas) or '<p class="vazio">Nenhum vídeo pronto.</p>'
-
-    no_ar = []
-    for item in publicados[:8]:
-        canais_ok = item.get("canais_ok") or {}
-        marcas = " · ".join(sorted(str(k) for k in canais_ok)) or "sem recibo"
-        capa = str(item.get("capa") or "")
-        thumb = (f'<img src="{_esc(capa)}" alt="" loading="lazy">'
-                 if capa.startswith("https://")
-                 else '<span class="vazioThumb">sem<br>capa</span>')
-        no_ar.append(
-            f'<div class="linha">{thumb}<div>'
-            f'<b>{_esc(item.get("tema") or item.get("serie"))}</b>'
-            f'<small>{_esc(marcas)} · '
-            f'{_esc(_quando(item.get("quando")))}</small></div></div>')
-    lista_no_ar = "".join(no_ar) or '<p class="vazio">Nada publicado ainda.</p>'
-
     cartoes = []
     for item in fila:
         capa = str(item.get("capa") or "")
@@ -550,14 +518,16 @@ def pagina(estado, fila, vagas, series, svg=""):
             f'<span class="info"><b>{_esc(item.get("tema") or item.get("serie"))}</b>'
             f'<span>{_esc(str(item.get("serie") or "").upper())} · '
             f'{_esc(_quando(item.get("quando")))}</span></span></button>')
-    grade_videos = "".join(cartoes) + "".join(
+    grade_fila = "".join(cartoes) or (
+        '<p class="vazio">Nenhum vídeo pronto ainda.</p>')
+    grade_ar = "".join(
         f'<a class="video" href="/redes/ver/{_esc(i.get("id"))}">'
         f'<span class="poster"><img src="{_esc(i.get("capa") or "")}" alt="" '
         f'loading="lazy"><span class="play">▶</span></span>'
         f'<span class="info"><b>{_esc(i.get("tema") or i.get("serie"))}</b>'
         f'<span>NO AR</span></span></a>'
-        for i in publicados[:12] if i.get("id"))
-    grade_videos = grade_videos or '<p class="vazio">Nenhum vídeo pronto ainda.</p>'
+        for i in publicados[:12] if i.get("id")) or (
+        '<p class="vazio">Nada publicado ainda.</p>')
 
     erro = estado.get("ultimo_erro") or ""
     card_erro = (f'<section class="card erro" role="alert">'
@@ -666,15 +636,6 @@ def pagina(estado, fila, vagas, series, svg=""):
 {_fluxo(fila, publicados, longos, vagas)}
 </details>
 
-<details class="card recolhido">
-<summary>FILA PRONTA · {len(fila)} · TOQUE PRA VER</summary>
-<div class="pilha rola">{lista_fila}</div>
-</details>
-
-<details class="card recolhido">
-<summary>NO AR · {len(publicados)} · TOQUE PRA VER</summary>
-<div class="pilha rola">{lista_no_ar}</div>
-</details>
 </div>
 
 <section class="card" aria-label="grade do dia">
@@ -687,7 +648,10 @@ def pagina(estado, fila, vagas, series, svg=""):
 <div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="relogio"></span></div>
 <section class="card" aria-label="vídeos prontos">
 <h2>VÍDEOS · TOQUE PRA ASSISTIR</h2>
-<div class="gradeVideos">{grade_videos}</div>
+<div class="videosSub">NA FILA · {len(fila)} PRONTOS</div>
+<div class="gradeVideos">{grade_fila}</div>
+<div class="videosSub">NO AR · {len(publicados)} PUBLICADOS</div>
+<div class="gradeVideos">{grade_ar}</div>
 </section>
 </div>
 
