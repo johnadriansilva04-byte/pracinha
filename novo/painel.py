@@ -384,6 +384,70 @@ border-bottom:2px solid #33ff66;pointer-events:none}
 background:#33ff66;box-shadow:0 0 8px #33ff66;animation:fadeout 4s forwards}
 @keyframes dig{from{opacity:0;filter:blur(2px)}to{opacity:1;filter:none}}
 @keyframes fadeout{to{opacity:0}}
+
+/* ---------- acabamento hacker nas telas ---------- */
+.relogio{margin-left:auto;font-size:10px;letter-spacing:.16em;
+color:var(--ciano);text-shadow:0 0 10px rgba(94,241,255,.55);
+font-variant-numeric:tabular-nums;white-space:nowrap}
+.voltarBar{align-items:center;gap:10px;border-bottom:1px solid var(--linha);
+padding-bottom:9px}
+.hubClock{position:fixed;top:calc(10px + env(safe-area-inset-top));
+right:calc(14px + env(safe-area-inset-right));z-index:5;margin:0}
+.hub{background-image:linear-gradient(rgba(49,255,168,.045) 1px,transparent 1px),
+linear-gradient(90deg,rgba(49,255,168,.045) 1px,transparent 1px);
+background-size:36px 36px;border-radius:18px}
+
+/* producao: destaque vivo + fluxo pulsando */
+.card.destaque{border-color:rgba(94,241,255,.45);
+box-shadow:0 0 26px rgba(94,241,255,.14),
+inset 0 1px 0 rgba(94,241,255,.14);animation:destaqueGlow 3.2s ease-in-out infinite}
+@keyframes destaqueGlow{0%,100%{box-shadow:0 0 18px rgba(94,241,255,.10),
+inset 0 1px 0 rgba(94,241,255,.12)}50%{box-shadow:0 0 34px rgba(94,241,255,.28),
+inset 0 1px 0 rgba(94,241,255,.2)}}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:8px;
+letter-spacing:.22em;color:#ff5d5d;font-weight:700;vertical-align:middle}
+.live::before{content:"";width:7px;height:7px;border-radius:50%;
+background:#ff3b3b;box-shadow:0 0 10px #ff3b3b;
+animation:pisca 1.1s steps(1) infinite}
+.conta.urgente{color:var(--ambar);animation:pisca 1s steps(1) infinite}
+.conta.critico{color:#ff6b6b}
+.etapa .ponto{animation:pulsoPonto 2.6s ease-in-out infinite}
+.etapa:nth-child(2) .ponto{animation-delay:.5s}
+.etapa:nth-child(3) .ponto{animation-delay:1s}
+.etapa:nth-child(4) .ponto{animation-delay:1.5s}
+@keyframes pulsoPonto{0%,100%{opacity:1}50%{opacity:.3}}
+.capaGrande::after{content:"";position:absolute;inset:0;z-index:1;
+background:repeating-linear-gradient(0deg,transparent 0 3px,
+rgba(0,0,0,.22) 3px 5px);pointer-events:none}
+.capaGrande{position:relative}
+
+/* videos: scanline no poster */
+.video .poster::after{content:"";position:absolute;inset:0;z-index:1;
+background:repeating-linear-gradient(0deg,transparent 0 3px,
+rgba(0,0,0,.18) 3px 5px);pointer-events:none}
+.video .poster .play{z-index:2}
+.video:hover .poster::after{background:repeating-linear-gradient(0deg,
+transparent 0 3px,rgba(94,241,255,.10) 3px 5px)}
+
+/* redes: radar no ponto do canal */
+.canal .ponto{animation:radar 2.4s ease-out infinite}
+@keyframes radar{0%{box-shadow:0 0 10px var(--cor),0 0 22px var(--cor),
+0 0 0 0 color-mix(in srgb,var(--cor,#31ffa8) 55%,transparent)}
+70%{box-shadow:0 0 10px var(--cor),0 0 22px var(--cor),
+0 0 0 10px transparent}
+100%{box-shadow:0 0 10px var(--cor),0 0 22px var(--cor),
+0 0 0 0 transparent}}
+
+/* sistema: atalhos com moldura de terminal */
+.sysgrid a{position:relative;padding:14px 24px}
+.sysgrid a::before,.sysgrid a::after{content:"";position:absolute;
+top:50%;width:9px;height:9px;pointer-events:none}
+.sysgrid a::before{left:7px;border-left:2px solid var(--fraco);
+border-top:2px solid var(--fraco);transform:translateY(-65%) rotate(45deg)}
+.sysgrid a::after{right:7px;border-right:2px solid var(--fraco);
+border-bottom:2px solid var(--fraco);transform:translateY(-35%) rotate(45deg)}
+.sysgrid a:hover::before,.sysgrid a:hover::after{border-color:var(--verde);
+filter:drop-shadow(0 0 4px var(--verde))}
 """
 
 
@@ -576,9 +640,10 @@ def pagina(estado, fila, vagas, series, svg=""):
         '<span class="mod-seta">&#8594;</span></a>'
         for aba, nome, ico, num, rotulo, dica, cor in hub)
     voltar = ('<div class="voltarBar"><button class="voltar" type="button" '
-              'data-ir="inicio">&#8249; INÍCIO</button></div>')
+              'data-ir="inicio">&#8249; INÍCIO</button><span class="relogio"></span></div>')
     corpo = f"""
 <div class="aba on" id="aba-inicio">
+<span class="relogio hubClock"></span>
 <div class="hub" style="--cols:{cols}">{cartoes_home}</div>
 </div>
 
@@ -587,9 +652,9 @@ def pagina(estado, fila, vagas, series, svg=""):
 {card_erro}
 <div class="painelGrid">
 <section class="card destaque" aria-label="próxima vaga">
-<h2>PRÓXIMA VAGA</h2>
+<h2>PRÓXIMA VAGA <span class="live">AO VIVO</span></h2>
 <span class="quando">{_esc(proxima.get("nome") or "—")} · {_esc(_quando(proxima.get("quando")))}</span>
-<span class="conta">{_esc(_faltam(proxima.get("quando")))}</span>
+<span class="conta" id="contaVaga" data-alvo="{_esc(proxima.get("quando"))}">{_esc(_faltam(proxima.get("quando")))}</span>
 <b class="tema">{_esc(proximo.get("tema") or "ainda produzindo")}</b>
 <div class="capaGrande">{capa_html}</div>
 <div class="segue">{proximas_html}</div>
@@ -619,7 +684,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 </div>
 
 <div class="aba" id="aba-videos">
-<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button></div>
+<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="relogio"></span></div>
 <section class="card" aria-label="vídeos prontos">
 <h2>VÍDEOS · TOQUE PRA ASSISTIR</h2>
 <div class="gradeVideos">{grade_videos}</div>
@@ -627,7 +692,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 </div>
 
 <div class="aba" id="aba-redes">
-<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button></div>
+<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="relogio"></span></div>
 <div class="pilha">
 <a class="card" href="/redes" style="text-decoration:none;color:inherit">
 <h2>REDES · ABRIR →</h2>
@@ -639,7 +704,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 </div>
 
 <div class="aba" id="aba-logs">
-<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button></div>
+<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="relogio"></span></div>
 <div class="console">
 <div id="zstats">conectando ao cofre…</div>
 <div id="filtros">
@@ -676,7 +741,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 </div>
 
 <div class="aba" id="aba-sistema">
-<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button></div>
+<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="relogio"></span></div>
 <div class="pilha">
 <div class="sysgrid">
 <a href="/healthz">SAÚDE<small>healthz</small></a>
@@ -855,6 +920,25 @@ fetch("/painel/logs").then(function(r){return r.json();}).then(function(d){
 var blob=new Blob([JSON.stringify(d,null,2)],{type:"application/json"});
 var a=document.createElement("a");a.href=URL.createObjectURL(blob);
 a.download="console-"+Date.now()+".json";a.click();});};
+
+/* relogio ao vivo + contagem regressiva da proxima vaga */
+var RELOGIOS=document.querySelectorAll(".relogio");
+var CV=document.getElementById("contaVaga");
+var ALVO_VAGA=CV?Date.parse(CV.dataset.alvo||""):NaN;
+function tick(){var n=new Date(),agora=n.getTime();
+var txt=("0"+n.getHours()).slice(-2)+":"+("0"+n.getMinutes()).slice(-2)+
+":"+("0"+n.getSeconds()).slice(-2);
+for(var i=0;i<RELOGIOS.length;i++)RELOGIOS[i].textContent=txt;
+if(CV&&!isNaN(ALVO_VAGA)){var ms=ALVO_VAGA-agora;
+if(ms<0){CV.className="conta critico";CV.textContent="na hora";}
+else{var s=Math.floor(ms/1000),h=Math.floor(s/3600),
+m=Math.floor(s%3600/60),ss=s%60,
+mm=("0"+m).slice(-2),s2=("0"+ss).slice(-2);
+CV.textContent=h>0?("sai em "+h+"h"+mm+"m"+s2+"s")
+:m>0?("sai em "+m+"m"+s2+"s"):("sai em "+s2+"s");
+CV.className="conta"+(ms<30*60*1000?" urgente":"")+
+(ms<5*60*1000?" critico":"");}}}
+tick();setInterval(tick,1000);
 """
     rodape = ('<footer>Atualiza sozinho a cada minuto · quem produz e publica '
               "é a máquina do dono · "
