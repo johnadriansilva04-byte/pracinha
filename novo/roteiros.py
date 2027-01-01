@@ -95,8 +95,8 @@ def aprovar(roteiro, serie=""):
     texto = roteiro.get("roteiro") or ""
     palavras = len(texto.split())
     problemas = []
-    if not 85 <= palavras <= 140:
-        problemas.append(f"{palavras} palavras fora de 85-140")
+    if not 85 <= palavras <= 150:
+        problemas.append(f"{palavras} palavras fora de 85-150")
     if texto.lower().count("comenta a palavra") != 1:
         problemas.append("CTA nao e unico")
     palavra = _palavra_do_cta(texto)
@@ -177,10 +177,10 @@ def _do_modelo(cfg, serie, temas_usados, registro):
         "{visual: acao|rosto|paisagem|detalhe, descricao} casando cada "
         "parte do roteiro com a imagem), cta (uma palavra), roteiro. "
         "Só descreva cena que o filme realmente tem; na dúvida, cena "
-        "genérica de paisagem/ação, nunca invente o que a câmera mostra. O roteiro tem 85 a 120 palavras, "
+        "genérica de paisagem/ação, nunca invente o que a câmera mostra. O roteiro tem 85 a 115 palavras de história (o fecho em variação entra depois), "
         "começa exatamente com 'Você sabe o que aconteceu?', conta o fato "
         "com fonte e virada, faz pergunta específica do assunto, volta a "
-        "'Estamos no mesmo mundo?' e termina exatamente com 'Segue aqui e "
+        "'Estamos no mesmo mundo?' fecha com uma variação do fecho Mesmo Mundo (IA produziu sozinha / até eu Pracinha vejo / isso não era pra você ver / mesmo planeta mundos diferentes) e termina exatamente com 'Segue aqui e "
         "comenta a palavra MUNDO que eu te mando o resto no direct.' "
         "Sem inventar número, data ou nome sem fonte. "
         "Nunca use a frase 'sim ou não'. Escreva para a voz ler corrido, "

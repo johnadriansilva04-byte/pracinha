@@ -30,13 +30,19 @@ ITENS_OBRIGATORIOS = ("filme_do_tema", "sem_cartao_texto",
                       "audio_estereo_48k", "filme_movimento_real",
                       "audio_lufs_-14_aprox", "sem_chiado",
                       "sem_marca_fonte", "sem_congelamento",
-                      "capa_do_video", "vinheta_mundo")
+                      "capa_do_video", "vinheta_mundo",
+                      "subtitulo_vinheta_narrado", "brasao_pracinha",
+                      "transicao_suave", "vinheta_fecho",
+                      "fecho_mesmo_mundo")
 # Comercial/achadinho não tem filme do tema nem trechos: foto do
 # produto deslizando, com a mesma prova de áudio/chiado/marca/capa.
 ITENS_COMERCIAL = ("audio_estereo_48k", "filme_movimento_real",
                    "audio_lufs_-14_aprox", "sem_chiado",
                    "sem_marca_fonte", "sem_congelamento",
-                   "capa_do_video", "vinheta_mundo")
+                   "capa_do_video", "vinheta_mundo",
+                   "subtitulo_vinheta_narrado", "brasao_pracinha",
+                   "transicao_suave", "vinheta_fecho",
+                   "fecho_mesmo_mundo")
 ITENS_POR_FORMATO = {"comercial": ITENS_COMERCIAL}
 
 

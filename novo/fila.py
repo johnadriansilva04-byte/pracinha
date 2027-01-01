@@ -244,7 +244,9 @@ class Fila:
                 item.get("status") == "fila"
                 and not item.get("recibos")
                 and quando is not None and quando > agora
-                and not itens_conf.get("vinheta_mundo"))
+                and not (itens_conf.get("vinheta_mundo")
+                         and itens_conf.get("subtitulo_vinheta_narrado")
+                         and itens_conf.get("brasao_pracinha")))
             if velho:
                 mudou = mudou or 1
                 continue

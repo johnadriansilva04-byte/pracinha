@@ -1272,3 +1272,36 @@ video limpo nascido e grade na janela sem duplicar.
 
 ## YouTube invalid_client (01/01/2027 15h04)
 Funil de comentarios caiu com `youtube HTTP 401 apos refresh: invalid_client / The OAuth client was not found`. Conferido no vivo: healthz 200, fila 5, longo em estoque pra 22h, `/youtube/auth` responde 302 (YOUTUBE_CLIENT_ID/SECRET presentes no .env), mas o Google nao reconhece esse client_id -- cliente apagado/trocado no Google Cloud ou valor errado na maquina. Upload da grade cai junto quando o access token vence. Codigo mascarava: falha do refresh era tratada como 401 da API, o refresh repetia e o erro sugeria reautorizar, que nao resolve com cliente invalido. Agora `novo/youtube.py` limpa aspas do env, classifica invalid_client (corrigir cliente no Google Cloud/.env e reiniciar; trocou o cliente, /youtube/auth de novo) x invalid_grant (reautorizar) e nao repete refresh falho. Testes em `tests/test_youtube_refresh.py` (5). Prova final: healthz sem erro no ytfunil e comentario respondido / video com recibo no YouTube apos corrigir o cliente na maquina -- isso e acao do dono no Google Cloud/.env, codigo sozinho nao cria cliente OAuth valido.
+
+## Pauta única Mesmo Mundo + identidade (01/01/2027, ordem do dono)
+Kids CANCELADO da grade (app Pracinha Kids é produto separado, não
+mexer). Canal centralizado num padrão só: todo assunto volta a
+"Você sabe o que aconteceu? Estamos no mesmo mundo?", um CTA só
+seguir + comentar MUNDO (funil MUNDO no direct). Grade: 11h30 é
+Mundo/Comercial, sem Kids em vaga nenhuma; roteiro/fila futuros no
+padrão velho são adaptados ou purgados e refazem a mesma vaga.
+Identidade no MOTOR (pracinha-cortes, `novo/midia.py:prepend_vinheta`,
+vale curto/comercial/longo): vinheta do dono na frente; subtítulo
+do tema escrito junto do "ESTAMOS NO MESMO MUNDO?" em 1,70s e
+NARRADO só ele, na mesma voz/modelo do corpo
+(`narrar_subtitulo`, mesmo Piper/pós ou mesmo edge de reserva);
+transição suave xfade+acrossfade 0,45s, sem corte seco; brasão
+Pracinha (cobra fumando FEB, `assets/mundo/brasao-pracinha.png.b64`)
+carimbado no canto inferior direito o vídeo inteiro, sempre o
+mesmo arquivo, nunca redesenhado; no fim a vinheta volta alterada
+(cor/contraste/hue + fade, 2,2s) como assinatura. Fecho falado em
+variação determinística antes do retorno+CTA (`FECHOS` em
+`pracinha/novo/mundo.py` = `FECHOS_MESMO_MUNDO` no motor; mudou um,
+muda o outro): IA produziu sozinha/imagine, até eu Pracinha vejo,
+isso não era pra você ver, mesmo planeta mundos diferentes.
+Conferência prova item a item: vinheta_mundo,
+subtitulo_vinheta_narrado, brasao_pracinha, transicao_suave,
+vinheta_fecho, fecho_mesmo_mundo — trava do bot exige todos,
+estoque longo formato 7 e comercial versão 4 regeram. Brasão
+próprio é mascarado só na caixa exata na medição de marca da
+fonte; carimbo fora da caixa continua reprovando. Prova final:
+vídeo nascido na máquina pelo caminho normal, conferido no
+literal (subtítulo falado na mesma voz, transição sem corte,
+brasão no canto, fecho) e publicado na vaga com recibo — merge
+não é pronto. Reel de teste do Instagram não tem rota no
+instagram-cli; teste é pelo app do dono ou publicação normal.

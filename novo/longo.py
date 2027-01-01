@@ -32,7 +32,7 @@ TRAVA_ORFA_MIN = 15            # producao sem thread viva = órfã de deploy
 # a hora, o motor reconfere o guardado no arquivo antes de
 # publicar e, reprovando, regera/segura com erro alto — nunca
 # publica torto pra proteger a vaga.
-FORMATO_LONGO_VERSAO = 6  # 6 = vinheta/pauta mesmo mundo
+FORMATO_LONGO_VERSAO = 7  # 7 = subtitulo narrado+brasao+transicao+fecho
 # Itens que a conferência do longo tem que provar; ausência reprova.
 ITENS_LONGO_OBRIGATORIOS = ("audio_estereo_48k",
                             "filme_movimento_real",
