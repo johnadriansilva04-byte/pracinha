@@ -28,6 +28,7 @@ CSS = """
 --sombra:0 0 24px rgba(49,255,168,.22);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+::selection{background:rgba(49,255,168,.28);color:#f2fff2}
 html,body{height:100%;overflow:hidden;background:var(--fundo)}
 body{margin:0;color:var(--texto);font-family:'Cascadia Code',ui-monospace,
 Consolas,'Courier New',monospace;font-size:13px;height:100dvh;
@@ -38,7 +39,7 @@ max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
 #vigia{position:fixed;inset:0;z-index:0;pointer-events:none;
 background:radial-gradient(ellipse at 50% -20%,rgba(20,180,90,.22),transparent 62%),
 linear-gradient(180deg,rgba(0,0,0,.5),transparent 30%,rgba(0,0,0,.55))}
-#scan{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.5;
+#scan{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.32;
 background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.28) 3px 6px)}
 
 /* ---------- topo ---------- */

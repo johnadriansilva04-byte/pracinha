@@ -274,7 +274,9 @@ pointer-events:none}
 .mod:hover{transform:translateY(-3px);border-color:var(--tom,var(--verde));
 box-shadow:0 0 24px rgba(49,255,168,.22),inset 0 1px 0 rgba(49,255,168,.14)}
 .mod:active{transform:scale(.985)}
-.mod-head{display:flex;justify-content:space-between;align-items:center}
+.mod-head{display:flex;align-items:center;gap:9px}
+.mod-idx{margin-left:auto;font-size:9px;font-weight:700;
+letter-spacing:.2em;color:var(--fraco);opacity:.75}
 .mod-ico{font-size:19px;color:var(--tom);text-shadow:0 0 12px var(--tom)}
 .led{width:7px;height:7px;border-radius:50%;background:var(--tom);
 box-shadow:0 0 9px var(--tom)}
@@ -288,7 +290,6 @@ color:var(--fraco);margin-left:7px}
 line-height:1.35}
 .mod-seta{position:absolute;right:12px;bottom:10px;font-size:17px;
 color:var(--tom);opacity:.55}
-.voltarBar{display:flex}
 .voltar{border:1px solid var(--linha2);border-radius:10px;padding:8px 14px;
 background:rgba(4,18,12,.92);color:var(--verde);cursor:pointer;
 font:700 10px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em}
@@ -389,8 +390,16 @@ background:#33ff66;box-shadow:0 0 8px #33ff66;animation:fadeout 4s forwards}
 .relogio{margin-left:auto;font-size:10px;letter-spacing:.16em;
 color:var(--ciano);text-shadow:0 0 10px rgba(94,241,255,.55);
 font-variant-numeric:tabular-nums;white-space:nowrap}
-.voltarBar{align-items:center;gap:10px;border-bottom:1px solid var(--linha);
-padding-bottom:9px}
+.telaHead{display:flex;align-items:center;gap:14px;
+border-bottom:1px solid var(--linha);padding-bottom:11px;
+background:linear-gradient(90deg,rgba(49,255,168,.05),transparent 55%)}
+.telaTitulo{font-size:clamp(15px,3.2vw,21px);font-weight:700;
+letter-spacing:.3em;color:var(--verde);
+text-shadow:0 0 14px rgba(49,255,168,.5);white-space:nowrap;
+overflow:hidden;text-overflow:ellipsis}
+.telaTitulo::before{content:"88 ";color:var(--ciano);
+text-shadow:0 0 10px rgba(94,241,255,.6)}
+.telaHead .relogio{margin-left:auto;font-size:11px}
 .hubClock{position:fixed;top:calc(10px + env(safe-area-inset-top));
 right:calc(14px + env(safe-area-inset-right));z-index:5;margin:0}
 .hub{background-image:linear-gradient(rgba(49,255,168,.045) 1px,transparent 1px),
@@ -602,15 +611,19 @@ def pagina(estado, fila, vagas, series, svg=""):
         '<a class="mod" data-ir="' + aba + '" href="#' + aba + '" '
         'style="--tom:' + cor + '">'
         '<span class="mod-head"><i class="led"></i>'
-        '<span class="mod-ico">' + ico + '</span></span>'
+        '<span class="mod-ico">' + ico + '</span>'
+        '<span class="mod-idx">' + str(n).zfill(2) + '</span></span>'
         '<b class="mod-nome">' + nome + '</b>'
         '<span class="mod-num">' + _esc(num) + '<small>' + rotulo +
         '</small></span>'
         '<span class="mod-dica">' + _esc(dica) + '</span>'
         '<span class="mod-seta">&#8594;</span></a>'
-        for aba, nome, ico, num, rotulo, dica, cor in hub)
-    voltar = ('<div class="voltarBar"><button class="voltar" type="button" '
-              'data-ir="inicio">&#8249; INÍCIO</button><span class="relogio"></span></div>')
+        for n, (aba, nome, ico, num, rotulo, dica, cor)
+        in enumerate(hub, 1))
+    voltar = ('<div class="telaHead"><button class="voltar" type="button" '
+              'data-ir="inicio">&#8249; INÍCIO</button>'
+              '<span class="telaTitulo">PRODUÇÃO</span>'
+              '<span class="relogio"></span></div>')
     corpo = f"""
 <div class="aba on" id="aba-inicio">
 <span class="relogio hubClock"></span>
@@ -645,7 +658,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 </div>
 
 <div class="aba" id="aba-videos">
-<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="relogio"></span></div>
+<div class="telaHead"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="telaTitulo">VÍDEOS</span><span class="relogio"></span></div>
 <section class="card" aria-label="vídeos prontos">
 <h2>VÍDEOS · TOQUE PRA ASSISTIR</h2>
 <div class="videosSub">NA FILA · {len(fila)} PRONTOS</div>
@@ -656,7 +669,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 </div>
 
 <div class="aba" id="aba-redes">
-<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="relogio"></span></div>
+<div class="telaHead"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="telaTitulo">REDES</span><span class="relogio"></span></div>
 <div class="pilha">
 <a class="card" href="/redes" style="text-decoration:none;color:inherit">
 <h2>REDES · ABRIR →</h2>
@@ -668,7 +681,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 </div>
 
 <div class="aba" id="aba-logs">
-<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="relogio"></span></div>
+<div class="telaHead"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="telaTitulo">LOGS</span><span class="relogio"></span></div>
 <div class="console">
 <div id="zstats">conectando ao cofre…</div>
 <div id="filtros">
@@ -705,7 +718,7 @@ def pagina(estado, fila, vagas, series, svg=""):
 </div>
 
 <div class="aba" id="aba-sistema">
-<div class="voltarBar"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="relogio"></span></div>
+<div class="telaHead"><button class="voltar" type="button" data-ir="inicio">&#8249; INÍCIO</button><span class="telaTitulo">SISTEMA</span><span class="relogio"></span></div>
 <div class="pilha">
 <div class="sysgrid">
 <a href="/healthz">SAÚDE<small>healthz</small></a>

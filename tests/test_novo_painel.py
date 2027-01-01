@@ -110,7 +110,7 @@ def test_capa_de_cartoes_abre_telas():
     for secao in ("producao", "videos", "redes", "logs", "sistema"):
         assert f'data-ir="{secao}"' in pagina
         assert f'id="aba-{secao}"' in pagina
-    assert pagina.count("voltarBar") >= 5
+    assert pagina.count("telaHead") >= 5
     assert "mostrarTela" in pagina
 
 
