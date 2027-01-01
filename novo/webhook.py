@@ -687,14 +687,14 @@ class Atendente:
                 if not media_id or media_id in mortas:
                     continue
                 resumo["medias"] += 1
-                # Mídia apagada pelo dono devolve 400: isola o erro
+                # Mídia apagada devolve 400 ou 410 Gone: isola o erro
                 # nela, marca como morta no cofre e nunca mais gasta
                 # chamada nela — senão o ERRO_ALTO repete a cada 5 min.
                 try:
                     comentarios.extend(
                         self._comentarios_da_media(media_id))
                 except Exception as exc:
-                    if "400" in str(exc):
+                    if "400" in str(exc) or "410" in str(exc):
                         mortas.add(media_id)
                         self.fila._gravar_objeto(
                             OBJETO_MORTAS, self.arquivo_mortas,

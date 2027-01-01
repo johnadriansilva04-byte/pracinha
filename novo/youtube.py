@@ -114,13 +114,14 @@ def trocar_codigo(code: str) -> bool:
     return True
 
 
-def _access_token() -> str:
-    """Access token válido; renova com o refresh quando vence."""
+def _access_token(forcar=False) -> str:
+    """Access token válido; renova quando vence ou, com
+    forcar, mesmo com cache válido (401 = cache invalidado)."""
     dados = _tokens()
     if not dados.get("refresh_token"):
         raise RuntimeError("youtube: sem autorização do dono "
                            "(faça /youtube/auth primeiro)")
-    if dados.get("access_token") and \
+    if not forcar and dados.get("access_token") and \
             float(dados.get("expira_em") or 0) > time.time() + 60:
         return dados["access_token"]
     corpo = urllib.parse.urlencode({
@@ -293,12 +294,32 @@ def publicar(video_url: str, titulo: str, descricao: str) -> str:
 API = "https://www.googleapis.com/youtube/v3"
 
 
+def _com_refresh(fazer):
+    """Roda a chamada; 401 força UM refresh e repete uma vez.
+    Persistindo, o erro sai com o detalhe real do Google —
+    aí é refresh caído e o dono reautoriza em /youtube/auth."""
+    try:
+        return fazer(_access_token())
+    except urllib.error.HTTPError as exc:
+        if exc.code != 401:
+            raise
+        exc.read()
+    try:
+        return fazer(_access_token(forcar=True))
+    except urllib.error.HTTPError as exc:
+        detalhe = exc.read().decode("utf-8", "replace")[:300]
+        raise RuntimeError(
+            f"youtube HTTP {exc.code} após refresh: {detalhe}")
+
+
 def _get_api(caminho: str, params: dict, teto=30) -> dict:
     url = f"{API}/{caminho}?{urllib.parse.urlencode(params)}"
-    req = urllib.request.Request(
-        url, headers={"Authorization": f"Bearer {_access_token()}"})
-    with urllib.request.urlopen(req, timeout=teto) as r:
-        return json.loads(r.read().decode() or "{}")
+    def fazer(token):
+        req = urllib.request.Request(
+            url, headers={"Authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(req, timeout=teto) as r:
+            return json.loads(r.read().decode() or "{}")
+    return _com_refresh(fazer)
 
 
 def _post_api(caminho: str, dados: dict, teto=30) -> dict:
@@ -309,18 +330,19 @@ def _post_api(caminho: str, dados: dict, teto=30) -> dict:
     if parte:
         url += f"?{urllib.parse.urlencode({'part': parte})}"
     corpo = json.dumps(dados).encode()
-    req = urllib.request.Request(
-        url, data=corpo, method="POST",
-        headers={"Authorization": f"Bearer {_access_token()}",
-                 "Content-Type": "application/json"})
-    try:
+    def fazer(token):
+        req = urllib.request.Request(
+            url, data=corpo, method="POST",
+            headers={"Authorization": f"Bearer {token}",
+                     "Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=teto) as r:
             return json.loads(r.read().decode() or "{}")
+    try:
+        return _com_refresh(fazer)
     except urllib.error.HTTPError as exc:
         detalhe = exc.read().decode("utf-8", "replace")[:300]
         raise RuntimeError(
             f"youtube POST {caminho} HTTP {exc.code}: {detalhe}")
-
 
 _CANAL_ID = {"id": "", "em": 0.0}
 
@@ -393,12 +415,14 @@ def curtir(video_id: str) -> None:
     pessoal da conta, não conta no placar público do vídeo)."""
     url = (f"{API}/videos/rate?"
            f"{urllib.parse.urlencode({'id': video_id, 'rating': 'like'})}")
-    req = urllib.request.Request(
-        url, data=b"", method="POST",
-        headers={"Authorization": f"Bearer {_access_token()}"})
-    try:
+    def fazer(token):
+        req = urllib.request.Request(
+            url, data=b"", method="POST",
+            headers={"Authorization": f"Bearer {token}"})
         with urllib.request.urlopen(req, timeout=30) as r:
             r.read()
+    try:
+        _com_refresh(fazer)
     except urllib.error.HTTPError as exc:
         detalhe = exc.read().decode("utf-8", "replace")[:300]
         raise RuntimeError(f"youtube rate HTTP {exc.code}: {detalhe}")

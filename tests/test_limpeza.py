@@ -135,28 +135,10 @@ def test_videos_com_confirmar_apaga_em_lote(monkeypatch, tmp_path):
     assert corpo == {"prefixes": ["a.mp4"]}
 
 
-def test_desafogar_apaga_so_velho_e_preserva_estoque_e_site(monkeypatch, tmp_path):
-    """30/12/2026: 402 do Supabase por cota; sai vídeo de vaga passada
-    e temp antigo, fica hoje/futuro, JSON e subpasta do site."""
-    from datetime import date
-
+def _desafogar_cenario(monkeypatch, tmp_path, itens, fila=(), publicados=()):
     _cofre(monkeypatch, tmp_path)
-    itens = [
-        {"name": "novo-guerra-2026-12-29-1930-abc.mp4",
-         "created_at": "2026-12-28", "metadata": {"size": 5_000_000}},
-        {"name": "novo-ciencia-2026-12-31-0630-def.mp4",
-         "created_at": "2026-12-20", "metadata": {"size": 4_000_000}},
-        {"name": "novo-brasil-2026-12-30-0630-ghi.mp4",
-         "created_at": "2026-12-29", "metadata": {"size": 4_000_000}},
-        {"name": "muse-clipe-velho.mp4",
-         "created_at": "2026-12-25", "metadata": {"size": 1_000_000}},
-        {"name": "muse-clipe-novo.mp4",
-         "created_at": "2026-12-30", "metadata": {"size": 1_000_000}},
-        {"name": "comercial/pracinha-origem.mp4",
-         "created_at": "2026-12-17", "metadata": {"size": 6_000_000}},
-        {"name": "fila-posts.json",
-         "created_at": "2026-12-15", "metadata": {"size": 50_000}},
-    ]
+    monkeypatch.setattr(posts, "_ler", lambda: list(fila))
+    monkeypatch.setattr(posts, "_ler_publicados", lambda: list(publicados))
     pedidos = []
 
     class Resposta:
@@ -172,29 +154,86 @@ def test_desafogar_apaga_so_velho_e_preserva_estoque_e_site(monkeypatch, tmp_pat
 
     monkeypatch.setattr(limpeza.httpx, "post", lambda *a, **k: Resposta())
     monkeypatch.setattr(limpeza.httpx, "request", request)
+    return pedidos
+
+
+def test_desafogar_so_publicado_fora_da_graca(monkeypatch, tmp_path):
+    """01/01/2027: retenção é de mídia PUBLICADA. Publicado há 3 dias
+    sai; publicado ontem fica (graça); fila viva de ontem fica (retry
+    precisa do vídeo); datado sem prova fica; temp velho sai."""
+    from datetime import date
+
+    itens = [
+        {"name": "novo-guerra-2026-12-27-1930-abc.mp4",
+         "created_at": "2026-12-26", "metadata": {"size": 5_000_000}},
+        {"name": "novo-brasil-2026-12-29-0630-ghi.mp4",
+         "created_at": "2026-12-28", "metadata": {"size": 4_000_000}},
+        {"name": "novo-kids-2026-12-29-1130-jkl.mp4",
+         "created_at": "2026-12-28", "metadata": {"size": 4_000_000}},
+        {"name": "novo-ciencia-2026-12-31-0630-def.mp4",
+         "created_at": "2026-12-20", "metadata": {"size": 4_000_000}},
+        {"name": "novo-personagens-2026-12-20-0630-mno.mp4",
+         "created_at": "2026-12-19", "metadata": {"size": 4_000_000}},
+        {"name": "muse-clipe-velho.mp4",
+         "created_at": "2026-12-20", "metadata": {"size": 1_000_000}},
+        {"name": "muse-clipe-novo.mp4",
+         "created_at": "2026-12-29", "metadata": {"size": 1_000_000}},
+        {"name": "comercial/pracinha-origem.mp4",
+         "created_at": "2026-12-17", "metadata": {"size": 6_000_000}},
+        {"name": "fila-posts.json",
+         "created_at": "2026-12-15", "metadata": {"size": 50_000}},
+    ]
+    publicados = [
+        {"id": "guerra-2026-12-27-1930", "status": "publicado",
+         "publicado_em": "2026-12-27T19:31:00-03:00",
+         "imagem": "https://x/posts/novo-guerra-2026-12-27-1930-abc.mp4"},
+        {"id": "brasil-2026-12-29-0630", "status": "publicado",
+         "publicado_em": "2026-12-29T06:31:00-03:00",
+         "imagem": "https://x/posts/novo-brasil-2026-12-29-0630-ghi.mp4"},
+    ]
+    fila = [{"id": "kids-2026-12-29-1130", "status": "fila",
+             "imagem": "https://x/posts/novo-kids-2026-12-29-1130-jkl.mp4"}]
+    pedidos = _desafogar_cenario(monkeypatch, tmp_path, itens,
+                                 fila=fila, publicados=publicados)
 
     r = limpeza.desafogar(hoje=date(2026, 12, 30))
 
     assert r["apagado"] is True and r["apagados"] == 2
-    assert pedidos == [{"prefixes": ["novo-guerra-2026-12-29-1930-abc.mp4",
-                                     "muse-clipe-velho.mp4"]}]
+    assert pedidos == [{"prefixes": [
+        "novo-guerra-2026-12-27-1930-abc.mp4", "muse-clipe-velho.mp4"]}]
+    assert r["motivos"]["fila-viva"] == 1
+    assert r["motivos"]["publicado-na-graca"] == 1
+    assert r["motivos"]["sem-prova-de-publicado"] == 1
+    assert r["total_mb"] > 0 and "folga_mb" in r
 
 
-def test_desafogar_sem_velho_nao_apaga(monkeypatch, tmp_path):
+def test_desafogar_emergencia_acima_do_teto(monkeypatch, tmp_path):
+    """402 com controle vazio suspeito e bucket acima do teto: sai só
+    o datado com +7 dias; o de ontem fica mesmo na emergência."""
     from datetime import date
 
-    _cofre(monkeypatch, tmp_path)
+    monkeypatch.setenv("COFRE_TETO_MB", "1")
+    itens = [
+        {"name": "novo-guerra-2026-12-20-1930-abc.mp4",
+         "created_at": "2026-12-19", "metadata": {"size": 5_000_000}},
+        {"name": "novo-brasil-2026-12-29-0630-ghi.mp4",
+         "created_at": "2026-12-28", "metadata": {"size": 4_000_000}},
+    ]
+    pedidos = _desafogar_cenario(monkeypatch, tmp_path, itens)
 
-    class Resposta:
-        def raise_for_status(self):
-            pass
+    r = limpeza.desafogar(hoje=date(2026, 12, 30))
 
-        def json(self):
-            return [{"name": "novo-ciencia-2026-12-31-0630-def.mp4",
-                     "created_at": "2026-12-30",
-                     "metadata": {"size": 4_000_000}}]
+    assert r["emergencia"] is True and r["apagados"] == 1
+    assert pedidos == [{"prefixes": ["novo-guerra-2026-12-20-1930-abc.mp4"]}]
 
-    monkeypatch.setattr(limpeza.httpx, "post", lambda *a, **k: Resposta())
+
+def test_desafogar_sem_alvo_nao_apaga(monkeypatch, tmp_path):
+    from datetime import date
+
+    itens = [{"name": "novo-ciencia-2026-12-31-0630-def.mp4",
+              "created_at": "2026-12-30",
+              "metadata": {"size": 4_000_000}}]
+    _desafogar_cenario(monkeypatch, tmp_path, itens)
     monkeypatch.setattr(limpeza.httpx, "request",
                         lambda *a, **k: (_ for _ in ()).throw(
                             AssertionError("não era pra apagar")))

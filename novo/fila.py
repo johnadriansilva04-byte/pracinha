@@ -4,10 +4,12 @@ O item guarda id (= chave única do episódio), imagem (URL pública do
 vídeo), legenda, série, quando, status, capa, canais_ok e recibos.
 Lei 1: chave estável por episódio; retry confere antes de repetir.
 """
+import hashlib
 import json
 import re
 import threading
 import time
+import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime
@@ -35,84 +37,165 @@ class Fila:
     def _com_retry(self, fazer):
         """Consegue de primeira: retry interno imediato com backoff
         curto antes de declarar ilegivel (ordem do dono 25/12).
-        So depois de esgotar e erro real."""
+        So soluco repete (rede/5xx): 4xx e resposta — 402 de cota nao
+        se resolve em segundos de retry, so atrasa a vaga e o
+        desafogar. Codigo HTTP vem do atributo, nao de substring da
+        mensagem (um "400" solto no texto nao e mais HTTP 400)."""
         ultimo = None
         for espera in (0, 0.5, 1.5, 3.0):
             if espera:
                 time.sleep(espera)
             try:
                 return fazer()
+            except urllib.error.HTTPError as exc:
+                ultimo = exc
+                if exc.code < 500:
+                    raise
             except Exception as exc:
                 ultimo = exc
-                if "400" in str(exc) or "404" in str(exc):
-                    raise
         raise ultimo
+
+    # --- espelho local da fila + pendente por arquivo ---
+    # _gravar_objeto grava o arquivo ANTES da nuvem; se a nuvem
+    # recusar (402), o marcador .pendente prova que o local e a
+    # escrita mais nova DESTE bot. Sem marcador, local velho nao
+    # ressuscita por cima da nuvem (20/12/2026). Leitura nunca
+    # apaga arquivo local nem marcador sem sincronizar/conflitar.
+    def _pendente(self, arquivo):
+        return arquivo.with_name(arquivo.name + ".pendente")
+
+    def _local(self, arquivo):
+        try:
+            if arquivo.exists():
+                dados = json.loads(arquivo.read_text(encoding="utf-8"))
+                return dados
+        except Exception:
+            pass
+        return None
+
+    def _local_confiavel(self, arquivo):
+        """Local entra quando e pendente (escrita nossa nao confirmada)
+        ou recente (<7d, gravado por este bot). Velho e sem marcador
+        pode ser de antes do cofre: nao usa, falha fechada."""
+        if not arquivo.exists():
+            return None
+        dados = self._local(arquivo)
+        if dados is None:
+            return None
+        if self._pendente(arquivo).exists():
+            return dados
+        if time.time() - arquivo.stat().st_mtime < 7 * 86400:
+            return dados
+        return None
 
     def _ler_objeto(self, objeto, arquivo, opcional=False):
         if self.cfg.cofre_ligado:
+            url = (f"{self.cfg.supabase_url}/storage/v1/object/"
+                   f"{self.cfg.posts_bucket}/{objeto}?t={uuid.uuid4().hex}")
+            def _ler():
+                req = urllib.request.Request(url, headers=self._cabecalhos())
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    return json.loads(r.read().decode("utf-8"))
             try:
-                url = (f"{self.cfg.supabase_url}/storage/v1/object/"
-                       f"{self.cfg.posts_bucket}/{objeto}?t={uuid.uuid4().hex}")
-                def _ler():
-                    req = urllib.request.Request(url, headers=self._cabecalhos())
-                    with urllib.request.urlopen(req, timeout=30) as r:
-                        return json.loads(r.read().decode("utf-8"))
                 dados = self._com_retry(_ler)
-                if isinstance(dados, list):
-                    return [i for i in dados if isinstance(i, dict)]
             except Exception as exc:
-                if opcional and ("400" in str(exc) or "404" in str(exc)):
+                codigo = getattr(exc, "code", None)
+                if opcional and codigo in (400, 404):
                     # Registro opcional que ainda nao existe no cofre
                     # (trava-bloqueios.json nunca gravado): vazio, nao
                     # erro. Derrubar a volta por historico ausente
                     # segurava a fila inteira (21/12/2026).
                     return []
-                # Cofre ligado e leitura falhou: o arquivo local só
-                # entra se for RECENTE. O _gravar_objeto grava o
-                # arquivo ANTES da nuvem em toda escrita, então ele
-                # nunca é mais velho que a última gravação deste bot
-                # — diferente do acidente de 20/12, quando a cópia
-                # local era de antes do cofre existir. Sem frescor
-                # não usa: falha fechada, erro alto, volta tenta.
-                try:
-                    if arquivo.exists() and                             time.time() - arquivo.stat().st_mtime < 7 * 86400:
-                        dados = json.loads(
-                            arquivo.read_text(encoding="utf-8"))
-                        itens = dados if isinstance(dados, list) else []
-                        self.registro.gravar(
-                            "fila", "COFRE_FORA_USA_LOCAL", str(exc))
-                        return [i for i in itens
-                                if isinstance(i, dict)]
-                except Exception:
-                    pass
+                # Ausente (400/404) com local confiavel = loja errada
+                # ou reserva nao semeada; 402/5xx/rede = cofre fora.
+                # Nos dois, ultimo estado verificado local segura a
+                # grade; sem local confiavel, erro alto e nada grava
+                # por cima (fail-closed, nunca fila vazia inventada).
+                local = self._local_confiavel(arquivo)
+                if isinstance(local, list):
+                    self.registro.gravar(
+                        "fila", "COFRE_FORA_USA_LOCAL",
+                        f"{objeto} HTTP {codigo}: {exc}")
+                    return [i for i in local if isinstance(i, dict)]
                 self.registro.gravar("fila", "ERRO_LEITURA_COFRE", str(exc))
                 raise RuntimeError(
                     f"cofre ilegivel ({objeto}), nao uso copia local: {exc}")
-        if arquivo.exists():
+            if not isinstance(dados, list):
+                # 200 com tipo errado nao cai no arquivo local calado:
+                # e loja/resposta errada, falha fechada.
+                self.registro.gravar("fila", "ERRO_LEITURA_COFRE",
+                                     f"{objeto} tipo {type(dados).__name__}")
+                raise RuntimeError(
+                    f"cofre ilegivel ({objeto}), nao uso copia local: "
+                    f"tipo inesperado {type(dados).__name__}")
+            itens = [i for i in dados if isinstance(i, dict)]
+            if self._pendente(arquivo).exists():
+                local = self._local(arquivo)
+                if isinstance(local, list) and local != itens:
+                    # Pendente nosso x nuvem confirmada de outro
+                    # processo: nuvem vence, local preservado.
+                    try:
+                        arquivo.replace(arquivo.with_name(
+                            arquivo.name + ".conflito-"
+                            + datetime.now().strftime("%Y%m%d%H%M%S")))
+                    except OSError:
+                        pass
+                    self.registro.gravar(
+                        "fila", "PENDENTE_CONFLITO_NUVEM_VENCE", objeto)
+                self._pendente(arquivo).unlink(missing_ok=True)
+            # Espelha o verificado: se o cofre cair depois, o local e
+            # o ultimo estado lido da nuvem, nao escrita velha.
             try:
-                dados = json.loads(arquivo.read_text(encoding="utf-8"))
-                return dados if isinstance(dados, list) else []
-            except Exception:
-                return []
-        return []
+                arquivo.write_bytes(json.dumps(
+                    itens, ensure_ascii=False).encode("utf-8"))
+            except OSError:
+                pass
+            return itens
+        dados = self._local(arquivo)
+        return ([i for i in dados if isinstance(i, dict)]
+                if isinstance(dados, list) else [])
 
     def _gravar_objeto(self, objeto, arquivo, itens):
         corpo = json.dumps(itens, ensure_ascii=False).encode("utf-8")
         try:
             arquivo.write_bytes(corpo)
+            self._pendente(arquivo).write_text(json.dumps({
+                "quando": datetime.now().isoformat(timespec="seconds"),
+                "sha256": hashlib.sha256(corpo).hexdigest()}),
+                encoding="utf-8")
         except OSError as exc:
             self.registro.gravar("fila", "ERRO_LOCAL", str(exc))
         if not self.cfg.cofre_ligado:
             return
         url = (f"{self.cfg.supabase_url}/storage/v1/object/"
                f"{self.cfg.posts_bucket}/{objeto}")
-        req = urllib.request.Request(
-            url, data=corpo, method="POST",
-            headers={**self._cabecalhos(), "Content-Type": "application/json",
-                     "x-upsert": "true"})
-        with self._com_retry(lambda: urllib.request.urlopen(req, timeout=30)) as r:
-            if r.status >= 300:
-                raise RuntimeError(f"cofre recusou {objeto}: HTTP {r.status}")
+        def _gravar():
+            req = urllib.request.Request(
+                url, data=corpo, method="POST",
+                headers={**self._cabecalhos(),
+                         "Content-Type": "application/json",
+                         "x-upsert": "true"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                if r.status >= 300:
+                    raise RuntimeError(
+                        f"cofre recusou {objeto}: HTTP {r.status}")
+        # Falhou: marcador .pendente fica e o erro sobe — quem chamou
+        # sabe que a nuvem NAO confirmou; o local sincroniza/conflita
+        # na proxima leitura, nunca some calado.
+        self._com_retry(_gravar)
+        self._pendente(arquivo).unlink(missing_ok=True)
+
+    def _gravar_tolerante(self, objeto, arquivo, itens):
+        """Gravar de arrumação dentro de leitura (remapear, arquivar
+        recibado, restaurar identidade): cofre fora não pode derrubar
+        a leitura que já tem o estado — o pendente fica marcado e a
+        próxima volta tenta de novo. Quem publica/enfileira usa
+        _gravar_objeto direto e recebe o erro."""
+        try:
+            self._gravar_objeto(objeto, arquivo, itens)
+        except Exception as exc:
+            self.registro.gravar("fila", "GRAVAR_ARRUMACAO_FALHOU",
+                                 f"{objeto}: {exc}")
 
     def itens(self):
         itens = self._ler_objeto(self.cfg.posts_objeto, self.arquivo)
@@ -136,10 +219,10 @@ class Fila:
                 if i.get("id") not in ids_pub:
                     publicados.append(i)
             itens = [i for i in itens if i not in recibados]
-            self._gravar_objeto(self.cfg.publicados_objeto,
-                                self.publicados_arquivo, publicados)
-            self._gravar_objeto(self.cfg.posts_objeto, self.arquivo,
-                                itens)
+            self._gravar_tolerante(self.cfg.publicados_objeto,
+                                   self.publicados_arquivo, publicados)
+            self._gravar_tolerante(self.cfg.posts_objeto, self.arquivo,
+                                   itens)
         # Grade predestinada: futuro da grade velha migra uma vez
         # só; vaga passada pronta NAO remapeia (publica atrasado)
         # e mesmo tema/video nao ganha segunda vaga (duplicado
@@ -148,8 +231,8 @@ class Fila:
         # resetava na cópia duplicada, que ganhava vaga futura.
         if grade.remapear(itens, datetime.now(grade.FUSO),
                           grade.STATUS_VIVOS):
-            self._gravar_objeto(self.cfg.posts_objeto, self.arquivo,
-                                itens)
+            self._gravar_tolerante(self.cfg.posts_objeto, self.arquivo,
+                                   itens)
         return itens
 
     def publicados(self):
@@ -174,34 +257,35 @@ class Fila:
                 i["chave_idempotencia"] = i["chave_original"]
                 mudou = True
         if mudou:
-            self._gravar_objeto(self.cfg.publicados_objeto,
-                                self.publicados_arquivo, itens)
+            self._gravar_tolerante(self.cfg.publicados_objeto,
+                                   self.publicados_arquivo, itens)
         return itens
 
     def _ler_dict(self, objeto, arquivo):
         if self.cfg.cofre_ligado:
+            url = (f"{self.cfg.supabase_url}/storage/v1/object/"
+                   f"{self.cfg.posts_bucket}/{objeto}?t={uuid.uuid4().hex}")
+            def _ler():
+                req = urllib.request.Request(url, headers=self._cabecalhos())
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    return json.loads(r.read().decode("utf-8"))
             try:
-                url = (f"{self.cfg.supabase_url}/storage/v1/object/"
-                       f"{self.cfg.posts_bucket}/{objeto}?t={uuid.uuid4().hex}")
-                def _ler():
-                    req = urllib.request.Request(url, headers=self._cabecalhos())
-                    with urllib.request.urlopen(req, timeout=30) as r:
-                        return json.loads(r.read().decode("utf-8"))
                 dados = self._com_retry(_ler)
-                if isinstance(dados, dict):
-                    return dados
             except Exception as exc:
+                local = self._local_confiavel(arquivo)
+                if isinstance(local, dict):
+                    return local
                 # Banido ilegivel nao vira liberado: erro alto e o
                 # chamador barra (fail-closed na trava).
                 raise RuntimeError(
                     f"registro {objeto} ilegivel no cofre: {exc}")
-        if arquivo.exists():
-            try:
-                dados = json.loads(arquivo.read_text(encoding="utf-8"))
-                return dados if isinstance(dados, dict) else {}
-            except Exception:
-                return {}
-        return {}
+            if not isinstance(dados, dict):
+                raise RuntimeError(
+                    f"registro {objeto} ilegivel no cofre: "
+                    f"tipo inesperado {type(dados).__name__}")
+            return dados
+        dados = self._local(arquivo)
+        return dados if isinstance(dados, dict) else {}
 
     def banidos(self):
         """Ids banidos do cofre: sobrevivem a reset de fila/publicados."""

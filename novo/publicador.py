@@ -46,6 +46,11 @@ class Publicador:
         self.fila = fila
         self.registro = registro
         self._token_pagina = ""
+        # Episódio já conferido limpo (id -> assinatura): a
+        # conferência antecipada não relê publicados/banidos do
+        # cofre a cada volta de 30s. Trocou vídeo/legenda, confere
+        # de novo; na vaga, publicar_item confere sempre.
+        self._conferidos = {}
 
     def canais(self):
         canais = []
@@ -81,8 +86,79 @@ class Publicador:
             aviso.avisar_falha("canal", "tiktok", exc)
         return canais
 
+    def _barrar(self, item, motivos, avisar=True):
+        vezes = 1
+        try:
+            _, vezes = self.fila.registrar_bloqueio(item, motivos)
+        except Exception as exc:
+            # Historico de bloqueio falhando nao derruba a
+            # publicacao dos outros nem publica o torto.
+            self.registro.gravar("trava", "ERRO_REGISTRO",
+                                 str(exc)[:300], item["id"])
+        try:
+            self.fila.marcar_barrado(item, motivos)
+        except Exception as exc:
+            self.registro.gravar("trava", "ERRO_REGISTRO",
+                                 str(exc)[:300], item["id"])
+        self.registro.gravar("trava", "BARROU",
+                             "; ".join(motivos)[:300], item["id"])
+        if avisar:
+            _, erro_aviso = aviso.avisar_barrado(item, motivos, vezes)
+            if erro_aviso:
+                self.registro.gravar("trava", "ERRO_ALTO",
+                                     erro_aviso, item["id"])
+        return False
+
+    def conferir_antecipado(self, agora=None):
+        """Trava no próximo episódio ANTES da vaga, no laço do
+        publicador (independente da produção).
+
+        Antes a trava só rodava na hora de publicar: episódio
+        torto em estoque horas antes só barrava às 19h30, sem
+        tempo de refazer a mesma vaga (01/01/2027). Barrando
+        antes, o roteiro produzido sem episódio vivo volta a
+        pronto e o tick refaz a mesma vaga a tempo. Sem aviso
+        ao dono aqui: refeito limpo é assunto interno; se barrar
+        de novo na vaga, publicar_item avisa.
+        """
+        agora = agora or datetime.now(grade.FUSO)
+        if not hasattr(self.fila, "prontos"):
+            return []
+        futuros = []
+        for item in self.fila.prontos():
+            try:
+                quando = datetime.fromisoformat(
+                    str(item.get("quando") or ""))
+            except ValueError:
+                continue
+            if quando.tzinfo is None:
+                quando = quando.replace(tzinfo=grade.FUSO)
+            if quando > agora:
+                futuros.append((quando, item))
+        if not futuros:
+            return []
+        futuros.sort(key=lambda par: par[0])
+        item = futuros[0][1]
+        assinatura = (item.get("imagem") or item.get("video") or "",
+                      item.get("legenda") or "",
+                      str(item.get("conferencia") or ""))
+        if self._conferidos.get(item["id"]) == assinatura:
+            return []
+        try:
+            motivos = trava.conferir(item, self.fila.publicados(),
+                                     self.fila.banidos())
+        except Exception as exc:
+            motivos = [f"trava nao conseguiu conferir: {exc}"]
+        if not motivos:
+            self._conferidos = {item["id"]: assinatura}
+            return []
+        self._conferidos.pop(item["id"], None)
+        self._barrar(item, motivos, avisar=False)
+        return [item["id"]]
+
     def publicar_devidos(self, agora=None):
         agora = agora or datetime.now(grade.FUSO)
+        self.conferir_antecipado(agora)
         feitos = []
         for item in self.fila.devidos(agora):
             try:
@@ -121,26 +197,7 @@ class Publicador:
         except Exception as exc:
             motivos = [f"trava nao conseguiu conferir: {exc}"]
         if motivos:
-            vezes = 1
-            try:
-                _, vezes = self.fila.registrar_bloqueio(item, motivos)
-            except Exception as exc:
-                # Historico de bloqueio falhando nao derruba a
-                # publicacao dos outros nem publica o torto.
-                self.registro.gravar("trava", "ERRO_REGISTRO",
-                                     str(exc)[:300], item["id"])
-            try:
-                self.fila.marcar_barrado(item, motivos)
-            except Exception as exc:
-                self.registro.gravar("trava", "ERRO_REGISTRO",
-                                     str(exc)[:300], item["id"])
-            self.registro.gravar("trava", "BARROU",
-                                 "; ".join(motivos)[:300], item["id"])
-            _, erro_aviso = aviso.avisar_barrado(item, motivos, vezes)
-            if erro_aviso:
-                self.registro.gravar("trava", "ERRO_ALTO",
-                                     erro_aviso, item["id"])
-            return False
+            return self._barrar(item, motivos)
         # Hashtags de alcance (#fyp e semelhantes, ordem do dono
         # 28/12/2026) entram na hora de publicar: vale pros próximos
         # e pros já na fila, sem duplicar bloco que já tenha.

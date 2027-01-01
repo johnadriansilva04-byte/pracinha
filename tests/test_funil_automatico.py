@@ -63,3 +63,15 @@ r=at.varrer(); assert r["atendidos"]==1, r
 # a mídia morta fica gravada e fora do erro: não vira ERRO_ALTO a cada volta
 assert "apagada" in fila.objetos.get(webhook.OBJETO_MORTAS,[]), fila.objetos
 print("5/5 ok")
+
+# 6 midia apagada devolvendo 410 Gone: morta igual, sem ERRO_ALTO
+at,fila,reg,env=novo()
+fila.publicados=lambda:[{"legenda":"Comenta a palavra MEME x","recibos":{"instagram":"111"}},
+                        {"legenda":"Comenta a palavra MEME x","recibos":{"instagram":"sumida"}}]
+def comentarios410(mid):
+    if mid=="sumida": raise RuntimeError("HTTP Error 410: Gone")
+    return [dict(COM)]
+at._comentarios_da_media=comentarios410
+r=at.varrer(); assert r["atendidos"]==1 and r["erro"]=="", r
+assert "sumida" in fila.objetos.get(webhook.OBJETO_MORTAS,[]), fila.objetos
+print("6/6 ok")

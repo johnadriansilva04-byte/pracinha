@@ -6,7 +6,9 @@ O assistente programa os roteiros até um dia definido; a máquina
 pesquisa, puxa material e produz sozinha a partir deles, vaga mais
 próxima primeiro. Acabaram os roteiros programados, a máquina PARA
 (pausa) esperando roteiro novo — nunca inventa tema nem roteiro.
-Inventar só com PRODUCAO_AUTO=1, que é o caminho antigo do cérebro.
+Preencher vaga vazia sem roteiro é o cérebro, com
+PRODUCAO_AUTO ligado (padrão desde 01/01/2027), só na vaga
+mais próxima até 24h — nunca por cima de roteiro daqui.
 
 Estoque em `roteiros-programados.json` no cofre (só texto).
 Status: pronto -> producao -> produzido/erro (5 tentativas).
@@ -325,9 +327,15 @@ class Programados:
                     continue
                 if vaga.tzinfo is None:
                     vaga = vaga.replace(tzinfo=grade.FUSO)
-                # So grade vigente: vaga predestinada futura (ou
-                # na janela). Resto velho nao produz nem tranca.
-                if i.get("urgente") or (vaga > agora and grade.vaga_predestinada(str(i.get("serie") or ""), vaga)):
+                # So grade vigente: vaga predestinada futura ou
+                # AINDA NA JANELA dela (refazer a mesma vaga torta/
+                # vazia a tempo de publicar). O vaga > agora antigo
+                # excluía a janela: barrado às 19h30 nunca refazia,
+                # mesmo com 20min de janela sobrando (01/01/2027).
+                # Passou a janela, resto velho nao produz nem tranca.
+                na_janela = (agora - vaga).total_seconds() \
+                    <= grade.JANELA_PUBLICACAO_MIN * 60
+                if i.get("urgente") or (na_janela and grade.vaga_predestinada(str(i.get("serie") or ""), vaga)):
                     candidatos.append(i)
             if not candidatos:
                 self.ultimo_estado = {

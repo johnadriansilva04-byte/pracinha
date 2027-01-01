@@ -9,18 +9,27 @@ lista completa do que a máquina precisa. Se uma chave falta, o
 sistema fecha a porta (403/erro alto) em vez de abrir — descobrir
 o que falta é ler os `os.environ.get` daqui de cima para baixo.
 
-- SUPABASE_URL / SUPABASE_KEY: cofre do projeto (fila, publicados,
-  registros). Painel do Supabase > Project Settings > API.
+- SUPABASE_URL / SUPABASE_KEY: Supabase de MÍDIA (bucket público dos
+  vídeos). Painel do Supabase > Project Settings > API.
+- SUPABASE_CONTROLE_URL / SUPABASE_CONTROLE_KEY (opcional): Supabase de
+  CONTROLE (fila, publicados, token do YouTube, roteiros) em projeto
+  separado, pra cota que a mídia estoura (402 de 30/12/2026) não
+  derrubar a grade junto. Vazio = controle no mesmo par da mídia.
+- SUPABASE_RESERVA_URL / SUPABASE_RESERVA_KEY (opcional): reserva que
+  só assume no boot se estiver SEMEADA (fila+publicados legíveis nela;
+  ver cofre.semear_reserva). Reserva vazia nunca assume.
 - CORTES_URL / CORTES_CHAVE: endereço e chave do motor de vídeo
   (o outro repo, pracinha-cortes). Na mesma máquina: a chave pode
   ser a mesma do PAINEL_SENHA.
 - MUSE_CHAVE: senha da extensão do Muse. Se vazia, cai em
   CORTES_CHAVE/PAINEL_SENHA — não precisa inventar variável nova.
-- PRODUCAO_AUTO: "1" liga a esteira automática (o bot escolhe tema e
-  roteiro sozinho). O padrão é "0" — modo Muse: o bot não produz, só
-  enfileira o que o Muse mandar por /muse/* e cuida da postagem. Ligue
-  só se quiser o bot produzindo sem Muse; com os dois ligados, o token
-  é gasto duas vezes e os dois brigam pela trava do motor.
+- PRODUCAO_AUTO: padrão LIGADO (ordem do dono 01/01/2027: motor
+  gera e publica a grade sem manual). Roteiro programado pelo
+  assistente vem primeiro; o automático só preenche a vaga vazia
+  mais próxima (até 24h) sem roteiro programado nem episódio na
+  fila — nunca duplica vaga com roteiro nem torra o motor em
+  estoque distante. "0"/"false" explícito desliga só esse
+  preenchimento; programado continua produzindo.
 - IG_ID / IG_ACCESS_TOKEN / FB_PAGE_ID / PAGE_ACCESS_TOKEN: contas
   das redes (Meta for Developers > app > Graph API).
 - MODEL_API_KEY / OPENAI_API_KEY + LLM_BASE_URL / LLM_MODEL: modelo
@@ -79,16 +88,24 @@ def _bool(nome, padrao=False):
 class Config:
     def __init__(self):
         self.data_dir = Path(os.environ.get("DATA_DIR") or RAIZ / "dados")
-        # PRODUCAO_AUTO: o bot é dono da POSTAGEM, não da produção. Ligado só
-        # quando o dono quer a esteira autônoma; com o Muse no comando, dois
-        # produtores gastam token duas vezes e brigam pela trava do motor.
-        self.producao_auto = (os.environ.get("PRODUCAO_AUTO") or "0").strip() != "0"
+        # PRODUCAO_AUTO: padrão ligado (01/01/2027). Sem a variável,
+        # o padrão antigo "0" deixava vaga vazia sem roteiro parada
+        # com o motor livre. _bool: "false"/"off" desligam de verdade
+        # (o != "0" antigo ligava com PRODUCAO_AUTO=false).
+        self.producao_auto = _bool("PRODUCAO_AUTO", True)
         self.estoque_total = _int("ESTOQUE_TOTAL", 25)
         self.estoque_minimo = _int("ESTOQUE_MINIMO", 8)
         self.dry_run = _bool("DRY_RUN", False)
         self.port = _int("PORT", 8000)
-        self.supabase_url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
-        self.supabase_key = (os.environ.get("SUPABASE_KEY") or "").strip()
+        # Mídia e controle separados (01/01/2027): a fila lê do
+        # controle; vídeo público segue no par SUPABASE_* (posts.py,
+        # limpeza.py). Sem SUPABASE_CONTROLE_*, os dois são o mesmo.
+        self.midia_url = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+        self.midia_key = (os.environ.get("SUPABASE_KEY") or "").strip()
+        self.supabase_url = ((os.environ.get("SUPABASE_CONTROLE_URL") or "")
+                             .strip().rstrip("/") or self.midia_url)
+        self.supabase_key = ((os.environ.get("SUPABASE_CONTROLE_KEY") or "")
+                             .strip() or self.midia_key)
         self.posts_bucket = os.environ.get("POSTS_BUCKET", "docs")
         self.posts_objeto = os.environ.get("POSTS_OBJETO", "fila-posts.json")
         self.publicados_objeto = os.environ.get(

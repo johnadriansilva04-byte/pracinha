@@ -1,13 +1,14 @@
-"""Cérebro: acorda, olha os 7 do dia; cheio dorme, faltou preenche.
+"""Cérebro: acorda, vaga mais próxima primeiro; cheio dorme.
 
-Um vídeo por vez, vaga mais próxima primeiro, rumo ao estoque total.
+Um vídeo por vez. Roteiro programado é o caminho normal; vaga
+vazia sem roteiro (até 24h) é preenchida pelo automático.
 O bot pesquisa e manda o roteiro aprovado pro motor (CORTES_URL);
 o motor produz e devolve o episódio pronto; o bot enfileira e publica.
 """
 import json
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import aviso, grade, legenda, programados, roteiros
 from .config import Config
@@ -51,64 +52,75 @@ class Cerebro:
             # erro alto e a próxima volta tenta de novo.
             self.registro.gravar("grade", "ERRO_REMAPEAR", str(exc))
 
+    def _vaga_vazia_sem_roteiro(self, agora):
+        """Vaga vazia mais próxima (até 24h) sem roteiro programado.
+
+        01/01/2027: vagas de hoje vazias, fila só com futuro e o
+        tick pausado na janela de 24h (próximo roteiro era amanhã)
+        — motor livre e grade vazia. Vaga com roteiro pronto/
+        produção/produzido é do tick (refaz a mesma vaga se o
+        episódio barrar); vaga com episódio vivo já está cheia.
+        Urgente pronto fura tudo: devolve None e o tick assume.
+        """
+        roteiros = self.programados.listar()
+        if any(i.get("urgente") and i.get("status") in
+               ("pronto", "producao") for i in roteiros):
+            return None
+        com_roteiro = {i.get("id") for i in roteiros
+                       if i.get("status") in
+                       ("pronto", "producao", "produzido")}
+        vivas = self.fila.chaves_vivas()
+        limite = agora + timedelta(hours=24)
+        for vaga in grade.vagas(agora, dias=2):
+            quando = datetime.fromisoformat(vaga["quando"])
+            if quando > limite:
+                break
+            chave = grade.chave_episodio(vaga["serie"], vaga["quando"])
+            if chave in com_roteiro:
+                # Roteiro na vaga mais próxima pendente é do tick:
+                # preencher vaga posterior antes dele inverteria a
+                # prioridade de novo.
+                return None
+            if chave not in vivas:
+                return vaga
+        return None
+
+    def _preencher_vaga(self, vaga):
+        chave = grade.chave_episodio(vaga["serie"], vaga["quando"])
+        try:
+            episodio = self.produzir(vaga, chave)
+        except Exception as exc:
+            self.registro.gravar("cerebro", "ERRO_ALTO",
+                                 f"{chave}: {exc}", chave)
+            self._avisar("produzir", chave, exc)
+            return []
+        if not self.fila.enfileirar(episodio):
+            # Lei 1: já existe vivo/publicado com essa identidade.
+            self.registro.gravar(
+                "cerebro", "ERRO_ALTO",
+                f"{chave}: fila recusou o episodio", chave)
+            self._avisar("fila", chave, "episódio repetido na fila")
+            return []
+        self._avisar("produzido", chave, episodio)
+        return [episodio]
+
     def acordar(self, agora=None, quantidade=1):
         agora = agora or datetime.now(grade.FUSO)
         self._remapear_grade(agora)
-        # Desenho do dono (25/12): automática SÓ a partir dos roteiros
-        # programados pelo assistente. Acabaram, a máquina pausa —
-        # não inventa tema/roteiro. Inventar é só o caminho antigo,
-        # atrás de PRODUCAO_AUTO=1.
+        # Ordem do dono (01/01/2027): motor gera limpo e publica a
+        # grade sem duplicar/manual. Vaga vazia mais próxima sem
+        # roteiro tem prioridade absoluta sobre estoque futuro —
+        # produzir amanhã com hoje vazio foi o defeito. Com roteiro
+        # programado, quem produz é o tick, na mesma vaga.
+        if self.cfg.producao_auto:
+            alvo = self._vaga_vazia_sem_roteiro(agora)
+            if alvo is not None:
+                return self._preencher_vaga(alvo)
         produzidos = self.programados.tick(agora)
-        if produzidos or not self.cfg.producao_auto:
-            if not produzidos:
-                self.registro.gravar(
-                    "cerebro", "PAUSADO",
-                    self.programados.ultimo_estado.get("motivo", ""))
-            return produzidos
-        vagas = grade.vagas(agora)
-        vivas = self.fila.chaves_vivas()
-        prontos = len(self.fila.prontos())
-        proximos7 = vagas[:7]
-        faltando = [v for v in proximos7
-                    if grade.chave_episodio(v["serie"], v["quando"]) not in vivas]
-        self.registro.gravar(
-            "cerebro", "ACORDOU",
-            f"7 do dia: {7 - len(faltando)} prontos, {len(faltando)} faltando; "
-            f"estoque {prontos}/{self.cfg.estoque_total}")
-        if not faltando and prontos >= self.cfg.estoque_total:
-            self.registro.gravar("cerebro", "DORMINDO", "grade cheia")
-            return []
-        produzidos = []
-        falhas = 0
-        for vaga in vagas:
-            if len(produzidos) >= quantidade:
-                break
-            # Lei 1: estourou/falhou numa vaga, registra alto e pula pra
-            # próxima. Uma série sem roteiro não pode travar as outras seis.
-            # Teto de falhas por volta pra não varrer 4 dias de grade à toa.
-            if falhas >= 7:
-                break
-            chave = grade.chave_episodio(vaga["serie"], vaga["quando"])
-            if chave in vivas:
-                continue
-            try:
-                episodio = self.produzir(vaga, chave)
-            except Exception as exc:
-                falhas += 1
-                self.registro.gravar("cerebro", "ERRO_ALTO",
-                                     f"{chave}: {exc}", chave)
-                self._avisar("produzir", chave, exc)
-                continue
-            if self.fila.enfileirar(episodio):
-                produzidos.append(episodio)
-                vivas.add(chave)
-                self._avisar("produzido", chave, episodio)
-            else:
-                # Motor devolveu algo que a fila já tinha: sem aviso, a
-                # vaga ficaria vazia e o dono nunca saberia o motivo.
-                self.registro.gravar("cerebro", "ERRO_ALTO",
-                                     f"{chave}: fila recusou o episodio", chave)
-                self._avisar("fila", chave, "episódio repetido na fila")
+        if not produzidos:
+            self.registro.gravar(
+                "cerebro", "PAUSADO",
+                self.programados.ultimo_estado.get("motivo", ""))
         return produzidos
 
     def _avisar(self, etapa, chave, dado):

@@ -78,7 +78,7 @@ class Extensao:
                 "enfileirar", "publicar",
             ],
             "regras": [
-                "Você é o operador: com PRODUCAO_AUTO=0 a esteira não escolhe tema nem roteiro — quem produz é você, por aqui.",
+                "Roteiro programado por você vem primeiro; com PRODUCAO_AUTO ligado (padrão) a máquina só preenche vaga vazia sem roteiro até 24h, sem duplicar a sua.",
                 "Trabalho longo não se segura na conversa: dispare /muse/baixar, /muse/cortar ou /muse/editar e consulte /muse/trabalho/{id} até pronto|erro — a resposta já traz o id.",
                 "Não baixe o filme inteiro no chat: use /muse/baixar e /muse/cortar; clipes de 3-5s bastam para escolher a janela.",
                 "Confira os clipes antes de /muse/editar; clipe errado volta requisição, não vai pra fila.",
@@ -485,11 +485,13 @@ class Extensao:
             "motor": self._saude_motor(),
             "comandantes": {
                 "producao_auto": auto,
-                "aviso": (
-                    "o bot está produzindo sozinho (PRODUCAO_AUTO=1) e o Muse "
-                    "também: dois comandantes gastam token duas vezes e brigam "
-                    "pela trava do motor"
-                ) if auto else "",
+                # Auto ligado é o desenho (01/01/2027), não briga:
+                # roteiro programado primeiro, automático só vaga
+                # vazia sem roteiro. Desligado explícito é que
+                # deixa vaga sem roteiro vazia — isso sim avisa.
+                "aviso": "" if auto else (
+                    "PRODUCAO_AUTO desligado: vaga vazia sem roteiro "
+                    "programado fica vazia (programado segue produzindo)"),
             },
             "trabalhos": sorted(
                 self._trabalhos.values(),

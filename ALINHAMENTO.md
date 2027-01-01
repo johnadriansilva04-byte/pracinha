@@ -1238,3 +1238,34 @@ Pro (decisao do dono). Ate la fila/longo seguem ilegiveis e a
 grade nao publica; nao e roteiro faltando. Prova pendente:
 healthz com `cofre_desafogar.apagados` > 0 e, pos-restricao,
 estado sem 402 e video na vaga.
+
+## Motor auto: vaga vazia/torta refaz a mesma vaga (01/01/2027, ordem do dono)
+Grade de hoje vazia com fila só futura, longo em estoque e
+`producao_auto=false`: causa era o padrão `PRODUCAO_AUTO=0` em
+`novo/config.py`/`.env.example` (sem a variável, desligado; e o
+parse `!= "0"` ligava com `=false`). Com roteiro só amanhã, o tick
+pausava na janela de 24h e ninguém preenchia a vaga de hoje.
+Agora o padrão é ligado: roteiro programado primeiro; automático
+só preenche a vaga vazia mais próxima até 24h sem roteiro nem
+episódio vivo, nunca duplicando vaga com roteiro nem produzindo
+estoque distante na frente de hoje. `PRODUCAO_AUTO=0` explícito
+no `.env` da máquina continua desligando esse preenchimento —
+conferir essa linha no deploy. Episódio torto só barrava na vaga
+e barrado/produzido era apagado na leitura seguinte: publicador
+(laço próprio, independente da produção) confere o próximo
+episódio antes da vaga com a mesma trava, o roteiro volta a
+pronto e refaz a mesma vaga; dentro da janela de 20min nada é
+apagado e o tick aceita refazer na janela. Passou a janela,
+apaga igual (fila única limpa, sem publicar atrasado). Limpeza
+do cofre não roda perto da vaga pra não segurar o publicador.
+Testes: `tests/test_motor_auto_0101.py` (11). Prova final é a
+grade repetindo limpa na máquina, sem resgate manual.
+
+## Cofre fail-closed + funil 410/401 (01/01/2027)
+Reserva so assume semeada e lida de volta; leitura nunca apaga
+espelho; pendente por objeto; controle (fila/token) pode separar
+da midia via SUPABASE_CONTROLE_*; retencao so de publicado/
+cancelado fora da graca (2d), fila viva protegida. Funil: midia
+410 vira morta igual 400; YouTube 401 forca um refresh e repete.
+Prova: healthz producao_auto true, fila legivel na loja ativa,
+video limpo nascido e grade na janela sem duplicar.

@@ -349,7 +349,17 @@ def _loop_publicar(cerebro, publicador, espera=30, voltas=None,
             ESTADO.update(ok=True, ultimo_erro="",
                           ultima_volta=datetime.now(grade.FUSO).isoformat(),
                           fila=len(prontos))
-            _desafogar_cofre("rotina")
+            # Limpeza do cofre é rotina lenta (listar/apagar): não
+            # pode segurar a próxima volta perto da vaga. Publicar
+            # é independente — desafoga só longe do horário; no
+            # 402 o caminho de erro abaixo desafoga na hora.
+            proximas = grade.vagas(datetime.now(grade.FUSO))
+            longe = (not proximas or
+                     (datetime.fromisoformat(proximas[0]["quando"])
+                      - datetime.now(grade.FUSO)).total_seconds()
+                     > grade.JANELA_PUBLICACAO_MIN * 60)
+            if longe:
+                _desafogar_cofre("rotina")
         except Exception as exc:
             ESTADO.update(ok=False, ultimo_erro=str(exc)[:300],
                           ultima_volta=datetime.now(grade.FUSO).isoformat())

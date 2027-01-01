@@ -314,7 +314,14 @@ def remapear(itens, agora, status_vivos, ocupados=(), guardioes_ext=()):
             return status not in ("publicado", "publicando")
         passado = quando <= agora
         if status in ("erro", "barrado", "produzido"):
-            return passado
+            # Dentro da janela da vaga ainda dá pra refazer a MESMA
+            # vaga: apagar barrado/produzido na primeira leitura
+            # após o horário matava o roteiro antes do
+            # _reconciliar_produzidos devolver pra pronto
+            # (01/01/2027, vaga torta nunca refazia). Passou a
+            # janela, apaga igual — fila única limpa, sem atrasado.
+            return passado and (agora - quando).total_seconds() \
+                > JANELA_PUBLICACAO_MIN * 60
         return False
     itens[:] = [i for i in itens if not _lixo(i)]
     candidatos = []
