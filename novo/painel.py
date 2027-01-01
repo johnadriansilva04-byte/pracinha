@@ -735,16 +735,25 @@ Este painel só mostra; quem decide é a automação.</p></section>
 
     extra_js = """
 
-function mostrarTela(aba){
+function mostrarTela(aba,empilha){
 if(!document.getElementById("aba-"+aba))aba="inicio";
 document.querySelectorAll(".aba").forEach(function(e){
 e.classList.toggle("on",e.id==="aba-"+aba);});
 document.body.dataset.aba=aba;
-if(history.replaceState)history.replaceState(null,"","#"+aba);
+var t=document.getElementById("tela");
+if(t&&t.classList.contains("on")){var f=t.querySelector(".fecha");
+if(f)f.click();}
+if(empilha&&history.pushState)history.pushState(null,"","#"+aba);
+else if(history.replaceState)history.replaceState(null,"","#"+aba);
 window.scrollTo(0,0);}
 document.querySelectorAll("[data-ir]").forEach(function(a){
 a.addEventListener("click",function(ev){ev.preventDefault();
-mostrarTela(a.dataset.ir);});});
+mostrarTela(a.dataset.ir,true);});});
+function porHash(){var h=(location.hash||"").replace("#","");
+if(h.indexOf("ver-")===0)return;
+mostrarTela(h||"inicio",false);}
+window.addEventListener("popstate",porHash);
+window.addEventListener("hashchange",porHash);
 (function(){var h=(location.hash||"").replace("#","");
 if(h&&document.getElementById("aba-"+h))mostrarTela(h);})();
 // A capa e a produção se atualizam sozinhas, e só quando está visível: recarregar

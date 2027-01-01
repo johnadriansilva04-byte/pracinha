@@ -284,6 +284,16 @@ font-size:13px;padding-left:3px}
 overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .video .info span{display:block;font-size:8px;letter-spacing:.1em;
 color:var(--fraco);margin-top:3px}
+/* toque sem delay de 300ms e sem zoom acidental no duplo toque */
+a,button,.mod,.video,.canal,.fchip,.zbtn,.toca,.sysgrid a{
+touch-action:manipulation}
+:focus-visible{outline:2px solid var(--verde);outline-offset:2px;
+border-radius:6px}
+@media (prefers-reduced-motion:reduce){
+#chuva,#vigia,#scan{display:none}
+*,*::before,*::after{animation-duration:.01ms !important;
+animation-iteration-count:1 !important;
+transition-duration:.01ms !important}}
 .video .seloVideo{position:absolute;top:6px;left:6px;font-size:8px;
 letter-spacing:.1em;padding:2px 6px;border-radius:999px;
 background:rgba(2,18,7,.85);border:1px solid var(--linha2);color:var(--verde)}
