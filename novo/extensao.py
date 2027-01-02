@@ -63,7 +63,8 @@ class Extensao:
         painel) — conector com senha velha não pode ficar de fora."""
         return {k for k in (
             self.cfg.muse_chave, self.cfg.cortes_chave,
-            (os.environ.get("PAINEL_SENHA") or "").strip()) if k}
+            (os.environ.get("PAINEL_SENHA") or "").strip(),
+            (os.environ.get("SENTINELA_CHAVE") or "").strip()) if k}
 
     def autorizado(self, pedida: str) -> bool:
         chaves = self.chaves()
