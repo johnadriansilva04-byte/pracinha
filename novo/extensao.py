@@ -535,6 +535,11 @@ class Extensao:
             return 503, {"ok": False,
                          "erro": "MUSE_CHAVE ausente na máquina do cliente"}
         if not self.autorizado(chave):
+            try:
+                self.cerebro.registro.gravar(
+                    "muse", "ACESSO_NEGADO", f"{metodo} {caminho}", "")
+            except Exception:
+                pass
             return 403, {"ok": False, "erro": "chave do Muse não confere"}
 
         if caminho == "/muse/estado" and metodo == "GET":

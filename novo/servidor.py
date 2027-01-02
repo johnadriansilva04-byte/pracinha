@@ -984,6 +984,13 @@ def servir():
             autorizacao = (self.headers.get("Authorization") or "").strip()
             if autorizacao.lower().startswith("bearer "):
                 return autorizacao[7:].strip()
+            # Conector que manda a chave na URL (?chave=/?key=/?token=)
+            # tambem passa — a porta e a mesma, so o envelope muda.
+            consulta = urllib.parse.parse_qs(
+                urllib.parse.urlparse(self.path).query)
+            for campo in ("chave", "key", "token", "api_key"):
+                if consulta.get(campo):
+                    return str(consulta[campo][0]).strip()
             return ""
 
         def _redirecionar(self, url):
@@ -1376,8 +1383,10 @@ def servir():
                 except Exception:
                     self._responder(400, {"ok": False, "erro": "json"})
                     return
+                chave_muse = self._chave_muse() or str(
+                    dados.get("chave") or dados.get("api_key") or "")
                 status, resposta = extensao.responder(
-                    "POST", caminho, dados, self._chave_muse())
+                    "POST", caminho, dados, chave_muse)
                 self._responder(status, resposta)
                 return
             # Postar sob demanda: /redes/postar dispara o canal (ou
