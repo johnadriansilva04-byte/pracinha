@@ -187,8 +187,10 @@ class Programados:
     def pausar_motor(self):
         try:
             req=urllib.request.Request(f"{self.cfg.cortes_url}/pausar",data=b"{}",method="POST",headers={"Content-Type":"application/json",**({"X-Cortes-Chave":self.cfg.cortes_chave} if self.cfg.cortes_chave else {})})
-            urllib.request.urlopen(req,timeout=5).read()
-        except Exception: pass
+            with urllib.request.urlopen(req,timeout=5) as r:
+                return json.loads(r.read().decode("utf-8") or "{}")
+        except Exception as exc:
+            return {"ok": False, "erro": str(exc)[:200]}
 
     def tres_curtos_hoje_prontos(self, agora=None) -> bool:
         """Regra do dono (02/01/2027): longo so depois dos tres

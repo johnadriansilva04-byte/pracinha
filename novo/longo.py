@@ -439,6 +439,14 @@ class Longo:
                 "titulo": item.get("titulo") or "",
                 "publicar": publicar,
             })
+            if resultado.get("pausado"):
+                # Pausa pra curto de hoje entrar nao e erro nem
+                # queima tentativa; checkpoint fica no motor.
+                self._marcar(rid, status="pronto", ultimo_disparo="",
+                             erro=str(resultado.get("erro") or
+                                      "longo pausado")[:400])
+                self.registro.gravar("longo", "PAUSADO", rid, rid)
+                return
             motivos = _conferencia_longo_ok(resultado)
             if motivos:
                 raise RuntimeError(

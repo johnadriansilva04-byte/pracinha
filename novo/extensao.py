@@ -403,6 +403,11 @@ class Extensao:
             "ja_existe": not entrou,
         }
 
+    def pausar(self, dados: dict) -> tuple[int, dict]:
+        """Pausa render longo entre cenas pra grade de hoje entrar."""
+        resultado = self.cerebro.programados.pausar_motor()
+        return (200 if resultado.get("ok") else 502), resultado
+
     def publicar(self, dados: dict) -> tuple[int, dict]:
         if dados.get("aprovar") is not True:
             return 422, {"ok": False,
@@ -772,6 +777,8 @@ class Extensao:
                          "não existe: alvos|lote|aprovar|envio|grupo"}
         if caminho == "/muse/enfileirar":
             return self.enfileirar(corpo)
+        if caminho == "/muse/pausar":
+            return self.pausar(corpo)
         if caminho == "/muse/publicar":
             return self.publicar(corpo)
         if caminho == "/muse/reprovar":

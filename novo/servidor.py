@@ -447,6 +447,16 @@ def _loop_longo(longo_mgr, cerebro=None, espera=60, voltas=None, dormir=time.sle
             if cerebro is not None and cerebro.programados.tem_urgente():
                 cerebro.programados.pausar_motor()
                 estado={"disparou":"","motivo":"urgente na frente"}
+            elif (cerebro is not None and not cerebro.programados
+                    .tres_curtos_hoje_prontos()
+                    and any(i.get("status") == "producao"
+                            for i in longo_mgr.listar())):
+                # Longo ja rodando sem os tres curtos prontos:
+                # pausa entre cenas e devolve o motor pra grade.
+                cerebro.programados.pausar_motor()
+                estado={"disparou":"",
+                        "motivo":"pausando longo: tres curtos de "
+                                 "hoje ainda nao prontos"}
             else:
                 with _produzindo():
                     estado = longo_mgr.tick(
