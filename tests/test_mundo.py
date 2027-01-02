@@ -62,3 +62,12 @@ def test_trava_exige_vinheta_e_mundo():
     assert any("vinheta_mundo" in m for m in trava.conferir(item, [], []))
     item["serie"] = "kids"
     assert any("Kids cancelado" in m for m in trava.conferir(item, [], []))
+
+
+def test_fecho_16_variacoes_ordem_cta_retorno():
+    assert len(mundo.FECHOS) == 16
+    assert len(set(mundo.FECHOS)) == 16
+    novo = mundo.adaptar_texto(VELHO)
+    assert novo.endswith("Estamos no mesmo mundo?")
+    assert novo.index(mundo.fecho_de(novo)) < novo.index("palavra MUNDO")
+    assert novo.index("palavra MUNDO") < novo.rindex("Estamos no mesmo mundo?")

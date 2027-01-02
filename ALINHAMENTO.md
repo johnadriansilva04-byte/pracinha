@@ -1471,3 +1471,15 @@ merge/teste unitario nao e pronto.
   (06:30, 11:30, 19:30 na fila/publicando/publicado). Sem os tres,
   longo de hoje ou futuro nao dispara. Publicar estoque ja pronto
   as 22h nao e produzir. Trial legado sem campo nasce trial.
+- Fechamento do gate (02/01/2027, commit local sem push): so
+  episodio VIVO conta como pronto e bonito -- programado
+  "produzido" com episodio barrado/reprovado ou sumido NAO abre
+  o gate (a vaga torta refaz primeiro). Disparo manual
+  (/muse/longo/disparar) tambem barra produzir longo sem os
+  tres; publicar estoque pronto segue liberado. Longo ja
+  rodando sem os tres pausa entre cenas (/pausar do motor,
+  checkpoint) e devolve o motor pra grade. Faltantes visiveis
+  em GET /muse/longo (curtos_hoje_faltantes) e no estado do
+  loop do longo. Prova que conta: grade de hoje com os tres
+  vivos e so depois o longo nascendo pelo motor; teste
+  unitario nao e pronto.

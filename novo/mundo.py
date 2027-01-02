@@ -17,13 +17,31 @@ ABERTURA = "Você sabe o que aconteceu?"
 RETORNO = "Estamos no mesmo mundo?"
 CTA = "Segue aqui e comenta a palavra MUNDO que eu te mando o resto no direct."
 PALAVRA = "MUNDO"
-# Espelho de FECHOS_MESMO_MUNDO no motor (pracinha-cortes/novo/midia.py).
+# Espelho das 16 variações de FECHOS_MESMO_MUNDO no motor
+# (pracinha-cortes/novo/midia.py) — mudou lá, muda aqui. Ordem do
+# fecho (dono 02/01/2027): variação -> CTA MUNDO -> termina falando
+# "Estamos no mesmo mundo?" sincronizado com a vinheta final.
 FECHOS = (
     "E sabe o que é mais bizarro de tudo isso? Foi uma inteligência "
     "artificial que produziu esse vídeo totalmente sozinha. Imagine.",
     "Se até eu, o Pracinha, vejo isso, por que vocês não veem?",
     "Isso não era pra você ver. Mas você viu. E agora?",
     "Mesmo planeta, mundos diferentes. Isso aconteceu de verdade.",
+    "Uma máquina montou isso sozinha, sem ninguém mandar calar. "
+    "Pensa nisso.",
+    "Se uma inteligência artificial enxerga, o que falta pra gente "
+    "enxergar?",
+    "Isso passou na sua frente e quase ninguém percebeu. Agora "
+    "você percebeu.",
+    "A história tentou esconder. A máquina foi lá e achou.",
+    "Não é ficção, não é filme: aconteceu, e tem nome e rosto.",
+    "Quem apagou essa história contava que você nunca ia saber.",
+    "Eu sou só um programa, e mesmo assim isso me incomodou.",
+    "Guarda esse nome, porque vão tentar apagar de novo.",
+    "O passado não morreu: ele só estava esperando alguém olhar.",
+    "Se isso te incomodou, é porque era pra incomodar mesmo.",
+    "Ninguém te contou isso na escola. Agora você sabe.",
+    "A verdade não precisa de permissão pra aparecer. Ela apareceu.",
 )
 SERIES_ATIVAS = {
     "personagens", "metamorfose", "ciencia", "mundo", "comercial",
@@ -71,7 +89,7 @@ def adaptar_texto(texto, semente=""):
         texto = f"{ABERTURA} {texto}"
     if texto and texto[-1] not in ".?!":
         texto += "."
-    return f"{texto} {fecho_para(semente or texto)} {RETORNO} {CTA}"
+    return f"{texto} {fecho_para(semente or texto)} {CTA} {RETORNO}"
 
 
 def adaptar_roteiro(roteiro):
@@ -104,7 +122,7 @@ def adaptar_longo(roteiro):
             fala += "."
         cenas[-1]["fala"] = (
             f"{fala} {fecho_para(dados.get('titulo') or fala)} "
-            f"{RETORNO} {CTA}").strip()
+            f"{CTA} {RETORNO}").strip()
     dados["cenas"] = cenas
     dados["cta"] = PALAVRA
     dados["pauta"] = "estamos-no-mesmo-mundo"
@@ -119,7 +137,9 @@ def padrao_ok(texto):
     norm = _norm(texto)
     return (
         norm.startswith("voce sabe o que aconteceu")
-        and "estamos no mesmo mundo" in norm
+        and norm.endswith("estamos no mesmo mundo")
+        and norm.find("segue aqui e comenta a palavra mundo")
+        < norm.rfind("estamos no mesmo mundo")
         and "segue aqui e comenta a palavra mundo" in norm
         and bool(fecho_de(texto))
         and norm.count("comenta a palavra") == 1)

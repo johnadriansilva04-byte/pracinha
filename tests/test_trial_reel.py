@@ -285,21 +285,35 @@ def test_longo_so_depois_dos_tres_curtos_de_hoje_prontos(monkeypatch):
     from datetime import datetime
     from novo import grade, longo
 
+    fila = types.SimpleNamespace(
+        _eps=[], itens=lambda: list(fila._eps),
+        publicados=lambda: [])
     prog = programados.Programados(
         types.SimpleNamespace(posts_bucket="docs"), Registro(),
-        produzir=lambda *a, **k: {})
-    monkeypatch.setattr(prog, "_ler", lambda: prog._itens)
-    monkeypatch.setattr(prog, "_gravar", lambda itens: None)
+        produzir=lambda *a, **k: {}, fila=fila)
     agora = datetime(2099, 1, 3, 3, 3, tzinfo=grade.FUSO)
-    prog._itens = [{
-        "id": "brasil-2099-01-03-1930", "serie": "brasil",
-        "quando": "2099-01-03T19:30:00-03:00", "status": "pronto"}]
+    # roteiro pronto sozinho nao conta
+    assert prog.curtos_hoje_faltantes(agora) == list(grade.VAGAS_HORAS)
     assert prog.tres_curtos_hoje_prontos(agora) is False
-    prog._itens = [{
+    # episodio barrado/reprovado nao e "pronto e bonito": a vaga
+    # esta torta e o longo nao pode roubar o motor dela
+    fila._eps = [{
         "id": f"x-2099-01-03-{h.replace(':', '')}",
-        "quando": f"2099-01-03T{h}:00-03:00", "status": "produzido"}
+        "quando": f"2099-01-03T{h}:00-03:00", "status": "barrado"}
         for h in grade.VAGAS_HORAS]
+    assert prog.tres_curtos_hoje_prontos(agora) is False
+    assert prog.curtos_hoje_faltantes(agora) == list(grade.VAGAS_HORAS)
+    # tres episodios vivos nas tres vagas de hoje: gate abre
+    fila._eps = [{
+        "id": f"x-2099-01-03-{h.replace(':', '')}",
+        "quando": f"2099-01-03T{h}:00-03:00", "status": status}
+        for h, status in zip(grade.VAGAS_HORAS,
+                             ("publicado", "fila", "publicando"))]
+    assert prog.curtos_hoje_faltantes(agora) == []
     assert prog.tres_curtos_hoje_prontos(agora) is True
+    # episodio vivo de ontem nao libera o longo de hoje
+    fila._eps[0]["quando"] = "2099-01-02T06:30:00-03:00"
+    assert prog.curtos_hoje_faltantes(agora) == ["06:30"]
 
     mgr = longo.Longo.__new__(longo.Longo)
     mgr.cfg = types.SimpleNamespace(longo_hora="22:00", longo_ativo=True)

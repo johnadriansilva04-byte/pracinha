@@ -574,9 +574,13 @@ class Extensao:
         if caminho == "/muse/longo" and metodo == "GET":
             if self.longo is None:
                 return 503, {"ok": False, "erro": "formato longo desligado"}
+            faltantes = (self.cerebro.programados
+                         .curtos_hoje_faltantes())
             return 200, {"ok": True,
                          "roteiros": self.longo.listar(),
-                         "resumo": self.longo.resumo()}
+                         "resumo": self.longo.resumo(),
+                         "tres_curtos_hoje_prontos": not faltantes,
+                         "curtos_hoje_faltantes": faltantes}
         if caminho == "/muse/programados" and metodo == "GET":
             prog = self.cerebro.programados
             return 200, {"ok": True, "roteiros": prog.listar(),
@@ -677,7 +681,10 @@ class Extensao:
             if self.longo is None:
                 return 503, {"ok": False, "erro": "formato longo desligado"}
             return 200, self.longo.disparar_agora(
-                str(corpo.get("id") or ""))
+                str(corpo.get("id") or ""),
+                tres_curtos_hoje_prontos=(
+                    self.cerebro.programados
+                    .tres_curtos_hoje_prontos()))
         if caminho == "/muse/urgente":
             try:
                 item,novo=self.cerebro.programados.adicionar_urgente(corpo.get("chave") or corpo.get("id") or "", corpo.get("serie") or "guerra", corpo.get("roteiro") or {})

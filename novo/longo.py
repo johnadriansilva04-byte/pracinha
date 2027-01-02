@@ -338,6 +338,17 @@ class Longo:
                 return estado
             estado["motivo"] = f"estoque pronto, vaga {vaga} 22h"
             return estado
+        if not tres_curtos_hoje_prontos:
+            # Regra exata do dono (02/01/2027): sem os tres
+            # pequenos de hoje prontos, motor nao faz longo de
+            # hoje nem futuro. Publicar estoque ja pronto as 22h
+            # (acima) nao e produzir e nao e segurado. Antes do
+            # alerta das 20h: sem gate aberto nao ha "produzindo
+            # agora" pra anunciar.
+            estado["motivo"] = (
+                "aguardando os tres curtos de hoje prontos -- "
+                "longo nao dispara")
+            return estado
         # alerta das 20h: vaga de hoje sem estoque pronto
         publicou_hoje = any((i.get("publicado_em") or "")[:10] == hoje
                             for i in itens)
@@ -350,15 +361,6 @@ class Longo:
                     "estoque; produzindo agora, publicação pode atrasar")
             except Exception:
                 pass  # alerta nunca derruba o relógio
-        if not tres_curtos_hoje_prontos:
-            # Regra exata do dono (02/01/2027): sem os tres
-            # pequenos de hoje prontos, motor nao faz longo de
-            # hoje nem futuro. Publicar estoque ja pronto as 22h
-            # (acima) nao e produzir e nao e segurado.
-            estado["motivo"] = (
-                "aguardando os tres curtos de hoje prontos — "
-                "longo nao dispara")
-            return estado
         item = self._reservar(agora)
         if not item:
             estado["motivo"] = "sem roteiro pronto"
@@ -367,10 +369,15 @@ class Longo:
         estado.update(disparou=item["id"], motivo="produzindo estoque")
         return estado
 
-    def disparar_agora(self, roteiro_id: str = "") -> dict:
+    def disparar_agora(self, roteiro_id: str = "",
+                       tres_curtos_hoje_prontos: bool = False) -> dict:
         """Disparo manual (Muse/dono): ignora o horário, respeita
         uma produção por vez e o teto de tentativas. Com id, dispara
-        aquele roteiro — nunca o primeiro da fila por engano."""
+        aquele roteiro — nunca o primeiro da fila por engano.
+        Manual nao fura a regra dos tres curtos (02/01/2027):
+        produzir longo novo sem os tres de hoje prontos e bonito
+        barra aqui tambem; publicar estoque ja pronto nao e
+        produzir e segue liberado."""
         agora = datetime.now(grade.FUSO)
         self._resgatar_travadas(agora)
         with self._trava:
@@ -388,6 +395,10 @@ class Longo:
             self._disparar(item, publicar=True)
             return {"ok": True, "id": item["id"],
                     "titulo": item.get("titulo")}
+        if not tres_curtos_hoje_prontos:
+            return {"ok": False,
+                    "erro": "aguardando os tres curtos de hoje "
+                            "prontos -- longo nao dispara"}
         item = self._reservar(agora, manual=True,
                               roteiro_id=str(roteiro_id or ""))
         if not item:

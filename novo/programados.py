@@ -192,18 +192,22 @@ class Programados:
         except Exception as exc:
             return {"ok": False, "erro": str(exc)[:200]}
 
-    def tres_curtos_hoje_prontos(self, agora=None) -> bool:
-        """Regra do dono (02/01/2027): longo so depois dos tres
-        pequenos de hoje prontos. Pronto = episodio vivo na fila,
-        publicando ou publicado na vaga de hoje; roteiro sozinho
-        nao conta."""
+    def curtos_hoje_faltantes(self, agora=None) -> list:
+        """Vagas de hoje ainda sem curto pronto e bonito.
+
+        Regra do dono (02/01/2027): sem os tres horarios de hoje
+        prontos, o motor nem vai pro longo. Pronto e bonito =
+        episodio VIVO na vaga (fila/publicando/publicado, ja
+        passou na conferencia do motor). Roteiro sozinho nao
+        conta e programado "produzido" tambem nao: episodio
+        barrado/reprovado ou sumido da fila deixa o programado
+        produzido ate a reconciliacao, mas a vaga esta torta e
+        precisa refazer -- contar isso abria o gate pro longo
+        roubar o motor da vaga que falta. Fila ausente/ilegivel
+        = todas faltando (fail-closed)."""
         agora = agora or datetime.now(grade.FUSO)
         hoje = agora.date().isoformat()
         prontas = set()
-        for item in self.listar():
-            quando = str(item.get("quando") or "")
-            if quando[:10] == hoje and item.get("status") == "produzido":
-                prontas.add(quando[11:16])
         if self.fila is not None:
             try:
                 episodios = self.fila.itens() + self.fila.publicados()
@@ -214,7 +218,10 @@ class Programados:
                 if quando[:10] == hoje and ep.get("status") in (
                         "fila", "publicando", "publicado"):
                     prontas.add(quando[11:16])
-        return set(grade.VAGAS_HORAS) <= prontas
+        return [h for h in grade.VAGAS_HORAS if h not in prontas]
+
+    def tres_curtos_hoje_prontos(self, agora=None) -> bool:
+        return not self.curtos_hoje_faltantes(agora)
 
     def tem_urgente(self):
         return any(i.get("urgente") and i.get("status") in ("pronto","producao") for i in self._ler())

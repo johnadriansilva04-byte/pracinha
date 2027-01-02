@@ -80,8 +80,8 @@ def test_dois_disparos_juntos_levam_um_roteiro_so(monkeypatch):
     monkeypatch.setattr(nl.threading, "Thread", ThreadFalsa)
     mgr = nl.Longo(_Cfg(), _Reg())
 
-    primeiro = mgr.disparar_agora()
-    segundo = mgr.disparar_agora()
+    primeiro = mgr.disparar_agora(tres_curtos_hoje_prontos=True)
+    segundo = mgr.disparar_agora(tres_curtos_hoje_prontos=True)
 
     assert primeiro["ok"] and not segundo["ok"]
     assert len(subiram) == 1
@@ -166,8 +166,39 @@ def test_disparo_manual_tenta_de_novo_no_mesmo_dia(monkeypatch):
     mgr = nl.Longo(_Cfg(), _Reg())
 
     # desenho novo: relógio produz estoque mesmo já tendo disparado
-    assert mgr.tick(hoje)["disparou"] == "historia-1"
+    assert mgr.tick(hoje, tres_curtos_hoje_prontos=True)["disparou"] \
+        == "historia-1"
     assert itens[0]["status"] == "producao"
+
+
+def test_disparo_manual_sem_tres_curtos_nao_produz_longo(monkeypatch):
+    """Manual nao fura a regra: sem os tres curtos de hoje prontos
+    o motor nem vai pro longo, nem clicando. Estoque ja pronto
+    publicar segue liberado (nao e produzir)."""
+    itens = [{"id": "historia-1", "titulo": "A batalha",
+              "status": "pronto", "tentativas": 0,
+              "roteiro": _roteiro()}]
+    monkeypatch.setattr(nl.cofre, "ler",
+                        lambda *a, **k: [dict(i) for i in itens])
+    monkeypatch.setattr(nl.cofre, "gravar",
+                        lambda c, o, d: itens.clear() or itens.extend(d)
+                        or True)
+    monkeypatch.setattr(nl.youtube, "autorizado", lambda: True)
+    subiram = []
+
+    class ThreadFalsa:
+        def __init__(self, *a, **k):
+            subiram.append(a)
+        def start(self):
+            pass
+
+    monkeypatch.setattr(nl.threading, "Thread", ThreadFalsa)
+    mgr = nl.Longo(_Cfg(), _Reg())
+    barrado = mgr.disparar_agora()
+    assert not barrado["ok"] and "tres curtos" in barrado["erro"]
+    assert subiram == [] and itens[0]["status"] == "pronto"
+    liberado = mgr.disparar_agora(tres_curtos_hoje_prontos=True)
+    assert liberado["ok"] and len(subiram) == 1
 
 
 def test_adicionar_mesmo_id_substitui_roteiro_nao_publicado(monkeypatch):
@@ -210,9 +241,10 @@ def test_tick_antes_das_22h_nao_dispara_e_sem_roteiro_pausa(monkeypatch):
     mgr = nl.Longo(_Cfg(), _Reg())
     antes = datetime(2026, 12, 25, 21, 59, tzinfo=grade.FUSO)
     # desenho novo: antes das 22h produz estoque; sem roteiro, pausa
-    assert mgr.tick(antes)["motivo"] == "sem roteiro pronto"
+    assert mgr.tick(antes, tres_curtos_hoje_prontos=True)["motivo"] \
+        == "sem roteiro pronto"
     depois = datetime(2026, 12, 25, 22, 1, tzinfo=grade.FUSO)
-    estado = mgr.tick(depois)
+    estado = mgr.tick(depois, tres_curtos_hoje_prontos=True)
     assert estado["disparou"] == ""
     assert estado["motivo"] == "sem roteiro pronto"
     assert mgr.resumo()["pausado"] is True
@@ -251,8 +283,8 @@ def test_ocupado_retenta_no_mesmo_dia_e_aceito_nao_repete(monkeypatch):
             self._t(*self._a)
     monkeypatch.setattr(nl.threading, "Thread", ThreadNaHora)
     agora = datetime(2026, 12, 25, 22, 1, tzinfo=nl.grade.FUSO)
-    mgr.tick(agora)
-    mgr.tick(agora)  # próximo ciclo, mesmo dia: retenta o MESMO
+    mgr.tick(agora, tres_curtos_hoje_prontos=True)
+    mgr.tick(agora, tres_curtos_hoje_prontos=True)  # retenta o MESMO
     assert chamadas == ["historia-1", "historia-1"]
     um = [i for i in itens if i["id"] == "historia-1"][0]
     assert um["status"] == "pronto" and not um.get("ultimo_disparo")
@@ -264,7 +296,8 @@ def test_ocupado_retenta_no_mesmo_dia_e_aceito_nao_repete(monkeypatch):
         "audio_estereo_48k": True, "filme_movimento_real": True,
         "audio_lufs_-14_aprox": True, "sem_chiado": True,
         "sem_marca_fonte": True, "sem_congelamento": True,
-        "capa_existe": True}, "aprovado": True}
+        "capa_existe": True, "vinheta_mundo": True,
+        "pauta_mesmo_mundo": True}, "aprovado": True}
 
     def motor_aceita(dados):
         chamadas.append((dados["chave"], dados.get("publicar")))
@@ -281,18 +314,22 @@ def test_ocupado_retenta_no_mesmo_dia_e_aceito_nao_repete(monkeypatch):
                         lambda *a, **k: ("", ""))
     # de manhã produz estoque, sem publicar
     manha = datetime(2026, 12, 25, 9, 0, tzinfo=nl.grade.FUSO)
-    mgr.tick(manha)
+    mgr.tick(manha, tres_curtos_hoje_prontos=True)
     um = [i for i in itens if i["id"] == "historia-1"][0]
     assert um["status"] == "aguardando" and um["pronto_em"]
-    mgr.tick(manha)  # estoque pronto espera, não produz outro
+    mgr.tick(manha, tres_curtos_hoje_prontos=True)  # estoque espera
     assert chamadas[-1] == ("historia-1", False)
-    # às 22h só publica o que já está pronto
+    # às 22h só publica o que já está pronto (publicar nao e
+    # produzir: nem precisa do gate dos tres curtos)
     mgr.tick(agora)
     assert chamadas[-1] == ("historia-1", True)
     um = [i for i in itens if i["id"] == "historia-1"][0]
     assert um["status"] == "publicado"
-    # depois de publicar, produz o de amanhã em estoque
+    # depois de publicar, produz o de amanhã em estoque -- so com
+    # os tres curtos de hoje prontos
     mgr.tick(agora)
+    assert chamadas[-1] == ("historia-1", True)
+    mgr.tick(agora, tres_curtos_hoje_prontos=True)
     assert chamadas[-1] == ("historia-2", False)
 
 def test_revive_erro_de_causa_ja_corrigida_no_motor(monkeypatch):
