@@ -14,6 +14,9 @@ services:
     # apagava tudo e a produção de 3h recomeçava do zero.
     volumes:
       - dados-motor:/data
+      # Vinhetas do dono: joga o mp4 em 'Vinheta ofc' e o motor usa
+      # na proxima renderizacao, sem rebuild (motor le /vinhetas).
+      - "../Vinheta ofc:/vinhetas:ro"
     # teto pra render nao comer a maquina inteira e derrubar bot+tunel
     mem_limit: 3g
     cpus: 2.0
