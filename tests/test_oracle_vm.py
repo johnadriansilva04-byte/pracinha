@@ -140,3 +140,28 @@ def test_padrao_cabe_no_free_tier_de_hoje(monkeypatch):
     # 1.500 OCPU-hora e 9.000 GB-hora por mês: 2 OCPU / 12 GB no mês inteiro
     assert cfg["ocpus"] == 2.0 and cfg["memoria"] == 12.0
     assert cfg["disco"] <= 200
+
+
+def test_clientes_oracle_usam_timeout_de_20_segundos(monkeypatch):
+    import sys
+    import types
+
+    chamadas = []
+
+    class Cliente:
+        def __init__(self, chave, **kwargs):
+            chamadas.append(kwargs)
+
+    oci = types.SimpleNamespace(
+        config=types.SimpleNamespace(from_file=lambda *a: {}),
+        retry=types.SimpleNamespace(NoneRetryStrategy=lambda: None),
+        core=types.SimpleNamespace(ComputeClient=Cliente,
+                                   VirtualNetworkClient=Cliente),
+        identity=types.SimpleNamespace(IdentityClient=Cliente),
+    )
+    monkeypatch.setitem(sys.modules, "oci", oci)
+
+    vm.Nuvem({"config": "config", "perfil": "DEFAULT"})
+
+    assert vm.TIMEOUT_ORACLE_SEG == 20
+    assert [c["timeout"] for c in chamadas] == [20, 20, 20]

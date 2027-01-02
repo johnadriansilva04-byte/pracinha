@@ -22,6 +22,9 @@ from datetime import datetime
 
 API = "https://api.telegram.org"
 TETO_SEG = 15
+# A Oracle já respondeu ReadTimeoutError com read timeout=10.0 ao
+# tentar conseguir a VM; 20s dá fôlego sem travar o rodízio.
+TIMEOUT_ORACLE_SEG = 20
 TENTATIVAS_IP = 20
 ESPERA_IP = 15
 
@@ -172,11 +175,14 @@ class Nuvem:
         # atropelando o rodízio de ADs e o intervalo entre ciclos.
         sem_retry = oci.retry.NoneRetryStrategy()
         self.compute = oci.core.ComputeClient(self.chave,
-                                              retry_strategy=sem_retry)
+                                              retry_strategy=sem_retry,
+                                              timeout=TIMEOUT_ORACLE_SEG)
         self.identidade = oci.identity.IdentityClient(self.chave,
-                                                     retry_strategy=sem_retry)
+                                                     retry_strategy=sem_retry,
+                                                     timeout=TIMEOUT_ORACLE_SEG)
         self.rede = oci.core.VirtualNetworkClient(self.chave,
-                                                 retry_strategy=sem_retry)
+                                                 retry_strategy=sem_retry,
+                                                 timeout=TIMEOUT_ORACLE_SEG)
 
     def ades(self) -> list:
         return [a.name for a in self.identidade.list_availability_domains(
