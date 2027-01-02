@@ -1,0 +1,227 @@
+"""Reel de teste pelo caminho normal, nunca manual/normal fingido."""
+import json
+import types
+
+import pytest
+
+from novo import fila as fila_mod
+from novo import manual, programados, publicador, trial
+
+
+class Cfg:
+    ig_id = "ig1"
+    ig_token = "token"
+    graph_url = "https://graph.example/v27.0"
+    fb_page_id = "pagina1"
+    page_token = "token-pagina"
+    dry_run = False
+    posts_bucket = "docs"
+    posts_objeto = "fila.json"
+    publicados_objeto = "publicados.json"
+    data_dir = None
+    cofre_ligado = False
+    supabase_url = ""
+    supabase_key = ""
+
+
+class Registro:
+    def __init__(self):
+        self.linhas = []
+
+    def gravar(self, *args):
+        self.linhas.append(args)
+
+
+class FilaFake:
+    def __init__(self):
+        self.atualizacoes = []
+
+    def atualizar(self, item_id, **campos):
+        self.atualizacoes.append((item_id, campos))
+        return {"id": item_id, **campos}
+
+    def publicados(self):
+        return []
+
+    def banidos(self):
+        return []
+
+
+def _pub(monkeypatch, shared=False):
+    fila = FilaFake()
+    pub = publicador.Publicador(Cfg(), fila, Registro())
+    chamadas = []
+
+    def post(url, dados, cabecalhos=None, teto=180):
+        chamadas.append((url, dict(dados)))
+        if url.endswith("/media"):
+            return 200, {"id": "container1"}
+        return 200, {"id": "media1"}
+
+    monkeypatch.setattr(publicador, "_post", post)
+    monkeypatch.setattr(pub, "_esperar_container", lambda *a: None)
+    monkeypatch.setattr(
+        publicador, "_get",
+        lambda url, params, teto=30: {
+            "id": "media1", "permalink": "https://instagram.example/r/1",
+            "is_shared_to_feed": shared})
+    return pub, fila, chamadas
+
+
+def _item(**extra):
+    return {"id": "mundo-2027-01-03-1130", "serie": "mundo",
+            "quando": "2027-01-03T11:30:00-03:00",
+            "imagem": "https://cdn.example/video.mp4",
+            "capa": "https://cdn.example/capa.jpg",
+            "legenda": "Estamos no mesmo mundo? Comenta MUNDO",
+            "trial_reel": True, **extra}
+
+
+def test_trial_container_sem_share_to_feed_e_com_rotulo_ia(monkeypatch):
+    pub, _fila, chamadas = _pub(monkeypatch, shared=False)
+    assert pub._instagram(_item()) == "media1"
+    container = chamadas[0][1]
+    assert container["media_type"] == "REELS"
+    assert "share_to_feed" not in container
+    assert json.loads(container["trial_params"]) == {
+        "graduation_strategy": "MANUAL"}
+    assert container["is_ai_generated"] == "true"
+    assert container["cover_url"].endswith("capa.jpg")
+
+
+def test_trial_nao_confirmado_falha_e_nao_republica(monkeypatch):
+    pub, fila, chamadas = _pub(monkeypatch, shared=True)
+    with pytest.raises(RuntimeError, match="nao confirmado"):
+        pub._instagram(_item())
+    assert fila.atualizacoes[0][1]["recibos"] == {"instagram": "media1"}
+    assert fila.atualizacoes[0][1]["trial_status"] == "nao_confirmado"
+
+    # Retry confere o recibo gravado, sem criar outro container.
+    chamadas.clear()
+    with pytest.raises(RuntimeError, match="nao confirmado"):
+        pub._instagram(_item(recibos={"instagram": "media1"}))
+    assert chamadas == []
+
+
+def test_trial_so_instagram(monkeypatch):
+    pub, _fila, _chamadas = _pub(monkeypatch, shared=False)
+    monkeypatch.setattr(pub, "canais",
+                        lambda: ["instagram", "pagina", "youtube"])
+    monkeypatch.setattr(publicador.trava, "conferir", lambda *a: [])
+    monkeypatch.setattr(publicador.grade, "pode_publicar", lambda item: True)
+    monkeypatch.setattr(publicador.aviso, "avisar_publicado",
+                        lambda item: ("ok", ""))
+    item = _item()
+    publicados = []
+    pub.fila.marcar_publicado = publicados.append
+    assert pub.publicar_item(item) is True
+    assert publicados[0]["canais_ok"] == ["instagram"]
+    assert publicados[0]["recibos"] == {"instagram": "media1"}
+
+
+def test_normal_continua_share_to_feed(monkeypatch):
+    pub, _fila, chamadas = _pub(monkeypatch, shared=True)
+    item = _item(trial_reel=False)
+    assert pub._instagram(item) == "media1"
+    assert chamadas[0][1]["share_to_feed"] == "true"
+    assert "trial_params" not in chamadas[0][1]
+
+
+def test_estrategia_invalida_barra():
+    with pytest.raises(ValueError):
+        trial.normalizar({"trial_reel": True,
+                          "trial_graduation_strategy": "AUTO"})
+
+
+def test_fila_preserva_marca_trial(tmp_path):
+    cfg = Cfg()
+    cfg.data_dir = tmp_path
+    fila = fila_mod.Fila(cfg, Registro())
+    assert fila.enfileirar({
+        "chave": "mundo-2099-01-03-1130", "serie": "mundo",
+        "quando": "2099-01-03T11:30:00-03:00",
+        "video": "https://cdn.example/v.mp4", "legenda": "MUNDO",
+        "trial_reel": True,
+        "trial_graduation_strategy": "SS_PERFORMANCE",
+        "conferencia": {"itens": {"vinheta_mundo": True,
+                                  "subtitulo_vinheta_narrado": True,
+                                  "brasao_pracinha": True}}}) is True
+    item = fila.itens()[0]
+    assert item["trial_reel"] is True
+    assert item["trial_graduation_strategy"] == "SS_PERFORMANCE"
+
+
+def test_programado_marca_trial_chega_ao_produtor(monkeypatch):
+    recebido = {}
+
+    def produzir(serie, quando, roteiro, cfg=None, chave=None,
+                 urgente=False, trial_reel=False,
+                 trial_graduation_strategy="MANUAL"):
+        recebido.update(trial_reel=trial_reel,
+                        estrategia=trial_graduation_strategy)
+        return {"video": "https://cdn.example/v.mp4"}
+
+    prog = programados.Programados(
+        types.SimpleNamespace(posts_bucket="docs"), Registro(),
+        produzir=produzir)
+    monkeypatch.setattr(prog, "_ler", lambda: prog._itens)
+    monkeypatch.setattr(prog, "_gravar", lambda itens: None)
+    prog._itens = []
+    roteiro = {
+        "tema": "Quem manda no mundo?",
+        "roteiro": ("Você sabe o que aconteceu? " + "palavra " * 90 +
+                    "Comenta a palavra MUNDO. Estamos no mesmo mundo?"),
+        "busca": ["mundo"], "termos": ["mundo"],
+        "cenas": [{"visual": "rosto"}], "cta": "MUNDO"}
+    item, novo = prog.adicionar(
+        "mundo", "2099-01-03T11:30:00-03:00", roteiro,
+        trial_reel=True, trial_graduation_strategy="SS_PERFORMANCE")
+    assert novo is True and item["trial_reel"] is True
+    prog._itens = [item]
+    from datetime import datetime
+    from novo import grade
+    prog.tick(datetime(2099, 1, 3, 10, 0, tzinfo=grade.FUSO))
+    assert recebido == {"trial_reel": True, "estrategia": "SS_PERFORMANCE"}
+
+
+def test_manual_manda_marca_pro_motor_e_fila(monkeypatch, tmp_path):
+    cfg = Cfg()
+    cfg.data_dir = tmp_path
+    cfg.cortes_url = "http://motor.example"
+    cfg.cortes_chave = "chave"
+    cfg.teto_trabalho = 10
+    pedido = {}
+
+    class Resposta:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "chave": "mundo-2099-01-03-1130", "serie": "mundo",
+                "quando": "2099-01-03T11:30:00-03:00",
+                "video": "https://cdn.example/v.mp4",
+                "conferencia": {"itens": {
+                    "vinheta_mundo": True,
+                    "subtitulo_vinheta_narrado": True,
+                    "brasao_pracinha": True}}}).encode()
+
+    def urlopen(req, timeout=0):
+        pedido.update(json.loads(req.data.decode()))
+        return Resposta()
+
+    monkeypatch.setattr(manual.urllib.request, "urlopen", urlopen)
+    roteiro = {
+        "tema": "Quem manda no mundo?",
+        "roteiro": ("Você sabe o que aconteceu? " + "palavra " * 90 +
+                    "Comenta a palavra MUNDO. Estamos no mesmo mundo?"),
+        "busca": ["mundo"], "termos": ["mundo"],
+        "cenas": [{"visual": "rosto"}], "cta": "MUNDO"}
+    episodio = manual.produzir_pedido(
+        "mundo", "2099-01-03T11:30:00-03:00", roteiro, cfg=cfg,
+        chave="mundo-2099-01-03-1130", trial_reel=True)
+    assert pedido["vaga"]["trial_reel"] is True
+    assert episodio["trial_reel"] is True

@@ -1437,3 +1437,20 @@ do Muse. Não usar a mesma correção pra mascarar o outro erro.
 6. Registrar aqui o que foi feito e provado, sem nenhum valor de
    chave. Merge, healthz verde ou "chave alinhada" sem os itens
    1–5 NÃO é pronto.
+
+## Reel de teste pelo motor (02/01/2027, correção do dono)
+
+Não publicar manual e não fingir teste com reel normal. O fluxo é o
+caminho normal: roteiro programado com `trial_reel=true` (estratégia
+`MANUAL` por padrão ou `SS_PERFORMANCE`) -> motor produz e devolve a
+marca -> fila preserva -> publicador cria container REELS com
+`trial_params`, sem `share_to_feed`, com rótulo de IA, só no
+Instagram -> só aceita recibo com `is_shared_to_feed=false`
+confirmado pela Meta. Se a Meta ignorar o parâmetro ou a leitura não
+confirmar, erro alto, recibo gravado no item e retry confere o mesmo
+recibo sem duplicar. A frase antiga "Reel de teste não tem rota no
+instagram-cli; teste é pelo app ou publicação normal" vale só pro
+CLI do Muse: a Content Publishing API do bot aceita `trial_params`
+desde 03/12/2025. Prova que conta: episódio Mesmo Mundo nascido pelo
+motor, publicado na vaga como trial com recibo e
+`is_shared_to_feed=false`; merge/teste unitário não é pronto.

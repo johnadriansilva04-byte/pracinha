@@ -18,7 +18,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from . import emergencia, grade, presenca, trava
+from . import emergencia, grade, presenca, trava, trial
 
 TETOS = {"pesquisar": 240, "baixar": 420, "cortar": 1800, "editar": 1800,
          "imagem": 300}
@@ -125,7 +125,11 @@ class Extensao:
                 {"nome": "trabalho", "metodo": "GET", "rota": "/muse/trabalho/{id}",
                  "entrada": {"id": "id devolvido"}, "saida": {"estado": "rodando|pronto|erro"}},
                 {"nome": "enfileirar", "metodo": "POST", "rota": "/muse/enfileirar",
-                 "entrada": {"episodio": "saida de /muse/editar"},
+                 "entrada": {"episodio": "saida de /muse/editar; "
+                             "trial_reel=true publica Reel de teste "
+                             "so no Instagram, com "
+                             "trial_graduation_strategy MANUAL|"
+                             "SS_PERFORMANCE"},
                  "saida": {"ok": "bool", "id": "chave"}},
                 {"nome": "publicar", "metodo": "POST", "rota": "/muse/publicar",
                  "entrada": {"id": "chave", "aprovar": True},
@@ -144,10 +148,13 @@ class Extensao:
                            "pronto|producao|publicado|erro"}},
                 {"nome": "programados", "metodo": "POST",
                  "rota": "/muse/programados",
-                 "entrada": {"roteiros": "lote [{serie, quando, roteiro}] "
+                 "entrada": {"roteiros": "lote [{serie, quando, roteiro, "
+                             "trial_reel?, trial_graduation_strategy?}] "
                              "programados pelo assistente até um dia; "
                              "a máquina produz sozinha a partir deles e "
-                             "PARA quando acabam"},
+                             "PARA quando acabam; trial_reel=true sai "
+                             "como Reel de teste do Instagram pelo "
+                             "caminho normal, nunca manual"},
                  "saida": {"ok": "bool", "ids": "lista", "resumo": "estoque"}},
                 {"nome": "programados-lista", "metodo": "GET",
                  "rota": "/muse/programados",
@@ -356,7 +363,13 @@ class Extensao:
         if faltando:
             return 422, {"ok": False, "erro": "campos faltando",
                          "campos": faltando}
+        try:
+            marca_trial = trial.campos(episodio)
+        except ValueError as exc:
+            return 422, {"ok": False, "erro": str(exc)}
+        episodio = {**episodio, **marca_trial}
         item = {
+            **marca_trial,
             "id": episodio["chave"],
             "chave_idempotencia": episodio["chave"],
             "imagem": episodio["video"],
@@ -676,12 +689,20 @@ class Extensao:
                     erros_prog.append("entrada não é objeto")
                     continue
                 try:
+                    marca_trial = trial.campos(
+                        {**(entrada.get("roteiro") or {}), **entrada})
                     item, novo = prog.adicionar(
                         entrada.get("serie") or "",
                         entrada.get("quando") or "",
-                        entrada.get("roteiro") or {})
+                        entrada.get("roteiro") or {},
+                        trial_reel=marca_trial["trial_reel"],
+                        trial_graduation_strategy=marca_trial[
+                            "trial_graduation_strategy"])
                     ids.append({"id": item["id"], "novo": novo,
-                                "quando": item.get("quando")})
+                                "quando": item.get("quando"),
+                                "trial_reel": item.get("trial_reel") is True,
+                                "trial_graduation_strategy": item.get(
+                                    "trial_graduation_strategy")})
                 except Exception as exc:
                     erros_prog.append(str(exc)[:200])
             if not ids:

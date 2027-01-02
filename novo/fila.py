@@ -14,7 +14,7 @@ import urllib.request
 import uuid
 from datetime import datetime
 
-from . import grade, mundo
+from . import grade, mundo, trial
 
 _TRAVA = threading.Lock()
 
@@ -438,6 +438,7 @@ class Fila:
                 "conferencia": episodio.get("conferencia") or {},
                 "origem": episodio.get("origem") or "",
                 "urgente": episodio.get("urgente") is True,
+                **trial.campos(episodio),
             }
             itens.append(item)
             self._gravar_objeto(self.cfg.posts_objeto, self.arquivo, itens)

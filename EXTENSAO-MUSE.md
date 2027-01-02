@@ -102,6 +102,21 @@ do compose.
 Vídeo só é "pronto" depois da sua conferência. Um render terminado, um
 merge ou um arquivo gerado não são "pronto" por si sós.
 
+### Reel de teste (trial) pelo motor
+
+Ordem do dono em 02/01/2027: Reel de teste não é publicação manual.
+Marque o roteiro programado (ou o episódio enfileirado) com
+`"trial_reel": true` e, opcionalmente,
+`"trial_graduation_strategy": "MANUAL"` (padrão; gradua no app) ou
+`"SS_PERFORMANCE"` (gradua se performar). O motor produz o episódio
+no padrão normal e devolve a marca; a fila preserva; o publicador
+cria o container `REELS` com `trial_params`, sem `share_to_feed`,
+com `is_ai_generated=true`, e só aceita o recibo se a Meta confirmar
+`is_shared_to_feed=false`. Sem confirmação: erro alto, recibo gravado
+pra conferir o mesmo episódio e nenhuma republicação automática.
+Trial sai só no Instagram; Facebook/YouTube/TikTok/Pinterest não
+recebem o episódio como publicação normal.
+
 ## Exemplos
 
 ### Estado

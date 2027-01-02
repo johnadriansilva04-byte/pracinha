@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
-from . import aviso, grade, legenda, trava, tiktok, youtube, pinterest
+from . import aviso, grade, legenda, trava, tiktok, trial, youtube, pinterest
 
 
 def _post(url, dados, cabecalhos=None, teto=180):
@@ -205,6 +205,14 @@ class Publicador:
             item.get("legenda") or "", item.get("serie") or "",
             item.get("quando") or ""))
         canais = self.canais()
+        eh_trial, _estrategia = trial.normalizar(item)
+        if eh_trial:
+            # Reel de teste é do Instagram: os outros canais não
+            # recebem o episódio como publicação normal.
+            canais = [c for c in canais if c == "instagram"]
+            if not canais and not self.cfg.dry_run:
+                raise RuntimeError(
+                    "trial reel sem canal Instagram configurado")
         if not canais and not self.cfg.dry_run:
             raise RuntimeError("sem canal configurado (IG_ID/FB_PAGE_ID)")
         feitos = set(item.get("canais_ok") or [])
@@ -288,17 +296,32 @@ class Publicador:
 
     def _instagram(self, item):
         cabecalhos = {"Authorization": f"Bearer {self.cfg.ig_token}"}
+        eh_trial, estrategia = trial.normalizar(item)
+        recibo_anterior = str(
+            (item.get("recibos") or {}).get("instagram") or "")
+        if eh_trial and recibo_anterior:
+            # Lei 1: já saiu uma vez e a confirmação de trial ficou
+            # pendente. Confere o MESMO recibo; nunca publica outro.
+            return self._confirmar_trial(item, recibo_anterior)
         simples = {
             "media_type": "REELS",
             "video_url": item["imagem"],
             "caption": (item.get("legenda") or "")[:2200],
-            "share_to_feed": "true",
             "is_ai_generated": "true",
         }
+        if eh_trial:
+            # Content Publishing API: trial_params substitui
+            # share_to_feed. Mandar os dois (ou cair pra VIDEO)
+            # arrisca sair normal fingindo teste: fail-closed.
+            simples["trial_params"] = json.dumps(
+                {"graduation_strategy": estrategia})
+        else:
+            simples["share_to_feed"] = "true"
         variantes = [simples]
         if item.get("capa"):
             variantes.insert(0, {**simples, "cover_url": item["capa"]})
-        variantes.append({**simples, "media_type": "VIDEO"})
+        if not eh_trial:
+            variantes.append({**simples, "media_type": "VIDEO"})
         corpo, status = {}, 0
         for dados in variantes:
             status, corpo = _post(
@@ -317,7 +340,53 @@ class Publicador:
             {"creation_id": corpo["id"]}, cabecalhos)
         if status >= 300:
             raise RuntimeError(f"publicação recusada HTTP {status}: {publicado}")
-        return str(publicado.get("id") or corpo["id"])
+        media_id = str(publicado.get("id") or corpo["id"])
+        if eh_trial:
+            return self._confirmar_trial(item, media_id)
+        return media_id
+
+    def _confirmar_trial(self, item, media_id):
+        """Só aceita trial com is_shared_to_feed=false confirmado.
+
+        Se a Meta ignorar trial_params e compartilhar no feed, ou se
+        a leitura não confirmar, grava o recibo no item (pra retry
+        conferir o mesmo, sem duplicar) e levanta erro alto. Nunca
+        chama reel normal de teste.
+        """
+        try:
+            corpo = _get(
+                f"{self.cfg.graph_url}/{media_id}",
+                {"fields": "id,permalink,is_shared_to_feed",
+                 "access_token": self.cfg.ig_token})
+        except Exception as exc:
+            corpo = {"erro_leitura": str(exc)[:200]}
+        if corpo.get("is_shared_to_feed") is False:
+            try:
+                self.fila.atualizar(
+                    item["id"], trial_status="confirmado",
+                    trial_is_shared_to_feed=False,
+                    trial_permalink=corpo.get("permalink") or "")
+            except Exception:
+                pass
+            self.registro.gravar(
+                "publicar", "TRIAL_CONFIRMADO",
+                f"instagram {media_id} is_shared_to_feed=false",
+                item["id"])
+            return media_id
+        recibos = dict(item.get("recibos") or {})
+        recibos["instagram"] = media_id
+        try:
+            self.fila.atualizar(
+                item["id"], recibos=recibos,
+                trial_status="nao_confirmado",
+                trial_is_shared_to_feed=corpo.get("is_shared_to_feed"),
+                trial_permalink=corpo.get("permalink") or "")
+        except Exception:
+            pass
+        raise RuntimeError(
+            "trial reel nao confirmado: is_shared_to_feed="
+            f"{corpo.get('is_shared_to_feed')!r} media={media_id} "
+            f"resposta={corpo}")
 
     def _esperar_container(self, container, cabecalhos, segundos=300):
         limite = time.time() + segundos

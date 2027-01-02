@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 
 import cofre
 
-from . import aviso, grade
+from . import aviso, grade, trial
 from . import mundo
 from .roteiros import aprovar
 
@@ -94,7 +94,8 @@ class Programados:
         cofre.gravar(self.cfg.posts_bucket, OBJETO, itens)
 
     def adicionar(self, serie: str, quando: str,
-                  roteiro: dict) -> tuple[dict, bool]:
+                  roteiro: dict, trial_reel=False,
+                  trial_graduation_strategy="MANUAL") -> tuple[dict, bool]:
         """Programa um roteiro pra uma vaga. Valida antes de guardar:
         roteiro reprovado não entra no estoque."""
         serie = str(serie or "").strip().lower()
@@ -104,7 +105,20 @@ class Programados:
         # Serie so na vaga predestinada dela: futura fora da vaga
         # e erro real na entrada, sem remapear em silencio depois.
         grade.validar_vaga_futura(serie, quando)
-        roteiro = aprovar(dict(roteiro or {}), serie)
+        # Marca de trial pode vir na entrada ou dentro do roteiro
+        # (antes do aprovar, que só guarda campos do roteiro); o que
+        # vale é o par canônico guardado no programado.
+        bruto = dict(roteiro or {})
+        trial_reel, estrategia = trial.normalizar({
+            **bruto,
+            "trial_reel": trial_reel or bruto.get("trial_reel")
+            or bruto.get("reel_teste") or bruto.get("trial"),
+            "trial_graduation_strategy":
+                trial_graduation_strategy
+                if trial_graduation_strategy != "MANUAL"
+                else bruto.get("trial_graduation_strategy")
+                or bruto.get("graduation_strategy") or "MANUAL"})
+        roteiro = aprovar(bruto, serie)
         chave = grade.chave_episodio(serie, quando)
         agora = datetime.now(grade.FUSO).isoformat(timespec="seconds")
         with self._trava:
@@ -134,15 +148,22 @@ class Programados:
                         tema_velho = (item.get("roteiro") or {}).get("tema")
                         if not roteiro.get("tema") or roteiro.get("tema") == tema_velho:
                             return item, False
-                    if item.get("roteiro") == roteiro:
+                    if (item.get("roteiro") == roteiro
+                            and item.get("trial_reel") is trial_reel
+                            and item.get("trial_graduation_strategy")
+                            == estrategia):
                         return item, False
                     item.update(roteiro=roteiro, status="pronto",
+                                trial_reel=trial_reel,
+                                trial_graduation_strategy=estrategia,
                                 tentativas=0, erro="",
                                 atualizado_em=agora)
                     self._gravar(itens)
                     return item, False
             item = {"id": chave, "serie": serie, "quando": quando,
                     "roteiro": roteiro, "status": "pronto",
+                    "trial_reel": trial_reel,
+                    "trial_graduation_strategy": estrategia,
                     "tentativas": 0, "erro": "", "criado_em": agora}
             itens.append(item)
             self._gravar(itens)
@@ -377,8 +398,12 @@ class Programados:
                               "motivo": f"produzindo {item['id']}"}
         try:
             try:
-                episodio = self._produzir(item["serie"], item["quando"], item["roteiro"], cfg=self.cfg, chave=item["id"], urgente=bool(item.get("urgente")))
+                episodio = self._produzir(item["serie"], item["quando"], item["roteiro"], cfg=self.cfg, chave=item["id"], urgente=bool(item.get("urgente")), trial_reel=item.get("trial_reel") is True, trial_graduation_strategy=item.get("trial_graduation_strategy") or "MANUAL")
             except TypeError:
+                if item.get("trial_reel") is True:
+                    # Produtor velho sem trial: repetir sem a marca
+                    # publicaria normal fingindo teste. Fail-closed.
+                    raise
                 episodio = self._produzir(item["serie"], item["quando"], item["roteiro"], cfg=self.cfg)
         except Exception as exc:
             if "chave do motor" in str(exc) or "403" in str(exc):
