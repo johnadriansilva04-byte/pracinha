@@ -9,6 +9,7 @@ Contrato legível em `EXTENSAO-MUSE.md`; o manifesto vivo sai em
 `GET /muse/ferramentas`.
 """
 import json
+import os
 import threading
 import time
 import urllib.error
@@ -56,10 +57,19 @@ class Extensao:
     def chave(self) -> str:
         return self.cfg.muse_chave
 
+    def chaves(self) -> set:
+        """Senhas do dono que abrem a API do Muse: a dedicada mais as
+        que o conector pode ter salvado antes (a do motor e a do
+        painel) — conector com senha velha não pode ficar de fora."""
+        return {k for k in (
+            self.cfg.muse_chave, self.cfg.cortes_chave,
+            (os.environ.get("PAINEL_SENHA") or "").strip()) if k}
+
     def autorizado(self, pedida: str) -> bool:
-        if not self.chave():
+        chaves = self.chaves()
+        if not chaves:
             return False
-        return (pedida or "").strip() == self.chave()
+        return (pedida or "").strip() in chaves
 
     def ferramentas(self) -> dict:
         return {
@@ -521,7 +531,7 @@ class Extensao:
             return 200, self.ferramentas()
         if caminho == "/muse" and metodo == "GET":
             return 200, self.ferramentas()
-        if not self.chave():
+        if not self.chaves():
             return 503, {"ok": False,
                          "erro": "MUSE_CHAVE ausente na máquina do cliente"}
         if not self.autorizado(chave):
