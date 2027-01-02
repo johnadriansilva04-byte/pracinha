@@ -1438,19 +1438,29 @@ do Muse. Não usar a mesma correção pra mascarar o outro erro.
    chave. Merge, healthz verde ou "chave alinhada" sem os itens
    1–5 NÃO é pronto.
 
-## Reel de teste pelo motor (02/01/2027, correção do dono)
+## Reel de teste pelo motor (02/01/2027, ordens do dono)
 
-Não publicar manual e não fingir teste com reel normal. O fluxo é o
-caminho normal: roteiro programado com `trial_reel=true` (estratégia
-`MANUAL` por padrão ou `SS_PERFORMANCE`) -> motor produz e devolve a
-marca -> fila preserva -> publicador cria container REELS com
-`trial_params`, sem `share_to_feed`, com rótulo de IA, só no
-Instagram -> só aceita recibo com `is_shared_to_feed=false`
-confirmado pela Meta. Se a Meta ignorar o parâmetro ou a leitura não
-confirmar, erro alto, recibo gravado no item e retry confere o mesmo
-recibo sem duplicar. A frase antiga "Reel de teste não tem rota no
-instagram-cli; teste é pelo app ou publicação normal" vale só pro
-CLI do Muse: a Content Publishing API do bot aceita `trial_params`
-desde 03/12/2025. Prova que conta: episódio Mesmo Mundo nascido pelo
-motor, publicado na vaga como trial com recibo e
-`is_shared_to_feed=false`; merge/teste unitário não é pronto.
+Nao publicar manual e nao fingir teste com reel normal. TODO Reel
+do Instagram nasce primeiro como Reel de teste pelo caminho normal
+(padrao SS_PERFORMANCE; trial_reel=false explicito e o unico
+opt-out). Facebook/YouTube/TikTok/Pinterest seguem normais. Roteiro
+programado -> motor produz e devolve a marca -> fila preserva ->
+publicador cria container REELS com trial_params, sem share_to_feed,
+com rotulo de IA -> confere is_shared_to_feed=false. Se a Meta
+ignorar trial_params (relato com Facebook Login) e sair normal:
+trial_status=nao_confirmado_saiu_normal, erro alto, aviso uma vez,
+sem republicar e sem chamar de teste. Leitura inconclusiva: retry
+confere o mesmo media_id, nunca publica outro.
+
+Vigia (novo/vigia_trial.py): soma views Instagram + Facebook do
+mesmo episodio, consulta no maximo a cada 30 min, limiar do dono
+1.000 views em 72h (TRIAL_LIMIAR_VIEWS configura). Nao existe API
+pra graduar trial MANUAL (so "Share to everyone" no app); a
+graduacao automatica e SS_PERFORMANCE da Meta. Bateu 1.000 sem
+graduar: pronto_pra_compartilhar + aviso uma vez pro toque no app.
+Graduou (is_shared_to_feed=true): registra e avisa uma vez. 24h
+registra marco, 72h sem limiar expira sem pingar. YouTube e so
+acompanhamento, fora do limiar. Estado: /muse/estado -> trial.
+Prova que conta: episodio Mesmo Mundo nascido pelo motor, trial
+confirmado no recibo, vigia somando IG+FB e graduacao registrada;
+merge/teste unitario nao e pronto.

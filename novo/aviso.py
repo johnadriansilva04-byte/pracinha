@@ -415,3 +415,41 @@ def avisar_barrado(item, motivos, vezes=1, enviar=None):
     except Exception as exc:
         return "", f"aviso de trava falhou: {exc}"[:300]
     return recibo, ""
+
+
+def avisar_trial_saiu_normal(item, media_id, permalink="", enviar=None):
+    """Trial ignorado pela Meta saiu normal: dono sabe uma vez só."""
+    texto = "\n".join([
+        "⚠️ <b>Reel de teste saiu normal</b>", "",
+        f"🔑 <b>Episódio:</b> {_esc(item.get('id') or '?')}",
+        "A Meta ignorou o trial_params e compartilhou no feed. "
+        "Não foi chamado de teste nem republicado.",
+        permalink or ""])
+    return _uma_vez("trial", item.get("id"), "saiu_normal", texto,
+                    enviar=enviar)
+
+
+def avisar_trial_pronto(registro_trial, enviar=None):
+    """Bateu o limiar e a Meta não graduou: um toque no app."""
+    texto = "\n".join([
+        "🚀 <b>Reel de teste bateu o limiar</b>", "",
+        f"🔑 <b>Episódio:</b> {_esc(registro_trial.get('chave') or '?')}",
+        f"👀 <b>Views IG+FB:</b> {registro_trial.get('views_total')} "
+        f"(IG {registro_trial.get('views_instagram')} + "
+        f"FB {registro_trial.get('views_facebook')}; "
+        f"limiar {registro_trial.get('limiar_views')})",
+        "A API não gradua trial: abre o reel no app, View insights "
+        "→ Share to everyone. O vigia confirma sozinho depois.",
+        registro_trial.get("permalink") or ""])
+    return _uma_vez("trial", registro_trial.get("chave"),
+                    "pronto_pra_compartilhar", texto, enviar=enviar)
+
+
+def avisar_trial_graduado(registro_trial, enviar=None):
+    texto = "\n".join([
+        "🎉 <b>Reel de teste compartilhado pra todo mundo</b>", "",
+        f"🔑 <b>Episódio:</b> {_esc(registro_trial.get('chave') or '?')}",
+        f"👀 <b>Views IG+FB:</b> {registro_trial.get('views_total')}",
+        registro_trial.get("permalink") or ""])
+    return _uma_vez("trial", registro_trial.get("chave"), "graduado",
+                    texto, enviar=enviar)

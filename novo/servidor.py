@@ -30,7 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from . import (achadinhos, agenda, aviso, curtidas, desempenho, dono,
                emergencia, funil_youtube, grade, limpeza, loja, longo, painel,
                parcerias, pinterest, presenca, redes, sentinela,
-               telegram_venda, tiktok, webhook, youtube)
+               telegram_venda, tiktok, vigia_trial, webhook, youtube)
 from .cerebro import Cerebro
 from .config import RAIZ, Config
 from .extensao import Extensao
@@ -500,6 +500,28 @@ def _loop_desempenho(cfg, espera=None, voltas=None, dormir=time.sleep):
         dormir(espera)
 
 
+def _loop_vigia_trial(cfg, fila, registro, espera=None, voltas=None,
+                      dormir=time.sleep):
+    """Trial: soma views IG+FB, limiar 1.000, graduação registrada.
+
+    Consulta espaçada (o vigia limita a 30 min por episódio); erro
+    fica no estado, sem pingar o dono nem republicar nada.
+    """
+    espera = vigia_trial.ESPERA if espera is None else espera
+    vigia = vigia_trial.VigiaTrial(cfg, fila, registro)
+    feitas = 0
+    while voltas is None or feitas < voltas:
+        feitas += 1
+        try:
+            ESTADO["trial"] = {
+                **vigia.tick(), **vigia.resumo(),
+                "quando": datetime.now(grade.FUSO).isoformat()}
+        except Exception as exc:
+            ESTADO["trial"] = {"erro": str(exc)[:200]}
+            print(f"[trial] ERRO_ALTO: {exc}", flush=True)
+        dormir(espera)
+
+
 def _loop_curti(cfg, espera=None, voltas=None, dormir=time.sleep):
     """Curtidas de bom grado no nicho, uma rodada por hora.
 
@@ -939,6 +961,9 @@ def servir():
     threading.Thread(target=_loop_desempenho, args=(cfg,),
                      daemon=True).start()
     threading.Thread(target=_loop_curti, args=(cfg,),
+                     daemon=True).start()
+    threading.Thread(target=_loop_vigia_trial,
+                     args=(cfg, cerebro.fila, cerebro.registro),
                      daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):

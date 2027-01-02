@@ -104,18 +104,25 @@ merge ou um arquivo gerado não são "pronto" por si sós.
 
 ### Reel de teste (trial) pelo motor
 
-Ordem do dono em 02/01/2027: Reel de teste não é publicação manual.
-Marque o roteiro programado (ou o episódio enfileirado) com
-`"trial_reel": true` e, opcionalmente,
-`"trial_graduation_strategy": "MANUAL"` (padrão; gradua no app) ou
-`"SS_PERFORMANCE"` (gradua se performar). O motor produz o episódio
-no padrão normal e devolve a marca; a fila preserva; o publicador
-cria o container `REELS` com `trial_params`, sem `share_to_feed`,
-com `is_ai_generated=true`, e só aceita o recibo se a Meta confirmar
-`is_shared_to_feed=false`. Sem confirmação: erro alto, recibo gravado
-pra conferir o mesmo episódio e nenhuma republicação automática.
-Trial sai só no Instagram; Facebook/YouTube/TikTok/Pinterest não
-recebem o episódio como publicação normal.
+Ordem do dono em 02/01/2027: Reel de teste não é publicação manual
+e TODO Reel do Instagram nasce primeiro como teste, pelo caminho
+normal. Padrão `SS_PERFORMANCE` (a Meta compartilha com seguidores
+se performar em 72h); `"trial_reel": false` explícito é o único
+opt-out normal, `"trial_graduation_strategy": "MANUAL"` gradua só
+no app. Facebook/YouTube/TikTok/Pinterest seguem normais. O motor
+produz e devolve a marca; a fila preserva; o publicador cria o
+container `REELS` com `trial_params`, sem `share_to_feed`, com
+`is_ai_generated=true`, e confere `is_shared_to_feed=false`. Se a
+Meta ignorar o parâmetro e sair normal, o item ganha
+`trial_status=nao_confirmado_saiu_normal`, erro alto e aviso uma
+vez — nunca é chamado de teste nem republicado.
+
+O vigia (`novo/vigia_trial.py`) soma views Instagram + Facebook do
+episódio a cada 30 min no máximo: bateu 1.000 em até 72h, marca
+`pronto_pra_compartilhar` e avisa o dono uma vez (a API não tem
+chamada pra graduar; é "Share to everyone" no app, ou a graduação
+automática SS_PERFORMANCE da Meta). Graduou, registra recibo/views
+e avisa uma vez. Estado em `GET /muse/estado` → `trial`.
 
 ## Exemplos
 

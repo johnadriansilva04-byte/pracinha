@@ -84,26 +84,37 @@ def test_trial_container_sem_share_to_feed_e_com_rotulo_ia(monkeypatch):
     assert container["media_type"] == "REELS"
     assert "share_to_feed" not in container
     assert json.loads(container["trial_params"]) == {
-        "graduation_strategy": "MANUAL"}
+        "graduation_strategy": "SS_PERFORMANCE"}
     assert container["is_ai_generated"] == "true"
     assert container["cover_url"].endswith("capa.jpg")
 
 
-def test_trial_nao_confirmado_falha_e_nao_republica(monkeypatch):
+def test_trial_ignorado_sai_normal_com_flag_sem_republicar(monkeypatch):
     pub, fila, chamadas = _pub(monkeypatch, shared=True)
+    avisos = []
+    monkeypatch.setattr(publicador.aviso, "avisar_trial_saiu_normal",
+                        lambda *a: avisos.append(a) or ("ok", ""))
+    # Saiu normal: aceita o recibo com flag honesta, nunca chama
+    # de teste e não trava a grade nem republica.
+    assert pub._instagram(_item()) == "media1"
+    assert fila.atualizacoes[0][1]["recibos"] == {"instagram": "media1"}
+    assert fila.atualizacoes[0][1]["trial_status"] == \
+        "nao_confirmado_saiu_normal"
+    assert len(avisos) == 1
+
+
+def test_trial_leitura_inconclusiva_retry_mesmo_recibo(monkeypatch):
+    pub, fila, chamadas = _pub(monkeypatch, shared=None)
     with pytest.raises(RuntimeError, match="nao confirmado"):
         pub._instagram(_item())
-    assert fila.atualizacoes[0][1]["recibos"] == {"instagram": "media1"}
     assert fila.atualizacoes[0][1]["trial_status"] == "nao_confirmado"
-
-    # Retry confere o recibo gravado, sem criar outro container.
     chamadas.clear()
     with pytest.raises(RuntimeError, match="nao confirmado"):
         pub._instagram(_item(recibos={"instagram": "media1"}))
-    assert chamadas == []
+    assert chamadas == []  # nenhum container novo no retry
 
 
-def test_trial_so_instagram(monkeypatch):
+def test_trial_instagram_e_outros_canais_normais(monkeypatch):
     pub, _fila, _chamadas = _pub(monkeypatch, shared=False)
     monkeypatch.setattr(pub, "canais",
                         lambda: ["instagram", "pagina", "youtube"])
@@ -111,12 +122,17 @@ def test_trial_so_instagram(monkeypatch):
     monkeypatch.setattr(publicador.grade, "pode_publicar", lambda item: True)
     monkeypatch.setattr(publicador.aviso, "avisar_publicado",
                         lambda item: ("ok", ""))
+    monkeypatch.setattr(pub, "_pagina", lambda item: "fb1")
+    monkeypatch.setattr(pub, "_youtube", lambda item: "yt1")
     item = _item()
     publicados = []
     pub.fila.marcar_publicado = publicados.append
     assert pub.publicar_item(item) is True
-    assert publicados[0]["canais_ok"] == ["instagram"]
-    assert publicados[0]["recibos"] == {"instagram": "media1"}
+    assert publicados[0]["canais_ok"] == ["instagram", "pagina",
+                                           "youtube"]
+    assert publicados[0]["recibos"] == {"instagram": "media1",
+                                         "pagina": "fb1",
+                                         "youtube": "yt1"}
 
 
 def test_normal_continua_share_to_feed(monkeypatch):
@@ -225,3 +241,9 @@ def test_manual_manda_marca_pro_motor_e_fila(monkeypatch, tmp_path):
         chave="mundo-2099-01-03-1130", trial_reel=True)
     assert pedido["vaga"]["trial_reel"] is True
     assert episodio["trial_reel"] is True
+
+
+def test_padrao_todo_reel_instagram_e_trial():
+    assert trial.normalizar({}) == (True, "SS_PERFORMANCE")
+    assert trial.normalizar({"trial_reel": False})[0] is False
+    assert trial.limiar_views() == 1000

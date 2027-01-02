@@ -205,14 +205,8 @@ class Publicador:
             item.get("legenda") or "", item.get("serie") or "",
             item.get("quando") or ""))
         canais = self.canais()
-        eh_trial, _estrategia = trial.normalizar(item)
-        if eh_trial:
-            # Reel de teste é do Instagram: os outros canais não
-            # recebem o episódio como publicação normal.
-            canais = [c for c in canais if c == "instagram"]
-            if not canais and not self.cfg.dry_run:
-                raise RuntimeError(
-                    "trial reel sem canal Instagram configurado")
+        # Trial é só do Instagram (padrão desde 02/01/2027):
+        # Facebook/YouTube/TikTok/Pinterest seguem normais.
         if not canais and not self.cfg.dry_run:
             raise RuntimeError("sem canal configurado (IG_ID/FB_PAGE_ID)")
         feitos = set(item.get("canais_ok") or [])
@@ -375,6 +369,28 @@ class Publicador:
             return media_id
         recibos = dict(item.get("recibos") or {})
         recibos["instagram"] = media_id
+        if corpo.get("is_shared_to_feed") is True:
+            # A Meta ignorou trial_params (relato com Facebook
+            # Login) e o reel saiu NORMAL. Não chama de teste, não
+            # republica, não trava a grade: flag honesta no item,
+            # erro alto no registro e aviso uma vez pro dono.
+            try:
+                self.fila.atualizar(
+                    item["id"], recibos=recibos,
+                    trial_status="nao_confirmado_saiu_normal",
+                    trial_is_shared_to_feed=True,
+                    trial_permalink=corpo.get("permalink") or "")
+            except Exception:
+                pass
+            self.registro.gravar(
+                "publicar", "ERRO_ALTO",
+                f"trial ignorado pela Meta, saiu normal: {media_id}",
+                item["id"])
+            aviso.avisar_trial_saiu_normal(item, media_id,
+                                           corpo.get("permalink") or "")
+            return media_id
+        # Leitura inconclusiva: recibo gravado, retry confere o
+        # MESMO media_id (Lei 1), nunca publica outro.
         try:
             self.fila.atualizar(
                 item["id"], recibos=recibos,

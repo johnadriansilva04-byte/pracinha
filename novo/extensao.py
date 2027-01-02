@@ -126,10 +126,10 @@ class Extensao:
                  "entrada": {"id": "id devolvido"}, "saida": {"estado": "rodando|pronto|erro"}},
                 {"nome": "enfileirar", "metodo": "POST", "rota": "/muse/enfileirar",
                  "entrada": {"episodio": "saida de /muse/editar; "
-                             "trial_reel=true publica Reel de teste "
-                             "so no Instagram, com "
-                             "trial_graduation_strategy MANUAL|"
-                             "SS_PERFORMANCE"},
+                             "Instagram nasce Reel de teste por "
+                             "padrao (SS_PERFORMANCE), trial_reel=false "
+                             "e o opt-out normal; Facebook/YouTube "
+                             "seguem normais"},
                  "saida": {"ok": "bool", "id": "chave"}},
                 {"nome": "publicar", "metodo": "POST", "rota": "/muse/publicar",
                  "entrada": {"id": "chave", "aprovar": True},
@@ -152,9 +152,9 @@ class Extensao:
                              "trial_reel?, trial_graduation_strategy?}] "
                              "programados pelo assistente até um dia; "
                              "a máquina produz sozinha a partir deles e "
-                             "PARA quando acabam; trial_reel=true sai "
-                             "como Reel de teste do Instagram pelo "
-                             "caminho normal, nunca manual"},
+                             "PARA quando acabam; Instagram nasce "
+                             "Reel de teste por padrao e o vigia soma "
+                             "views IG+FB ate o limiar de 1000"},
                  "saida": {"ok": "bool", "ids": "lista", "resumo": "estoque"}},
                 {"nome": "programados-lista", "metodo": "GET",
                  "rota": "/muse/programados",
@@ -521,6 +521,7 @@ class Extensao:
                 self._trabalhos.values(),
                 key=lambda t: t.get("criado_em") or "",
             )[-10:],
+            "trial": self.estado_servidor.get("trial") or {},
             "ultimo_erro": self.estado_servidor.get("ultimo_erro") or "",
             "ultima_volta": self.estado_servidor.get("ultima_volta") or "",
         }

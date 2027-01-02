@@ -26,7 +26,7 @@ from .roteiros import aprovar
 
 
 def produzir_pedido(serie, quando, roteiro, cfg=None, chave=None, urgente=False,
-                    trial_reel=False, trial_graduation_strategy="MANUAL"):
+                    trial_reel=None, trial_graduation_strategy=None):
     """Roteiro pronto -> motor -> fila. Devolve o episódio enfileirado."""
     cfg = cfg or Config()
     registro = Registro(cfg.data_dir)

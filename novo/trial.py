@@ -1,40 +1,74 @@
 """Reel de teste (trial) do Instagram: contrato único do fluxo.
 
-O dono corrigiu em 02/01/2027: nada de publicar manual nem fingir
-teste com reel normal. Quem faz é o caminho normal: roteiro
-programado marcado como trial -> motor produz o episódio -> fila
-preserva a marca -> publicador cria o container REELS com
-``trial_params`` (sem ``share_to_feed``) e só aceita o recibo se a
-Meta confirmar ``is_shared_to_feed=false``. Sem confirmação, erro
-alto e nenhuma republicação automática do mesmo episódio.
+Ordens do dono em 02/01/2027, em sequência:
+
+1. Nada de publicar manual nem fingir teste com reel normal: quem
+   faz é o caminho normal (roteiro programado -> motor -> fila ->
+   publicador).
+2. TODO Reel do Instagram nasce primeiro como Reel de teste.
+   Facebook/YouTube/TikTok/Pinterest seguem normais. Só sai normal
+   no Instagram quem pedir explicitamente ``trial_reel=false``.
+3. Script/vigia avalia o trial: bateu o limiar de visualizações,
+   compartilha pra todo mundo.
+
+Limite real da API (conferido em 02/01/2027): a Content Publishing
+API cria trial com ``trial_params`` desde 03/12/2025, mas NÃO existe
+chamada de API pra graduar um trial MANUAL — graduar é o botão
+"Share to everyone" no app. A única graduação automática é
+``SS_PERFORMANCE``: a própria Meta compartilha com os seguidores se
+o reel performar bem nas primeiras 72h (critério dela, por views).
+Por isso o padrão é SS_PERFORMANCE e o vigia (novo/vigia_trial.py)
+mede views/status: detecta a graduação da Meta e, se bater o nosso
+limiar sem graduar, avisa o dono uma vez só pra tocar em
+"Share to everyone" — sem republicar, sem duplicar, sem fingir.
+
+Limiar do dono (02/01/2027): 1.000 views somando Instagram +
+Facebook do mesmo episódio, em até 72h. YouTube segue normal e
+entra só como métrica de acompanhamento, fora do limiar.
+Configurável aqui ou por TRIAL_LIMIAR_VIEWS no .env do bot.
 """
+import os
 
 ESTRATEGIAS = ("MANUAL", "SS_PERFORMANCE")
+ESTRATEGIA_PADRAO = "SS_PERFORMANCE"
+LIMIAR_VIEWS = 1000
+JANELA_HORAS = 72
+INTERVALO_CONSULTA_S = 1800
+
+
+def limiar_views() -> int:
+    try:
+        return max(1, int(os.environ.get("TRIAL_LIMIAR_VIEWS")
+                          or LIMIAR_VIEWS))
+    except ValueError:
+        return LIMIAR_VIEWS
 
 
 def normalizar(dados: dict | None) -> tuple[bool, str]:
     """Lê a marca de trial de roteiro/episódio/item da fila.
 
-    Aceita os nomes que já circulam nas conversas (``trial_reel``,
-    ``reel_teste``, ``trial``) e devolve sempre o par canônico
-    ``(trial_reel, trial_graduation_strategy)``. Estratégia inválida
-    é erro de entrada, nunca chute silencioso.
+    Padrão (campo ausente): trial SS_PERFORMANCE — todo Reel do
+    Instagram nasce teste. ``trial_reel=false`` explícito (ou
+    ``reel_teste``/``trial`` false) é o único opt-out pra normal.
+    Estratégia inválida é erro de entrada, nunca chute silencioso.
     """
     dados = dados or {}
-    trial = any(dados.get(campo) is True
-                for campo in ("trial_reel", "reel_teste", "trial"))
+    campos_marca = ("trial_reel", "reel_teste", "trial")
+    eh_trial = not (
+        any(dados.get(c) is False for c in campos_marca)
+        and not any(dados.get(c) is True for c in campos_marca))
     estrategia = str(
         dados.get("trial_graduation_strategy")
         or dados.get("graduation_strategy")
-        or "MANUAL").strip().upper()
+        or ESTRATEGIA_PADRAO).strip().upper()
     if estrategia not in ESTRATEGIAS:
         raise ValueError(
             "trial_graduation_strategy precisa ser MANUAL ou "
             f"SS_PERFORMANCE, veio {estrategia!r}")
-    return trial, estrategia
+    return eh_trial, estrategia
 
 
 def campos(dados: dict | None) -> dict:
-    trial, estrategia = normalizar(dados)
-    return {"trial_reel": trial,
+    eh_trial, estrategia = normalizar(dados)
+    return {"trial_reel": eh_trial,
             "trial_graduation_strategy": estrategia}
