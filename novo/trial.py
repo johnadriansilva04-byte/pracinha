@@ -22,10 +22,12 @@ mede views/status: detecta a graduação da Meta e, se bater o nosso
 limiar sem graduar, avisa o dono uma vez só pra tocar em
 "Share to everyone" — sem republicar, sem duplicar, sem fingir.
 
-Limiar do dono (02/01/2027): 1.000 views somando Instagram +
-Facebook do mesmo episódio, em até 72h. YouTube segue normal e
-entra só como métrica de acompanhamento, fora do limiar.
-Configurável aqui ou por TRIAL_LIMIAR_VIEWS no .env do bot.
+Limiar dinâmico do dono (02/01/2027), views somando Instagram +
+Facebook do mesmo episódio, em até 72h: base 1.000; com comentário
+cai pra 500; com 5 curtidas cai pra 800; com 10 curtidas cai pra
+500. Vale o menor limiar aplicável, sem empilhar abaixo de 500.
+YouTube segue normal e entra só como acompanhamento, fora do
+limiar. Base configurável por TRIAL_LIMIAR_VIEWS no .env do bot.
 """
 import os
 
@@ -72,3 +74,18 @@ def campos(dados: dict | None) -> dict:
     eh_trial, estrategia = normalizar(dados)
     return {"trial_reel": eh_trial,
             "trial_graduation_strategy": estrategia}
+
+
+def limiar_dinamico(curtidas=0, comentarios=0) -> int:
+    """Menor limiar aplicável: comentário/10 curtidas -> 500,
+    5 curtidas -> 800, senão a base (1.000). Nunca abaixo de 500
+    quando a base é a padrão; base menor configurada vence."""
+    base = limiar_views()
+    candidatos = [base]
+    if (comentarios or 0) >= 1:
+        candidatos.append(500)
+    if (curtidas or 0) >= 10:
+        candidatos.append(500)
+    elif (curtidas or 0) >= 5:
+        candidatos.append(800)
+    return min(candidatos)

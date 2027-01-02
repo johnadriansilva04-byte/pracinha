@@ -118,7 +118,9 @@ Meta ignorar o parâmetro e sair normal, o item ganha
 vez — nunca é chamado de teste nem republicado.
 
 O vigia (`novo/vigia_trial.py`) soma views Instagram + Facebook do
-episódio a cada 30 min no máximo: bateu 1.000 em até 72h, marca
+episódio a cada 30 min no máximo, com limiar dinâmico (base
+1.000; comentário ou 10 curtidas -> 500; 5 curtidas -> 800):
+bateu o limiar em até 72h, marca
 `pronto_pra_compartilhar` e avisa o dono uma vez (a API não tem
 chamada pra graduar; é "Share to everyone" no app, ou a graduação
 automática SS_PERFORMANCE da Meta). Graduou, registra recibo/views

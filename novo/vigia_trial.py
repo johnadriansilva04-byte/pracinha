@@ -11,6 +11,8 @@ SS_PERFORMANCE, da própria Meta, se performar em 72h. Então o vigia:
 
 - consulta insights no máximo a cada 30 min por episódio (sem spam);
 - soma IG (insights ``views``) + FB (``total_video_views`` da Página);
+- limiar dinâmico: base 1.000, comentário ou 10 curtidas -> 500,
+  5 curtidas -> 800 (menor aplicável, curtidas/comentários IG+FB);
 - detectou ``is_shared_to_feed=true``: graduado, registra e avisa
   uma vez;
 - bateu 1.000 sem graduar: marca pronto_pra_compartilhar e avisa o
@@ -88,21 +90,35 @@ class VigiaTrial:
     def _medir(self, item, media_id):
         """Views IG + FB do episódio e se já compartilhou."""
         midia = _get(f"{self.cfg.graph_url}/{media_id}",
-                     {"fields": "permalink,is_shared_to_feed",
+                     {"fields": "permalink,is_shared_to_feed,"
+                                "like_count,comments_count",
                       "access_token": self.cfg.ig_token})
         ig = _get(f"{self.cfg.graph_url}/{media_id}/insights",
                   {"metric": "views,reach",
                    "access_token": self.cfg.ig_token})
         views_ig = _views_insights(ig, "views")
         views_fb = None
+        curtidas_fb = comentarios_fb = 0
         pagina_id = str((item.get("recibos") or {}).get("pagina") or "")
         if pagina_id and getattr(self.cfg, "fb_page_id", ""):
             try:
+                token_pagina = self._token_da_pagina()
                 fb = _get(
                     f"{self.cfg.graph_url}/{pagina_id}/video_insights",
                     {"metric": "total_video_views",
-                     "access_token": self._token_da_pagina()})
+                     "access_token": token_pagina})
                 views_fb = _views_insights(fb, "total_video_views")
+                social = _get(
+                    f"{self.cfg.graph_url}/{pagina_id}",
+                    {"fields": "likes.summary(true),"
+                               "comments.summary(true)",
+                     "access_token": token_pagina})
+                curtidas_fb = int(((social.get("likes") or {})
+                                   .get("summary") or {})
+                                  .get("total_count") or 0)
+                comentarios_fb = int(((social.get("comments") or {})
+                                      .get("summary") or {})
+                                     .get("total_count") or 0)
             except Exception as exc:
                 views_fb = None
                 self.registro.gravar(
@@ -113,6 +129,9 @@ class VigiaTrial:
             "compartilhado": midia.get("is_shared_to_feed") is True,
             "views_instagram": views_ig,
             "views_facebook": views_fb,
+            "curtidas": int(midia.get("like_count") or 0) + curtidas_fb,
+            "comentarios": int(midia.get("comments_count") or 0)
+            + comentarios_fb,
         }
 
     def tick(self, agora=None) -> dict:
@@ -172,6 +191,11 @@ class VigiaTrial:
             reg["views_facebook"] = medida["views_facebook"]
             reg["views_total"] = (medida["views_instagram"] or 0) + \
                 (medida["views_facebook"] or 0)
+            reg["curtidas"] = medida["curtidas"]
+            reg["comentarios"] = medida["comentarios"]
+            limiar = trial.limiar_dinamico(medida["curtidas"],
+                                           medida["comentarios"])
+            reg["limiar_views"] = limiar
             try:
                 publicado = datetime.fromisoformat(
                     str(reg.get("publicado_em") or "").replace("Z", "+00:00"))

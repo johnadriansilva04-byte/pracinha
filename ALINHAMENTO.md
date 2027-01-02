@@ -1437,7 +1437,6 @@ do Muse. Não usar a mesma correção pra mascarar o outro erro.
 6. Registrar aqui o que foi feito e provado, sem nenhum valor de
    chave. Merge, healthz verde ou "chave alinhada" sem os itens
    1–5 NÃO é pronto.
-
 ## Reel de teste pelo motor (02/01/2027, ordens do dono)
 
 Nao publicar manual e nao fingir teste com reel normal. TODO Reel
@@ -1453,10 +1452,11 @@ sem republicar e sem chamar de teste. Leitura inconclusiva: retry
 confere o mesmo media_id, nunca publica outro.
 
 Vigia (novo/vigia_trial.py): soma views Instagram + Facebook do
-mesmo episodio, consulta no maximo a cada 30 min, limiar do dono
-1.000 views em 72h (TRIAL_LIMIAR_VIEWS configura). Nao existe API
+mesmo episodio, consulta no maximo a cada 30 min, limiar dinamico do dono em 72h: base 1.000 views IG+FB;
+comentario ou 10 curtidas -> 500; 5 curtidas -> 800; menor
+aplicavel, sem empilhar abaixo de 500 (TRIAL_LIMIAR_VIEWS muda a base). Nao existe API
 pra graduar trial MANUAL (so "Share to everyone" no app); a
-graduacao automatica e SS_PERFORMANCE da Meta. Bateu 1.000 sem
+graduacao automatica e SS_PERFORMANCE da Meta. Bateu o limiar sem
 graduar: pronto_pra_compartilhar + aviso uma vez pro toque no app.
 Graduou (is_shared_to_feed=true): registra e avisa uma vez. 24h
 registra marco, 72h sem limiar expira sem pingar. YouTube e so

@@ -39,7 +39,8 @@ def _item(publicado_horas_atras=10):
                         "youtube": "yt1"}}
 
 
-def _vigia(monkeypatch, item, views_ig, views_fb, compartilhado=False):
+def _vigia(monkeypatch, item, views_ig, views_fb, compartilhado=False,
+           curtidas=0, comentarios=0):
     vigia = vigia_trial.VigiaTrial(Cfg(), FilaFake(item), Registro())
     estado = {}
     monkeypatch.setattr(vigia, "_ler", lambda: estado)
@@ -60,8 +61,12 @@ def _vigia(monkeypatch, item, views_ig, views_fb, compartilhado=False):
         if url.endswith("/video_insights"):
             return {"data": [{"name": "total_video_views",
                               "values": [{"value": views_fb}]}]}
+        if "likes.summary" in str(params.get("fields") or ""):
+            return {"likes": {"summary": {"total_count": 0}},
+                    "comments": {"summary": {"total_count": 0}}}
         return {"permalink": "https://instagram.example/r/1",
-                "is_shared_to_feed": compartilhado}
+                "is_shared_to_feed": compartilhado,
+                "like_count": curtidas, "comments_count": comentarios}
 
     monkeypatch.setattr(vigia_trial, "_get", get)
     return vigia, estado, avisos
@@ -108,3 +113,26 @@ def test_erro_de_leitura_nao_duplica_nem_pinga(monkeypatch):
     assert reg["status"] == "acompanhando"
     assert "HTTP 500" in reg["ultimo_erro"]
     assert avisos == []
+
+
+def test_limiar_dinamico_comentario_cai_pra_500(monkeypatch):
+    vigia, estado, avisos = _vigia(monkeypatch, _item(), 300, 250,
+                                   comentarios=1)
+    vigia.tick()
+    reg = estado["mundo-2027-01-03-1130"]
+    assert reg["limiar_views"] == 500
+    assert reg["status"] == "pronto_pra_compartilhar"
+
+
+def test_limiar_dinamico_curtidas(monkeypatch):
+    from novo import trial
+    assert trial.limiar_dinamico(0, 0) == 1000
+    assert trial.limiar_dinamico(5, 0) == 800
+    assert trial.limiar_dinamico(10, 0) == 500
+    assert trial.limiar_dinamico(10, 3) == 500  # não empilha abaixo
+    vigia, estado, avisos = _vigia(monkeypatch, _item(), 500, 350,
+                                   curtidas=5)
+    vigia.tick()
+    reg = estado["mundo-2027-01-03-1130"]
+    assert reg["limiar_views"] == 800
+    assert reg["status"] == "pronto_pra_compartilhar"
