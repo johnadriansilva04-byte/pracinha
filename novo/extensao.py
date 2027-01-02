@@ -131,6 +131,8 @@ class Extensao:
                              "e o opt-out normal; Facebook/YouTube "
                              "seguem normais"},
                  "saida": {"ok": "bool", "id": "chave"}},
+                {"nome": "pausar", "metodo": "POST", "rota": "/muse/pausar",
+                 "entrada": {}, "saida": {"ok": "bool"}},
                 {"nome": "publicar", "metodo": "POST", "rota": "/muse/publicar",
                  "entrada": {"id": "chave", "aprovar": True},
                  "saida": {"ok": "bool", "id": "chave"}},
