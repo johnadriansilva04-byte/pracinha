@@ -6,7 +6,7 @@ services:
     # Docker o traz de volta quando o PC liga. Saída só em crash.
     restart: unless-stopped
     env_file:
-      - ../.env
+      - .env
     volumes:
       # config + chave privada + ssh.pub da Oracle ficam aqui, fora do git
       - ./chaves:/root/.oci:ro

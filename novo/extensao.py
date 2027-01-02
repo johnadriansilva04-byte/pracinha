@@ -558,8 +558,13 @@ class Extensao:
                          "erro": "MUSE_CHAVE ausente na máquina do cliente"}
         if not self.autorizado(chave):
             try:
+                import hashlib
+                digital = (hashlib.sha256(chave.encode()).hexdigest()[:8]
+                           if chave else "vazia")
                 self.cerebro.registro.gravar(
-                    "muse", "ACESSO_NEGADO", f"{metodo} {caminho}", "")
+                    "muse", "ACESSO_NEGADO",
+                    f"{metodo} {caminho} len={len(chave or '')} "
+                    f"sha={digital}", "")
             except Exception:
                 pass
             return 403, {"ok": False, "erro": "chave do Muse não confere"}
