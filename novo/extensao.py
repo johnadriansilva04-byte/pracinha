@@ -701,7 +701,8 @@ class Extensao:
                             "trial_graduation_strategy"])
                     ids.append({"id": item["id"], "novo": novo,
                                 "quando": item.get("quando"),
-                                "trial_reel": item.get("trial_reel") is True,
+                                "trial_reel": trial.campos(
+                                    item)["trial_reel"],
                                 "trial_graduation_strategy": item.get(
                                     "trial_graduation_strategy")})
                 except Exception as exc:

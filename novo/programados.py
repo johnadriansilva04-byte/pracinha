@@ -190,6 +190,30 @@ class Programados:
             urllib.request.urlopen(req,timeout=5).read()
         except Exception: pass
 
+    def tres_curtos_hoje_prontos(self, agora=None) -> bool:
+        """Regra do dono (02/01/2027): longo so depois dos tres
+        pequenos de hoje prontos. Pronto = episodio vivo na fila,
+        publicando ou publicado na vaga de hoje; roteiro sozinho
+        nao conta."""
+        agora = agora or datetime.now(grade.FUSO)
+        hoje = agora.date().isoformat()
+        prontas = set()
+        for item in self.listar():
+            quando = str(item.get("quando") or "")
+            if quando[:10] == hoje and item.get("status") == "produzido":
+                prontas.add(quando[11:16])
+        if self.fila is not None:
+            try:
+                episodios = self.fila.itens() + self.fila.publicados()
+            except Exception:
+                episodios = []
+            for ep in episodios:
+                quando = str(ep.get("quando") or "")
+                if quando[:10] == hoje and ep.get("status") in (
+                        "fila", "publicando", "publicado"):
+                    prontas.add(quando[11:16])
+        return set(grade.VAGAS_HORAS) <= prontas
+
     def tem_urgente(self):
         return any(i.get("urgente") and i.get("status") in ("pronto","producao") for i in self._ler())
 
@@ -396,9 +420,12 @@ class Programados:
                               "motivo": f"produzindo {item['id']}"}
         try:
             try:
-                episodio = self._produzir(item["serie"], item["quando"], item["roteiro"], cfg=self.cfg, chave=item["id"], urgente=bool(item.get("urgente")), trial_reel=item.get("trial_reel") is True, trial_graduation_strategy=item.get("trial_graduation_strategy"))
+                # Roteiro legado (antes do trial) nao tem o campo:
+                # ausente e trial por padrao, nunca False. So o
+                # trial_reel=false explicito sai normal no IG.
+                episodio = self._produzir(item["serie"], item["quando"], item["roteiro"], cfg=self.cfg, chave=item["id"], urgente=bool(item.get("urgente")), trial_reel=item.get("trial_reel"), trial_graduation_strategy=item.get("trial_graduation_strategy"))
             except TypeError:
-                if item.get("trial_reel") is True:
+                if item.get("trial_reel") is not False:
                     # Produtor velho sem trial: repetir sem a marca
                     # publicaria normal fingindo teste. Fail-closed.
                     raise

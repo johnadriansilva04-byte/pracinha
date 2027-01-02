@@ -1464,3 +1464,10 @@ acompanhamento, fora do limiar. Estado: /muse/estado -> trial.
 Prova que conta: episodio Mesmo Mundo nascido pelo motor, trial
 confirmado no recibo, vigia somando IG+FB e graduacao registrada;
 merge/teste unitario nao e pronto.
+
+## Regra longo 02/01/2027
+
+- Motor so faz longo se ja tiver os tres pequenos de hoje prontos
+  (06:30, 11:30, 19:30 na fila/publicando/publicado). Sem os tres,
+  longo de hoje ou futuro nao dispara. Publicar estoque ja pronto
+  as 22h nao e produzir. Trial legado sem campo nasce trial.

@@ -449,7 +449,11 @@ def _loop_longo(longo_mgr, cerebro=None, espera=60, voltas=None, dormir=time.sle
                 estado={"disparou":"","motivo":"urgente na frente"}
             else:
                 with _produzindo():
-                    estado = longo_mgr.tick()
+                    estado = longo_mgr.tick(
+                        tres_curtos_hoje_prontos=(
+                            cerebro.programados
+                            .tres_curtos_hoje_prontos()
+                            if cerebro is not None else False))
             ESTADO["longo"] = {
                 **estado,
                 "resumo": longo_mgr.resumo(),

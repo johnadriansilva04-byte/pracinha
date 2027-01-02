@@ -247,3 +247,76 @@ def test_padrao_todo_reel_instagram_e_trial():
     assert trial.normalizar({}) == (True, "SS_PERFORMANCE")
     assert trial.normalizar({"trial_reel": False})[0] is False
     assert trial.limiar_views() == 1000
+
+
+def test_programado_legado_sem_campo_trial_nasce_trial(monkeypatch):
+    """Roteiro programado antes do trial nao tem trial_reel no
+    cofre: o tick nao pode converter ausencia em False (reel
+    normal). Ausente chega None ao produtor, que normaliza pra
+    trial SS_PERFORMANCE; so false explicito sai normal."""
+    recebido = {}
+
+    def produzir(serie, quando, roteiro, cfg=None, chave=None,
+                 urgente=False, trial_reel=False,
+                 trial_graduation_strategy=None):
+        recebido.update(trial_reel=trial_reel,
+                        estrategia=trial_graduation_strategy)
+        return {"video": "https://cdn.example/v.mp4"}
+
+    prog = programados.Programados(
+        types.SimpleNamespace(posts_bucket="docs"), Registro(),
+        produzir=produzir)
+    monkeypatch.setattr(prog, "_ler", lambda: prog._itens)
+    monkeypatch.setattr(prog, "_gravar", lambda itens: None)
+    prog._itens = [{
+        "id": "mundo-2099-01-03-1130", "serie": "mundo",
+        "quando": "2099-01-03T11:30:00-03:00", "status": "pronto",
+        "tentativas": 0, "roteiro": {"tema": "legado"}}]
+    from datetime import datetime
+    from novo import grade
+    prog.tick(datetime(2099, 1, 3, 3, 0, tzinfo=grade.FUSO))
+    assert recebido["trial_reel"] is None
+    assert trial.normalizar(
+        {"trial_reel": recebido["trial_reel"]}) == (
+            True, "SS_PERFORMANCE")
+
+
+def test_longo_so_depois_dos_tres_curtos_de_hoje_prontos(monkeypatch):
+    from datetime import datetime
+    from novo import grade, longo
+
+    prog = programados.Programados(
+        types.SimpleNamespace(posts_bucket="docs"), Registro(),
+        produzir=lambda *a, **k: {})
+    monkeypatch.setattr(prog, "_ler", lambda: prog._itens)
+    monkeypatch.setattr(prog, "_gravar", lambda itens: None)
+    agora = datetime(2099, 1, 3, 3, 3, tzinfo=grade.FUSO)
+    prog._itens = [{
+        "id": "brasil-2099-01-03-1930", "serie": "brasil",
+        "quando": "2099-01-03T19:30:00-03:00", "status": "pronto"}]
+    assert prog.tres_curtos_hoje_prontos(agora) is False
+    prog._itens = [{
+        "id": f"x-2099-01-03-{h.replace(':', '')}",
+        "quando": f"2099-01-03T{h}:00-03:00", "status": "produzido"}
+        for h in grade.VAGAS_HORAS]
+    assert prog.tres_curtos_hoje_prontos(agora) is True
+
+    mgr = longo.Longo.__new__(longo.Longo)
+    mgr.cfg = types.SimpleNamespace(longo_hora="22:00", longo_ativo=True)
+    mgr._vivos = set()
+    monkeypatch.setattr(longo.youtube, "autorizado", lambda: True)
+    monkeypatch.setattr(mgr, "_resgatar_travadas", lambda agora: None)
+    monkeypatch.setattr(mgr, "_reviver_erro_de_codigo", lambda: None)
+    monkeypatch.setattr(mgr, "_ler", lambda: [{
+        "id": "nise-futuro", "status": "pronto", "tentativas": 0}])
+    disparou = []
+    monkeypatch.setattr(mgr, "_reservar",
+                        lambda agora: {"id": "nise-futuro"})
+    monkeypatch.setattr(mgr, "_disparar",
+                        lambda item, publicar=False: disparou.append(item["id"]))
+    estado = mgr.tick(agora, tres_curtos_hoje_prontos=False)
+    assert disparou == []
+    assert "tres curtos" in estado["motivo"]
+    estado = mgr.tick(agora, tres_curtos_hoje_prontos=True)
+    assert disparou == ["nise-futuro"]
+    assert estado["disparou"] == "nise-futuro"

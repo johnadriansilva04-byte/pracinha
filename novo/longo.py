@@ -276,7 +276,8 @@ class Longo:
                 return dict(item)
         return None
 
-    def tick(self, agora: datetime | None = None) -> dict:
+    def tick(self, agora: datetime | None = None,
+             tres_curtos_hoje_prontos: bool = False) -> dict:
         """Relógio do longo (correção do dono em 25/12/2026): às 22h
         o vídeo tem que estar PRONTO, não começar a produzir.
         Roteiro inserido produz na primeira janela livre do motor,
@@ -315,7 +316,7 @@ class Longo:
             vaga = aguardando.get("vaga") or hoje
             na_hora = vaga < hoje or (
                 vaga == hoje and agora >= self._hora_limite(agora))
-            if not na_hora and aguardando.get(
+            if not na_hora and tres_curtos_hoje_prontos and aguardando.get(
                     "formato_versao") != FORMATO_LONGO_VERSAO:
                 # Estoque nasceu no formato velho e ainda há folga:
                 # regera no formato vigente pra mesma vaga.
@@ -349,6 +350,15 @@ class Longo:
                     "estoque; produzindo agora, publicação pode atrasar")
             except Exception:
                 pass  # alerta nunca derruba o relógio
+        if not tres_curtos_hoje_prontos:
+            # Regra exata do dono (02/01/2027): sem os tres
+            # pequenos de hoje prontos, motor nao faz longo de
+            # hoje nem futuro. Publicar estoque ja pronto as 22h
+            # (acima) nao e produzir e nao e segurado.
+            estado["motivo"] = (
+                "aguardando os tres curtos de hoje prontos — "
+                "longo nao dispara")
+            return estado
         item = self._reservar(agora)
         if not item:
             estado["motivo"] = "sem roteiro pronto"

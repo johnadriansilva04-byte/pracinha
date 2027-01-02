@@ -149,7 +149,12 @@ class VigiaTrial:
         for chave, item in itens.items():
             recibo = str((item.get("recibos") or {}).get("instagram")
                          or "")
-            if not recibo or item.get("trial_reel") is False:
+            # So acompanha quem nasceu trial (marca ou status do
+            # publicador). Reel antigo normal, sem o campo, nao
+            # vira "graduado" falso no primeiro tick do vigia.
+            if not recibo or not (
+                    item.get("trial_reel") is True
+                    or item.get("trial_status")):
                 continue
             if item.get("trial_status") in (
                     "nao_confirmado_saiu_normal",):
